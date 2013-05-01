@@ -1,3 +1,15 @@
+gnuplot (4.6.3-1) unstable; urgency=low
+
+  * [159e6e7] Imported Upstream version 4.6.3
+  * [c706f6c] Refresh patches. Removed ones, applied by upstream.
+  * [538471a] Bump 3.9.4 Standard-Version.
+  * [aa9b622] Use autoreconf.
+  * [079ae7c] Add link to GPL-license in copyright-file.
+  * [c6ccdf4] Add short descriptions to patches.
+  * [235dd93] Remove README.source.
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 01 May 2013 20:40:14 +0200
+
 gnuplot (4.6.1-1~exp1) experimental; urgency=low
 
   * [b6d2e38] Remove Bradley Smith <bradsmith@debian.org> from uploaders. 
