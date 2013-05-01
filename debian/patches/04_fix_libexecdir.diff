@@ -1,3 +1,5 @@
+Description: fix libexecdir
+
 --- a/src/Makefile.am
 +++ b/src/Makefile.am
 @@ -2,7 +2,7 @@

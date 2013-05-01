@@ -1,3 +1,5 @@
+Description: change the default font
+
 --- a/term/gd.trm
 +++ b/term/gd.trm
 @@ -981,7 +981,7 @@
