@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.11 2012/09/26 23:03:15 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.17 2013/03/14 19:40:33 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - datafile.c */
@@ -239,6 +239,9 @@ static FILE *data_fp = NULL;
 #if defined(PIPES)
 static TBOOLEAN df_pipe_open = FALSE;
 #endif
+#if defined(HAVE_FDOPEN)
+static int data_fd = -2;	/* only used for file redirection */
+#endif
 static TBOOLEAN mixed_data_fp = FALSE; /* inline data */
 char *df_filename = NULL;      /* name of data file */
 static int df_eof = 0;
@@ -285,6 +288,7 @@ static char *df_format = NULL;
 static char *df_binary_format = NULL;
 static int current_using_spec;
 TBOOLEAN evaluate_inside_using = FALSE;
+TBOOLEAN df_warn_on_missing_columnheader = FALSE;
 
 /* rather than three arrays which all grow dynamically, make one
  * dynamic array of this structure
@@ -431,8 +435,7 @@ df_binary_file_record_struct df_bin_record_reset = {
     {0, 0, 0},
     DF_TRANSLATE_DEFAULT,
     {0, 0, 0},
-
-    NULL
+    NULL           /* data_memory */
 };
 
 int df_max_num_bin_records = 0, df_num_bin_records, df_bin_record_count;
@@ -1137,6 +1140,21 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     /*}}} */
 
     /*{{{  open file */
+#if defined(HAVE_FDOPEN)
+    if (*df_filename == '<' && strlen(df_filename) > 1 && df_filename[1] == '&') {
+	char *substr;
+	/* read from an already open file descriptor */
+	data_fd = strtol(df_filename + 2, &substr, 10);
+	if (*substr != '\0' || data_fd < 0 || substr == df_filename+2)
+	    int_error(name_token, "invalid file descriptor integer");
+	else if (data_fd == fileno(stdin)
+	     ||  data_fd == fileno(stdout)
+	     ||  data_fd == fileno(stderr))
+	    int_error(name_token, "cannot plot from stdin/stdout/stderr");
+	else if ((data_fp = fdopen(data_fd, "r")) == (FILE *) NULL)
+	    int_error(name_token, "cannot open file descriptor for reading data");
+    } else
+#endif /* HAVE_FDOPEN */
 #if defined(PIPES)
     if (*df_filename == '<') {
 	restrict_popen();
@@ -1146,7 +1164,8 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	    df_pipe_open = TRUE;
     } else
 #endif /* PIPES */
-	/* I don't want to call strcmp(). Does it make a difference? */
+
+    /* Special filenames '-' '+' '++' '$DATABLOCK' */
     if (*df_filename == '-' && strlen(df_filename) == 1) {
 	plotted_data_from_stdin = TRUE;
 	volatile_data = TRUE;
@@ -1160,6 +1179,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	else if (df_filename[1] == '+' && strlen(df_filename) == 2)
 	    df_pseudodata = 2;
     } else {
+
 	/* filename cannot be static array! */
 	gp_expand_tilde(&df_filename);
 #ifdef HAVE_SYS_STAT_H
@@ -1244,6 +1264,16 @@ df_close()
     }
 
     if (!mixed_data_fp) {
+#if defined(HAVE_FDOPEN)
+	if (data_fd == fileno(data_fp)) {
+	    /* This will allow replotting if this stream is backed by a file,
+	     * and hopefully is harmless if it connects to a pipe.
+	     * Leave it open in either case.
+	     */
+	    rewind(data_fp);
+	    fprintf(stderr,"Rewinding fd %d\n", data_fd);
+	} else
+#endif
 #if defined(PIPES)
 	if (df_pipe_open) {
 	    (void) pclose(data_fp);
@@ -1467,6 +1497,14 @@ plot_option_using(int max_using)
 	 * specified column or the default.
 	 */
 	df_extend_binary_columns(no_cols);
+    }
+
+    /* Allow a format specifier after the enumeration of columns. */
+    /* Note: This was left out by mistake in versions 4.6.0 and 4.6.1 */
+    if (!END_OF_COMMAND && isstring(c_token)) {
+	df_format = try_to_get_string();
+	if (!valid_format(df_format))
+	    int_error(c_token, "format must have 1-7 conversions of type double (%%lf)");
     }
 
 }
@@ -1712,6 +1750,11 @@ df_readascii(double v[], int max)
 		FPRINTF((stderr,"Col %d: \"%s\"\n",j,df_column[j].header));
 	    }
 	    df_already_got_headers = TRUE;
+
+	    /* Restrict the column number to possible values */
+	    if (column_for_key_title > df_no_cols)
+		column_for_key_title = df_no_cols;
+
 	    if (column_for_key_title > 0) {
 		df_key_title = gp_strdup(df_column[column_for_key_title-1].header);
 		if (!df_key_title) {
@@ -2147,8 +2190,7 @@ f_column(union argument *arg)
 	    }
 	}
 	if (column == DF_COLUMN_HEADERS)
-	    int_error(NO_CARET,"could not find column with header \"%s\"\n",
-			a.v.string_val);
+	    FPRINTF(("could not find column with header \"%s\"\n", a.v.string_val));
 	gpfree_string(&a);
     } else
 	column = (int) real(&a);
@@ -2204,9 +2246,19 @@ f_stringcolumn(union argument *arg)
 		}
 	    }
 	}
-	if (column == DF_COLUMN_HEADERS)
-	    int_error(NO_CARET,"could not find column with header \"%s\"\n",
-			a.v.string_val);
+	/* This warning should only trigger once per problematic input file */
+	if (column == DF_COLUMN_HEADERS && df_warn_on_missing_columnheader) {
+	    df_warn_on_missing_columnheader = FALSE;
+	    int_warn(NO_CARET,"no column with header \"%s\"", a.v.string_val);
+	    for (j=0; j<df_no_cols; j++) {
+		if (df_column[j].header) {
+		    int offset = (*df_column[j].header == '"') ? 1 : 0;
+		    if (!strncmp(name, df_column[j].header + offset,strlen(name)))
+			int_warn(NO_CARET, "partial match against column %d header %s",
+				j+1, df_column[j].header);
+		}
+	    }
+	}
 	gpfree_string(&a);
     } else
 	column = (int) real(&a);
@@ -4289,6 +4341,8 @@ df_readbinary(double v[], int max)
 
 	    first_matrix_row_col_count = 0;
 	} else { /* general binary */
+
+	  
 	    for (i = 0; i < 3; i++) {
 		int map;
 		
@@ -4349,7 +4403,7 @@ df_readbinary(double v[], int max)
 	/* byte read order */
 	read_order = byte_read_order(df_bin_file_endianess);
 
-	/* amount to skip before record */
+	/* amount to skip before first record */
 	record_skip = this_record->scan_skip[0];
 
 	end_of_scan_line = FALSE;
@@ -4357,6 +4411,53 @@ df_readbinary(double v[], int max)
 	point_count = -1;
 	line_count = 0;
 	df_current_index = df_bin_record_count;
+
+	/* Craig DeForest Feb 2013 - Fast version of uniform binary matrix.
+	 * Don't apply this to ascii input or special filetypes.
+	 * Slurp all data from file or pipe in one shot to minimize fread calls.
+	 */
+	if (!memory_data && !(df_bin_filetype > 0)
+	&&  df_binary_file &&  df_matrix && !df_nonuniform_matrix) {
+	    int i;
+	    unsigned long int bytes_per_point = 0;
+	    unsigned long int bytes_per_line = 0;
+	    unsigned long int bytes_per_plane = 0;
+	    unsigned long int bytes_total = 0;
+	    size_t fread_ret;
+
+	    /* Accumulate total number of bytes in this tuple */
+	    for (i=0; i<df_no_bin_cols; i++)
+		bytes_per_point +=  
+		  df_column_bininfo[i].skip_bytes +
+		  df_column_bininfo[i].column.read_size;
+	    bytes_per_point += df_column_bininfo[df_no_bin_cols].skip_bytes;
+	  
+	    bytes_per_line  = bytes_per_point
+			    * (  (scan_size[0] > 0) ? scan_size[0] : 1 );
+	    bytes_per_plane = bytes_per_line
+			    * ( (scan_size[1] > 0) ? scan_size[1] : 1 );
+	    bytes_total     = bytes_per_plane
+			    * ( (scan_size[2]>0) ? scan_size[2] : 1);
+	    bytes_total    += record_skip;
+
+	    /* Allocate a chunk of memory and stuff it */
+	    /* EAM FIXME: Is this a leak if the plot errors out? */
+	    memory_data = gp_alloc(bytes_total, "df_readbinary slurper");
+	    this_record->memory_data = memory_data; 
+	 
+	    FPRINTF((stderr,"Fast matrix code:\n"));
+	    FPRINTF((stderr,"\t\t skip %d bytes, read %ld bytes as %d x %d array\n",
+		    record_skip, bytes_total, scan_size[0], scan_size[1]));
+ 
+	    /* Do the actual slurping */
+	    fread_ret = fread(memory_data, 1, bytes_total, data_fp);
+	    if (fread_ret != bytes_total) {
+		int_warn(NO_CARET, "Couldn't slurp %ld bytes (return was %zd)\n",
+			bytes_total, fread_ret);
+		df_eof = 1;
+		return DF_EOF;
+	    }
+	}
     }
 
     while (!df_eof) {

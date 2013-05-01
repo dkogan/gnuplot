@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.253.2.6 2012/09/20 19:56:45 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.253.2.12 2012/12/20 06:16:45 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graph3d.c */
@@ -685,6 +685,23 @@ do_3dplot(
 	    zscale3d = xscale3d;
     }
 
+    /* Without this the rotation center would be located at */
+    /* the bottom of the plot. This places it in the middle.*/
+    zcenter3d =  -(ceiling_z - floor_z) / 2.0 * zscale3d + 1;
+
+    /* Needed for mousing by outboard terminal drivers */
+    if (splot_map) {
+	AXIS *X = &axis_array[FIRST_X_AXIS];
+	AXIS *Y = &axis_array[FIRST_Y_AXIS];
+	int xl, xr, yb, yt;
+	map3d_xy(X->min, Y->min, 0.0, &xl, &yb);
+	map3d_xy(X->max, Y->max, 0.0, &xr, &yt);
+	AXIS_SETSCALE(FIRST_X_AXIS, xl, xr);
+	AXIS_SETSCALE(FIRST_Y_AXIS, yb, yt);
+	axis_set_graphical_range(FIRST_X_AXIS, xl, xr);
+	axis_set_graphical_range(FIRST_Y_AXIS, yb, yt);
+    }
+
     /* Initialize palette */
     if (!quick) {
 	can_pm3d = is_plot_with_palette() && !make_palette() && term->set_color;
@@ -937,7 +954,8 @@ do_3dplot(
     }
 
     /* Key box */
-    if (key->visible && key->box.l_type > LT_NODRAW) {
+    if (key->visible && key->box.l_type > LT_NODRAW
+    &&  key->bounds.ytop != key->bounds.ybot) {
 	int tmp = (int)(0.5 * key->height_fix * t->v_char);
 	key->bounds.ybot -= 2*tmp;
 	yl -= tmp;
@@ -2592,7 +2610,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 
 	ignore_enhanced(Z_AXIS.label.noenhanced);
 	apply_pm3dcolor(&(Z_AXIS.label.textcolor),t);
-	if (Z_AXIS.label.rotate != 0 && (term->text_angle)(Z_AXIS.label.rotate)) {
+	if (Z_AXIS.label.tag == ROTATE_IN_3D_LABEL_TAG)
+	    Z_AXIS.label.rotate = TEXT_VERTICAL;
+	if (Z_AXIS.label.rotate != 0 &&  (term->text_angle)(Z_AXIS.label.rotate)) {
 	    write_multiline(x, y, Z_AXIS.label.text,
 			    h_just, v_just, Z_AXIS.label.rotate, Z_AXIS.label.font);
 	    (term->text_angle)(0);

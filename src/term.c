@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: term.c,v 1.225.2.9 2012/05/14 17:25:48 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: term.c,v 1.225.2.15 2013/03/22 16:36:08 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - term.c */
@@ -219,7 +219,6 @@ static double term_pointsize=1;
 
 static void term_suspend __PROTO((void));
 static void term_close_output __PROTO((void));
-static struct termentry *change_term __PROTO((const char *name, int length));
 
 static void null_linewidth __PROTO((double));
 static void do_point __PROTO((unsigned int x, unsigned int y, int number));
@@ -648,10 +647,12 @@ term_start_multiplot()
 
     term_start_plot();
 
+    /* FIXME: more options should be reset/initialized each time */
     mp_layout.auto_layout = FALSE;
     mp_layout.current_panel = 0;
+    mp_layout.title.noenhanced = FALSE;
 
-    /* Parse options (new in version 4.1 */
+    /* Parse options */
     while (!END_OF_COMMAND) {
 	char *s;
 
@@ -672,6 +673,18 @@ term_start_multiplot()
 	    }
 	    continue;
 	}
+
+        if (almost_equals(c_token,"enh$anced")) {
+            mp_layout.title.noenhanced = FALSE;
+            c_token++;
+            continue;
+        }
+
+        if (almost_equals(c_token,"noenh$anced")) {
+            mp_layout.title.noenhanced = TRUE;
+            c_token++;
+            continue;
+        }
 
 	if (almost_equals(c_token, "lay$out")) {
 	    if (mp_layout.auto_layout)
@@ -780,10 +793,17 @@ term_start_multiplot()
 
 	/* Calculate fractional height of title compared to entire page */
 	/* If it would fill the whole page, forget it! */
-	for (y=2; *p; p++)
+	for (y=1; *p; p++)
 	    if (*p == '\n')
 		y++;
+
+	/* Oct 2012 - v_char depends on the font used */
+	if (mp_layout.title.font && *mp_layout.title.font && term->set_font)
+	    term->set_font(mp_layout.title.font);
 	mp_layout.title_height = (double)(y * term->v_char) / (double)term->ymax;
+	if (mp_layout.title.font && *mp_layout.title.font && term->set_font)
+	    term->set_font("");
+
 	if (mp_layout.title_height > 0.9)
 	    mp_layout.title_height = 0.05;
     } else {
@@ -887,6 +907,7 @@ term_apply_lp_properties(struct lp_style_type *lp)
      *  this function by explicitly issuing additional '(*term)(...)'
      *  commands.
      */
+    t_colorspec colorspec = lp->pm3d_color;
     int lt = lp->l_type;
 
     if (lp->pointflag) {
@@ -912,9 +933,15 @@ term_apply_lp_properties(struct lp_style_type *lp)
 	(*term->linetype) (LT_BLACK);
     else
 	(*term->linetype) (lt);
+
     /* Possibly override the linetype color with a fancier colorspec */
-    if (lp->use_palette)
-	apply_pm3dcolor(&lp->pm3d_color, term);
+    if (!lp->use_palette) {
+	if ((term->flags & TERM_MONOCHROME) != 0)
+	    return;
+	colorspec.type = TC_LT;
+	colorspec.lt = lt;
+    }
+    apply_pm3dcolor(&colorspec, term);
 }
 
 
@@ -1616,7 +1643,7 @@ set_term()
  * returns NULL for unknown or ambiguous, otherwise is terminal
  * driver pointer
  */
-static struct termentry *
+struct termentry *
 change_term(const char *origname, int length)
 {
     int i;
@@ -2562,6 +2589,8 @@ enhanced_recursion(
 	    p = enhanced_recursion(++p, FALSE, fontname, fontsize, base,
 			      widthflag, showflag, 1);
 	    (term->enhanced_flush)();
+	    if (!*p)
+	        break;
 	    p = enhanced_recursion(++p, FALSE, fontname, fontsize, base,
 			      FALSE, showflag, 2);
 

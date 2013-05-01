@@ -1,3 +1,460 @@
+2013-04-12  Tag Release_4_6_3
+
+2013-04-12  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/stats.c:  Fix incorrect emory allocation for large matrices.
+
+2013-04-11  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* Bump patchlevel to 3 so that we don't have a version mismatch
+	between the linux and windows packages being distributed.
+
+2013-04-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/pslatex.trm (EPSLATEX_set_color):  Revert a portion of the patch
+	from 2013-01-08 (Tracker #1199).  Repairs overzealous removal of redundant
+	color commands.  Bug #1185.
+
+2013-04-08  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c (plot_image_or_update_axes)
+	src/plot2d.c (refresh_bounds):  When refreshing images plots we must 
+	recheck range limits on both x and y.
+
+2013-04-07  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	Backports from 4.7 relevant for the Windows platform:
+
+	* src/win/wgraph.c src/win/winmain.c|h (WinMessageLoop) src/win/wtext.c:
+	Move Windows message handling from TextMessage() to new WinMessageLoop()
+	and make it accessible in Windows console mode.
+
+	* src/win/wtext.h (getchar): Make sure that getchar is defined.
+
+	* src/win/wcommon.h src/win/wtext.c (TextShow) src/win/winmain.h
+	src/win/winmain.c (WinWindowOpened, WinPersistTextClose)
+	src/win/wgraph.c (WndGraphProc) src/wxterminal/wx_term.h
+	src/wxterminal/wxt_gui.h src/wxterminal/wxt_gui.cpp (~wxtFrame, 
+	wxtFrame::onClose, wxt_window_opened, wxt_atexit) src/plot.c (main)
+	Revise handling of persist mode on Windows: Exit wgnuplot only after the
+	last plot window (wxt or win) has been closed. The text window is only
+	shown if "-" is given on the command line. No zombie wgnuplot process
+	when closing a persistent wxt terminal window. Console gnuplot behaviour
+	stays unchanged.
+	Bug #3538762
+
+	* src/plot.c (gnu_main) src/win/winmain.c (main): The Windows version
+	used to handle the persist command line option in winmain.c. Moving
+	it to plot.c ensures that the same options are supported on all
+	platforms. See Bug #3538762
+
+	* src/plot.c (main): Restore a code snippet for the Windows platform
+	which got removed by accident on Feb 3rd. Fixes -persist mode on
+	Windows.
+
+	* src/win/wgraph.c (WndGraphProc), src/wxterminal/wxt_gui.cpp
+	(wxtPanel::RaiseConsoleWindow), src/wxterminal/wxt_gui.h: 
+	Implement space-raises-console for console mode gnuplot.
+
+	* config/mingw/Makefile:  Extend use of VPATH which makes some explicit
+	rules superfluous. Automatically create dependency .d files during
+	build. Include current date in filenames of zip-file and installer for
+	non-release builds. Remove long-unused WINDOWS variable.
+
+	* win/gnuplot.iss win/README-Windows.txt win/README-Windows-ja.txt:
+	Release 4.6.2
+
+2013-03-29  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/QtGnuplotScene.cpp (processEvent):  Fix off-by-one
+	iteration over visibility of plots after a zoom or other replot.
+
+2013-03-22  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/term.c (term_apply_lp_properties): A patch of 2013-01-08
+	switched to always applying linetype color even if the use_palette
+	flag was not set.  This broke the TERM_MONOCHROME setting on terminals
+	that have it, as seen in the "test" command.
+	Handle monochrome terminals as a special case.
+	Bug #1225
+
+2013-03-21  Mojca Miklavec  <mojca.miklavec.lists@gmail.com>
+
+	* docs/Makefile.in: Remove nested @ symbols from Makefile
+
+2013-03-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c src/misc.c (lp_parse):  The "fillcolor|fc" keyword
+	in a plot command was not correctly parsed.
+
+2013-03-17  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* configure.in: modify for use with current automake (1.12/1.13)
+
+2013-03-14  Tag Release_4_6_2
+
+2013-03-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c src/datafile.h src/plot2d.c src/plot3d.c:
+	Issue a warning if a requested column header is not found in the
+	data file being plotted.  Document that an exact match is required.
+
+2013-03-10  Hans-Bernhard Broeker  <broeker@physik.rwth-aachen.de>
+
+	* term/lua.trm (LUA_Init): Better way of ignoring a return value.
+
+	* src/graphics.c (do_plot): Type-correct enum usage.
+
+	* src/color.c (cbtick_callback): Type-correct enum usage.
+
+	* term/x11.trm (X11_options): Fix compiler warning about excess
+	argument to fprintf().
+
+	* src/plot3d.c (eval_3dplots): Type-correct enum usage.
+
+	* src/plot2d.c (eval_plots): Type-correct enum usage.
+
+2013-03-09  Dima Kogan  <dima@secretsauce.net>
+
+	* src/plot3d.c (refresh_3dbounds):  Partial axis ranges, e.g. [*:MAX] or
+	[MIN:*] were not being handled correctly when refreshing volatile data.
+
+	* src/plot2d.c (refresh_bounds) src/plot3d.c (refresh_3dbounds):
+	Extend degenerate range when refreshing.
+
+2013-03-03  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c:  Allow a 2 columns only variant of "with yerrorbars".
+	x is taken from column 0, y from column 1, yerror from column 2.
+
+2013-03-01  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c (refresh_bounds):  Partial axis ranges, e.g. [*:MAX] or
+	[MIN:*] were not being handled correctly when refreshing volatile data.
+
+2013-02-24  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/aquaterm.trm:  Revert patch of 24-Apr-2012 because it breaks
+	rgbimage with aquaterm 1.1.  Reversion confirmed to fix the problem
+	by Alexander Hansen of Fink.
+	Bug #1188
+
+2013-02-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	*  src/plot.c:  The old test for whether a session was interactive 
+	assumed that everything on the command line was either an input file
+	name or an x11 option parsed by X11_args. This broke because
+	(1) X11 is no longer the only interactive terminal.
+	(2) There are options that occupy space on the command line but are
+	not file names.  Some indicate non-interactive; some don't.
+	Replace this test with one that only enters a non-interactive session
+	if there are command line arguments that do not begin with '-' 
+	(filename) or _do_ begin with '-e' (inline command).
+	(Back-ported file plot.c from version 4.7)
+	Bug #1212
+
+2013-02-19  Ethan A Merritt  <merritt@u.washington.edu>
+
+	*  src/graphics.c (boundary):  Rotated x-axis tic labels are set
+	automatically to right justify, but this happens too late for the code
+	that reserves space for them.  Test for this as a special case.
+	Bugs 1204, 1209
+
+	* src/wxterminal/wxt_gui.cpp (wxt_update_key_box):  Fix array overrun
+	caused by many 'notitle' plot appearing before any titled plots.
+	Bug 1211
+
+2013-02-18  Christoph Bersch  <cbersch@users.sf.net>
+
+	* src/graphics.c:  Draw the zero axis lines in the same front/back
+	layer as the axis and grid lines.
+
+2013-02-17  W. Trevor King  <wking@tremily.us>
+
+	* configure.in src/datafile.c (df_open) docs/gnuplot.doc:
+	New special file syntax  "<&N"  plots data read from an arbitrary file
+	descriptor.  This allows setting up multiple input pipes to gnuplot
+	when it is invoked from a shell.
+
+2013-02-17  Craig DeForest  <deforest@boulder.swri.edu>
+
+	* src/datafile.c (df_readbinary):  Add special case code to read in a
+	uniform binary matrix in one large chunk rather than reading one matrix
+	element at a time.  When piping a 2000x2000 RGB matrix under linux this
+	speeds the input stage from about 9 seconds to about 2 seconds.
+
+2013-02-17  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot.c:
+	-d or --default-settings Skip reading gnuplotrc and ~/.gnuplot on entry.
+
+	* src/plot.c:
+	Don't assume that X11_args() is there to help parse command line options.
+	Bug #3601907
+
+2013-02-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/command.c (invalid_command): When an invalid command is detected,
+	advance the input parsing pointer (c_token) to the end of the command.
+	Otherwise we're left in the middle of an invalid command after the
+	error message is printed.
+
+	* src/command.c (read_line):  Reset the token count to zero when
+	starting to read a new line of input.  Otherwise if the read is
+	interrupted by a mouse event requesting a replot then the internal
+	state is not valid.  Test case:   cat | ./gnuplot      plot and zoom
+	Bug #3602388
+
+	* src/term.c (term_apply_lp_properties):  Always apply linetype color,
+	even if the flag use_palette is not set.  Many terminals cope with this
+	on their own, but not all of them (e.g. cairolatex).
+	Bug #3599916
+
+2013-02-08  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* util.c (gprintf):  Initialize output buffer so that an empty format
+	does not leave an unitialized string.  Test case:
+	set format "%B %b"; plot x
+
+2013-01-24  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/set.c (set_timefmt):  Accept the new format as a string variable.
+	Bug #3602057
+
+2013-01-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/hidden3d.c:  Up until now hidden3d handled any pm3d surfaces as
+	a collection of points, which did essentially nothing at all.  Now we
+	treat them as invisible lines (LT_NODRAW) so that they can occluded
+	other objects.
+	This trick was already used in hidden2.dem but now it's built in.
+
+2013-01-18  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/x11.trm:  Right- or Center- justified enhanced text was losing
+	track of the font size.  This bug was evident in "key.dem".
+
+2013-01-15  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c src/plot3d.c:  Downgrade detection of a trailing comma
+	in a plot command to a warning rather than an error.  This allows more
+	convenient re-ordering of multi-line plot elements when replotting.
+	(Backport from 4.7)
+
+2013-01-08  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/pslatex.trm (EPSLATEX_layer):  Reset current text color at the
+	start of each layer's block of TeX output.
+	Bug #3599916
+
+2013-01-06  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot.c (main): Unbuffered stdin is needed for readline even if
+	X11 is not configured, as suggested in the comment added in 2004.
+
+2013-01-05  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c (do_polygon): Skip degenerate polygons (fewer than 2
+	vertices).
+
+2013-01-04  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/command.c (replotrequest):  #ifdef VOLATILE_REFRESH is needed with
+	./configure --disable-volatile-data
+
+2012-12-27  Daniel J Sebald <daniel.sebald@ieee.org>
+
+	* configure.in:  Repair shell syntax used to control the definition
+	of CC and CXX for cross-building.
+
+2012-12-27  Shigeharu Takeno  <shige@iee.niit.ac.jp>
+
+	* term/emf.trm:  Adjust vertical centering of characters to match 
+	current font size.
+
+2012-12-19  Olaf Booij  <obooij@users.sourceforge.net>
+
+	* src/graph3d.c:  In 3D plots with 'set view equal xyz' the point about
+	which zoom operates should be in the middle of the screen, not at z=0.
+
+2012-12-18  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/term.c (enhanced_recursion):  Depending on the terminal type and
+	the current encoding, improper enhanced text syntax could cause anything
+	from garbage text to a segfault:
+	  set termopt enhanced; 
+	  set label "~"; plot [0:1][0:1] '+' using 1:1:("~^") with labels
+	Bugfix
+
+	* src/gplt_x11.c:  Change the fallback font string used when the current
+	encoding is UTF-8 (iso10646-1) or when all else fails (iso8859-1).  This
+	is admitted biased towards English as a default, but the previous string
+	(*-*) does not work for common recent x11 implementations.
+
+2012-12-16  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/post.trm (set_font): quick fix to redefine vshift every time the
+	current font size changes. A better fix would query the font internally.
+	The failure to do this led to poor vertical centering of text using any
+	font other than the default, and bad key box layout for small key fonts.
+
+	* term/svg.trm (set_font): Similar fix for svg.
+
+	* src/wxterminal/gp_cairo.c (gp_cairo_draw_text): and for wxt.
+
+2012-12-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c:  If a data column requested by name is not found,
+	treat it as undefined (DF_UNDEFINED) rather than terminating data input
+	with int_error().  This makes the treatment of named columns more like
+	that of numbered columns.
+	Bug #3595672
+
+2012-12-02  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/svg.trm:  Background color 0x0 was incorrectly interpreted as
+	"none" rather than "black". Bugfix.
+
+2012-11-20  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c:  Truncate requested column number to maximum sane
+	value. This prevents a segfault on "plot $foo using 1 title column(999)"
+
+2012-11-15  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/tabulate.c:  Fix the hexadecimal format used to output RGB color
+
+	* term/canvas.trm term/js/canvasmath.js:  Backport updates from 4.7
+
+	* src/gplt_x11.c:  Depending on the order of linetype changes, the
+	code could fail to reset the current linewidth.
+	Bug #3348942
+
+2012-11-12  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (plot_option_using):  The check for a format spec given
+	after the list of columns  (e.g.  plot FOO using 1:2 "%lf; %lf") was
+	lost in a code reorganization, so it was missing in 4.6.0 and 4.6.1.
+	Restore it.  Bug #3586441
+
+	* src/plot2d.c (check_or_add_boxplot_factor): Fix memory leak.
+
+2012-11-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/misc.c (parse_color_name):  If the expression term in
+	`linecolor rgb <expression>` is not interpretable as a color name or 
+	hexadecimal string "#AARRGGBB" then treat it as an integer representing
+	AARRGGBB.
+
+2012-11-08  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/axis.c (gen_tics):  Axis tic labels provided by the user as string
+	constants were arbitrarily truncated to MAX_ID_LEN before printing.
+	No truncation is necessary.
+	Bug #3585182
+
+2012-11-05  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/util.c (gprintf): Ever since the gprintf routine was added
+	(sometime before version 3.7) the count parameter that should limit how
+	many characters are written on output has been silently ignored.
+	Obviously this can lead to buffer overflows, the simplest case being a
+	format consisting of a string constant with length > MAX_ID_LEN.
+	Revise gprintf() to use snprintf() and safe_strncpy() throughout.
+	Bug #3577439
+
+2012-11-01  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/qt_term.cpp src/qtterminal/QtGnuplotScene.cpp
+	src/qtterminal/QtGnuplotWidget.cpp:  Fix mouse tracking and resize
+	events for persistent qt windows.
+
+2012-10-31  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/parse.c (parse_reset_after_error) src/parse.h src/util.c:
+	Error exit from inside try_to_get_string() left the internal flag for
+	string parsing in an incorrect state.  Provide a reset routine.
+	Example of original bug:	stats file"
+					print 1+2
+					       ^ ';' expected
+
+2012-10-30  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/command.c: Fix a coding error, (sizeof((char *)buf) rather than
+	(strlen((char *)buf)), that can cause a buffer overrun on 64-bit
+	machines.  Found by valgrind.
+
+2012-10-28  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graph3d.c: Save axis scaling for 3D 'set view map' plots so
+	that outboard drivers can continue mousing in -persist mode.
+
+2012-10-26  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/mouse.c src/mouse.h src/mousecmn.h:  Allow the "bind" command to
+	attach a user command to mouse button 1, at least for 2D plots.
+
+2012-10-22  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/xlib.trm: Reset X11_ipc when xlib terminal exits; otherwise a
+	subsequent "set term x11" fails to send output to gnuplot_x11.
+
+2012-10-19  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/command.c (do_string_and_free):  The "exit" command was not working
+	inside a bracketed clause.  Bug #3576439
+
+2012-10-15  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/gd.trm (set_font): The libgd terminals were failing to 
+	notice a change in font size sent by set_term(",newsize")
+	Bugfix (old bug!)
+
+	* term/canvas.trm (set_font); Minimal set_font routine for canvas
+	terminal. All it does at this point is change or restore the font size.
+
+	* src/term.c (term_start_multiplot): The calculation of vertical space
+	required for a plot title depends on term->v_char, which in turn depends
+	on the font used for the title. Bugfix.
+
+2012-10-14  Ruediger Haertel  <haertel@users.sourceforge.net>
+
+	* src/term.c (term_start_multiplot) docs/gnuplot.doc:
+	Add enhanced/noenhanced option to "set multiplot title".
+
+2012-10-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/qt_term.cpp (qt_set_font):  term->set_font("")
+	must restore the default terminal font and size.
+	Bugfix.
+
+	* src/qtterminal/qt_term.cpp: Improved font metrics.
+
+2012-10-13  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graph3d.c:  Suppress drawing of a degenerate keybox when
+	"set key box" but no plot titles.  Bugfix.
+
+	* src/graph3d.c src/show.c:  "set zlabel rotate parallel" should have
+	the same effect as "set zlabel rotate".  Bugfix.
+
+2012-10-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/QtGnuplotWidget.cpp (exportToSvg):
+	Restrict svg output size to scaled viewport.  This gets rid of the
+	oversize border around a plot exported from the qt terminal to svg.
+	Empirical fix, results not guaranteed!
+	Bug #3573897
+
+2012-10-09  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/term.c src/unset.c src/term_api.h:
+	Consistent with the documented generic meaning of "unset", the command
+	"unset terminal" now restores the default terminal present at program
+	entry.  I.e., it is equivalent to "set terminal GNUTERM".
+
+2012-09-30  Tag Release_4_6_1
+
 2012-09-26  Ethan A Merritt  <merritt@u.washington.edu>
 
 	* src/graphics.c: Fix bug preventing explicit assignment of color

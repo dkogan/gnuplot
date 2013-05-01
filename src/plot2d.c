@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.8 2012/09/26 23:05:56 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.18 2013/04/08 16:47:57 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot2d.c */
@@ -282,7 +282,7 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 	 * checks.  
 	 */
 	if (this_plot->plot_style == IMAGE || this_plot->plot_style == RGBIMAGE) {
-	    if (x_axis->set_autoscale)
+	    if (x_axis->set_autoscale || y_axis->set_autoscale)
 		plot_image_or_update_axes(this_plot,TRUE);
 	    continue;
 	}
@@ -299,25 +299,38 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 	     * mark everything INRANGE and re-evaluate the axis limits now.
 	     * Otherwise test INRANGE/OUTRANGE against previous axis limits.
 	     */
-	    if (!this_plot->noautoscale
-	    &&  (x_axis->set_autoscale & (AUTOSCALE_MIN|AUTOSCALE_MAX))) {
-		if (point->x > x_axis->max) x_axis->max = point->x;
-		if (point->x < x_axis->min) x_axis->min = point->x;
-	    } else if (!inrange(point->x, x_axis->min, x_axis->max)) {
+
+	    /* This autoscaling logic is identical to that in
+	     * refresh_3dbounds() in plot3d.c
+	     */
+	    if (!this_plot->noautoscale) {
+		if (x_axis->set_autoscale & AUTOSCALE_MIN && point->x < x_axis->min)
+		     x_axis->min = point->x;
+		if (x_axis->set_autoscale & AUTOSCALE_MAX && point->x > x_axis->max)
+		     x_axis->max = point->x;
+	    }
+	    if (!inrange(point->x, x_axis->min, x_axis->max)) {
 		point->type = OUTRANGE;
 		continue;
 	    }
-
-	    if (!this_plot->noautoscale
-	    &&  (y_axis->set_autoscale & (AUTOSCALE_MIN|AUTOSCALE_MAX))) {
-		if (point->y > y_axis->max) y_axis->max = point->y;
-		if (point->y < y_axis->min) y_axis->min = point->y;
-	    } else if (!inrange(point->y, y_axis->min, y_axis->max)) {
+	    if (!this_plot->noautoscale) {
+		if (y_axis->set_autoscale & AUTOSCALE_MIN && point->y < y_axis->min)
+		     y_axis->min = point->y;
+		if (y_axis->set_autoscale & AUTOSCALE_MAX && point->y > y_axis->max)
+		     y_axis->max = point->y;
+	    }
+	    if (!inrange(point->y, y_axis->min, y_axis->max)) {
 		point->type = OUTRANGE;
 		continue;
 	    }
 	}
+    }
 
+    /* Make sure the bounds are reasonable, and tweak them if they aren't */
+    this_plot = first_plot;
+    for (iplot = 0;  iplot < nplots; iplot++, this_plot = this_plot->next) {
+	axis_checked_extend_empty_range(this_plot->x_axis, NULL);
+	axis_checked_extend_empty_range(this_plot->y_axis, NULL);
     }
 }
 #endif
@@ -451,7 +464,7 @@ get_data(struct curve_points *current_plot)
 
     case YERRORLINES:
     case YERRORBARS:
-	min_cols = 3;
+	min_cols = 2;
 	max_cols = 5;
 	if (df_no_use_specs >= 4)
 	    /* HBB 20060427: signal 3rd and 4th column are absolute y
@@ -549,6 +562,9 @@ get_data(struct curve_points *current_plot)
     /* If the user has set an explicit locale for numeric input, apply it */
     /* here so that it affects data fields read from the input file.      */
     set_numeric_locale();
+
+    /* Initial state */
+    df_warn_on_missing_columnheader = TRUE;
 
     while ((j = df_readline(v, max_cols)) != DF_EOF) {
 	/* j <= max_cols */
@@ -752,6 +768,13 @@ get_data(struct curve_points *current_plot)
 		    		  0.0, 0.0, DEFAULT_ELLIPSE);
 
 #endif
+	    } else if (current_plot->plot_style == YERRORBARS) {
+		/* x is index, assign number to y */
+		v[2] = v[1];
+		v[1] = v[0];
+		v[0] = df_datum;
+		store2d_point(current_plot, i++, v[0], v[1], v[0], v[0],
+			      v[1] - v[2], v[1] + v[2], -1.0);
 	    } else {
 		    if (current_plot->plot_style == CANDLESTICKS
 			|| current_plot->plot_style == FINANCEBARS) {
@@ -1318,16 +1341,13 @@ check_or_add_boxplot_factor(struct curve_points *plot, char* string, double x)
 	return 0;
 
     /* Remove the trailing garbage, quotes etc. from the string */ 
-    trimmed_string = df_parse_string_field(string); /* valgrind says this leaks memory :( */
+    trimmed_string = df_parse_string_field(string);
     len = strlen(trimmed_string);
     while (label) {
 	/* check if string is the same as the i-th factor */
-	if (label->text && len == strlen(label->text)) {
-	    
-	    if (0 == strncmp(trimmed_string, label->text, len)) {
-		FPRINTF((stderr, "check_or_add_boxplot_factor: found %s, level %d\n", trimmed_string, label->tag));
+	if (label->text && !strncmp(trimmed_string, label->text, len)) {
+		free(trimmed_string);
 		return label->tag; /* found it, we return its index */
-		}
 	}
 	label = label->next;
     }
@@ -1767,8 +1787,13 @@ eval_plots()
      */
     plot_iterator = check_for_iteration();
     while (TRUE) {
-	if (END_OF_COMMAND)
-	    int_error(c_token, "function to plot expected");
+
+	/* Forgive trailing comma on a multi-element plot command */
+	if (END_OF_COMMAND) {
+	    if (plot_num == 0)
+		int_error(c_token, "function to plot expected");
+	    break;
+	}
 
 	this_plot = NULL;
 	if (!in_parametric && !was_definition)
@@ -2127,7 +2152,7 @@ eval_plots()
 
 		    if (this_plot->labels == NULL) {
 			this_plot->labels = new_text_label(-1);
-			this_plot->labels->pos = JUST_CENTRE;
+			this_plot->labels->pos = CENTRE;
 			this_plot->labels->layer = LAYER_PLOTLABELS;
 		    }
 		    parse_label_options(this_plot->labels);
@@ -2187,7 +2212,6 @@ eval_plots()
 		    }
 		    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
 			struct lp_style_type lptmp;
-			c_token++;
 			lp_parse(&lptmp, FALSE, FALSE);
 			this_plot->lp_properties.pm3d_color = lptmp.pm3d_color;
 			this_plot->lp_properties.use_palette = TRUE;
@@ -2316,7 +2340,7 @@ eval_plots()
 	    if (this_plot->plot_style == LABELPOINTS) {
 		if (this_plot->labels == NULL) {
 		    this_plot->labels = new_text_label(-1);
-		    this_plot->labels->pos = JUST_CENTRE;
+		    this_plot->labels->pos = CENTRE;
 		    this_plot->labels->layer = LAYER_PLOTLABELS;
 		}
 		this_plot->labels->place.scalex =
@@ -2448,8 +2472,7 @@ eval_plots()
 	    if (this_plot->plot_type == DATA) {
 		/* actually get the data now */
 		if (get_data(this_plot) == 0) {
-		    /* EAM 2005 - warn, but keep going */
-		    int_warn(c_token-1,"Skipping data file with no valid points");
+		    int_warn(NO_CARET,"Skipping data file with no valid points");
 		    this_plot->plot_type = NODATA;
 		    goto SKIPPED_EMPTY_FILE;
 		}
@@ -2657,6 +2680,12 @@ eval_plots()
 		struct at_type *at_ptr;
 		char *name_str;
 		was_definition = FALSE;
+
+		/* Forgive trailing comma on a multi-element plot command */
+		if (END_OF_COMMAND || this_plot == NULL) {
+		    int_warn(c_token, "ignoring trailing comma in plot command");
+		    break;
+		}
 
 		/* HBB 20000820: now globals in 'axis.c' */
 		x_axis = this_plot->x_axis;

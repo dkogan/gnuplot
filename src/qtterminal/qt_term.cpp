@@ -338,8 +338,8 @@ void qt_graphics()
 
 	// Set plot metrics
 	QFontMetrics metrics(QFont(qt_currentFontName, qt_currentFontSize));
-	term->v_char = qt_oversampling*metrics.ascent() + 1;
-	term->h_char = qt_oversampling*metrics.width("0123456789")/10;
+	term->v_char = qt_oversampling * (metrics.ascent() + metrics.descent());
+	term->h_char = qt_oversampling * metrics.width("0123456789")/10.;
 	term->v_tic = (unsigned int) (term->v_char/2.5);
 	term->h_tic = (unsigned int) (term->v_char/2.5);
 	if (qt_setSize)
@@ -523,6 +523,9 @@ void qt_linetype(int lt)
 
 int qt_set_font (const char* font)
 {
+	int  qt_previousFontSize = qt_currentFontSize;
+	QString qt_previousFontName = qt_currentFontName;
+
 	if (font && (*font))
 	{
 		QStringList list = QString(font).split(',');
@@ -530,6 +533,9 @@ int qt_set_font (const char* font)
 			qt_currentFontName = list[0];
 		if (list.size() > 1)
 			qt_currentFontSize = list[1].toInt();
+	} else {
+		qt_currentFontSize = qt_optionFontSize;
+		qt_currentFontName = qt_optionFontName;
 	}
 
 	if (qt_currentFontName.isEmpty())
@@ -538,7 +544,18 @@ int qt_set_font (const char* font)
 	if (qt_currentFontSize <= 0)
 		qt_currentFontSize = qt_optionFontSize;
 
+	/* Optimize by leaving early if there is no change */
+	if (qt_currentFontSize == qt_previousFontSize
+	&&  qt_currentFontName == qt_currentFontName) {
+		return 1;
+	}
+
 	qt_out << GESetFont << qt_currentFontName << qt_currentFontSize;
+
+	/* Update the font size as seen by the core gnuplot code */
+	QFontMetrics metrics(QFont(qt_currentFontName, qt_currentFontSize));
+	term->v_char = qt_oversampling * (metrics.ascent() + metrics.descent());
+	term->h_char = qt_oversampling * metrics.width("0123456789")/10.;
 
 	return 1;
 }
@@ -751,7 +768,10 @@ int qt_waitforinput(void)
 void qt_atexit()
 {
 	if (qt_optionPersist || persist_cl)
+	{
+		qt_out << GEDesactivate;
 		qt_out << GEPersist;
+	}
 	else
 		qt_out << GEExit;
 	qt_flushOutBuffer();
@@ -932,6 +952,9 @@ void qt_options()
 	// Save options back into options string in normalized format
 	QString termOptions = QString::number(qt_optionWindowId);
 
+	/* Initialize user-visible font setting */
+	fontSettings = qt_optionFontName + "," + QString::number(qt_optionFontSize);
+
 	if (set_title)
 	{
 		termOptions += " title \"" + qt_optionTitle + '"';
@@ -949,7 +972,7 @@ void qt_options()
 	}
 
 	if (set_enhanced) termOptions +=  qt_optionEnhanced ? " enhanced" : " noenhanced";
-	if (set_font)     termOptions += " font \"" + fontSettings + '"';
+	                  termOptions += " font \"" + fontSettings + '"';
 	if (set_dash)     termOptions += qt_optionDash ? " dashed" : " solid";
 	if (set_widget)   termOptions += " widget \"" + qt_optionWidget + '"';
 	if (set_persist)  termOptions += qt_optionPersist ? " persist" : " nopersist";

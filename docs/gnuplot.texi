@@ -3124,7 +3124,7 @@ mouse-capable terminals. A user-specified binding supersedes any builtin
 bindings, except that <space> and 'q' cannot normally be rebound. For an
 exception, see `bind space`.
 
-Mouse buttons cannot be rebound.
+Only mouse button 1 can be bound, and only for 2D plots.
 
 You get the list of all hotkeys by typing `show bind` or `bind` or by typing
 the hotkey 'h' in the graph window.
@@ -3215,7 +3215,7 @@ List of supported special keys:
 The following are window events rather than actual keys
 
 @example
-   "Close"
+   "Button1" "Close"
 
 @end example
 
@@ -7698,6 +7698,18 @@ the comma):
 While this approach is most flexible, it is possible to achieve simple
 filtering with the @ref{using} or @ref{thru} keywords.
 
+On systems with an fdopen() function, data can be read from an arbitrary file
+descriptor attached to either a file or pipe.  To read from file descriptor
+`n` use `'<&n'`.  This allows you to easily pipe in several data files in a
+single call from a POSIX shell:
+
+@example
+      $ gnuplot -p -e "plot '<&3', '<&4'" 3<data-3 4<data-4
+      $ ./gnuplot 5< <(myprogram -with -options)
+      gnuplot> plot '<&5'
+
+@end example
+
 @node thru, using, special-filenames, data
 @subsubsection thru
 
@@ -7797,6 +7809,7 @@ then the following plot commands are all equivalent
 
 @end example
 
+The full string must match. Comparison is case-sensitive.
 To use the column labels in the plot legend, use 
 @ref{columnhead}.
 
@@ -8204,10 +8217,9 @@ See also
 @c ?splot ranges
 @cindex ranges
 
-The optional ranges specify the region of the graph that will be displayed.
-Note that if you specify the range as part of a plot command rather than using
-a separate `set range` statement, you will not be able to pan or zoom the plot
-interactively, and will not be able to change the range later and then @ref{replot}.
+The optional axis ranges at the start of a plot command specify the region of
+the graph that will be displayed.  These override any ranges established by a
+previous `set range` statement.
 
 Syntax:
 @example
@@ -12474,11 +12486,12 @@ several plots are placed on the same page, window, or screen.
 
 Syntax:
 @example
-      set multiplot @{ layout <rows>,<cols>
-                      @{rowsfirst|columnsfirst@} @{downwards|upwards@}
-                      @{title <page title>@}
-                      @{scale <xscale>@{,<yscale>@}@} @{offset <xoff>@{,<yoff>@}@}
-                    @}
+      set multiplot
+          @{ title <page title> @{font <fontspec>@} @{enhanced|noenhanced@} @}
+          @{ layout <rows>,<cols> 
+            @{rowsfirst|columnsfirst@} @{downwards|upwards@}
+            @{scale <xscale>@{,<yscale>@}@} @{offset <xoff>@{,<yoff>@}@}
+          @}
       unset multiplot
 
 @end example
@@ -15066,6 +15079,7 @@ another terminal has been pushed explicitly.
 
 For more information, see the `complete list of terminals`.
 
+
 @node termoption, tics, terminal, set-show
 @subsection termoption
 
@@ -17476,6 +17490,19 @@ Examples:
 
 @end example
 
+@menu
+* terminal_::                   
+@end menu
+
+@node terminal_,  , unset, unset
+@subsection terminal
+
+@c ?unset terminal
+The default terminal that is active at the time of program entry depends on the
+system platform, gnuplot build options, and the environmental variable GNUTERM.
+Whatever this default may be, gnuplot saves it in the internal variable GNUTERM.
+The @ref{terminal} command restores this initial state.  It is equivalent to
+`set terminal GNUTERM`.
 
 @node update, While, unset, Commands
 @section update
@@ -20529,6 +20556,12 @@ appropriate if you are embedding the svg into a web page.
 Alternatively, the `standalone` option embeds the mousing code in the
 svg document itself rather than linking to an external resource.
 
+When an SVG file will be used in conjunction with external files,
+e.g. if it embeds a PNG image or is referenced by javascript code
+in a web page or embedding document, then a unique name is required
+to avoid potential conflicting references to other SVG plots.
+Use the `name` option to ensure uniqueness.
+
 SVG allows you to embed fonts directly into an SVG document, or to
 provide a hypertext link to the desired font. The `fontfile` option
 specifies a local file which is copied into the <defs> section of the
@@ -21964,6 +21997,9 @@ See `seeking-assistance`.
 
 It is not possible to use in-line data (e.g. plot '-' ...) inside the curly
 brackets of a `do` or `while` loop.
+
+The layout and positioning of the plot key is inaccurate whenever superscripts,
+subscripts, or explicit fonts are used in the key text.  (Fixed in 4.7)
 
 @cindex gamma
 @findex gamma

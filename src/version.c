@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: version.c,v 1.100.2.4 2012/09/06 04:37:06 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: version.c,v 1.100.2.7 2013/04/11 20:04:07 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - version.c */
@@ -40,9 +40,9 @@ static char *RCSid() { return RCSid("$Id: version.c,v 1.100.2.4 2012/09/06 04:37
 
 
 const char gnuplot_version[] = "4.6";
-const char gnuplot_patchlevel[] = "1";
-const char gnuplot_date[] = "2012-09-26 ";
-const char gnuplot_copyright[] = "Copyright (C) 1986-1993, 1998, 2004, 2007-2012";
+const char gnuplot_patchlevel[] = "3";
+const char gnuplot_date[] = "2013-04-12 ";
+const char gnuplot_copyright[] = "Copyright (C) 1986-1993, 1998, 2004, 2007-2013";
 
 const char faq_location[] = FAQ_LOCATION;
 

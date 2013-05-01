@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.701.2.20 2012/09/14 20:53:22 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.701.2.27 2013/03/14 19:40:33 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -2355,7 +2355,7 @@ C ... and restart the table:
  bindings, except that <space> and 'q' cannot normally be rebound. For an
  exception, see `bind space`.
 
- Mouse buttons cannot be rebound.
+ Only mouse button 1 can be bound, and only for 2D plots.
 
  You get the list of all hotkeys by typing `show bind` or `bind` or by typing
  the hotkey 'h' in the graph window.
@@ -2418,7 +2418,7 @@ C ... and restart the table:
 
  The following are window events rather than actual keys
 
-    "Close"
+    "Button1" "Close"
 
  See also help for `mouse`.
 4 bind space
@@ -5789,6 +5789,15 @@ Ffigure_mapcontours
 
  While this approach is most flexible, it is possible to achieve simple
  filtering with the `using` or `thru` keywords.
+
+ On systems with an fdopen() function, data can be read from an arbitrary file
+ descriptor attached to either a file or pipe.  To read from file descriptor
+ `n` use `'<&n'`.  This allows you to easily pipe in several data files in a
+ single call from a POSIX shell:
+
+       $ gnuplot -p -e "plot '<&3', '<&4'" 3<data-3 4<data-4
+       $ ./gnuplot 5< <(myprogram -with -options)
+       gnuplot> plot '<&5'
 4 thru
 ?commands plot datafile thru
 ?plot datafile thru
@@ -5857,6 +5866,7 @@ Ffigure_mapcontours
                     '' using (column("Age")):(column(2))
        plot 'datafile' using "Age":"Height", '' using "Age":"Weight"
 
+ The full string must match. Comparison is case-sensitive.
  To use the column labels in the plot legend, use 
  `set key autotitle columnhead`.
 
@@ -6168,10 +6178,9 @@ Ffigure_mapcontours
 ?plot ranges
 ?splot ranges
 ?ranges
- The optional ranges specify the region of the graph that will be displayed.
- Note that if you specify the range as part of a plot command rather than using
- a separate `set range` statement, you will not be able to pan or zoom the plot
- interactively, and will not be able to change the range later and then `replot`.
+ The optional axis ranges at the start of a plot command specify the region of
+ the graph that will be displayed.  These override any ranges established by a
+ previous `set range` statement.
 
  Syntax:
        [{<dummy-var>=}{{<min>}:{<max>}}]
@@ -9426,11 +9435,12 @@ Ffigure_mapcontours
  several plots are placed on the same page, window, or screen.
 
  Syntax:
-       set multiplot { layout <rows>,<cols>
-                       {rowsfirst|columnsfirst} {downwards|upwards}
-                       {title <page title>}
-                       {scale <xscale>{,<yscale>}} {offset <xoff>{,<yoff>}}
-                     }
+       set multiplot
+           { title <page title> {font <fontspec>} {enhanced|noenhanced} }
+           { layout <rows>,<cols> 
+             {rowsfirst|columnsfirst} {downwards|upwards}
+             {scale <xscale>{,<yscale>}} {offset <xoff>{,<yoff>}}
+           }
        unset multiplot
 
  For some terminals, no plot is displayed until the command `unset multiplot`
@@ -11431,6 +11441,7 @@ Ffigure_mapcontours
  another terminal has been pushed explicitly.
 
  For more information, see the `complete list of terminals`.
+
 3 termoption
 ?commands set termoption
 ?set termoption
@@ -13176,7 +13187,13 @@ Ffigure_mapcontours
 
        # Unset labels numbered between 100 and 200
        unset for [i=100:200] label i
-
+3 terminal
+?unset terminal
+ The default terminal that is active at the time of program entry depends on the
+ system platform, gnuplot build options, and the environmental variable GNUTERM.
+ Whatever this default may be, gnuplot saves it in the internal variable GNUTERM.
+ The `unset terminal` command restores this initial state.  It is equivalent to
+ `set terminal GNUTERM`.
 2 update
 ?commands update
 ?update
@@ -13236,6 +13253,9 @@ Ffigure_mapcontours
 2 known limitations
  It is not possible to use in-line data (e.g. plot '-' ...) inside the curly
  brackets of a `do` or `while` loop.
+
+ The layout and positioning of the plot key is inaccurate whenever superscripts,
+ subscripts, or explicit fonts are used in the key text.  (Fixed in 4.7)
 
 =gamma
 =bessel

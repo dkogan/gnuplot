@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graphics.c,v 1.379.2.12 2012/09/25 18:17:09 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graphics.c,v 1.379.2.17 2013/04/08 16:47:57 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graphics.c */
@@ -1017,6 +1017,10 @@ boundary(struct curve_points *plots, int count)
     }
     if (axis_array[FIRST_X_AXIS].ticmode & TICS_ON_BORDER && vertical_xtics) {
 	double projection;
+	/* This adjustment will happen again in axis_output_tics but we need it now */
+	if (axis_array[FIRST_X_AXIS].tic_rotate == TEXT_VERTICAL
+	&& !axis_array[FIRST_X_AXIS].manual_justify)
+	    axis_array[FIRST_X_AXIS].label.pos = RIGHT;
 	if (axis_array[FIRST_X_AXIS].tic_rotate == 90)
 	    projection = -1.0;
 	else if (axis_array[FIRST_X_AXIS].tic_rotate == TEXT_VERTICAL)
@@ -1628,17 +1632,19 @@ do_plot(struct curve_points *plots, int pcount)
 
     /* DRAW AXES */
     /* after grid so that axes linetypes are on top */
-    x_axis = FIRST_X_AXIS;
-    y_axis = FIRST_Y_AXIS;	/* chose scaling */
+    if (grid_layer == 0 || grid_layer == -1) {
+	x_axis = FIRST_X_AXIS;
+	y_axis = FIRST_Y_AXIS;	/* chose scaling */
 
-    axis_draw_2d_zeroaxis(FIRST_X_AXIS,FIRST_Y_AXIS);
-    axis_draw_2d_zeroaxis(FIRST_Y_AXIS,FIRST_X_AXIS);
+	axis_draw_2d_zeroaxis(FIRST_X_AXIS,FIRST_Y_AXIS);
+	axis_draw_2d_zeroaxis(FIRST_Y_AXIS,FIRST_X_AXIS);
 
-    x_axis = SECOND_X_AXIS;
-    y_axis = SECOND_Y_AXIS;	/* chose scaling */
+	x_axis = SECOND_X_AXIS;
+	y_axis = SECOND_Y_AXIS;	/* chose scaling */
 
-    axis_draw_2d_zeroaxis(SECOND_X_AXIS,SECOND_Y_AXIS);
-    axis_draw_2d_zeroaxis(SECOND_Y_AXIS,SECOND_X_AXIS);
+	axis_draw_2d_zeroaxis(SECOND_X_AXIS,SECOND_Y_AXIS);
+	axis_draw_2d_zeroaxis(SECOND_Y_AXIS,SECOND_X_AXIS);
+    }
 
     /* DRAW PLOT BORDER */
     if (draw_border)
@@ -1720,7 +1726,7 @@ do_plot(struct curve_points *plots, int pcount)
 	ignore_enhanced(axis_array[FIRST_X_AXIS].label.noenhanced);
 	apply_pm3dcolor(&(axis_array[FIRST_X_AXIS].label.textcolor), t);
 	write_multiline(x, y, axis_array[FIRST_X_AXIS].label.text,
-			JUST_CENTRE, JUST_TOP, 0,
+			CENTRE, JUST_TOP, 0,
 			axis_array[FIRST_X_AXIS].label.font);
 	reset_textcolor(&(axis_array[FIRST_X_AXIS].label.textcolor), t);
 	ignore_enhanced(FALSE);
@@ -2093,6 +2099,22 @@ do_plot(struct curve_points *plots, int pcount)
 	place_grid();
     if (polar && raxis)
 	place_raxis();
+
+    /* DRAW AXES */
+    /* after grid so that axes linetypes are on top */
+    if (grid_layer == 1) {
+	x_axis = FIRST_X_AXIS;
+	y_axis = FIRST_Y_AXIS;	/* chose scaling */
+
+	axis_draw_2d_zeroaxis(FIRST_X_AXIS,FIRST_Y_AXIS);
+	axis_draw_2d_zeroaxis(FIRST_Y_AXIS,FIRST_X_AXIS);
+
+	x_axis = SECOND_X_AXIS;
+	y_axis = SECOND_Y_AXIS;	/* chose scaling */
+
+	axis_draw_2d_zeroaxis(SECOND_X_AXIS,SECOND_Y_AXIS);
+	axis_draw_2d_zeroaxis(SECOND_Y_AXIS,SECOND_X_AXIS);
+    }
 
     /* REDRAW PLOT BORDER */
     if (draw_border && border_layer == 1)
@@ -6052,7 +6074,7 @@ do_polygon( int dimensions, t_polygon *p, int style )
     TBOOLEAN noclip = FALSE;
     int nv;
 
-    if (!p->vertex)
+    if (!p->vertex || p->type < 2)
 	return;
 
     corners = gp_realloc(corners, p->type * sizeof(gpiPoint), "polygon");
@@ -6074,7 +6096,8 @@ do_polygon( int dimensions, t_polygon *p, int style )
 	clip_area = &canvas;
 
     if (term->filled_polygon && style) {
-	int i,o,clipped;
+	int i,o;
+	int clipped = 1;
 	gpiPoint temp;
 	for (i=0,o=0; i<nv-1; i++) {
 	    clpcorn[o] = corners[i];
@@ -6315,7 +6338,7 @@ plot_image_or_update_axes(void *plot, TBOOLEAN update_axes)
 
     if (update_axes) {
 	for (i=0; i < 4; i++) {
-	    coord_type dummy_type = INRANGE;
+	    coord_type dummy_type;
 	    double x,y;
 
 	    if (X_AXIS.log || Y_AXIS.log) {
@@ -6336,8 +6359,10 @@ plot_image_or_update_axes(void *plot, TBOOLEAN update_axes)
 	    }
 
 	    /* Update range and store value back into itself. */
+	    dummy_type = INRANGE;
 	    STORE_WITH_LOG_AND_UPDATE_RANGE(x, x, dummy_type, ((struct curve_points *)plot)->x_axis,
 				((struct curve_points *)plot)->noautoscale, NOOP, x = -VERYLARGE);
+	    dummy_type = INRANGE;
 	    STORE_WITH_LOG_AND_UPDATE_RANGE(y, y, dummy_type, ((struct curve_points *)plot)->y_axis,
 				((struct curve_points *)plot)->noautoscale, NOOP, y = -VERYLARGE);
 	}

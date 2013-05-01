@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: gplt_x11.c,v 1.210.2.3 2012/05/07 16:53:08 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: gplt_x11.c,v 1.210.2.5 2012/12/19 01:08:44 sfeam Exp $"); }
 #endif
 
 #define X11_POLYLINE 1
@@ -2256,10 +2256,12 @@ exec_cmd(plot_struct *plot, char *command)
 	sscanf(buffer, "L%4d", &plot->lt);
 	plot->lt = (plot->lt % 8) + 2;
 
-	if (plot->lt < 0) /* LT_NODRAW, LT_BACKGROUND, LT_UNDEFINED */
+	/* Fixme: no mechanism to hold width or dashstyle for LT_BACKGROUND */
+	if (plot->lt < 0) { /* LT_NODRAW, LT_BACKGROUND, LT_UNDEFINED */
 	    plot->lt = -3;
+	    plot->lwidth = plot->user_width;
 
-	else { /* Fixme: no mechanism to hold width or dashstyle for LT_BACKGROUND */
+	} else { 
 	    /* default width is 0 {which X treats as 1} */
 	    plot->lwidth = widths[plot->lt] ? plot->user_width * widths[plot->lt] : plot->user_width;
 
@@ -5577,9 +5579,13 @@ char *fontname;
 		encoding == S_ENC_ISO8859_15 ? "iso8859-15" :
 		encoding == S_ENC_KOI8_R    ? "koi8-r" :
 		encoding == S_ENC_KOI8_U    ? "koi8-u" :
-		encoding == S_ENC_UTF8      ? "utf-8" :
+		encoding == S_ENC_UTF8      ? "iso10646-1" :
 		default_encoding[0] ? default_encoding :
-		"*-*" ) ;
+#if (0)
+		"*-*" ) ;	/* EAM 2011 - This used to work but, alas, no longer. */
+#else
+		"iso8859-1" ) ;	/* biased to English, but since the wildcard doesn't work ... */
+#endif
 
 	sprintf(fontspec, "-*-%s-%s-%c-*-*-%d-*-*-*-*-*-%s",
 		shortname, weight, slant, fontsize, fontencoding
