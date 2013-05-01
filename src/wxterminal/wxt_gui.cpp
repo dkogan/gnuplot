@@ -1,5 +1,5 @@
 /*
- * $Id: wxt_gui.cpp,v 1.91.2.3 2012/03/04 19:14:37 sfeam Exp $
+ * $Id: wxt_gui.cpp,v 1.91.2.11 2013/04/05 16:39:47 markisch Exp $
  */
 
 /* GNUPLOT - wxt_gui.cpp */
@@ -358,7 +358,7 @@ void wxtApp::OnCreateWindow( wxCommandEvent& event )
 	 * Note : the frame must be shown for this to succeed */
 	if (!window->frame->panel->plot.success)
 		window->frame->panel->wxt_cairo_create_context();
-	
+
 	/* tell the other thread we have finished */
 	wxMutexLocker lock(*(window->mutex));
 	window->condition->Broadcast();
@@ -569,6 +569,11 @@ void wxtFrame::OnClose( wxCloseEvent& event )
 		}
 		this->Destroy();
 	}
+
+#if defined(_Windows) && !defined(WGP_CONSOLE)
+	/* Close text window if this was the last plot window. */
+	WinPersistTextClose();
+#endif
 }
 
 /* when the window is resized,
@@ -749,7 +754,7 @@ void wxtPanel::DrawToDC(wxDC &dc, wxRegion &region)
 		vY = upd.GetY();
 		vW = upd.GetW();
 		vH = upd.GetH();
-	
+
 		FPRINTF((stderr,"OnPaint %d,%d,%d,%d\n",vX,vY,vW,vH));
 		/* Repaint this rectangle */
 		if (gdkpixmap)
@@ -872,7 +877,7 @@ void wxtPanel::OnSize( wxSizeEvent& event )
 	GetSize(&(plot.device_xmax),&(plot.device_ymax));
 
 	double new_xscale, new_yscale;
-	
+
 	new_xscale = ((double) plot.device_xmax)*plot.oversampling_scale/((double) plot.xmax);
 	new_yscale = ((double) plot.device_ymax)*plot.oversampling_scale/((double) plot.ymax);
 
@@ -1003,11 +1008,20 @@ void wxtPanel::OnRightUp( wxMouseEvent& event )
 /* mouse wheel event */
 void wxtPanel::OnMouseWheel( wxMouseEvent& event )
 {
-	UpdateModifiers(event);
+    int mouse_button;
+    int x,y;
 
-	wxt_exec_event(GE_buttonpress, 0, 0, 
-			event.GetWheelRotation() > 0 ? 4 : 5, 
-			0, this->GetId());
+	x = (int) gnuplot_x( &plot, event.GetX() );
+	y = (int) gnuplot_y( &plot, event.GetY() );
+
+	UpdateModifiers(event);
+	mouse_button = (event.GetWheelRotation() > 0 ? 4 : 5);
+#if wxCHECK_VERSION(2, 9, 0)
+	/* GetWheelAxis: 0 is the Y axis, 1 is the X axis. */
+	if (event.GetWheelAxis() > 0)
+	    mouse_button += 2;
+#endif
+	wxt_exec_event(GE_buttonpress, x, y, mouse_button, 0, this->GetId());
 }
 
 /* the state of the modifiers is checked each time a key is pressed instead of
@@ -1110,7 +1124,7 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 		WXK_GPKEYCODE(WXK_NUMPAD_F2,GP_KP_F2);
 		WXK_GPKEYCODE(WXK_NUMPAD_F3,GP_KP_F3);
 		WXK_GPKEYCODE(WXK_NUMPAD_F4,GP_KP_F4);
-		
+
 		WXK_GPKEYCODE(WXK_NUMPAD_INSERT,GP_KP_Insert);
 		WXK_GPKEYCODE(WXK_NUMPAD_END,GP_KP_End);
 		WXK_GPKEYCODE(WXK_NUMPAD_DOWN,GP_KP_Down);
@@ -1121,7 +1135,7 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 		WXK_GPKEYCODE(WXK_NUMPAD_HOME,GP_KP_Home);
 		WXK_GPKEYCODE(WXK_NUMPAD_UP,GP_KP_Up);
 		WXK_GPKEYCODE(WXK_NUMPAD_PAGEUP,GP_KP_Page_Up);
-		
+
 		WXK_GPKEYCODE(WXK_NUMPAD_DELETE,GP_KP_Delete);
 		WXK_GPKEYCODE(WXK_NUMPAD_EQUAL,GP_KP_Equal);
 		WXK_GPKEYCODE(WXK_NUMPAD_MULTIPLY,GP_KP_Multiply);
@@ -1202,9 +1216,9 @@ static void wxt_initialize_hidden(int i)
  */
 static void wxt_update_key_box( unsigned int x, unsigned int y )
 {
-	if (wxt_cur_plotno >= wxt_max_key_boxes) {
-		wxt_max_key_boxes += 10;
-		wxt_key_boxes = (wxtBoundingBox *)realloc(wxt_key_boxes, 
+	if (wxt_max_key_boxes <= wxt_cur_plotno) {
+		wxt_max_key_boxes = wxt_cur_plotno + 10;
+		wxt_key_boxes = (wxtBoundingBox *)realloc(wxt_key_boxes,
 				wxt_max_key_boxes * sizeof(wxtBoundingBox));
 		wxt_initialize_key_boxes(wxt_cur_plotno);
 		wxt_initialize_hidden(wxt_cur_plotno);
@@ -1323,18 +1337,26 @@ void wxtPanel::RaiseConsoleWindow()
 	/* now test for GNOME multitab console */
 	/* ... if somebody bothers to implement it ... */
 	/* we are not running in any known (implemented) multitab console */
-	
+
 	if (windowid) {
 		gdk_window_raise(gdk_window_foreign_new(windowid));
 		gdk_window_focus(gdk_window_foreign_new(windowid), GDK_CURRENT_TIME);
 	}
 #endif /* USE_GTK */
 
-#if defined(_Windows) && !defined(WGP_CONSOLE)
-	/* Make sure the text window is visible: */
-	ShowWindow(textwin.hWndParent, SW_SHOW);
-	/* and activate it (--> Keyboard focus goes there */
-	BringWindowToTop(textwin.hWndParent);
+#ifdef _Windows
+	HWND console = NULL;
+#ifdef WGP_CONSOLE
+	console = GetConsoleWindow();
+#else
+	console = textwin.hWndParent;
+#endif
+	if (console != NULL) {
+		/* Make sure the text window is visible: */
+		ShowWindow(console, SW_SHOW);
+		/* and activate it --> Keyboard focus goes there */
+		BringWindowToTop(console);
+	}
 #endif /* _Windows */
 
 #ifdef OS2
@@ -1584,7 +1606,6 @@ void wxt_init()
 
 # ifdef USE_MOUSE
 		int filedes[2];
-		char buf;
 
 	       if (pipe(filedes) == -1) {
 			fprintf(stderr, "Pipe error, mousing will not work\n");
@@ -1715,7 +1736,7 @@ void wxt_init()
 	wxt_current_plot->hinting = hinting_setting;
 
 #ifdef HAVE_LOCALE_H
-	/* when wxGTK was initialised above, GTK+ also set the locale of the 
+	/* when wxGTK was initialised above, GTK+ also set the locale of the
 	 * program itself;  we must revert it */
 	if (wxt_status == STATUS_UNINITIALIZED) {
 		extern char *current_locale;
@@ -1822,7 +1843,7 @@ void wxt_text()
 	/* Save a snapshot of the axis state so that we can continue
 	 * to update mouse cursor coordinates even though the plot is not active */
 	wxt_current_window->axis_mask = wxt_axis_mask;
-	memcpy( wxt_current_window->axis_state, 
+	memcpy( wxt_current_window->axis_state,
 	 	wxt_axis_state, sizeof(wxt_axis_state) );
 #endif
 
@@ -1976,7 +1997,7 @@ void wxt_put_text(unsigned int x, unsigned int y, const char * string)
 		* we get stuck in an infinite loop) and try again. */
 
 		while (*(string = enhanced_recursion((char*)string, TRUE, wxt_current_plot->fontname,
-				wxt_current_plot->fontsize * wxt_set_fontscale, 
+				wxt_current_plot->fontsize * wxt_set_fontscale,
 				0.0, TRUE, TRUE, 0))) {
 			wxt_enhanced_flush();
 
@@ -2100,7 +2121,7 @@ int wxt_set_font (const char *font)
 	/* the returned int is not used anywhere */
 	return 1;
 }
-	
+
 
 int wxt_justify_text(enum JUSTIFY mode)
 {
@@ -2503,6 +2524,7 @@ void wxtPanel::wxt_cairo_refresh()
 	wxt_initialize_key_boxes(0);
 #endif
 
+	command_list_mutex.Lock();
 	command_list_t::iterator wxt_iter; /*declare the iterator*/
 	for(wxt_iter = command_list.begin(); wxt_iter != command_list.end(); ++wxt_iter) {
 		if (wxt_status == STATUS_INTERRUPT_ON_NEXT_CHECK) {
@@ -2527,6 +2549,7 @@ void wxtPanel::wxt_cairo_refresh()
 		wxt_cairo_exec_command( *wxt_iter );
 
 	}
+	command_list_mutex.Unlock();
 
 	/* don't forget to stroke the last path if vector was the last command */
 	gp_cairo_stroke(&plot);
@@ -2641,8 +2664,6 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 		return;
 	case command_filled_polygon :
 		if (wxt_in_key_sample) {
-			int x1 = command.corners[0].x;
-			int y1 = command.corners[0].y;
 			wxt_update_key_box(command.x1 - term->h_tic, command.y1 - term->v_tic);
 			wxt_update_key_box(command.x1 + term->h_tic, command.y1 + term->v_tic);
 		}
@@ -2681,6 +2702,7 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 		text_justification_mode = command.mode;
 		return;
 	case command_put_text :
+	case command_enhanced_put_text :
 		if (wxt_in_key_sample) {
 			int slen = strlen(command.string) * term->h_char * 0.75;
 			if (text_justification_mode == RIGHT) slen = -slen;
@@ -2843,7 +2865,7 @@ void wxt_raise_terminal_group()
 	for(wxt_iter = wxt_window_list.begin(); wxt_iter != wxt_window_list.end(); wxt_iter++) {
 		FPRINTF((stderr,"wxt : raise window %d\n",wxt_iter->id));
 		wxt_iter->frame->Show(true);
-		/* FIXME Why does wxt_iter doesn't work directly ? */
+		/* FIXME Why does wxt_iter not work directly? */
 		wxt_raise_window(&(*wxt_iter),true);
 	}
 	wxt_MutexGuiLeave();
@@ -2921,7 +2943,7 @@ void wxt_close_terminal_window(int number)
 }
 
 
-/* The following two routines allow us to update the cursor position 
+/* The following two routines allow us to update the cursor position
  * in the specified window even if the window is not active
  */
 
@@ -2931,7 +2953,7 @@ static double mouse_to_axis(int mouse_coord, wxt_axis_state_t *axis)
 
 	if (axis->term_scale == 0.0)
 	    return 0;
-	axis_coord = axis->min 
+	axis_coord = axis->min
 	           + ((double)mouse_coord - axis->term_lower) / axis->term_scale;
 	if (axis->logbase > 0)
 		axis_coord = exp(axis_coord * axis->logbase);
@@ -2947,7 +2969,7 @@ static void wxt_update_mousecoords_in_window(int number, int mx, int my)
 		return;
 
 	if ((window = wxt_findwindowbyid(number))) {
-		
+
 		/* TODO: rescale mx and my using stored per-plot scale info */
 		char mouse_format[66];
 		char *m = mouse_format;
@@ -3086,7 +3108,7 @@ int wxtPanel::wxt_cairo_create_platform_context()
 
 	/* free gdkpixmap */
 	wxt_cairo_free_platform_context();
-	
+
 	/* GetWindow is a wxGTK specific wxDC method that returns
 	 * the GdkWindow on which painting should be done */
 
@@ -3380,7 +3402,7 @@ int wxt_waitforinput()
 			/* terminal event coming */
 			struct gp_event_t wxt_event;
 			int n_bytes_read = read(wxt_event_fd, (void*) &wxt_event, sizeof(wxt_event));
-			if (n_bytes_read < sizeof(wxt_event)) {
+			if (n_bytes_read < (int)sizeof(wxt_event)) {
 				if (paused_for_mouse)
 					int_error(NO_CARET, "wxt communication error, not enough bytes read");
 				FPRINTF((stderr, "wxt communication error, not enough bytes read\n"));
@@ -3448,20 +3470,21 @@ int wxt_waitforinput()
 
 /* returns true if at least one plot window is opened.
  * Used to handle 'persist' */
-bool wxt_window_opened()
+TBOOLEAN wxt_window_opened(void)
 {
 	std::vector<wxt_window_t>::iterator wxt_iter; /*declare the iterator*/
 
 	wxt_MutexGuiEnter();
-	for(wxt_iter = wxt_window_list.begin(); wxt_iter != wxt_window_list.end(); wxt_iter++) {
-		if ( wxt_iter->frame->IsShown() ) {
+	for (wxt_iter = wxt_window_list.begin(); wxt_iter != wxt_window_list.end(); wxt_iter++) {
+		if (wxt_iter->frame->IsShown()) {
 			wxt_MutexGuiLeave();
-			return true;
+			return TRUE;
 		}
 	}
 	wxt_MutexGuiLeave();
-	return false;
+	return FALSE;
 }
+
 
 /* Called when gnuplot exits.
  * Handle the 'persist' setting, ie will continue
@@ -3472,9 +3495,6 @@ void wxt_atexit()
 	int i;
 	int openwindows = 0;
 	int persist_setting;
-#ifdef _Windows
-	MSG msg;
-#endif /*_Windows*/
 
 	if (wxt_status == STATUS_UNINITIALIZED)
 		return;
@@ -3528,12 +3548,8 @@ void wxt_atexit()
 	FPRINTF((stderr,"wxt_atexit: handling \"persist\" setting\n"));
 
 #ifdef _Windows
-	if (!interactive) {
+	if (!persist_cl) {
 		interactive = TRUE;
-		/* be sure to show the text window */
-#ifndef WGP_CONSOLE
-		ShowWindow(textwin.hWndParent, textwin.nCmdShow);
-#endif
 		while (!com_line());
 	}
 #else /*_Windows*/
@@ -3544,7 +3560,7 @@ void wxt_atexit()
 	/* if fork() is available, use it so that the initial gnuplot process
 	 * exits and the child process continues in the background.
 	 */
-	/* NB: 
+	/* NB:
 	 * If there are no plot windows open, then once the parent process
 	 * exits the child can receive no input and will become a zombie.
 	 * So destroy any closed window first, and only fork if some remain open.
@@ -3566,7 +3582,7 @@ void wxt_atexit()
 # ifdef HAVE_WORKING_FORK
 	/* fork */
 	pid_t pid;
-	
+
 	if (openwindows > 0)
 		pid = fork();
 	else
@@ -3578,6 +3594,11 @@ void wxt_atexit()
 # endif /* HAVE_WORKING_FORK */
 
 		FPRINTF((stderr,"child process: restarting its event loop\n"));
+		/* Some programs executing gnuplot -persist may wait for all default
+		 * handles to be closed before they consider the sub-process finished.
+		 * Using freopen() ensures that debug fprintf()s won't crash. */
+		freopen("/dev/null","w",stdout);
+		freopen("/dev/null","w",stderr);
 
 		/* (re)start gui loop */
 		wxTheApp->OnRun();
@@ -3669,7 +3690,7 @@ void wxt_sigint_handler(int WXUNUSED(sig))
 {
 	FPRINTF((stderr,"custom interrupt handler called\n"));
 	signal(SIGINT, wxt_sigint_handler);
-	/* routines must check regularly for wxt_status, 
+	/* routines must check regularly for wxt_status,
 	 * and abort cleanly on STATUS_INTERRUPT_ON_NEXT_CHECK */
 	wxt_status = STATUS_INTERRUPT_ON_NEXT_CHECK;
 	if (wxt_current_plot)

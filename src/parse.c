@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: parse.c,v 1.66 2011/09/29 18:39:01 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: parse.c,v 1.66.2.3 2012/10/31 20:14:44 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - parse.c */
@@ -93,6 +93,8 @@ static void parse_sum_expression __PROTO((void));
 static int  parse_assignment_expression __PROTO((void));
 static int is_builtin_function __PROTO((int t_num));
 
+static void set_up_columnheader_parsing __PROTO((struct at_entry *previous ));
+
 /* Internal variables: */
 
 static struct at_type *at = NULL;
@@ -121,6 +123,12 @@ real_expression()
    return result;
 }
 
+
+void
+parse_reset_after_error()
+{
+    string_result_only = FALSE;
+}
 
 /* JW 20051126:
  * Wrapper around const_express() called by try_to_get_string().
@@ -174,12 +182,13 @@ string_or_express(struct at_type **atptr)
     free(str);
     str = NULL;
 
+    if (atptr)
+	*atptr = NULL;
+
     if (END_OF_COMMAND)
 	int_error(c_token, "expression expected");
 
     if (isstring(c_token)) {
-	if (atptr)
-	    *atptr = NULL;
 	str = try_to_get_string();
 	return str;
     }
@@ -245,8 +254,8 @@ perm_at()
     size_t len;
 
     (void) temp_at();
-    len = sizeof(struct at_type) +
-     (at->a_count - MAX_AT_LEN) * sizeof(struct at_entry);
+    len = sizeof(struct at_type)
+	+ (at->a_count - MAX_AT_LEN) * sizeof(struct at_entry);
     at_ptr = (struct at_type *) gp_realloc(at, len, "perm_at");
     at = NULL;			/* invalidate at pointer */
     return (at_ptr);
@@ -403,7 +412,7 @@ parse_assignment_expression()
 
 
 /* add action table entries for primary expressions, i.e. either a
- * parenthesized expression, a variable names, a numeric constant, a
+ * parenthesized expression, a variable name, a numeric constant, a
  * function evaluation, a power operator or postfix '!' (factorial)
  * expression */
 static void
@@ -487,21 +496,9 @@ parse_primary_expression()
 		    add_action(PUSHC)->v_arg = num_params;
 		}
 
-		/* column("string") means we expect the first row of */
-		/* a data file to contain headers rather than data.  */
+		/* The column() function has side effects requiring special handling */
 		if (!strcmp(ft[whichfunc].f_name,"column")) {
-		    struct at_entry *previous = &(at->actions[at->a_count-1]);
-		    if (previous->index == PUSHC
-		    &&  previous->arg.v_arg.type == STRING)
-			parse_1st_row_as_headers = TRUE;
-		}
-		/* This allows plot ... using (column(N)) title columnhead */
-		if (!strcmp(ft[whichfunc].f_name,"column")) {
-		    struct at_entry *previous = &(at->actions[at->a_count-1]);
-		    if (previous->index == PUSHC
-		    &&  previous->arg.v_arg.type == INTGR)
-			if (at_highest_column_used < previous->arg.v_arg.v.int_val)
-			    at_highest_column_used = previous->arg.v_arg.v.int_val;
+		    set_up_columnheader_parsing( &(at->actions[at->a_count-1]) );
 		}
 
 		(void) add_action(whichfunc);
@@ -811,9 +808,9 @@ parse_additive_expression()
 	    (void) add_action(CONCATENATE);
 	/* If only string results are wanted
 	 * do not accept '-' or '+' at the top level. */
-	} else if (string_result_only && parse_recursion_level == 1)
+	} else if (string_result_only && parse_recursion_level == 1) {
 	    break;
-	else if (equals(c_token, "+")) {
+	} else if (equals(c_token, "+")) {
 	    c_token++;
 	    accept_multiplicative_expression();
 	    (void) add_action(PLUS);
@@ -1199,10 +1196,8 @@ empty_iteration(t_iterator *iter)
 {
     if (!iter)
 	return FALSE;
-
-    /* FIXME: shouldn't we warn or error out instead? */
-
-    return iter->empty_iteration;
+    else
+	return iter->empty_iteration;
 }
 
 t_iterator *
@@ -1215,4 +1210,41 @@ cleanup_iteration(t_iterator *iter)
 	iter = next;
     }
     return NULL;
+}
+
+/* The column() function requires special handling because
+ * - It has side effects if reference to a column entry
+ *   requires matching it to the column header string.
+ * - These side effects must be handled at the time the
+ *   expression is parsed rather than when it it evaluated.
+ */
+static void
+set_up_columnheader_parsing( struct at_entry *previous )
+{
+    /* column("string") means we expect the first row of */
+    /* a data file to contain headers rather than data.  */
+    if (previous->index == PUSHC &&  previous->arg.v_arg.type == STRING)
+	parse_1st_row_as_headers = TRUE;
+
+    /* This allows plot ... using (column(<const>)) title columnhead */
+    if (previous->index == PUSHC && previous->arg.v_arg.type == INTGR) {
+	if (at_highest_column_used < previous->arg.v_arg.v.int_val)
+	    at_highest_column_used = previous->arg.v_arg.v.int_val;
+    }
+    
+    /* This attempts to catch plot ... using (column(<variable>)) */
+    if (previous->index == PUSH) {
+	udvt_entry *u = previous->arg.udv_arg;
+	if (u->udv_value.type == INTGR) {
+	    if (at_highest_column_used < u->udv_value.v.int_val)
+		at_highest_column_used = u->udv_value.v.int_val;
+	}
+#if (0) /* Currently handled elsewhere, but could be done here instead */
+	if (u->udv_value.type == STRING) {
+	    parse_1st_row_as_headers = TRUE;
+	}
+#endif
+    }
+
+    /* NOTE: There is no way to handle ... using (column(<general expression>)) */
 }

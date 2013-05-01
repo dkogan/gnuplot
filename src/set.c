@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.2 2012/01/07 04:48:21 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.5 2013/01/25 05:55:53 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - set.c */
@@ -250,6 +250,12 @@ set_command()
 
 	int save_token;
 	set_iterator = check_for_iteration();
+	if (empty_iteration(set_iterator)) {
+	    /* Skip iteration [i=start:end] where start > end */
+	    while (!END_OF_COMMAND) c_token++;
+	    cleanup_iteration(set_iterator);
+	    return;
+	}
 	save_token = c_token;
 	ITERATE:
 
@@ -1449,7 +1455,7 @@ set_degreesign(char *locale)
 	    else if ((cd = iconv_open(cencoding, "UTF-8")) == (iconv_t)(-1))
 		int_warn(NO_CARET, "iconv_open failed for %s",cencoding);
 	    else {
-		if (iconv(cd, &in, &lengthin, &out, &lengthout) < 0)
+		if (iconv(cd, &in, &lengthin, &out, &lengthout) == (size_t)(-1))
 		    int_warn(NO_CARET, "iconv failed to convert degree sign");
 		iconv_close(cd);
 	    }
@@ -4542,6 +4548,7 @@ static void
 set_timefmt()
 {
     int axis;
+    char *newformat = NULL;
 
     c_token++;
     if (END_OF_COMMAND) {
@@ -4551,20 +4558,18 @@ set_timefmt()
     } else {
 	if ((axis = lookup_table(axisname_tbl, c_token)) >= 0) {
 	    c_token++;
-	if (isstring(c_token)) {
-		quote_str(axis_array[axis].timefmt,c_token, MAX_ID_LEN);
-		c_token++;
-	    } else {
-		int_error(c_token, "time format string expected");
-	}
-	} else if (isstring(c_token)) {
-	    /* set the given parse string for all current timedata axes: */
-	    for (axis = 0; axis < AXIS_ARRAY_SIZE; axis++)
-		quote_str(axis_array[axis].timefmt, c_token, MAX_ID_LEN);
-	c_token++;
+	    newformat = try_to_get_string();
+	    if (newformat)
+		strncpy(&(axis_array[axis].timefmt[0]), newformat, MAX_ID_LEN);
 	} else {
-	    int_error(c_token, "time format string expected");
+	    newformat = try_to_get_string();
+	    if (newformat)
+		for (axis = 0; axis < AXIS_ARRAY_SIZE; axis++)
+		    strncpy(&(axis_array[axis].timefmt[0]), newformat, MAX_ID_LEN);
 	}
+	if (!newformat)
+	    int_error(c_token, "time format string expected");
+	free(newformat);
     }
 }
 

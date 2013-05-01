@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: stats.c,v 1.3.2.2 2012/02/22 19:37:41 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: stats.c,v 1.3.2.4 2013/04/12 17:21:57 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - stats.c */
@@ -677,7 +677,8 @@ statsrequest(void)
 	matrix = (float *)df_bin_record[index].memory_data;
 	
 	/* Fill up a vector, so that we can use the existing code. */
-	if ( !redim_vec(&data_x, n ) ) {
+	/* FIXME: matrix code does not actually use data_x         */
+	if ( !redim_vec(&data_x, n) || !redim_vec(&data_y, n)) {
 	    int_error( NO_CARET, 
 		   "Out of memory in stats: too many datapoints (%d)?", n );
 	}
@@ -772,8 +773,8 @@ statsrequest(void)
 	      continue;
 	      
 	    case 0:
-	      int_error( NO_CARET,
-			 "bad data on line %d of datafile", df_line_number);
+	      int_error( NO_CARET, "bad data on line %d of file %s",
+	  		df_line_number, df_filename ? df_filename : "" );
 	      break;
 
 	    case 1: /* Read single column successfully  */

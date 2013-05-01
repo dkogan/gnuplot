@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.701.2.14 2012/03/07 21:03:48 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.701.2.27 2013/03/14 19:40:33 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -588,7 +588,7 @@ Ffigure_newsyntax
  Text fields can be positioned within a 2-D or 3-D plot using the commands:
 
    plot 'datafile' using 1:2:4 with labels
-   splot 'datafile using 1:2:3:4 with labels
+   splot 'datafile' using 1:2:3:4 with labels
 
  A column of text data can also be used to label the ticmarks along one or more
  of the plot axes. The example below plots a line through a series of points
@@ -2355,7 +2355,7 @@ C ... and restart the table:
  bindings, except that <space> and 'q' cannot normally be rebound. For an
  exception, see `bind space`.
 
- Mouse buttons cannot be rebound.
+ Only mouse button 1 can be bound, and only for 2D plots.
 
  You get the list of all hotkeys by typing `show bind` or `bind` or by typing
  the hotkey 'h' in the graph window.
@@ -2418,7 +2418,7 @@ C ... and restart the table:
 
  The following are window events rather than actual keys
 
-    "Close"
+    "Button1" "Close"
 
  See also help for `mouse`.
 4 bind space
@@ -3643,8 +3643,8 @@ Ffigure_labels
    CityName(String,Size) = sprintf("{/=%d %s}", Scale(Size), String)
    plot 'cities.dat' using 5:4:(CityName(stringcolumn(1),$3)) with labels
 
- If we did not want to adjust the font size to a different size for each city
- name, the command would be much simpler:
+ If we did not want to adjust the font to a different size for each city,
+ the command would be much simpler:
 
    plot 'cities.dat' using 5:4:1 with labels font "Times,8"
 
@@ -3959,13 +3959,11 @@ Ffigure_surface
  such that it clearly represents a 3D surface.  In this case the X, Y, and Z
  axes are all visible in the plot. The illusion of 3D is enhanced by choosing
  hidden line removal or depth-sorted surface elements.
- See `hidden3d` and the `depthorder` option of `set pm3d`.
+ See `hidden3d` and `pm3d depthorder`.
 Ffigure_surface+contours
  The `splot` command can also calculate and draw contour lines corresponding
  to constant Z values. These contour lines may be drawn onto the surface
  itself, or projected onto the XY plane. See `set contour`.
-  
-  
   
   
   
@@ -5098,6 +5096,7 @@ Ffigure_mapcontours
  Gnuplot can support "middle" ("pdp") endian if it is compiled with that option.
 4 filetype
 ?binary filetype
+?filetype
  For some standard binary file formats gnuplot can extract all the necessary
  information from the file in question.  As an example, "format=edf" will read
  ESRF Header File format files.  For a list of the currently supported file
@@ -5790,6 +5789,15 @@ Ffigure_mapcontours
 
  While this approach is most flexible, it is possible to achieve simple
  filtering with the `using` or `thru` keywords.
+
+ On systems with an fdopen() function, data can be read from an arbitrary file
+ descriptor attached to either a file or pipe.  To read from file descriptor
+ `n` use `'<&n'`.  This allows you to easily pipe in several data files in a
+ single call from a POSIX shell:
+
+       $ gnuplot -p -e "plot '<&3', '<&4'" 3<data-3 4<data-4
+       $ ./gnuplot 5< <(myprogram -with -options)
+       gnuplot> plot '<&5'
 4 thru
 ?commands plot datafile thru
 ?plot datafile thru
@@ -5858,6 +5866,7 @@ Ffigure_mapcontours
                     '' using (column("Age")):(column(2))
        plot 'datafile' using "Age":"Height", '' using "Age":"Weight"
 
+ The full string must match. Comparison is case-sensitive.
  To use the column labels in the plot legend, use 
  `set key autotitle columnhead`.
 
@@ -6015,10 +6024,14 @@ Ffigure_mapcontours
  See `plot using xticlabels`.
 4 volatile
 ?datafile volatile
+?data volatile
 ?plot datafile volatile
- The `volatile` keyword indicates that the data previously read from the input
- stream or file may not be available for re-reading.  This tells the program to
- use `refresh` rather than `replot` commands whenever possible.  See `refresh`.
+?plot volatile
+?volatile
+ The `volatile` keyword in a plot command indicates that the data previously
+ read from the input stream or file may not be available for re-reading.
+ This tells the program to use `refresh` rather than `replot` commands whenever
+ possible.  See `refresh`.
 3 errorbars
 ?commands plot errorbars
 ?commands splot errorbars
@@ -6165,10 +6178,9 @@ Ffigure_mapcontours
 ?plot ranges
 ?splot ranges
 ?ranges
- The optional ranges specify the region of the graph that will be displayed.
- Note that if you specify the range as part of a plot command rather than using
- a separate `set range` statement, you will not be able to pan or zoom the plot
- interactively, and will not be able to change the range later and then `replot`.
+ The optional axis ranges at the start of a plot command specify the region of
+ the graph that will be displayed.  These override any ranges established by a
+ previous `set range` statement.
 
  Syntax:
        [{<dummy-var>=}{{<min>}:{<max>}}]
@@ -9155,6 +9167,8 @@ Ffigure_mapcontours
  `r` in any order.  <base> is the base of the log scaling (default is base 10).
  If no axes are specified, the command affects all axes except `r`.
  The command `unset logscale` turns off log scaling for all axes.
+ Note that the ticmarks generated for logscaled axes are not uniformly spaced.
+ See `set xtics`.
 
  Examples:
 
@@ -9421,11 +9435,12 @@ Ffigure_mapcontours
  several plots are placed on the same page, window, or screen.
 
  Syntax:
-       set multiplot { layout <rows>,<cols>
-                       {rowsfirst|columnsfirst} {downwards|upwards}
-                       {title <page title>}
-                       {scale <xscale>{,<yscale>}} {offset <xoff>{,<yoff>}}
-                     }
+       set multiplot
+           { title <page title> {font <fontspec>} {enhanced|noenhanced} }
+           { layout <rows>,<cols> 
+             {rowsfirst|columnsfirst} {downwards|upwards}
+             {scale <xscale>{,<yscale>}} {offset <xoff>{,<yoff>}}
+           }
        unset multiplot
 
  For some terminals, no plot is displayed until the command `unset multiplot`
@@ -9672,6 +9687,9 @@ Ffigure_mapcontours
 
      # Return fill and color to the default style but leave vertices unchanged
      set object 2 rect default
+
+ Rectangle corners specified in screen coordinates may extend beyond the edge of
+ the current graph. Otherwise the rectangle is clipped to fit in the graph.
 
 4 ellipse
 ?ellipse
@@ -11423,6 +11441,7 @@ Ffigure_mapcontours
  another terminal has been pushed explicitly.
 
  For more information, see the `complete list of terminals`.
+
 3 termoption
 ?commands set termoption
 ?set termoption
@@ -13168,7 +13187,13 @@ Ffigure_mapcontours
 
        # Unset labels numbered between 100 and 200
        unset for [i=100:200] label i
-
+3 terminal
+?unset terminal
+ The default terminal that is active at the time of program entry depends on the
+ system platform, gnuplot build options, and the environmental variable GNUTERM.
+ Whatever this default may be, gnuplot saves it in the internal variable GNUTERM.
+ The `unset terminal` command restores this initial state.  It is equivalent to
+ `set terminal GNUTERM`.
 2 update
 ?commands update
 ?update
@@ -13226,6 +13251,12 @@ Ffigure_mapcontours
  See `seeking-assistance`.
 
 2 known limitations
+ It is not possible to use in-line data (e.g. plot '-' ...) inside the curly
+ brackets of a `do` or `while` loop.
+
+ The layout and positioning of the plot key is inaccurate whenever superscripts,
+ subscripts, or explicit fonts are used in the key text.  (Fixed in 4.7)
+
 =gamma
 =bessel
 =timefmt

@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: canvas.trm,v 1.56 2011/10/28 23:37:06 sfeam Exp $
+ * $Id: canvas.trm,v 1.56.2.7 2012/11/16 04:26:01 sfeam Exp $
  *
  */
 
@@ -72,6 +72,7 @@ TERM_PUBLIC void CANVAS_set_color __PROTO((t_colorspec *colorspec));
 TERM_PUBLIC int CANVAS_make_palette __PROTO((t_sm_palette *palette));
 TERM_PUBLIC void CANVAS_layer __PROTO((t_termlayer));
 TERM_PUBLIC void CANVAS_path __PROTO((int));
+TERM_PUBLIC int CANVAS_set_font __PROTO((const char *));
 
 TERM_PUBLIC void ENHCANVAS_OPEN __PROTO((char *, double, double, TBOOLEAN, TBOOLEAN, int));
 TERM_PUBLIC void ENHCANVAS_FLUSH __PROTO((void));
@@ -100,6 +101,7 @@ static int canvas_line_type = LT_UNDEFINED;
 static double canvas_linewidth = 1.0;
 static double canvas_dashlength_factor = 1.0;
 static double CANVAS_ps = 1;	/* pointsize multiplier */
+static double CANVAS_default_fsize = 10;
 static double canvas_font_size = 10;
 static double canvas_fontscale = 1.0;
 static char * canvas_font_name = NULL;
@@ -197,13 +199,12 @@ TERM_PUBLIC void
 CANVAS_options()
 {
     int canvas_background = 0;
-    int sep;
 
     /* (c_token == 2) only in the case of 'set termoption'	*/
     /* which is after we have already initialized everything.	*/
     if (c_token != 2) {
 	/* Re-initialize a few things */
-	canvas_font_size = 10;
+	canvas_font_size = CANVAS_default_fsize = 10;
 	canvas_fontscale = 1.0;
 	CANVAS_standalone = TRUE;
 	CANVAS_mouseable = FALSE;
@@ -261,30 +262,18 @@ CANVAS_options()
 	    break;
 
 	case CANVAS_FONT:
-	/* FIXME: The HTML5 canvas element did not originally provide any	*/
-	/* support for text output, let alone fonts.There are now text routines	*/
-	/* in the HTML5 draft spec, but they are not yet widely supported.	*/
-	/* So for now we will accept a font request, but ignore it.		*/
-	/* Eventually the text calls will look something like			*/
-	/*	ctx.font = "12pt Times";					*/
-	/*	ctx.textAlign = "center";					*/
-	/*	ctx.fillText( "Oh goody, text support.", x, y );		*/
-	/*									*/
+	/* FIXME: See note at CANVAS_set_font() */ 
 	    free(canvas_font_name);
 	    if (!(canvas_font_name = try_to_get_string()))
 		int_error(c_token,"font: expecting string");
-	    sep = strcspn(canvas_font_name,",");
-	    if (canvas_font_name[sep] == ',') {
-		sscanf(&(canvas_font_name[sep+1]), "%lf", &canvas_font_size);
-		if (canvas_font_size <= 0)
-		    canvas_font_size = 10;
-	    }
+	    CANVAS_set_font(canvas_font_name);
 	    break;
 
 	case CANVAS_FSIZE:
-	    canvas_font_size = real_expression();
-	    if (canvas_font_size <= 0)
-		canvas_font_size = 10;
+	    CANVAS_default_fsize = real_expression();
+	    if (CANVAS_default_fsize <= 0)
+		CANVAS_default_fsize = 10;
+	    canvas_font_size = CANVAS_default_fsize;
 	    break;
 
 	case CANVAS_MOUSING:
@@ -462,9 +451,10 @@ CANVAS_graphics()
 	    );
 	fprintf(gpoutfile,
 		"<!--[if IE]><script type=\"text/javascript\" src=\"excanvas.js\"></script><![endif]-->\n"
-		"<script src=\"%scanvastext.js\"></script>\n"
+		"<script src=\"%s%s.js\"></script>\n"
 		"<script src=\"%sgnuplot_common.js\"></script>\n"
 		, CANVAS_scriptdir
+		, (encoding == S_ENC_UTF8) ? "canvasmath" : "canvastext"
 		, CANVAS_scriptdir);
 	if (canvas_dashed)
 	    fprintf(gpoutfile,
@@ -532,8 +522,8 @@ CANVAS_graphics()
 	"function DL  (x,y) {gnuplot.dashstep(x,y);};\n"
 	"function M   (x,y) {if (gnuplot.pattern.length > 0) DS(x,y); else gnuplot.M(x,y);};\n"
 	"function L   (x,y) {if (gnuplot.pattern.length > 0) DL(x,y); else gnuplot.L(x,y);};\n"
-	"function Dot (x,y) {gnuplot.Dot(x,y);};\n"
-	"function Pt  (N,x,y,w) {gnuplot.Pt(N,x,y,w);};\n"
+	"function Dot (x,y) {gnuplot.Dot(x/10.,y/10.);};\n"
+	"function Pt  (N,x,y,w) {gnuplot.Pt(N,x/10.,y/10.,w/10.);};\n"
 	"function R   (x,y,w,h) {gnuplot.R(x,y,w,h);};\n"
 	"function T   (x,y,fontsize,justify,string) {gnuplot.T(x,y,fontsize,justify,string);};\n"
 	"function TR  (x,y,angle,fontsize,justify,string) {gnuplot.TR(x,y,angle,fontsize,justify,string);};\n"
@@ -602,8 +592,10 @@ CANVAS_text()
 	    else if (udv->udv_value.type == CMPLX) \
 		fprintf(gpoutfile, "%s = %g;\n", js_NAME, udv->udv_value.v.cmplx_val.real); \
 	}
-	MOUSE_PARAM("GPVAL_X_MIN", "gnuplot.plot_axis_xmin");
-	MOUSE_PARAM("GPVAL_X_MAX", "gnuplot.plot_axis_xmax");
+	if (axis_array[FIRST_X_AXIS].datatype != DT_TIMEDATE) {
+	    MOUSE_PARAM("GPVAL_X_MIN", "gnuplot.plot_axis_xmin");
+	    MOUSE_PARAM("GPVAL_X_MAX", "gnuplot.plot_axis_xmax");
+	}
 	MOUSE_PARAM("GPVAL_Y_MIN", "gnuplot.plot_axis_ymin");
 	MOUSE_PARAM("GPVAL_Y_MAX", "gnuplot.plot_axis_ymax");
 
@@ -641,6 +633,11 @@ CANVAS_text()
 	 * recognize additional formats.
 	 */
 	if (axis_array[FIRST_X_AXIS].datatype == DT_TIMEDATE) {
+	    /* May need to reconstruct time to millisecond precision */
+	    fprintf(gpoutfile, "gnuplot.plot_axis_xmin = %.3f;\n",
+		    axis_array[FIRST_X_AXIS].min);
+	    fprintf(gpoutfile, "gnuplot.plot_axis_xmax = %.3f;\n",
+		    axis_array[FIRST_X_AXIS].max);
 	    fprintf(gpoutfile, "gnuplot.plot_timeaxis_x = \"%s\";\n",
 		(mouse_alt_string) ? mouse_alt_string
 		: (mouse_mode == 4) ? "Date"
@@ -840,6 +837,8 @@ CANVAS_linetype(int linetype)
     if (canvas_dashed) {
 	if (0 < linetype && linetype < 5)
 	    fprintf(gpoutfile, "DT(gnuplot.dashpattern%1d);\n",linetype+1);
+	else if (linetype == -1)	/* Axis */
+	    fprintf(gpoutfile, "DT(gnuplot.dashpattern3);\n");
 	else
 	    fprintf(gpoutfile, "DT(gnuplot.solid);\n");
     }
@@ -901,7 +900,7 @@ CANVAS_justify_text(enum JUSTIFY mode)
 TERM_PUBLIC void
 CANVAS_point(unsigned int x, unsigned int y, int number)
 {
-    double width  = CANVAS_ps * 0.6 * CANVASHTIC / CANVAS_OVERSAMPLE;
+    double width  = CANVAS_ps * 0.6 * CANVASHTIC;
     int pt = number % 9;
 
     /* Skip size 0 points;  the alternative would be to draw a Dot instead */
@@ -912,8 +911,8 @@ CANVAS_point(unsigned int x, unsigned int y, int number)
 
     switch (pt) {
     default:
-	fprintf(gpoutfile, "Dot(%.1f,%.1f);\n",
-		x/CANVAS_OVERSAMPLE, (canvas_ymax-y)/CANVAS_OVERSAMPLE);
+	fprintf(gpoutfile, "Dot(%d,%d);\n",
+		x, (canvas_ymax-y));
 	break;
     case 4:
     case 6:
@@ -929,8 +928,8 @@ CANVAS_point(unsigned int x, unsigned int y, int number)
     case 3:
     case 5:
     case 7:
-	fprintf(gpoutfile, "Pt(%d,%.1f,%.1f,%.1f);\n", pt,
-		x/CANVAS_OVERSAMPLE, (canvas_ymax-y)/CANVAS_OVERSAMPLE, width);
+	fprintf(gpoutfile, "Pt(%d,%d,%d,%.1f);\n", pt,
+		x, (canvas_ymax-y), width);
 	break;
     }
 }
@@ -1079,6 +1078,13 @@ CANVAS_filled_polygon(int points, gpiPoint *corners)
 
     CANVAS_finish();
 
+    /* FIXME: I do not understand why this is necessary, but without it */
+    /*        a dashed line followed by a filled area fails to fill.    */
+    if (canvas_dashed) {
+	fprintf(gpoutfile, "DT(gnuplot.solid);\n");
+	canvas_line_type = LT_UNDEFINED;
+    }
+
     if (corners->style != FS_OPAQUE && corners->style != FS_DEFAULT) {
 	char *fillcolor = CANVAS_fillstyle(corners->style);
 	if (strcmp(canvas_state.previous_fill, fillcolor)) {
@@ -1109,6 +1115,13 @@ TERM_PUBLIC void
 CANVAS_fillbox(int style, unsigned int x1, unsigned int y1, unsigned int width, unsigned int height)
 {
     char *fillcolor = CANVAS_fillstyle(style);
+
+    /* FIXME: I do not understand why this is necessary, but without it */
+    /*        a dashed line followed by a filled area fails to fill.    */
+	if (canvas_dashed) {
+	    fprintf(gpoutfile, "DT(gnuplot.solid);\n");
+	    canvas_line_type = LT_UNDEFINED;
+	}
 
     /* Since filled-rectangle is a primitive operation for the canvas element */
     /* it's worth making this a special case rather than using filled_polygon */
@@ -1181,6 +1194,39 @@ CANVAS_path(int p)
     }
 }
 
+/* FIXME: The HTML5 canvas element did not originally provide any	*/
+/* support for text output, let alone fonts.There are now text routines	*/
+/* in the HTML5 draft spec, but they are not yet widely supported.	*/
+/* So for now we will accept a font request, but ignore it except for	*/
+/* the size.								*/
+/* Eventually the text calls will look something like			*/
+/*	ctx.font = "12pt Times";					*/
+/*	ctx.textAlign = "center";					*/
+/*	ctx.fillText( "Oh goody, text support.", x, y );		*/
+/*									*/
+TERM_PUBLIC int
+CANVAS_set_font(const char *newfont)
+{
+    int sep;
+
+	if (!newfont || !(*newfont))
+	    canvas_font_size = CANVAS_default_fsize;
+	else {
+	    sep = strcspn(newfont,",");
+	    if (newfont[sep] == ',') {
+		sscanf(&(newfont[sep+1]), "%lf", &canvas_font_size);
+		if (canvas_font_size <= 0)
+		    canvas_font_size = CANVAS_default_fsize;
+	    }
+	}
+
+	term->v_char = canvas_font_size * canvas_fontscale * CANVAS_OVERSAMPLE;
+	term->h_char = canvas_font_size * canvas_fontscale * 0.8 * CANVAS_OVERSAMPLE;
+
+    return 1;
+}
+
+
 /* Enhanced text mode support starts here */
 
 static double ENHCANVAS_base = 0.0;
@@ -1231,7 +1277,7 @@ ENHCANVAS_OPEN(
  * we can go to the trouble of actually counting character widths.
  * As it happens, the averages width of ascii characters is 20.
  */
-static int utf8strlen(char *s)
+static int canvas_strwidth(char *s)
 {
     int width = 0;
     char *end = s + strlen(s);
@@ -1274,7 +1320,7 @@ ENHCANVAS_FLUSH()
 	save_fontsize = canvas_font_size;
 	x = canvas_x;
 	y = canvas_y;
-	w = utf8strlen(enhanced_text) * CANVAS_OVERSAMPLE * ENHCANVAS_fontsize/25.;
+	w = canvas_strwidth(enhanced_text) * CANVAS_OVERSAMPLE * ENHCANVAS_fontsize/25.;
 
 	canvas_font_size = ENHCANVAS_fontsize;
 	x += sin((double)canvas_text_angle * M_PI_2/90.) * ENHCANVAS_base;
@@ -1395,7 +1441,7 @@ TERM_TABLE_START(canvas_driver)
     CANVAS_text, null_scale, CANVAS_graphics, CANVAS_move, CANVAS_vector,
     CANVAS_linetype, CANVAS_put_text, CANVAS_text_angle,
     CANVAS_justify_text, CANVAS_point, do_arrow, 
-    set_font_null,
+    CANVAS_set_font,
     CANVAS_pointsize,
     TERM_CAN_MULTIPLOT|TERM_ALPHA_CHANNEL|TERM_LINEWIDTH|TERM_CAN_DASH,
     NULL, NULL, CANVAS_fillbox, CANVAS_linewidth

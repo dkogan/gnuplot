@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: svg.trm,v 1.128.2.1 2011/12/28 21:30:11 sfeam Exp $
+ * $Id: svg.trm,v 1.128.2.13 2013/03/10 01:53:47 sfeam Exp $
  */
 
 /*------------------------------------------------------------------------------------------------------------------------------------
@@ -200,7 +200,7 @@ static TBOOLEAN ENHsvg_preserve_spaces = FALSE;
 #define SVG_dashtypes 5
 static TBOOLEAN SVG_dashed = FALSE;
 static char *SVG_dashpattern[SVG_dashtypes] = {
-    "", " 5,8", " 1,4", " 8,4,2,4", " 9,4,1,4,1,4"
+    "", " 5,8", " 2,4", " 8,4,2,4", " 9,4,1,4,1,4"
     };
 
 /*------------------------------------------------------------------------------------------------------------------------------------
@@ -284,6 +284,10 @@ SVG_PathOpen ()
 	if (SVG_dashed && SVG_LineType % SVG_dashtypes > 0)
 	    fprintf(gpoutfile, "stroke-dasharray='%s' ",
 	 	    SVG_dashpattern[SVG_LineType % SVG_dashtypes]);
+	/* Axis is dotted */
+	else if (SVG_LineType == -1)
+	    fprintf(gpoutfile, "stroke-dasharray='%s' ",
+		    SVG_dashpattern[2]);
 
 	/* Mark grid lines so that we can toggle them on/off */
 	if (SVG_gridline)
@@ -338,10 +342,13 @@ SVG_SetFont (const char *name, double size)
  * 'font-size' (!), we have to to define font properties in a less
  * than optimal way */
 
-    SVG_fontAscent = (int) (SVG_fontSizeCur * 1.00 * SVG_SCALE); /* estimated current font ascent*/
-    SVG_fontDescent = (int) (SVG_fontSizeCur * 0.25 * SVG_SCALE); /* estimated current font descent*/
-    SVG_fontLeading = (int) (SVG_fontSizeCur * 0.25 * SVG_SCALE); /* estimated current font leading*/
-    SVG_fontAvWidth = (int) (SVG_fontSizeCur * 0.70 * SVG_SCALE); /* estimated current font char average width*/
+    SVG_fontAscent = (int) (SVG_fontSizeCur * 1.00 * SVG_SCALE);
+    SVG_fontDescent = (int) (SVG_fontSizeCur * 0.25 * SVG_SCALE);
+    SVG_fontLeading = (int) (SVG_fontSizeCur * 0.25 * SVG_SCALE);
+    SVG_fontAvWidth = (int) (SVG_fontSizeCur * 0.70 * SVG_SCALE);
+
+    term->h_char = SVG_fontAvWidth;
+    term->v_char = (SVG_fontAscent + SVG_fontDescent + SVG_fontLeading);
 }
 
 static void
@@ -784,14 +791,9 @@ SVG_init ()
     term->xmax = SVG_xSize;
     term->ymax = SVG_ySize;
 
-/* set current font*/
+/* set current font, including h_char and v_char */
 
     SVG_SetFont (SVG_fontNameCur, SVG_fontSizeCur);
-
-/* set h_char, v_char*/
-
-    term->h_char = SVG_fontAvWidth;
-    term->v_char = (SVG_fontAscent + SVG_fontDescent + SVG_fontLeading);
 
 /* set h_tic, v_tic*/
 
@@ -941,7 +943,7 @@ SVG_init ()
 	fprintf(gpoutfile,"<g id=\"gnuplot_canvas\">\n\n");
 	fprintf(gpoutfile,"<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\"",
 		0, 0, (int)(term->xmax/SVG_SCALE), (int)(term->ymax/SVG_SCALE));
-	if (SVG_background > 0)
+	if (SVG_background >= 0)
 		fprintf(gpoutfile," fill=\"#%06x\"", SVG_background);
 	else
 		fprintf(gpoutfile," fill=\"none\"");
@@ -1043,14 +1045,14 @@ SVG_text ()
 
 	fprintf(gpoutfile, "\n<script type=\"text/javascript\"><![CDATA[\n");
 	fprintf(gpoutfile, "// plot boundaries and axis scaling information for mousing \n");
-	fprintf(gpoutfile, "gnuplot_svg.plot_term_xmax = %d;\n", (int)(term->xmax / CANVAS_OVERSAMPLE));
-	fprintf(gpoutfile, "gnuplot_svg.plot_term_ymax = %d;\n", (int)(term->ymax / CANVAS_OVERSAMPLE));
-	fprintf(gpoutfile, "gnuplot_svg.plot_xmin = %.1f;\n", (double)plot_bounds.xleft / CANVAS_OVERSAMPLE);
-	fprintf(gpoutfile, "gnuplot_svg.plot_xmax = %.1f;\n", (double)plot_bounds.xright / CANVAS_OVERSAMPLE);
-	fprintf(gpoutfile, "gnuplot_svg.plot_ybot = %.1f;\n", (double)(term->ymax-plot_bounds.ybot) / CANVAS_OVERSAMPLE);
-	fprintf(gpoutfile, "gnuplot_svg.plot_ytop = %.1f;\n", (double)(term->ymax-plot_bounds.ytop) / CANVAS_OVERSAMPLE);
-	fprintf(gpoutfile, "gnuplot_svg.plot_width = %.1f;\n", (double)(plot_bounds.xright - plot_bounds.xleft) / CANVAS_OVERSAMPLE);
-	fprintf(gpoutfile, "gnuplot_svg.plot_height = %.1f;\n", (double)(plot_bounds.ytop - plot_bounds.ybot) / CANVAS_OVERSAMPLE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_term_xmax = %d;\n", (int)(term->xmax / SVG_SCALE));
+	fprintf(gpoutfile, "gnuplot_svg.plot_term_ymax = %d;\n", (int)(term->ymax / SVG_SCALE));
+	fprintf(gpoutfile, "gnuplot_svg.plot_xmin = %.1f;\n", (double)plot_bounds.xleft / SVG_SCALE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_xmax = %.1f;\n", (double)plot_bounds.xright / SVG_SCALE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_ybot = %.1f;\n", (double)(term->ymax-plot_bounds.ybot) / SVG_SCALE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_ytop = %.1f;\n", (double)(term->ymax-plot_bounds.ytop) / SVG_SCALE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_width = %.1f;\n", (double)(plot_bounds.xright - plot_bounds.xleft) / SVG_SCALE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_height = %.1f;\n", (double)(plot_bounds.ytop - plot_bounds.ybot) / SVG_SCALE);
 
 	/* Get true axis ranges as used in the plot */
 	update_gpval_variables(1);
@@ -1064,8 +1066,10 @@ SVG_text ()
 		fprintf(gpoutfile, "gnuplot_svg.%s = %g;\n", \
 			js_NAME, udv->udv_value.v.cmplx_val.real); \
 	}
-	MOUSE_PARAM("GPVAL_X_MIN", "plot_axis_xmin");
-	MOUSE_PARAM("GPVAL_X_MAX", "plot_axis_xmax");
+	if (axis_array[FIRST_X_AXIS].datatype != DT_TIMEDATE) {
+	    MOUSE_PARAM("GPVAL_X_MIN", "plot_axis_xmin");
+	    MOUSE_PARAM("GPVAL_X_MAX", "plot_axis_xmax");
+	}
 	MOUSE_PARAM("GPVAL_Y_MIN", "plot_axis_ymin");
 	MOUSE_PARAM("GPVAL_Y_MAX", "plot_axis_ymax");
 
@@ -1103,6 +1107,10 @@ SVG_text ()
 	 * FIXME: This all needs to be documented somewhere!
 	 */
 	if (axis_array[FIRST_X_AXIS].datatype == DT_TIMEDATE) {
+	    fprintf(gpoutfile, "gnuplot_svg.plot_axis_xmin = %.3f;\n",
+		axis_array[FIRST_X_AXIS].min);
+	    fprintf(gpoutfile, "gnuplot_svg.plot_axis_xmax = %.3f;\n",
+		axis_array[FIRST_X_AXIS].max);
 	    fprintf(gpoutfile, "gnuplot_svg.plot_timeaxis_x = \"%s\";\n",
 		(mouse_alt_string) ? mouse_alt_string
 		: (mouse_mode == 4) ? "Date"
@@ -1417,6 +1425,9 @@ SVG_set_font (const char *font)
 	    sscanf(font + sep + 1, "%lf", &SVG_fontSizeCur);
     }
 
+    /* Set other font metrics */
+    SVG_SetFont(SVG_fontNameCur, SVG_fontSizeCur);
+
     return (TRUE);
 }
 
@@ -1545,6 +1556,7 @@ TERM_PUBLIC void
 SVG_layer(t_termlayer syncpoint)
 {
     char *name = NULL;
+    char panel[2] = {'\0','\0'};
 
     /* We must ignore all syncpoints that we don't recognize */
     switch (syncpoint) {
@@ -1557,8 +1569,11 @@ SVG_layer(t_termlayer syncpoint)
 		SVG_GroupClose();
 		++SVG_plotno;
 		name = (SVG_name) ? SVG_name : "gnuplot";
-		fprintf(gpoutfile, "\t<g id=\"%s_plot_%d\" ", name,SVG_plotno);
-		fprintf(gpoutfile, "><title>%s_plot_%d</title>\n", name,SVG_plotno);
+		if (multiplot && mp_layout.current_panel < 26)
+		    panel[0] = 'a' + mp_layout.current_panel;
+
+		fprintf(gpoutfile, "\t<g id=\"%s_plot_%d%s\" ", name,SVG_plotno,panel);
+		fprintf(gpoutfile, "><title>%s_plot_%d%s</title>\n", name,SVG_plotno,panel);
 		SVG_LineType = LT_UNDEFINED; /* Force a new group on next stroke */
 		break;
 
@@ -1583,10 +1598,13 @@ SVG_layer(t_termlayer syncpoint)
 		    SVG_PathClose();
 		    SVG_GroupFilledClose();
 		    name = (SVG_name) ? SVG_name : "gnuplot";
+		    if (multiplot && mp_layout.current_panel < 26)
+			panel[0] = 'a' + mp_layout.current_panel;
+
 		    fprintf(gpoutfile, "\t<g visibility=\"visible\" ");
 		    fprintf(gpoutfile,
-			"onclick=\"gnuplot_svg.toggleVisibility(evt,'%s_plot_%d')\"",
-			name,SVG_plotno);
+			"onclick=\"gnuplot_svg.toggleVisibility(evt,'%s_plot_%d%s')\"",
+			name,SVG_plotno,panel);
 		    fprintf(gpoutfile, ">\n");
 		}
 		break;
@@ -1839,6 +1857,7 @@ SVG_load_fontfile(char *fontfile)
 
 #if defined(PIPES)
 	if ( *fontfile == '<' ) {
+	    restrict_popen();
 	    ispipe = TRUE;
 	    ffont = popen(fontfile + 1, "r" );
 	    if ( !ffont )
@@ -1956,7 +1975,8 @@ START_HELP(svg)
 "       set terminal svg {size <x>,<y> {|fixed|dynamic}}",
 "                        {{no}enhanced}",
 "                        {fname \"<font>\"} {fsize <fontsize>}",
-"                        {mouse} {jsdir <dirname>} {name <plotname>}",
+"                        {mouse} {standalone | jsdir <dirname>}",
+"                        {name <plotname>}",
 "                        {font \"<fontname>{,<fontsize>}\"}",
 "                        {fontfile <filename>}",
 "                        {rounded|butt} {solid|dashed} {linewidth <lw>}",
@@ -1978,13 +1998,21 @@ START_HELP(svg)
 " strings. The enhanced text mode syntax is shared with other gnuplot",
 " terminal types. See `enhanced` for more details.",
 "",
-" The `mouse` option tells gnuplot to include a link to a javascript",
-" module that supports toggling individual plots on/off by clicking",
-" on the corresponding key entry. By default this script is taken from",
-" a local directory, usually /usr/local/share/gnuplot/<version>/js.",
+" The `mouse` option tells gnuplot to add support for mouse tracking and for",
+" toggling individual plots on/off by clicking on the corresponding key entry.",
+" By default this is done by including a link that points to a script in a",
+" local directory, usually /usr/local/share/gnuplot/<version>/js.",
 " You can change this by using the `jsdir` option to specify either a",
 " different local directory or a general URL. The latter is usually",
 " appropriate if you are embedding the svg into a web page.",
+" Alternatively, the `standalone` option embeds the mousing code in the",
+" svg document itself rather than linking to an external resource.",
+"",
+" When an SVG file will be used in conjunction with external files,",
+" e.g. if it embeds a PNG image or is referenced by javascript code",
+" in a web page or embedding document, then a unique name is required",
+" to avoid potential conflicting references to other SVG plots.",
+" Use the `name` option to ensure uniqueness.",
 "",
 " SVG allows you to embed fonts directly into an SVG document, or to",
 " provide a hypertext link to the desired font. The `fontfile` option",

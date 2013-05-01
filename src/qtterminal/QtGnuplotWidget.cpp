@@ -160,13 +160,22 @@ void QtGnuplotWidget::resizeEvent(QResizeEvent* event)
 	{
 		m_eventHandler->postTermEvent(GE_fontprops,viewport->size().width(),
 		                               viewport->size().height(), 9, 9, 0); /// @todo m_id
-		if (m_replotOnResize)
+		if (m_replotOnResize && m_active)
 			m_eventHandler->postTermEvent(GE_keypress, 0, 0, 'e', 0, 0); // ask for replot
 		else
 			m_view->fitInView(m_scene->sceneRect(), Qt::KeepAspectRatio);
 	}
 
 	QWidget::resizeEvent(event);
+}
+
+QPainter::RenderHints QtGnuplotWidget::renderHints() const
+{
+	QPainter::RenderHints hint = QPainter::TextAntialiasing;
+	if (m_antialias)
+		hint |= QPainter::Antialiasing;
+
+	return hint;
 }
 
 /////////////////////////////////////////////////
@@ -178,7 +187,7 @@ QPixmap QtGnuplotWidget::createPixmap()
 	pixmap.fill();
 	QPainter painter(&pixmap);
 	painter.translate(0.5, 0.5);
-	painter.setRenderHint(m_antialias ? QPainter::Antialiasing : QPainter::TextAntialiasing);
+	painter.setRenderHints(renderHints());
 	m_scene->render(&painter);
 	painter.end();
 	return pixmap;
@@ -195,7 +204,7 @@ void QtGnuplotWidget::print()
 	if (QPrintDialog(&printer).exec() == QDialog::Accepted)
 	{
 		QPainter painter(&printer);
-		painter.setRenderHint(m_antialias ? QPainter::Antialiasing : QPainter::TextAntialiasing);
+		painter.setRenderHints(renderHints());
 		m_scene->render(&painter);
 	}
 }
@@ -211,8 +220,10 @@ void QtGnuplotWidget::exportToPdf()
 	QPrinter printer;
 	printer.setOutputFormat(QPrinter::PdfFormat);
 	printer.setOutputFileName(fileName);
+	printer.setPaperSize(QSizeF(m_scene->width(), m_scene->height()), QPrinter::Point);
+	printer.setPageMargins(0, 0, 0, 0, QPrinter::Point);
 	QPainter painter(&printer);
-	painter.setRenderHint(m_antialias ? QPainter::Antialiasing : QPainter::TextAntialiasing);
+	painter.setRenderHints(renderHints());
 	m_scene->render(&painter);
 }
 
@@ -245,7 +256,8 @@ void QtGnuplotWidget::exportToSvg()
 
 	QSvgGenerator svg;
 	svg.setFileName(fileName);
-	svg.setSize(QSize(m_scene->width(), m_scene->height()));
+	svg.setSize(QSize(m_view->width(), m_view->height()));
+	svg.setViewBox(QRect(0, 0, m_view->width(), m_view->height()));
 	QPainter painter(&svg);
 	m_scene->render(&painter);
 	painter.end();
@@ -266,7 +278,7 @@ void QtGnuplotWidget::loadSettings()
 
 void QtGnuplotWidget::applySettings()
 {
-	m_view->setRenderHints(m_antialias ? QPainter::Antialiasing : QPainter::TextAntialiasing);
+	m_view->setRenderHints(renderHints());
 	m_view->setBackgroundBrush(m_backgroundColor);
 }
 

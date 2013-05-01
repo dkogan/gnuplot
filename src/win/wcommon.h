@@ -1,5 +1,5 @@
 /*
- * $Id: wcommon.h,v 1.14 2011/09/04 12:01:37 markisch Exp $
+ * $Id: wcommon.h,v 1.14.2.2 2013/04/05 16:39:50 markisch Exp $
  */
 
 /* GNUPLOT - wcommon.h */
@@ -45,6 +45,9 @@
 #define CLEARTYPE_QUALITY       5
 #endif
 
+/* maximum number of plots which can be enabled/disabled via toolbar */
+#define MAXPLOTSHIDE 10
+
 /* winmain.c */
 # define PACKVERSION(major,minor) MAKELONG(minor,major)
 extern DWORD GetDllVersion(LPCTSTR lpszDllName);
@@ -73,6 +76,7 @@ LPSTR GetInt(LPSTR str, LPINT pval);
 void WriteTextIni(LPTW lptw);
 void ReadTextIni(LPTW lptw);
 void DragFunc(LPTW lptw, HDROP hdrop);
+void TextShow(LPTW lptw);
 
 /* wmenu.c - Menu */
 void SendMacro(LPTW lptw, UINT m);
