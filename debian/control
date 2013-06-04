@@ -33,7 +33,7 @@ Description: Command-line driven interactive plotting program
 
 Package: gnuplot-nox
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}
+Depends: ${shlibs:Depends}, ${misc:Depends}, aglfn
 Conflicts: gnuplot-x11, gnuplot-qt
 Recommends: groff, fonts-liberation
 Suggests: gnuplot-doc
@@ -51,7 +51,7 @@ Description: Command-line driven interactive plotting program. No-X package
 
 Package: gnuplot-x11
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}
+Depends: ${shlibs:Depends}, ${misc:Depends}, aglfn
 Conflicts: gnuplot-qt, gnuplot-nox
 Suggests: gnuplot-doc
 Provides: gnuplot-nox
@@ -72,7 +72,7 @@ Description: Command-line driven interactive plotting program. X-package
 
 Package: gnuplot-qt
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}
+Depends: ${shlibs:Depends}, ${misc:Depends}, aglfn
 Conflicts: gnuplot-x11, gnuplot-nox
 Suggests: gnuplot-doc
 Provides: gnuplot-nox, gnuplot-x11
