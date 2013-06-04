@@ -1,0 +1,35 @@
+Description: force makeinfo not to fail on warnings. Remove mkinstalldirs.
+Bug-Debian: 711067
+Author: Anton Gladky <gladk@debian.org>
+Last-Update: 2013-06-04
+
+--- a/docs/Makefile.in
++++ b/docs/Makefile.in
+@@ -390,7 +390,7 @@
+ info: gnuplot.info
+ 
+ gnuplot.info: $(srcdir)/gnuplot.texi
+-	$(MAKEINFO) -I$(srcdir) $(srcdir)/gnuplot.texi --no-split --output=$@
++	$(MAKEINFO) -I$(srcdir) $(srcdir)/gnuplot.texi --no-split --force --output=$@
+ 
+ # Thanks to Bruce Ravel for doc2texi.el!
+ gnuplot.texi $(srcdir)/gnuplot-eldoc.el $(srcdir)/gnuplot-eldoc.elc: $(srcdir)/doc2texi.el $(srcdir)/gnuplot.doc
+@@ -452,18 +452,15 @@
+ install: install-gih install-info install-pdf
+ 
+ install-gih: gnuplot.gih
+-	$(top_srcdir)/mkinstalldirs $(DESTDIR)$(GIHDIR)
+ 	$(INSTALL_DATA) gnuplot.gih $(DESTDIR)$(GIHDIR)/gnuplot.gih
+ 
+ install-pdf:
+-	$(top_srcdir)/mkinstalldirs $(DESTDIR)$(GIHDIR)
+ 	if test -f gnuplot.pdf ; then \
+ 	    $(INSTALL_DATA) gnuplot.pdf $(DESTDIR)$(GIHDIR)/gnuplot.pdf; \
+ 	fi
+ 
+ install-info: gnuplot.info gnuplot-eldoc.el gnuplot-eldoc.elc
+ 	@if test "$(EMACS)" != no; then \
+-	    $(top_srcdir)/mkinstalldirs $(DESTDIR)$(infodir) $(DESTDIR)$(lispdir); \
+ 	    $(INSTALL_DATA) gnuplot.info $(DESTDIR)$(infodir)/gnuplot.info; \
+ 	    $(INSTALL_DATA) gnuplot-eldoc.el $(DESTDIR)$(lispdir)/gnuplot-eldoc.el; \
+ 	    $(INSTALL_DATA) gnuplot-eldoc.elc $(DESTDIR)$(lispdir)/gnuplot-eldoc.elc; \

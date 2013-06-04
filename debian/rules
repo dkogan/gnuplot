@@ -61,7 +61,7 @@ override_dh_auto_build-indep:
 	dh_auto_build -i -- -C $(BUILDDIR_X11)/demo
 	dh_auto_build -i -- -C docs/psdoc ps_fontfile_doc.ps
 	mkdir -p docs/htmldocs
-	$(MAKEINFO) --html --output=docs/htmldocs/ docs/gnuplot.texi
+	$(MAKEINFO) --html --force --output=docs/htmldocs/ docs/gnuplot.texi
 
 
 override_dh_auto_clean:
