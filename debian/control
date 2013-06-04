@@ -11,8 +11,8 @@ Build-Depends: debhelper (>= 9), libpng-dev, libx11-dev, libxt-dev,
  libpango1.0-dev, libedit-dev, autoconf, automake,
  libqt4-dev (>=4:4.5), dh-autoreconf
 Homepage: http://gnuplot.sourceforge.net/
-Vcs-Git: git://git.debian.org/git/debian-science/packages/gnuplot.git
-Vcs-Browser: http://git.debian.org/?p=debian-science/packages/gnuplot.git
+Vcs-Git: git://anonscm.debian.org/debian-science/packages/gnuplot.git
+Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/gnuplot.git
 
 Package: gnuplot
 Architecture: all
