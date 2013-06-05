@@ -17,7 +17,7 @@ Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/gnuplot
 Package: gnuplot
 Architecture: all
 Depends: gnuplot-nox | gnuplot-x11 | gnuplot-qt, ${misc:Depends}
-Suggests: gnuplot-doc
+Suggests: gnuplot-doc, python-gnuplot, feedgnuplot, libgnuplot-iostream-dev
 Description: Command-line driven interactive plotting program
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
