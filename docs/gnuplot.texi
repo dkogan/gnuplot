@@ -44,16 +44,16 @@ Major contributors (alphabetic order):
 
 
 @menu
-* gnuplot::                     
-* plotting_styles::             
-* Commands::                    
-* Terminal_types::              
-* Bugs::                        
-* Concept_Index::               
-* Command_Index::               
-* Options_Index::               
-* Function_Index::              
-* Terminal_Index::              
+* gnuplot::
+* plotting_styles::
+* Commands::
+* Terminal_types::
+* Bugs::
+* Concept_Index::
+* Command_Index::
+* Options_Index::
+* Function_Index::
+* Terminal_Index::
 @end menu
 
 @node gnuplot, plotting_styles, Top, Top
@@ -88,30 +88,30 @@ Major contributors (alphabetic order):
 @c ^<p align="center"> This manual was originally prepared by Dick Crawford</p>
 
 @menu
-* Copyright::                   
-* Introduction::                
-* Seeking-assistance::          
-* New_features::                
-* Backwards_compatibility::     
-* Batch/Interactive_Operation::  
-* Canvas_size::                 
-* Command-line-editing::        
-* Comments::                    
-* Coordinates::                 
-* Datastrings::                 
-* Enhanced_text_mode::          
-* Environment::                 
-* Expressions::                 
-* Fonts::                       
-* Glossary::                    
-* linetypes::                   
-* mouse_input::                 
-* Plotting::                    
-* Start-up_(initialization)::   
-* String_constants_and_string_variables::  
-* Substitution_and_Command_line_macros::  
-* Syntax::                      
-* Time/Date_data::              
+* Copyright::
+* Introduction::
+* Seeking-assistance::
+* New_features::
+* Backwards_compatibility::
+* Batch/Interactive_Operation::
+* Canvas_size::
+* Command-line-editing::
+* Comments::
+* Coordinates::
+* Datastrings::
+* Enhanced_text_mode::
+* Environment::
+* Expressions::
+* Fonts::
+* Glossary::
+* linetypes::
+* mouse_input::
+* Plotting::
+* Start-up_(initialization)::
+* String_constants_and_string_variables::
+* Substitution_and_Command_line_macros::
+* Syntax::
+* Time/Date_data::
 @end menu
 
 @node Copyright, Introduction, gnuplot, gnuplot
@@ -356,14 +356,14 @@ For a more exhaustive list, see the NEWS file.
 
 
 @menu
-* New_syntax::                  
-* Local_customization_of_linetypes::  
-* New_plot_styles::             
-* Revised_polar_axes::          
-* New_smoothing_algorithms::    
-* New_time/date_handling::      
-* Statistical_summary_of_data::  
-* New_or_revised_terminal_drivers::  
+* New_syntax::
+* Local_customization_of_linetypes::
+* New_plot_styles::
+* Revised_polar_axes::
+* New_smoothing_algorithms::
+* New_time/date_handling::
+* Statistical_summary_of_data::
+* New_or_revised_terminal_drivers::
 @end menu
 
 @node New_syntax, Local_customization_of_linetypes, New_features, New_features
@@ -1085,11 +1085,11 @@ string-valued function substr("string",beg,end), except that you cannot
 omit either beg or end from the function call.
 
 @menu
-* Functions::                   
-* Operators::                   
-* Summation::                   
-* Gnuplot-defined_variables::   
-* User-defined_variables_and_functions::  
+* Functions::
+* Operators::
+* Summation::
+* Gnuplot-defined_variables::
+* User-defined_variables_and_functions::
 @end menu
 
 @node Functions, Operators, Expressions, Expressions
@@ -1227,81 +1227,81 @@ command @ref{angles}.
 
 
 @menu
-* abs::                         
-* acos::                        
-* acosh::                       
-* airy::                        
-* arg::                         
-* asin::                        
-* asinh::                       
-* atan::                        
-* atan2::                       
-* atanh::                       
-* EllipticK::                   
-* EllipticE::                   
-* EllipticPi::                  
-* besj0::                       
-* besj1::                       
-* besy0::                       
-* besy1::                       
-* ceil::                        
-* cos::                         
-* cosh::                        
-* erf::                         
-* erfc::                        
-* exp::                         
-* expint::                      
-* floor::                       
-* gamma::                       
-* ibeta::                       
-* inverf::                      
-* igamma::                      
-* imag::                        
-* invnorm::                     
-* int::                         
-* lambertw::                    
-* lgamma::                      
-* log::                         
-* log10::                       
-* norm::                        
-* rand::                        
-* real::                        
-* sgn::                         
-* sin::                         
-* sinh::                        
-* sqrt::                        
-* tan::                         
-* tanh::                        
-* voigt::                       
-* gprintf::                     
-* sprintf::                     
-* strlen::                      
-* strstrt::                     
-* substr::                      
-* strftime::                    
-* strptime::                    
-* system::                      
-* word::                        
-* words::                       
-* column::                      
-* columnhead::                  
-* defined::                     
-* exists::                      
-* stringcolumn::                
-* timecolumn::                  
-* tm_hour::                     
-* tm_mday::                     
-* tm_min::                      
-* tm_mon::                      
-* tm_sec::                      
-* tm_wday::                     
-* tm_yday::                     
-* tm_year::                     
-* time::                        
-* valid::                       
-* elliptic_integrals::          
-* Random_number_generator::     
-* value::                       
+* abs::
+* acos::
+* acosh::
+* airy::
+* arg::
+* asin::
+* asinh::
+* atan::
+* atan2::
+* atanh::
+* EllipticK::
+* EllipticE::
+* EllipticPi::
+* besj0::
+* besj1::
+* besy0::
+* besy1::
+* ceil::
+* cos::
+* cosh::
+* erf::
+* erfc::
+* exp::
+* expint::
+* floor::
+* gamma::
+* ibeta::
+* inverf::
+* igamma::
+* imag::
+* invnorm::
+* int::
+* lambertw::
+* lgamma::
+* log::
+* log10::
+* norm::
+* rand::
+* real::
+* sgn::
+* sin::
+* sinh::
+* sqrt::
+* tan::
+* tanh::
+* voigt::
+* gprintf::
+* sprintf::
+* strlen::
+* strstrt::
+* substr::
+* strftime::
+* strptime::
+* system::
+* word::
+* words::
+* column::
+* columnhead::
+* defined::
+* exists::
+* stringcolumn::
+* timecolumn::
+* tm_hour::
+* tm_mday::
+* tm_min::
+* tm_mon::
+* tm_sec::
+* tm_wday::
+* tm_yday::
+* tm_year::
+* time::
+* valid::
+* elliptic_integrals::
+* Random_number_generator::
+* value::
 @end menu
 
 @node abs, acos, Functions, Functions
@@ -1988,7 +1988,7 @@ column x in the first line of data. See @ref{using}.
 
 
 `defined(X)` [DEPRECATED] returns 1 if a variable named X has been defined, otherwise
-it returns 0.
+it returns 0.  Please use `exists("X")` instead.
 
 @node exists, stringcolumn, defined, Functions
 @subsubsection exists
@@ -2240,9 +2240,9 @@ is supported, as in FORTRAN.
 Parentheses may be used to change order of evaluation.
 
 @menu
-* Unary::                       
-* Binary::                      
-* Ternary::                     
+* Unary::
+* Binary::
+* Ternary::
 @end menu
 
 @node Unary, Binary, Operators, Operators
@@ -2492,8 +2492,13 @@ summation is zero.
 @node Gnuplot-defined_variables, User-defined_variables_and_functions, Summation, Expressions
 @subsection Gnuplot-defined variables
 
+@c ?expressions gnuplot-defined
+@cindex gnuplot-defined
+
 @c ?gnuplot-defined variables
 @cindex GPVAL
+
+@cindex gpval
 
 Gnuplot maintains a number of read-only variables that reflect the current
 internal state of the program and the most recent plot. These variables begin
@@ -2640,9 +2645,9 @@ terminal type is given here. For information on font use by other individual
 terminals, see the documentation for that terminal.
 
 @menu
-* cairo_(pdfcairo::             
-* gd_(png::                     
-* postscript__(also_encapsulated_postscript_*.eps)::  
+* cairo_(pdfcairo::
+* gd_(png::
+* postscript__(also_encapsulated_postscript_*.eps)::
 @end menu
 
 @node cairo_(pdfcairo, gd_(png, Fonts, Fonts
@@ -2901,8 +2906,8 @@ Example:
 
 
 @menu
-* colorspec::                   
-* linestyles_vs_linetypes::     
+* colorspec::
+* linestyles_vs_linetypes::
 @end menu
 
 @node colorspec, linestyles_vs_linetypes, linetypes, linetypes
@@ -2972,9 +2977,9 @@ cbrange mapping of the palette. This allows smoothly-varying color along a
 from an extra column of data (not all 2D plot styles allow an extra column).
 
 @menu
-* background_color::            
-* linecolor_variable::          
-* rgbcolor_variable::           
+* background_color::
+* linecolor_variable::
+* rgbcolor_variable::
 @end menu
 
 @node background_color, linecolor_variable, colorspec, colorspec
@@ -3092,8 +3097,8 @@ by mouse clicking as parameters for subsequent scripted actions.
 See `bind` and @ref{variables}.  See also the command `set mouse`.
 
 @menu
-* bind::                        
-* Mouse_variables::             
+* bind::
+* Mouse_variables::
 @end menu
 
 @node bind, Mouse_variables, mouse_input, mouse_input
@@ -3222,7 +3227,7 @@ The following are window events rather than actual keys
 See also help for `mouse`.
 
 @menu
-* bind_space::                  
+* bind_space::
 @end menu
 
 @node bind_space,  , bind, bind
@@ -3420,9 +3425,9 @@ triggered by the presence of text in backquotes (ascii character 96) or
 preceded by @@ (ascii character 64).
 
 @menu
-* Substitution_of_system_commands_in_backquotes::  
-* Substitution_of_string_variables_as_macros::  
-* String_variables::            
+* Substitution_of_system_commands_in_backquotes::
+* Substitution_of_string_variables_as_macros::
+* String_variables::
 @end menu
 
 @node Substitution_of_system_commands_in_backquotes, Substitution_of_string_variables_as_macros, Substitution_and_Command_line_macros, Substitution_and_Command_line_macros
@@ -3632,7 +3637,7 @@ The EEPIC, Imagen, Uniplex, LaTeX, and TPIC drivers allow a newline to be
 specified by \\ in a single-quoted string or \\\\ in a double-quoted string.
 
 @menu
-* Quote_Marks::                 
+* Quote_Marks::
 @end menu
 
 @node Quote_Marks,  , Syntax, Syntax
@@ -3791,38 +3796,38 @@ file are interpreted as plot data, see @ref{using}.
 
 
 @menu
-* boxerrorbars::                
-* boxes::                       
-* boxplot::                     
-* boxxyerrorbars::              
-* candlesticks::                
-* circles::                     
-* ellipses::                    
-* dots::                        
-* filledcurves::                
-* financebars::                 
-* fsteps::                      
-* fillsteps::                   
-* histeps::                     
-* histograms::                  
-* image::                       
-* impulses::                    
-* labels::                      
-* lines::                       
-* linespoints::                 
-* points::                      
-* polar::                       
-* steps::                       
-* rgbalpha::                    
-* rgbimage::                    
-* vectors::                     
-* xerrorbars::                  
-* xyerrorbars::                 
-* yerrorbars::                  
-* xerrorlines::                 
-* xyerrorlines::                
-* yerrorlines::                 
-* 3D_(surface)_plots::          
+* boxerrorbars::
+* boxes::
+* boxplot::
+* boxxyerrorbars::
+* candlesticks::
+* circles::
+* ellipses::
+* dots::
+* filledcurves::
+* financebars::
+* fsteps::
+* fillsteps::
+* histeps::
+* histograms::
+* image::
+* impulses::
+* labels::
+* lines::
+* linespoints::
+* points::
+* polar::
+* steps::
+* rgbalpha::
+* rgbimage::
+* vectors::
+* xerrorbars::
+* xyerrorbars::
+* yerrorbars::
+* xerrorlines::
+* xyerrorlines::
+* yerrorlines::
+* 3D_(surface)_plots::
 @end menu
 
 @node boxerrorbars, boxes, plotting_styles, plotting_styles
@@ -4589,8 +4594,8 @@ Note that the two examples just given present exactly the same data values,
 but in different formats.
 
 @menu
-* newhistogram::                
-* automated_iteration_over_multiple_columns::  
+* newhistogram::
+* automated_iteration_over_multiple_columns::
 @end menu
 
 @node newhistogram, automated_iteration_over_multiple_columns, histograms, histograms
@@ -4737,8 +4742,8 @@ for `splot`.  The r, g, b, and alpha components are assumed to lie in the range
 [0:255].
 
 @menu
-* transparency::                
-* image_failsafe::              
+* transparency::
+* image_failsafe::
 @end menu
 
 @node transparency, image_failsafe, image, image
@@ -5248,7 +5253,7 @@ itself, or projected onto the XY plane. See @ref{contour}.
  
 
 @menu
-* 2D_projection_(set_view_map)::  
+* 2D_projection_(set_view_map)::
 @end menu
 
 @node 2D_projection_(set_view_map),  , 3D_(surface)_plots, 3D_(surface)_plots
@@ -5281,40 +5286,40 @@ In the syntax descriptions, braces (@{@}) denote optional arguments and a
 vertical bar (|) separates mutually exclusive choices.
 
 @menu
-* cd::                          
-* call::                        
-* clear::                       
-* Do::                          
-* evaluate::                    
-* exit::                        
-* fit::                         
-* help::                        
-* history::                     
-* if::                          
-* iteration::                   
-* load::                        
-* lower::                       
-* pause::                       
-* plot::                        
-* print::                       
-* pwd::                         
-* quit::                        
-* raise::                       
-* refresh::                     
-* replot::                      
-* reread::                      
-* reset::                       
-* save::                        
-* set-show::                    
-* shell::                       
-* splot::                       
-* stats_(Statistical_Summary)::  
-* system_::                     
-* test::                        
-* undefine::                    
-* unset::                       
-* update::                      
-* While::                       
+* cd::
+* call::
+* clear::
+* Do::
+* evaluate::
+* exit::
+* fit::
+* help::
+* history::
+* if::
+* iteration::
+* load::
+* lower::
+* pause::
+* plot::
+* print::
+* pwd::
+* quit::
+* raise::
+* refresh::
+* replot::
+* reread::
+* reset::
+* save::
+* set-show::
+* shell::
+* splot::
+* stats_(Statistical_Summary)::
+* system_::
+* test::
+* undefine::
+* unset::
+* update::
+* While::
 @end menu
 
 @node cd, call, Commands, Commands
@@ -5669,13 +5674,13 @@ values in a file for subsequent use as a parameter file.   See @ref{update}
 for details.
 
 @menu
-* adjustable_parameters::       
-* short_introduction::          
-* error_estimates::             
-* control::                     
-* multi-branch::                
-* starting_values::             
-* tips::                        
+* adjustable_parameters::
+* short_introduction::
+* error_estimates::
+* control::
+* multi-branch::
+* starting_values::
+* tips::
 @end menu
 
 @node adjustable_parameters, short_introduction, fit, fit
@@ -5812,8 +5817,8 @@ The 'statistical overview' describes some of the @ref{fit} output and gives some
 background for the 'practical guidelines'.
 
 @menu
-* statistical_overview::        
-* practical_guidelines::        
+* statistical_overview::
+* practical_guidelines::
 @end menu
 
 @node statistical_overview, practical_guidelines, error_estimates, error_estimates
@@ -5958,8 +5963,8 @@ under 'control_variables' while those defined before starting `gnuplot`
 are listed under 'environment_variables'.
 
 @menu
-* control_variables::           
-* environment_variables::       
+* control_variables::
+* environment_variables::
 @end menu
 
 @node control_variables, environment_variables, control, control
@@ -6258,7 +6263,7 @@ The old single-line if/else syntax is still supported, but can not be
 mixed with the new block-structured syntax.  See @ref{if-old}.
 
 @menu
-* if-old::                      
+* if-old::
 @end menu
 
 @node if-old,  , if, if
@@ -6543,17 +6548,17 @@ Examples:
 See also `show plot`.
 
 @menu
-* axes::                        
-* binary::                      
-* data::                        
-* errorbars::                   
-* errorlines::                  
-* functions::                   
-* parametric::                  
-* ranges::                      
-* iteration_::                  
-* title::                       
-* with::                        
+* axes::
+* binary::
+* data::
+* errorbars::
+* errorlines::
+* functions::
+* parametric::
+* ranges::
+* iteration_::
+* title::
+* with::
 @end menu
 
 @node axes, binary, plot, plot
@@ -6627,14 +6632,14 @@ operates as if the data were read in the above triplet form.
 }
 
 @menu
-* general::                     
-* array::                       
-* record::                      
-* skip::                        
-* format::                      
-* endian::                      
-* filetype::                    
-* keywords::                    
+* general::
+* array::
+* record::
+* skip::
+* format::
+* endian::
+* filetype::
+* keywords::
 @end menu
 
 @node general, array, binary, binary
@@ -7104,14 +7109,14 @@ Label coordinates and text can also be read from a data file (see @ref{labels}).
 
 
 @menu
-* every::                       
-* example_datafile::            
-* index::                       
-* smooth::                      
-* special-filenames::           
-* thru::                        
-* using::                       
-* volatile::                    
+* every::
+* example_datafile::
+* index::
+* smooth::
+* special-filenames::
+* thru::
+* using::
+* volatile::
 @end menu
 
 @node every, example_datafile, data, data
@@ -7152,7 +7157,8 @@ Note that records containing unplottable information are counted.
 
 Any of the numbers can be omitted; the increments default to unity, the start
 values to the first point or block, and the end values to the last point or
-block.  If @ref{every} is not specified, all points in all lines are plotted.
+block. ':' at the end of the @ref{every} option is not permitted.  
+If @ref{every} is not specified, all points in all lines are plotted.
 
 Examples:
 @example
@@ -9016,133 +9022,133 @@ See @ref{iteration}.
 
 
 @menu
-* angles::                      
-* arrow::                       
-* autoscale::                   
-* bars::                        
-* bind_::                       
-* bmargin::                     
-* border::                      
-* boxwidth::                    
-* clabel::                      
-* clip::                        
-* cntrparam::                   
-* color_box::                   
-* colornames::                  
-* contour::                     
-* data_style::                  
-* datafile::                    
-* decimalsign::                 
-* dgrid3d::                     
-* dummy::                       
-* encoding::                    
-* fit_::                        
-* fontpath::                    
-* format_::                     
-* function_style::              
-* functions_::                  
-* grid::                        
-* hidden3d::                    
-* historysize::                 
-* isosamples::                  
-* key::                         
-* label::                       
-* linetype::                    
-* lmargin::                     
-* loadpath::                    
-* locale::                      
-* logscale::                    
-* macros::                      
-* mapping::                     
-* margin::                      
-* mouse::                       
-* multiplot::                   
-* mx2tics::                     
-* mxtics::                      
-* my2tics::                     
-* mytics::                      
-* mztics::                      
-* object::                      
-* offsets::                     
-* origin::                      
-* output::                      
-* parametric_::                 
-* plot_::                       
-* pm3d::                        
-* palette::                     
-* pointintervalbox::            
-* pointsize::                   
-* polar_::                      
-* print_::                      
-* psdir::                       
-* raxis::                       
-* rmargin::                     
-* rrange::                      
-* rtics::                       
-* samples::                     
-* size::                        
-* style::                       
-* surface::                     
-* table::                       
-* terminal::                    
-* termoption::                  
-* tics::                        
-* ticslevel::                   
-* ticscale::                    
-* timestamp::                   
-* timefmt::                     
-* title_::                      
-* tmargin::                     
-* trange::                      
-* urange::                      
-* variables::                   
-* version::                     
-* view::                        
-* vrange::                      
-* x2data::                      
-* x2dtics::                     
-* x2label::                     
-* x2mtics::                     
-* x2range::                     
-* x2tics::                      
-* x2zeroaxis::                  
-* xdata::                       
-* xdtics::                      
-* xlabel::                      
-* xmtics::                      
-* xrange::                      
-* xtics::                       
-* xyplane::                     
-* xzeroaxis::                   
-* y2data::                      
-* y2dtics::                     
-* y2label::                     
-* y2mtics::                     
-* y2range::                     
-* y2tics::                      
-* y2zeroaxis::                  
-* ydata::                       
-* ydtics::                      
-* ylabel::                      
-* ymtics::                      
-* yrange::                      
-* ytics::                       
-* yzeroaxis::                   
-* zdata::                       
-* zdtics::                      
-* zzeroaxis::                   
-* cbdata::                      
-* cbdtics::                     
-* zero::                        
-* zeroaxis::                    
-* zlabel::                      
-* zmtics::                      
-* zrange::                      
-* ztics::                       
-* cblabel::                     
-* cbmtics::                     
-* cbrange::                     
-* cbtics::                      
+* angles::
+* arrow::
+* autoscale::
+* bars::
+* bind_::
+* bmargin::
+* border::
+* boxwidth::
+* clabel::
+* clip::
+* cntrparam::
+* color_box::
+* colornames::
+* contour::
+* data_style::
+* datafile::
+* decimalsign::
+* dgrid3d::
+* dummy::
+* encoding::
+* fit_::
+* fontpath::
+* format_::
+* function_style::
+* functions_::
+* grid::
+* hidden3d::
+* historysize::
+* isosamples::
+* key::
+* label::
+* linetype::
+* lmargin::
+* loadpath::
+* locale::
+* logscale::
+* macros::
+* mapping::
+* margin::
+* mouse::
+* multiplot::
+* mx2tics::
+* mxtics::
+* my2tics::
+* mytics::
+* mztics::
+* object::
+* offsets::
+* origin::
+* output::
+* parametric_::
+* plot_::
+* pm3d::
+* palette::
+* pointintervalbox::
+* pointsize::
+* polar_::
+* print_::
+* psdir::
+* raxis::
+* rmargin::
+* rrange::
+* rtics::
+* samples::
+* size::
+* style::
+* surface::
+* table::
+* terminal::
+* termoption::
+* tics::
+* ticslevel::
+* ticscale::
+* timestamp::
+* timefmt::
+* title_::
+* tmargin::
+* trange::
+* urange::
+* variables::
+* version::
+* view::
+* vrange::
+* x2data::
+* x2dtics::
+* x2label::
+* x2mtics::
+* x2range::
+* x2tics::
+* x2zeroaxis::
+* xdata::
+* xdtics::
+* xlabel::
+* xmtics::
+* xrange::
+* xtics::
+* xyplane::
+* xzeroaxis::
+* y2data::
+* y2dtics::
+* y2label::
+* y2mtics::
+* y2range::
+* y2tics::
+* y2zeroaxis::
+* ydata::
+* ydtics::
+* ylabel::
+* ymtics::
+* yrange::
+* ytics::
+* yzeroaxis::
+* zdata::
+* zdtics::
+* zzeroaxis::
+* cbdata::
+* cbdtics::
+* zero::
+* zeroaxis::
+* zlabel::
+* zmtics::
+* zrange::
+* ztics::
+* cblabel::
+* cbmtics::
+* cbrange::
+* cbtics::
 @end menu
 
 @node angles, arrow, set-show, set-show
@@ -9496,8 +9502,8 @@ This disables autoscaling of the z axis only:
 @end example
 
 @menu
-* parametric_mode::             
-* polar_mode::                  
+* parametric_mode::
+* polar_mode::
 @end menu
 
 @node parametric_mode, polar_mode, autoscale, autoscale
@@ -10223,12 +10229,12 @@ input data files by the `plot`, `splot`, and @ref{fit} commands.  Six such
 options are currently implemented.
 
 @menu
-* set_datafile_fortran::        
-* set_datafile_nofpe_trap::     
-* set_datafile_missing::        
-* set_datafile_separator::      
-* set_datafile_commentschars::  
-* set_datafile_binary::         
+* set_datafile_fortran::
+* set_datafile_nofpe_trap::
+* set_datafile_missing::
+* set_datafile_separator::
+* set_datafile_commentschars::
+* set_datafile_binary::
 @end menu
 
 @node set_datafile_fortran, set_datafile_nofpe_trap, datafile, datafile
@@ -10909,9 +10915,9 @@ See also
 }
 
 @menu
-* gprintf_::                    
-* format_specifiers::           
-* time/date_specifiers::        
+* gprintf_::
+* format_specifiers::
+* time/date_specifiers::
 @end menu
 
 @node gprintf_, format_specifiers, format_, format_
@@ -11628,8 +11634,8 @@ gives it a title, and draws a box around it in linetype 3:
 @end example
 
 @menu
-* key_placement::               
-* key_samples::                 
+* key_placement::
+* key_samples::
 @end menu
 
 @node key_placement, key_samples, key, key
@@ -12361,11 +12367,11 @@ defined `hotkeys` may override the default bindings.
 See also help for `bind` and `label`.
 
 @menu
-* doubleclick::                 
-* mouseformat::                 
-* scrolling::                   
-* X11_mouse::                   
-* zoom::                        
+* doubleclick::
+* mouseformat::
+* scrolling::
+* X11_mouse::
+* zoom::
 @end menu
 
 @node doubleclick, mouseformat, mouse, mouse
@@ -12771,10 +12777,10 @@ these properties are inherited from the default settings at the time a plot
 is drawn. See @ref{rectangle}.
 
 @menu
-* rectangle::                   
-* ellipse::                     
-* circle::                      
-* polygon::                     
+* rectangle::
+* ellipse::
+* circle::
+* polygon::
 @end menu
 
 @node rectangle, ellipse, object, object
@@ -13219,14 +13225,14 @@ See also help for @ref{palette}, @ref{cbrange}, `set colorbox`,
 and definitely the demo file `demo/pm3d.dem`.
 
 @menu
-* algorithm::                   
-* position::                    
-* scanorder::                   
-* clipping::                    
-* color_assignment::            
-* hidden3d_::                   
-* interpolate::                 
-* deprecated_options::          
+* algorithm::
+* position::
+* scanorder::
+* clipping::
+* color_assignment::
+* hidden3d_::
+* interpolate::
+* deprecated_options::
 @end menu
 
 @node algorithm, position, pm3d, pm3d
@@ -13601,13 +13607,13 @@ For more information on color models see:
 
 
 @menu
-* rgbformulae::                 
-* defined_::                    
-* functions__::                 
-* cubehelix::                   
-* file::                        
-* gamma_correction::            
-* postscript::                  
+* rgbformulae::
+* defined_::
+* functions__::
+* cubehelix::
+* file::
+* gamma_correction::
+* postscript::
 @end menu
 
 @node rgbformulae, defined_, palette, palette
@@ -14343,16 +14349,16 @@ Syntax:
 
 
 @menu
-* set_style_arrow::             
-* boxplot_::                    
-* set_style_data::              
-* set_style_fill::              
-* set_style_function::          
-* set_style_increment::         
-* set_style_line::              
-* set_style_circle::            
-* set_style_rectangle::         
-* set_style_ellipse::           
+* set_style_arrow::
+* boxplot_::
+* set_style_data::
+* set_style_fill::
+* set_style_function::
+* set_style_increment::
+* set_style_line::
+* set_style_circle::
+* set_style_rectangle::
+* set_style_ellipse::
 @end menu
 
 @node set_style_arrow, boxplot_, style, style
@@ -15550,7 +15556,7 @@ The first sets all the four default values.  The second changes only scale,
 to 0.5.
 
 @menu
-* equal_axes::                  
+* equal_axes::
 @end menu
 
 @node equal_axes,  , view, view
@@ -16242,8 +16248,8 @@ Minor (unlabelled) tics can be added automatically by the @ref{mxtics}
 command, or at explicit positions by the `set xtics ("" <pos> 1, ...)` form.
 
 @menu
-* xtics_time_data::             
-* xtics_rangelimited::          
+* xtics_time_data::
+* xtics_rangelimited::
 @end menu
 
 @node xtics_time_data, xtics_rangelimited, xtics, xtics
@@ -16976,9 +16982,9 @@ The @ref{datafile} options have more differences.
 See also `show plot`.
 
 @menu
-* data-file::                   
-* grid_data::                   
-* splot_surfaces::              
+* data-file::
+* grid_data::
+* splot_surfaces::
 @end menu
 
 @node data-file, grid_data, splot, splot
@@ -17034,8 +17040,8 @@ It is no longer necessary to specify `parametric` mode for three-column
 `splot`s.
 
 @menu
-* matrix::                      
-* example_datafile_::           
+* matrix::
+* example_datafile_::
 @end menu
 
 @node matrix, example_datafile_, data-file, data-file
@@ -17491,7 +17497,7 @@ Examples:
 @end example
 
 @menu
-* terminal_::                   
+* terminal_::
 @end menu
 
 @node terminal_,  , unset, unset
@@ -17559,7 +17565,7 @@ if/else statements.  See `if`.
 @c ^ <h2> Terminal Types </h2>
 
 @menu
-* complete_list_of_terminals::  
+* complete_list_of_terminals::
 @end menu
 
 @node complete_list_of_terminals,  , Terminal_types, Terminal_types
@@ -17583,74 +17589,74 @@ with no modifiers.
 @@c <3 -- all terminal stuff is pulled from the .trm files
 
 @menu
-* aed767::                      
-* aifm::                        
-* aqua::                        
-* be::                          
-* epscairo::                    
-* canvas::                      
-* cgi::                         
-* cgm::                         
-* context::                     
-* corel::                       
-* debug::                       
-* svga::                        
-* dumb::                        
-* dxf::                         
-* dxy800a::                     
-* eepic::                       
-* emf::                         
-* emxvga::                      
-* epson_180dpi::                
-* excl::                        
-* fig::                         
-* png_::                        
-* ggi::                         
-* gpic::                        
-* grass::                       
-* hp2623a::                     
-* hp2648::                      
-* hp500c::                      
-* hpgl::                        
-* hpljii::                      
-* hppj::                        
-* imagen::                      
-* kyo::                         
-* latex::                       
-* linux::                       
-* lua::                         
-* macintosh::                   
-* mf::                          
-* mp::                          
-* mif::                         
-* next::                        
-* Openstep_(next)::             
-* pbm::                         
-* dospc::                       
-* pdf::                         
-* pstricks::                    
-* qms::                         
-* regis::                       
-* sun::                         
-* svg::                         
-* tek410x::                     
-* tek40::                       
-* texdraw::                     
-* tgif::                        
-* tkcanvas::                    
-* tpic::                        
-* unixpc::                      
-* vx384::                       
-* vgagl::                       
-* VWS::                         
-* windows::                     
-* wxt::                         
-* x11::                         
-* xlib::                        
+* aed767::
+* aifm::
+* aqua::
+* be::
+* epscairo::
+* canvas::
+* cgi::
+* cgm::
+* context::
+* corel::
+* debug::
+* svga::
+* dumb::
+* dxf::
+* dxy800a::
+* eepic::
+* emf::
+* emxvga::
+* epson_180dpi::
+* excl::
+* fig::
+* png_::
+* ggi::
+* gpic::
+* grass::
+* hp2623a::
+* hp2648::
+* hp500c::
+* hpgl::
+* hpljii::
+* hppj::
+* imagen::
+* kyo::
+* latex::
+* linux::
+* lua::
+* macintosh::
+* mf::
+* mp::
+* mif::
+* next::
+* Openstep_(next)::
+* pbm::
+* dospc::
+* pdf::
+* pstricks::
+* qms::
+* regis::
+* sun::
+* svg::
+* tek410x::
+* tek40::
+* texdraw::
+* tgif::
+* tkcanvas::
+* tpic::
+* unixpc::
+* vx384::
+* vgagl::
+* VWS::
+* windows::
+* wxt::
+* x11::
+* xlib::
 @end menu
 
 @node aed767, aifm, complete_list_of_terminals, complete_list_of_terminals
-@subsubsection aed767
+@subsection aed767
 
 @c ?commands set terminal aed767
 @c ?set terminal aed767
@@ -17676,7 +17682,7 @@ The two drivers differ only in their horizontal ranges, which are 512 and
 no options for these drivers."
 
 @node aifm, aqua, aed767, complete_list_of_terminals
-@subsubsection aifm
+@subsection aifm
 
 @c ?commands set terminal aifm
 @c ?set terminal aifm
@@ -17698,7 +17704,7 @@ Syntax:
 
 
 @node aqua, be, aifm, complete_list_of_terminals
-@subsubsection aqua
+@subsection aqua
 
 @c ?commands set terminal aqua
 @c ?set terminal aqua
@@ -17736,7 +17742,7 @@ spacing can be modified by <dashlength> which is a multiplier > 0.
 
 
 @node be, epscairo, aqua, complete_list_of_terminals
-@subsubsection be
+@subsection be
 
 @c ?commands set terminal be
 @c ?set terminal be
@@ -17791,8 +17797,16 @@ These may be specified either as command-line options when `gnuplot` is
 invoked or as resources in the configuration file ".Xdefaults".  They are
 set upon initialization and cannot be altered during a `gnuplot` session.
 
+@menu
+* command-line_options::
+* monochrome_options::
+* color_resources::
+* grayscale_resources::
+* line_resources::
+@end menu
 
-@noindent --- COMMAND-LINE_OPTIONS ---
+@node command-line_options, monochrome_options, be, be
+@subsubsection command-line_options
 
 @c ?commands set terminal be command-line-options
 @c ?set terminal be command-line-options
@@ -17830,8 +17844,8 @@ than 0 and less than or equal to ten) used as a scaling factor for point
 sizes.  For example, `-pointsize 2` uses points twice the default size, and
 `-pointsize 0.5` uses points half the normal size.
 
-
-@noindent --- MONOCHROME_OPTIONS ---
+@node monochrome_options, color_resources, command-line_options, be
+@subsubsection monochrome_options
 
 @c ?commands set terminal be monochrome_options
 @c ?set terminal be monochrome_options
@@ -17842,8 +17856,8 @@ colors.  The default is black-on-white.  `-rv` or `gnuplot*reverseVideo: on`
 requests white-on-black.
 
 
-
-@noindent --- COLOR_RESOURCES ---
+@node color_resources, grayscale_resources, monochrome_options, be
+@subsubsection color_resources
 
 @c ?commands set terminal be color_resources
 @c ?set terminal be color_resources
@@ -17882,8 +17896,8 @@ Example:
 @end example
 
 
-
-@noindent --- GRAYSCALE_RESOURCES ---
+@node grayscale_resources, line_resources, color_resources, be
+@subsubsection grayscale_resources
 
 @c ?commands set terminal be grayscale_resources
 @c ?set terminal be grayscale_resources
@@ -17911,8 +17925,8 @@ that the default background is black.
 
 
 
-
-@noindent --- LINE_RESOURCES ---
+@node line_resources,  , grayscale_resources, be
+@subsubsection line_resources
 
 @c ?commands set terminal be line_resources
 @c ?set terminal be line_resources
@@ -17965,7 +17979,7 @@ to a '16' dotted line.
 
 
 @node epscairo, canvas, be, complete_list_of_terminals
-@subsubsection epscairo
+@subsection epscairo
 
 @c ?set terminal epscairo
 @c ?terminal epscairo
@@ -17982,7 +17996,7 @@ Please read the help for the `pdfcairo` terminal."
 
 
 @node canvas, cgi, epscairo, complete_list_of_terminals
-@subsubsection canvas
+@subsection canvas
 
 @c ?commands set terminal canvas
 @c ?set terminal canvas
@@ -18067,7 +18081,7 @@ routines, for example gnuplot.toggle_visibility("fishplot_plot_2").
 
 
 @node cgi, cgm, canvas, complete_list_of_terminals
-@subsubsection cgi
+@subsection cgi
 
 @c ?commands set terminal cgi
 @c ?set terminal cgi
@@ -18093,7 +18107,7 @@ for either a display or hardcopy; the environment variable CGIDISP is checked,
 first, then CGIPRNT.  These terminals have no options."
 
 @node cgm, context, cgi, complete_list_of_terminals
-@subsubsection cgm
+@subsection cgm
 
 @c ?commands set terminal cgm
 @c ?set terminal cgm
@@ -18148,8 +18162,19 @@ Examples:
 @end example
 
 
+@menu
+* cgm_font::
+* cgm_fontsize::
+* cgm_linewidth::
+* cgm_rotate::
+* cgm_solid::
+* cgm_size::
+* cgm_width::
+* cgm_nofontlist::
+@end menu
 
-@noindent --- CGM FONT ---
+@node cgm_font, cgm_fontsize, cgm, cgm
+@subsubsection cgm font
 
 @c ?commands set terminal cgm font
 @c ?set terminal cgm font
@@ -18240,8 +18265,8 @@ Example:
 You cannot introduce a new font in a `set label` command.
 
 
-
-@noindent --- CGM FONTSIZE ---
+@node cgm_fontsize, cgm_linewidth, cgm_font, cgm
+@subsubsection cgm fontsize
 
 @c ?commands set terminal cgm fontsize
 @c ?set terminal cgm fontsize
@@ -18254,8 +18279,8 @@ scaled up or down accordingly.  To change the assumed width, use the
 `width` option.
 
 
-
-@noindent --- CGM LINEWIDTH ---
+@node cgm_linewidth, cgm_rotate, cgm_fontsize, cgm
+@subsubsection cgm linewidth
 
 @c ?commands set terminal cgm linewidth
 @c ?set terminal cgm linewidth
@@ -18266,8 +18291,8 @@ is 1 pt.  Scaling is affected by the actual width of the page, as
 discussed under the `fontsize` and `width` options.
 
 
-
-@noindent --- CGM ROTATE ---
+@node cgm_rotate, cgm_solid, cgm_linewidth, cgm
+@subsubsection cgm rotate
 
 @c ?commands set terminal cgm rotate
 @c ?set terminal cgm rotate
@@ -18283,8 +18308,8 @@ but the page can be edited without damage.  The `rotate` option confirms
 the default behavior.
 
 
-
-@noindent --- CGM SOLID ---
+@node cgm_solid, cgm_size, cgm_rotate, cgm
+@subsubsection cgm solid
 
 @c ?set terminal cgm solid
 @c ?set term cgm solid
@@ -18296,8 +18321,8 @@ confirms the default behavior, which gives a different dash pattern to
 each line type.
 
 
-
-@noindent --- CGM SIZE ---
+@node cgm_size, cgm_width, cgm_solid, cgm
+@subsubsection cgm size
 
 @c ?commands set terminal cgm size
 @c ?set terminal cgm size
@@ -18307,8 +18332,8 @@ Default size of a CGM plot is 32599 units wide and 23457 units high for
 landscape, or 23457 units wide by 32599 units high for portrait.
 
 
-
-@noindent --- CGM WIDTH ---
+@node cgm_width, cgm_nofontlist, cgm_size, cgm
+@subsubsection cgm width
 
 @c ?commands set terminal cgm width
 @c ?set terminal cgm width
@@ -18332,8 +18357,8 @@ Example:
 @end example
 
 
-
-@noindent --- CGM NOFONTLIST ---
+@node cgm_nofontlist,  , cgm_width, cgm
+@subsubsection cgm nofontlist
 
 @c ?commands set terminal cgm nofontlist
 @c ?set terminal cgm nofontlist
@@ -18356,7 +18381,7 @@ table. 'Helvetica Bold' will give you its second entry, etc.
 
 
 @node context, corel, cgm, complete_list_of_terminals
-@subsubsection context
+@subsection context
 
 @c ?commands set terminal context
 @c ?set terminal context
@@ -18501,8 +18526,13 @@ For standalone (whole-page) plots with labels in UTF-8 encoding:
 
 , /* TODO: LaTeX formatting */
 
+@menu
+* Requirements::
+* Calling_gnuplot_from_ConTeXt::
+@end menu
 
-@noindent --- REQUIREMENTS ---
+@node Requirements, Calling_gnuplot_from_ConTeXt, context, context
+@subsubsection Requirements
 
 You need gnuplot module for ConTeXt
 @uref{http://ctan.org/pkg/context-gnuplot,http://ctan.org/pkg/context-gnuplot
@@ -18517,8 +18547,8 @@ See
 for details about this terminal and for more exhaustive help & examples.
 
 
-
-@noindent --- CALLING GNUPLOT FROM CONTEXT ---
+@node Calling_gnuplot_from_ConTeXt,  , Requirements, context
+@subsubsection Calling gnuplot from ConTeXt
 
 The easiest way to make plots in ConTeXt documents is
 @example
@@ -18536,7 +18566,7 @@ The easiest way to make plots in ConTeXt documents is
 This will run gnuplot automatically and include the resulting figure in the document."
 
 @node corel, debug, context, complete_list_of_terminals
-@subsubsection corel
+@subsection corel
 
 @c ?commands set terminal corel
 @c ?set terminal corel
@@ -18562,7 +18592,7 @@ where the fontsize and linewidth are specified in points and the sizes in
 inches.  The defaults are monochrome, "SwitzerlandLight", 22, 8.2, 10 and 1.2."
 
 @node debug, svga, corel, complete_list_of_terminals
-@subsubsection debug
+@subsection debug
 
 @c ?commands set terminal debug
 @c ?set terminal debug
@@ -18577,7 +18607,7 @@ This terminal is provided to allow for the debugging of `gnuplot`.  It is
 likely to be of use only for users who are modifying the source code."
 
 @node svga, dumb, debug, complete_list_of_terminals
-@subsubsection svga
+@subsection svga
 
 @c ?commands set terminal svga
 @c ?set terminal svga
@@ -18598,7 +18628,7 @@ Syntax:
 @end example
 
 @node dumb, dxf, svga, complete_list_of_terminals
-@subsubsection dumb
+@subsection dumb
 
 @c ?commands set terminal dumb
 @c ?set terminal dumb
@@ -18646,7 +18676,7 @@ Example:
 @end example
 
 @node dxf, dxy800a, dumb, complete_list_of_terminals
-@subsubsection dxf
+@subsection dxf
 
 @c ?commands set terminal dxf
 @c ?set terminal dxf
@@ -18667,7 +18697,7 @@ colors are mapped to differing line thicknesses.  See the description of the
 AutoCad print/plot command."
 
 @node dxy800a, eepic, dxf, complete_list_of_terminals
-@subsubsection dxy800a
+@subsection dxy800a
 
 @c ?commands set terminal dxy800a
 @c ?set terminal dxy800a
@@ -18681,7 +18711,7 @@ AutoCad print/plot command."
 This terminal driver supports the Roland DXY800A plotter.  It has no options."
 
 @node eepic, emf, dxy800a, complete_list_of_terminals
-@subsubsection eepic
+@subsection eepic
 
 @c ?commands set terminal eepic
 @c ?set terminal eepic
@@ -18789,7 +18819,7 @@ The other label -- account for long ticlabels:
 @end example
 
 @node emf, emxvga, eepic, complete_list_of_terminals
-@subsubsection emf
+@subsection emf
 
 @c ?commands set terminal emf
 @c ?set terminal emf
@@ -18842,7 +18872,7 @@ Examples:
 @end example
 
 @node emxvga, epson_180dpi, emf, complete_list_of_terminals
-@subsubsection emxvga
+@subsection emxvga
 
 @c ?commands set terminal emxvga
 @c ?set terminal emxvga
@@ -18888,7 +18918,7 @@ Syntax:
 The only option is the vesa mode for `emxvesa`, which defaults to G640x480x256."
 
 @node epson_180dpi, excl, emxvga, complete_list_of_terminals
-@subsubsection epson_180dpi
+@subsection epson_180dpi
 
 @c ?commands set terminal epson_180dpi
 @c ?set terminal epson_180dpi
@@ -18998,7 +19028,7 @@ Do not use @ref{print}---use instead `copy file /b lpt1:`.
 
 
 @node excl, fig, epson_180dpi, complete_list_of_terminals
-@subsubsection excl
+@subsection excl
 
 @c ?commands set terminal excl
 @c ?set terminal excl
@@ -19013,7 +19043,7 @@ The `excl` terminal driver supports Talaris printers such as the EXCL Laser
 printer and the 1590.  It has no options."
 
 @node fig, png_, excl, complete_list_of_terminals
-@subsubsection fig
+@subsection fig
 
 @c ?commands set terminal fig
 @c ?set terminal fig
@@ -19127,7 +19157,7 @@ To plot the error bars on top of the circles use
 @end example
 
 @node png_, ggi, fig, complete_list_of_terminals
-@subsubsection png
+@subsection png
 
 @c ?commands set terminal png
 @c ?set terminal png
@@ -19199,8 +19229,12 @@ Blank space at the edges of the finished plot may be trimmed using the `crop`
 option, resulting in a smaller final image size. Default is `nocrop`.
 
 
+@menu
+* examples::
+@end menu
 
-@noindent --- EXAMPLES ---
+@node examples,  , png_, png_
+@subsubsection examples
 
 @c ?set term png examples
 @example
@@ -19230,7 +19264,7 @@ Use the `enhanced text` mode to control the layout of strings to be printed.
 
 
 @node ggi, gpic, png_, complete_list_of_terminals
-@subsubsection ggi
+@subsection ggi
 
 @c ?commands set terminal ggi
 @c ?set terminal ggi
@@ -19281,7 +19315,7 @@ Examples:
 @end example
 
 @node gpic, grass, ggi, complete_list_of_terminals
-@subsubsection gpic
+@subsection gpic
 
 @c ?commands set terminal gpic
 @c ?set terminal gpic
@@ -19369,7 +19403,7 @@ for example, using
 @end example
 
 @node grass, hp2623a, gpic, complete_list_of_terminals
-@subsubsection grass
+@subsection grass
 
 @c ?commands set terminal grass
 @c ?set terminal grass
@@ -19386,7 +19420,7 @@ for more information.  Pages are written to the current frame of the GRASS
 Graphics Window.  There are no options."
 
 @node hp2623a, hp2648, grass, complete_list_of_terminals
-@subsubsection hp2623a
+@subsection hp2623a
 
 @c ?commands set terminal hp2623a
 @c ?set terminal hp2623a
@@ -19401,7 +19435,7 @@ The `hp2623a` terminal driver supports the Hewlett Packard HP2623A.  It has
 no options."
 
 @node hp2648, hp500c, hp2623a, complete_list_of_terminals
-@subsubsection hp2648
+@subsection hp2648
 
 @c ?commands set terminal hp2648
 @c ?set terminal hp2648
@@ -19416,7 +19450,7 @@ The `hp2648` terminal driver supports the Hewlett Packard HP2647 and HP2648.
 It has no options."
 
 @node hp500c, hpgl, hp2648, complete_list_of_terminals
-@subsubsection hp500c
+@subsection hp500c
 
 @c ?commands set terminal hp500c
 @c ?set terminal hp500c
@@ -19442,7 +19476,7 @@ and no compression.  Rasterization at the higher resolutions may require a
 large amount of memory."
 
 @node hpgl, hpljii, hp500c, complete_list_of_terminals
-@subsubsection hpgl
+@subsection hpgl
 
 @c ?commands set terminal hpgl
 @c ?set terminal hpgl
@@ -19543,7 +19577,7 @@ to bother with @ref{encoding}.
 HPGL graphics can be imported by many software packages."
 
 @node hpljii, hppj, hpgl, complete_list_of_terminals
-@subsubsection hpljii
+@subsection hpljii
 
 @c ?commands set terminal hpljii
 @c ?set terminal hpljii
@@ -19580,7 +19614,7 @@ The `hp500c` terminal is similar to `hpdj`; `hp500c` additionally supports
 color and compression."
 
 @node hppj, imagen, hpljii, complete_list_of_terminals
-@subsubsection hppj
+@subsection hppj
 
 @c ?commands set terminal hppj
 @c ?set terminal hppj
@@ -19603,7 +19637,7 @@ Syntax:
 with the middle-sized font (FNT9X17) being the default."
 
 @node imagen, kyo, hppj, complete_list_of_terminals
-@subsubsection imagen
+@subsection imagen
 
 @c ?commands set terminal imagen
 @c ?set terminal imagen
@@ -19637,7 +19671,7 @@ Example:
 puts six graphs on the page in three rows of two in portrait orientation."
 
 @node kyo, latex, imagen, complete_list_of_terminals
-@subsubsection kyo
+@subsection kyo
 
 @c ?commands set terminal kyo
 @c ?set terminal kyo
@@ -19662,7 +19696,7 @@ The only difference between the two is that `kyo` uses "Helvetica" whereas
 `prescribe` uses "Courier".  There are no options."
 
 @node latex, linux, kyo, complete_list_of_terminals
-@subsubsection latex
+@subsection latex
 
 @c ?commands set terminal emtex
 @c ?set terminal emtex
@@ -19743,7 +19777,7 @@ The other label -- account for long ticlabels:
 @end example
 
 @node linux, lua, latex, complete_list_of_terminals
-@subsubsection linux
+@subsection linux
 
 @c ?commands set terminal linux
 @c ?set terminal linux
@@ -19760,7 +19794,7 @@ environment variable GSVGAMODE for the default mode; if not set, it uses
 (standard VGA)."
 
 @node lua, macintosh, linux, complete_list_of_terminals
-@subsubsection lua
+@subsection lua
 
 @c ?commands set terminal lua
 @c ?set terminal lua
@@ -19796,7 +19830,7 @@ to print additional help on options and choices for the script.
 
 
 @node macintosh, mf, lua, complete_list_of_terminals
-@subsubsection macintosh
+@subsection macintosh
 
 @c ?set terminal macintosh
 @c ?set term macintosh
@@ -19835,7 +19869,7 @@ orginal 'singlewin' window will be resused if it is still open. Otherwise
 a new 'singlewin' window will be created. The 'singlewin' window is not numbered."
 
 @node mf, mp, macintosh, complete_list_of_terminals
-@subsubsection mf
+@subsection mf
 
 @c ?commands set terminal mf
 @c ?set terminal mf
@@ -19866,8 +19900,12 @@ of memory available may also cause problems if too many pictures are stored.
 
 The `mf` terminal has no options.
 
+@menu
+* METAFONT_Instructions::
+@end menu
 
-@noindent --- METAFONT INSTRUCTIONS ---
+@node METAFONT_Instructions,  , mf, mf
+@subsubsection METAFONT Instructions
 
 @c ?commands set terminal mf detailed
 @c ?set terminal mf detailed
@@ -19966,7 +20004,7 @@ is that the DVI file really remains device independent, because no \\special
 commands are used as in the eepic and tpic drivers."
 
 @node mp, mif, mf, complete_list_of_terminals
-@subsubsection mp
+@subsection mp
 
 @c ?commands set terminal mpost
 @c ?set terminal mp
@@ -20104,8 +20142,12 @@ the plot will usually be handled correctly.  However, the text may not appear
 if you send the Metapost output as-is to a PostScript interpreter.
 
 
+@menu
+* Metapost_Instructions::
+@end menu
 
-@noindent --- METAPOST INSTRUCTIONS ---
+@node Metapost_Instructions,  , mp, mp
+@subsubsection Metapost Instructions
 
 @c ?commands set terminal mp detailed
 @c ?set terminal mp detailed
@@ -20177,7 +20219,7 @@ to set the appropriate MP configuration variable to force Metapost to run
 LaTeX instead of plainTeX."
 
 @node mif, next, mp, complete_list_of_terminals
-@subsubsection mif
+@subsection mif
 
 @c ?commands set terminal mif
 @c ?set terminal mif
@@ -20220,7 +20262,7 @@ Examples:
 @end example
 
 @node next, Openstep_(next), mif, complete_list_of_terminals
-@subsubsection next
+@subsection next
 
 @c ?commands set terminal next
 @c ?set terminal next
@@ -20262,7 +20304,7 @@ Examples:
 Pointsizes may be changed with `set linestyle`."
 
 @node Openstep_(next), pbm, next, complete_list_of_terminals
-@subsubsection Openstep (next)
+@subsection Openstep (next)
 
 @c ?commands set terminal openstep
 @c ?set terminal openstep
@@ -20312,7 +20354,7 @@ Examples:
 Pointsizes may be changed with `set linestyle`."
 
 @node pbm, dospc, Openstep_(next), complete_list_of_terminals
-@subsubsection pbm
+@subsection pbm
 
 @c ?commands set terminal pbm
 @c ?set terminal pbm
@@ -20353,7 +20395,7 @@ Examples:
 @end example
 
 @node dospc, pdf, pbm, complete_list_of_terminals
-@subsubsection dospc
+@subsection dospc
 
 @c ?commands set terminal dospc
 @c ?set terminal dospc
@@ -20369,7 +20411,7 @@ which will be automatically detected.  It should be used only if you are
 not using the gcc or Zortec C/C++ compilers."
 
 @node pdf, pstricks, dospc, complete_list_of_terminals
-@subsubsection pdf
+@subsection pdf
 
 @c ?commands set terminal pdf
 @c ?set terminal pdf
@@ -20422,7 +20464,7 @@ are taken to be in inches, but other units are possible (currently only cm).
 * does not work.
 
 @node pstricks, qms, pdf, complete_list_of_terminals
-@subsubsection pstricks
+@subsection pstricks
 
 @c ?commands set terminal pstricks
 @c ?set terminal pstricks
@@ -20452,7 +20494,7 @@ The first option invokes an ugly hack that gives nicer numbers; the second
 has to do with plot scaling.  The defaults are `hacktext` and `nounit`."
 
 @node qms, regis, pstricks, complete_list_of_terminals
-@subsubsection qms
+@subsection qms
 
 @c ?commands set terminal qms
 @c ?set terminal qms
@@ -20467,7 +20509,7 @@ The `qms` terminal driver supports the QMS/QUIC Laser printer, the Talaris
 1200 and others.  It has no options."
 
 @node regis, sun, qms, complete_list_of_terminals
-@subsubsection regis
+@subsection regis
 
 @c ?commands set terminal regis
 @c ?set terminal regis
@@ -20488,7 +20530,7 @@ Syntax:
 @end example
 
 @node sun, svg, regis, complete_list_of_terminals
-@subsubsection sun
+@subsection sun
 
 @c ?commands set terminal sun
 @c ?set terminal sun
@@ -20503,7 +20545,7 @@ The `sun` terminal driver supports the SunView window system.  It has no
 options."
 
 @node svg, tek410x, sun, complete_list_of_terminals
-@subsubsection svg
+@subsection svg
 
 @c ?commands set terminal svg
 @c ?set terminal svg
@@ -20572,7 +20614,7 @@ directory list in the GNUPLOT_FONTPATH environmental variable.
 NB: You must embed an svg font, not a TrueType or PostScript font."
 
 @node tek410x, tek40, svg, complete_list_of_terminals
-@subsubsection tek410x
+@subsection tek410x
 
 @c ?commands set terminal tek410x
 @c ?set terminal tek410x
@@ -20587,7 +20629,7 @@ The `tek410x` terminal driver supports the 410x and 420x family of Tektronix
 terminals.  It has no options."
 
 @node tek40, texdraw, tek410x, complete_list_of_terminals
-@subsubsection tek40
+@subsection tek40
 
 @c ?commands set terminal tek40xx
 @c ?set terminal tek40xx
@@ -20656,7 +20698,7 @@ The following are present only if selected when gnuplot is built:
 None have any options."
 
 @node texdraw, tgif, tek40, complete_list_of_terminals
-@subsubsection texdraw
+@subsection texdraw
 
 @c ?commands set terminal texdraw
 @c ?set terminal texdraw
@@ -20678,7 +20720,7 @@ of any LaTeX implementation.  Please do not forget to use this package.
 It has no options."
 
 @node tgif, tkcanvas, texdraw, complete_list_of_terminals
-@subsubsection tgif
+@subsection tgif
 
 @c ?commands set terminal tgif
 @c ?set terminal tgif
@@ -20766,7 +20808,7 @@ Examples using the built-in multiplot mechanism:
 @end example
 
 @node tkcanvas, tpic, tgif, complete_list_of_terminals
-@subsubsection tkcanvas
+@subsection tkcanvas
 
 @c ?commands set terminal tkcanvas
 @c ?set terminal tkcanvas
@@ -20831,7 +20873,7 @@ coordinates of the midpoint are only filled for logarithmic axes.
 The current version of `tkcanvas` supports neither @ref{multiplot} nor @ref{replot}."
 
 @node tpic, unixpc, tkcanvas, complete_list_of_terminals
-@subsubsection tpic
+@subsection tpic
 
 @c ?commands set terminal tpic
 @c ?set terminal tpic
@@ -20888,7 +20930,7 @@ The other label -- account for long ticlabels:
 @end example
 
 @node unixpc, vx384, tpic, complete_list_of_terminals
-@subsubsection unixpc
+@subsection unixpc
 
 @c ?commands set terminal unixpc
 @c ?set terminal unixpc
@@ -20903,7 +20945,7 @@ The `unixpc` terminal driver supports AT&T 3b1 and AT&T 7300 Unix PC.  It has
 no options."
 
 @node vx384, vgagl, unixpc, complete_list_of_terminals
-@subsubsection vx384
+@subsection vx384
 
 @c ?commands set terminal vx384
 @c ?set terminal vx384
@@ -20918,7 +20960,7 @@ The `vx384` terminal driver supports the Vectrix 384 and Tandy color
 printers.  It has no options."
 
 @node vgagl, VWS, vx384, complete_list_of_terminals
-@subsubsection vgagl
+@subsection vgagl
 
 @c ?commands set terminal vgagl
 @c ?set terminal vgagl
@@ -20982,7 +21024,7 @@ The vgagl driver uses the first *available* vga mode from the following list:
 
 
 @node VWS, windows, vgagl, complete_list_of_terminals
-@subsubsection VWS
+@subsection VWS
 
 @c ?commands set terminal VWS
 @c ?set terminal VWS
@@ -20998,7 +21040,7 @@ no options.  It will sense the display type (monochrome, gray scale,
 or color.)  All line styles are plotted as solid lines."
 
 @node windows, wxt, VWS, complete_list_of_terminals
-@subsubsection windows
+@subsection windows
 
 @c ?commands set terminal windows
 @c ?set terminal windows
@@ -21072,8 +21114,16 @@ see `windows printing`. The windows terminal supports data exchange with
 other programs via clipboard and EMF files, see `graph-menu`. You can also
 use the `terminal emf` to create EMF files.
 
+@menu
+* graph-menu::
+* printing::
+* text-menu"::
+* wgnuplot.mnu"::
+* wgnuplot.ini::
+@end menu
 
-@noindent --- GRAPH-MENU ---
+@node graph-menu, printing, windows, windows
+@subsubsection graph-menu
 
 @c ?commands set terminal windows graph-menu
 @c ?set terminal windows graph-menu
@@ -21128,8 +21178,8 @@ size, background color and linestyles to the initialization file
 (*) Note that this menu is only available by pressing the right mouse button
 with `unset mouse`.
 
-
-@noindent --- PRINTING ---
+@node printing, text-menu", graph-menu, windows
+@subsubsection printing
 
 @c ?commands set terminal windows printing
 @c ?set terminal windows printing
@@ -21154,8 +21204,8 @@ deliberately) send printer output meant for one printer to an incompatible
 printer.
 
 
-
-@noindent --- TEXT-MENU", /* FIXME: THIS IS NOT REALLY RELATED TO THE WINDOWS DRIVER, BUT THE WINDOWS PLATFORM */ ---
+@node text-menu", wgnuplot.mnu", printing, windows
+@subsubsection text-menu", /* FIXME: this is not really related to the windows driver, but the windows platform */
 
 @c ?commands set terminal windows text-menu
 @c ?set terminal windows text-menu
@@ -21186,8 +21236,8 @@ are wrapped.
 `wgnuplot.ini`, which is located in the user's application data directory.
 
 
-
-@noindent --- WGNUPLOT.MNU", /* FIXME: THIS IS NOT REALLY RELATED TO THE WINDOWS DRIVER, BUT THE WINDOWS PLATFORM */ ---
+@node wgnuplot.mnu", wgnuplot.ini, text-menu", windows
+@subsubsection wgnuplot.mnu", /* FIXME: this is not really related to the windows driver, but the windows platform */
 
 @c ?windows wgnuplot.mnu
 @cindex wgnuplot.mnu
@@ -21237,8 +21287,8 @@ Macro character substitutions:
 Macros are limited to 256 characters after expansion.
 
 
-
-@noindent --- WGNUPLOT.INI ---
+@node wgnuplot.ini,  , wgnuplot.mnu", windows
+@subsubsection wgnuplot.ini
 
 @c ?commands set terminal windows wgnuplot.ini
 @c ?set terminal windows wgnuplot.ini
@@ -21314,7 +21364,7 @@ must be SOLID with unit width.
 See `graph-menu`."
 
 @node wxt, x11, windows, complete_list_of_terminals
-@subsubsection wxt
+@subsection wxt
 
 @c ?set terminal wxt
 @c ?terminal wxt
@@ -21439,7 +21489,7 @@ These three keywords (raise, persist and ctrl) can also be set and remembered
 between sessions through the configuration dialog."
 
 @node x11, xlib, wxt, complete_list_of_terminals
-@subsubsection x11
+@subsection x11
 
 @c ?commands set terminal x11
 @c ?set terminal x11
@@ -21554,8 +21604,19 @@ invoked or as resources in the configuration file ".Xdefaults".  They are
 set upon initialization and cannot be altered during a `gnuplot` session.
 (except `persist` and @ref{raise})
 
+@menu
+* x11_fonts::
+* command-line_options_::
+* monochrome_options_::
+* color_resources_::
+* grayscale_resources_::
+* line_resources_::
+* x11_pm3d_resources::
+* x11_other_resources::
+@end menu
 
-@noindent --- X11_FONTS ---
+@node x11_fonts, command-line_options_, x11, x11
+@subsubsection x11_fonts
 
 @c ?commands set terminal x11 x11_fonts
 @c ?set terminal x11 x11_fonts
@@ -21641,8 +21702,8 @@ PostScript font names 'Ryumin-Light-*' and 'GothicBBB-Medium-*' (standard
 Japanese PS fonts) without the prefix "mbfont:".
 
 
-
-@noindent --- COMMAND-LINE_OPTIONS ---
+@node command-line_options_, monochrome_options_, x11_fonts, x11
+@subsubsection command-line_options
 
 @c ?commands set terminal x11 command-line-options
 @c ?set terminal x11 command-line-options
@@ -21702,8 +21763,8 @@ just as all other alphanumeric characters. The `-ctrlq` switch similarly
 replaces the <space> hot-key with <ctrl><space> for the same reason.
 
 
-
-@noindent --- MONOCHROME_OPTIONS ---
+@node monochrome_options_, color_resources_, command-line_options_, x11
+@subsubsection monochrome_options
 
 @c ?commands set terminal x11 monochrome_options
 @c ?set terminal x11 monochrome_options
@@ -21718,8 +21779,8 @@ colors.  The default is black-on-white.  `-rv` or `gnuplot*reverseVideo: on`
 requests white-on-black.
 
 
-
-@noindent --- COLOR_RESOURCES ---
+@node color_resources_, grayscale_resources_, monochrome_options_, x11
+@subsubsection color_resources
 
 @c ?commands set terminal x11 color_resources
 @c ?set terminal x11 color_resources
@@ -21773,8 +21834,8 @@ to change the background color.
 to override the first linetype color.
 
 
-
-@noindent --- GRAYSCALE_RESOURCES ---
+@node grayscale_resources_, line_resources_, color_resources_, x11
+@subsubsection grayscale_resources
 
 @c ?commands set terminal x11 grayscale_resources
 @c ?set terminal x11 grayscale_resources
@@ -21806,8 +21867,8 @@ that the default background is black.
 
 
 
-
-@noindent --- LINE_RESOURCES ---
+@node line_resources_, x11_pm3d_resources, grayscale_resources_, x11
+@subsubsection line_resources
 
 @c ?commands set terminal x11 line_resources
 @c ?set terminal x11 line_resources
@@ -21864,8 +21925,8 @@ Color displays default to dashed:off
 
 , "
 
-
-@noindent --- X11 PM3D_RESOURCES ---
+@node x11_pm3d_resources, x11_other_resources, line_resources_, x11
+@subsubsection x11 pm3d_resources
 
 @c ?commands set terminal x11 pm3d_resources
 @c ?set terminal x11 pm3d_resources
@@ -21926,8 +21987,8 @@ by specifying `gnuplot*maxcolors: 240` and `gnuplot*mincolors: 240`.
 
 , "
 
-
-@noindent --- X11 OTHER_RESOURCES ---
+@node x11_other_resources,  , x11_pm3d_resources, x11
+@subsubsection x11 other_resources
 
 @c ?commands set terminal x11 other_resources
 @c ?set terminal x11 other_resources
@@ -21954,7 +22015,7 @@ you can set the resource 'gnuplot.fastrotate' to 'off'
 
 
 @node xlib,  , x11, complete_list_of_terminals
-@subsubsection xlib
+@subsection xlib
 
 @c ?commands set terminal xlib
 @c ?set terminal xlib
@@ -21988,8 +22049,8 @@ See `seeking-assistance`.
 
 
 @menu
-* known_limitations::           
-* External_libraries::          
+* known_limitations::
+* External_libraries::
 @end menu
 
 @node known_limitations, External_libraries, Bugs, Bugs

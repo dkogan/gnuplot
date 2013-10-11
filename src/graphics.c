@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graphics.c,v 1.379.2.17 2013/04/08 16:47:57 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graphics.c,v 1.379.2.24 2013/10/01 03:00:06 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graphics.c */
@@ -869,8 +869,8 @@ boundary(struct curve_points *plots, int count)
 	    tic = tic->next;
 	}
 	xtic_textwidth = maxrightlabel - plot_bounds.xright;
-	if (xtic_textwidth > term->xmax/4) {
-	    xtic_textwidth = term->xmax/4;
+	if (xtic_textwidth > (term->xmax / 4)) {
+	    xtic_textwidth = term->xmax / 4;
 	    int_warn(NO_CARET, "difficulty making room for xtic labels");
 	}
     }
@@ -918,7 +918,7 @@ boundary(struct curve_points *plots, int count)
 
 	    color_box.xoffset -= plot_bounds.xright;
 	    /* EAM 2009 - protruding xtic labels */
-	    if (term->xmax - plot_bounds.xright < xtic_textwidth)
+	    if ((term->xmax - plot_bounds.xright) < xtic_textwidth)
 		plot_bounds.xright = term->xmax - xtic_textwidth;
 	    /* DBT 12-3-98  extra margin just in case */
 	    plot_bounds.xright -= 1.0 * t->h_char;
@@ -1174,7 +1174,7 @@ boundary(struct curve_points *plots, int count)
 		/* align top first since tmargin may be manual */
 		key->bounds.ytop = plot_bounds.ytop;
 		key->bounds.ybot = key->bounds.ytop - key_h;
-	    } else if (key->vpos == CENTRE) {
+	    } else if (key->vpos == JUST_CENTRE) {
 		int key_box_half = key_h / 2;
 		key->bounds.ybot = (plot_bounds.ybot + plot_bounds.ytop) / 2 - key_box_half;
 		key->bounds.ytop = (plot_bounds.ybot + plot_bounds.ytop) / 2 + key_box_half;
@@ -1349,6 +1349,7 @@ place_grid()
 	    tic_hjust = (rotate_tics == TEXT_VERTICAL) ? RIGHT : LEFT;
 	if (R_AXIS.manual_justify)
 	    tic_hjust = R_AXIS.label.pos;
+	tic_direction = 1;
 	gen_tics(POLAR_AXIS, xtick2d_callback);
 	(*t->text_angle) (0);
     }
@@ -1630,21 +1631,12 @@ do_plot(struct curve_points *plots, int pcount)
     if (grid_layer == 0 || grid_layer == -1)
 	place_grid();
 
-    /* DRAW AXES */
-    /* after grid so that axes linetypes are on top */
-    if (grid_layer == 0 || grid_layer == -1) {
-	x_axis = FIRST_X_AXIS;
-	y_axis = FIRST_Y_AXIS;	/* chose scaling */
-
-	axis_draw_2d_zeroaxis(FIRST_X_AXIS,FIRST_Y_AXIS);
-	axis_draw_2d_zeroaxis(FIRST_Y_AXIS,FIRST_X_AXIS);
-
-	x_axis = SECOND_X_AXIS;
-	y_axis = SECOND_Y_AXIS;	/* chose scaling */
-
-	axis_draw_2d_zeroaxis(SECOND_X_AXIS,SECOND_Y_AXIS);
-	axis_draw_2d_zeroaxis(SECOND_Y_AXIS,SECOND_X_AXIS);
-    }
+    /* DRAW ZERO AXES */
+    /* NB: Has the necessary side effect of initializing axis->term_zero */
+    axis_draw_2d_zeroaxis(FIRST_X_AXIS,FIRST_Y_AXIS);
+    axis_draw_2d_zeroaxis(FIRST_Y_AXIS,FIRST_X_AXIS);
+    axis_draw_2d_zeroaxis(SECOND_X_AXIS,SECOND_Y_AXIS);
+    axis_draw_2d_zeroaxis(SECOND_Y_AXIS,SECOND_X_AXIS);
 
     /* DRAW PLOT BORDER */
     if (draw_border)
@@ -1863,13 +1855,14 @@ do_plot(struct curve_points *plots, int pcount)
 		struct lp_style_type save_lp = this_plot->lp_properties;
 		for (key_entry = this_plot->labels->next; key_entry;
 		     key_entry = key_entry->next) {
-		    this_plot->lp_properties.l_type = key_entry->tag;
-		    this_plot->fill_properties.fillpattern = key_entry->tag;
+		    int histogram_linetype = key_entry->tag + this_plot->histogram->startcolor;
+		    this_plot->lp_properties.l_type = histogram_linetype;
+		    this_plot->fill_properties.fillpattern = histogram_linetype;
 		    if (key_entry->text) {
 			if (prefer_line_styles)
-			    lp_use_properties(&this_plot->lp_properties, key_entry->tag + 1);
+			    lp_use_properties(&this_plot->lp_properties, histogram_linetype);
 			else
-			    load_linetype(&this_plot->lp_properties, key_entry->tag + 1);
+			    load_linetype(&this_plot->lp_properties, histogram_linetype);
 			do_key_sample(this_plot, key, key_entry->text, t, xl, yl);
 		    }
 		    if (++key_count >= key_rows) {
@@ -2100,18 +2093,11 @@ do_plot(struct curve_points *plots, int pcount)
     if (polar && raxis)
 	place_raxis();
 
-    /* DRAW AXES */
-    /* after grid so that axes linetypes are on top */
+    /* DRAW ZERO AXES */
+    /* redraw after front grid so that axis lines are on top */
     if (grid_layer == 1) {
-	x_axis = FIRST_X_AXIS;
-	y_axis = FIRST_Y_AXIS;	/* chose scaling */
-
 	axis_draw_2d_zeroaxis(FIRST_X_AXIS,FIRST_Y_AXIS);
 	axis_draw_2d_zeroaxis(FIRST_Y_AXIS,FIRST_X_AXIS);
-
-	x_axis = SECOND_X_AXIS;
-	y_axis = SECOND_Y_AXIS;	/* chose scaling */
-
 	axis_draw_2d_zeroaxis(SECOND_X_AXIS,SECOND_Y_AXIS);
 	axis_draw_2d_zeroaxis(SECOND_Y_AXIS,SECOND_X_AXIS);
     }
@@ -3195,6 +3181,7 @@ plot_bars(struct curve_points *plot)
     double x1, y1, x2, y2, slope;	/* parameters for polar error bars */
     unsigned int xM, ylowM, yhighM;	/* the mapped version of above */
     unsigned int yM, xlowM, xhighM;
+    unsigned int ylowO, yhighO;		/* unclipped */
     TBOOLEAN low_inrange, high_inrange;
     int tic = ERRORBARTIC;
     double halfwidth = 0;		/* Used to calculate full box width */
@@ -3251,6 +3238,7 @@ plot_bars(struct curve_points *plot)
 	    low_inrange = inrange(ylow, Y_AXIS.min, Y_AXIS.max);
 
 	    /* compute the plot position of yhigh */
+	    yhighO = map_y(yhigh);
 	    if (high_inrange)
 		yhighM = map_y(yhigh);
 	    else if (samesign(yhigh - Y_AXIS.max, Y_AXIS.max - Y_AXIS.min))
@@ -3259,6 +3247,7 @@ plot_bars(struct curve_points *plot)
 		yhighM = map_y(Y_AXIS.min);
 
 	    /* compute the plot position of ylow */
+	    ylowO = map_y(ylow);
 	    if (low_inrange)
 		ylowM = map_y(ylow);
 	    else if (samesign(ylow - Y_AXIS.max, Y_AXIS.max - Y_AXIS.min))
@@ -3322,18 +3311,16 @@ plot_bars(struct curve_points *plot)
 		(*t->vector) (xM, yhighM);
 		if (bar_size < 0.0) {
 		    /* draw the bottom tic same width as box */
-		    (*t->move) ((unsigned int) (xlowM), ylowM);
-		    (*t->vector) ((unsigned int) (xhighM), ylowM);
+		    draw_clip_line(xlowM, ylowO, xhighM, ylowO);
 		    /* draw the top tic same width as box */
-		    (*t->move) ((unsigned int) (xlowM), yhighM);
-		    (*t->vector) ((unsigned int) (xhighM), yhighM);
+		    draw_clip_line(xlowM, yhighO, xhighM, yhighO);
 		} else if (bar_size > 0.0) {
 		    /* draw the bottom tic */
-		    (*t->move) ((unsigned int) (xM - bar_size * tic), ylowM);
-		    (*t->vector) ((unsigned int) (xM + bar_size * tic), ylowM);
+		    draw_clip_line((unsigned int)(xM - bar_size * tic), ylowO,
+				   (unsigned int)(xM + bar_size * tic), ylowO);
 		    /* draw the top tic */
-		    (*t->move) ((unsigned int) (xM - bar_size * tic), yhighM);
-		    (*t->vector) ((unsigned int) (xM + bar_size * tic), yhighM);
+		    draw_clip_line((unsigned int)(xM - bar_size * tic), yhighO,
+				   (unsigned int)(xM + bar_size * tic), yhighO);
 		}
 	    } else {
 		/* HBB 981130: see above */
@@ -3550,6 +3537,7 @@ plot_boxes(struct curve_points *plot, int xaxis_y)
 		if (plot->plot_style == HISTOGRAMS) {
 		    int ix = plot->points[i].x;
 		    int histogram_linetype = i;
+		    struct lp_style_type ls;
 		    int stack = i;
 		    if (plot->histogram->startcolor > 0)
 			histogram_linetype += plot->histogram->startcolor;
@@ -3583,15 +3571,11 @@ plot_boxes(struct curve_points *plot, int xaxis_y)
 		    case HT_STACKED_IN_TOWERS: /* columnstacked */
 			stack = 0;
 			/* Line type (color) must match row number */
-			if (prefer_line_styles) {
-			    struct lp_style_type ls;
-			    lp_use_properties(&ls, histogram_linetype+1);
-			    apply_pm3dcolor(&ls.pm3d_color, term);
-			} else {
-			    struct lp_style_type ls;
+			if (prefer_line_styles)
+			    lp_use_properties(&ls, histogram_linetype);
+			else
 			    load_linetype(&ls, histogram_linetype);
-			    apply_pm3dcolor(&ls.pm3d_color, term);
-			}
+			apply_pm3dcolor(&ls.pm3d_color, term);
 			plot->fill_properties.fillpattern = histogram_linetype;
 			/* Fall through */
 		    case HT_STACKED_IN_LAYERS: /* rowstacked */
@@ -4388,7 +4372,7 @@ plot_boxplot(struct curve_points *plot)
     struct coordinate *save_points = plot->points;
     struct coordinate candle;
     double median, quartile1, quartile3;
-    double whisker_top, whisker_bot;
+    double whisker_top = 0, whisker_bot = 0;
     int level;
     int levels = plot->boxplot_factors;
     if (levels == 0)
@@ -5984,14 +5968,13 @@ do_ellipse( int dimensions, t_ellipse *e, int style, TBOOLEAN do_own_mapping )
      * then the caller plot_ellipses function already did the mapping for us.
      * Else we do it here. The 'ellipses' plot style is 2D only, but objects 
      * can apparently be placed on splot maps too, so we do 3D mapping if needed. */
-	if (!do_own_mapping) {
-	    cx = e->center.x;
-	    cy = e->center.y;
-	}
-	else if (dimensions == 2)
-	    map_position_double(&e->center, &cx, &cy, "ellipse");
+    if (!do_own_mapping) {
+	cx = e->center.x;
+	cy = e->center.y;
+    } else if (dimensions == 2)
+	map_position_double(&e->center, &cx, &cy, "ellipse");
     else
-	    map3d_position_double(&e->center, &cx, &cy, "ellipse");
+	map3d_position_double(&e->center, &cx, &cy, "ellipse");
 
     /* Calculate the vertices */
     vertex[0].style = style;
@@ -5999,58 +5982,67 @@ do_ellipse( int dimensions, t_ellipse *e, int style, TBOOLEAN do_own_mapping )
         /* Given that the (co)sines of same sequence of angles 
          * are calculated every time - shouldn't they be precomputed
          * and put into a table? */
-	    pos.x = A * cosO * cos(angle) - B * sinO * sin(angle);
-	    pos.y = A * sinO * cos(angle) + B * cosO * sin(angle);
-	    if (!do_own_mapping) {
-	        xoff = pos.x;
-	        yoff = pos.y;
-	    }
-	    else if (dimensions == 2)
+	pos.x = A * cosO * cos(angle) - B * sinO * sin(angle);
+	pos.y = A * sinO * cos(angle) + B * cosO * sin(angle);
+	if (!do_own_mapping) {
+	    xoff = pos.x;
+	    yoff = pos.y;
+	} else if (dimensions == 2) {
 	    switch (e->type) {
 	    case ELLIPSEAXES_XY:
-	        map_position_r(&pos, &xoff, &yoff, "ellipse");
-		    break;
+		map_position_r(&pos, &xoff, &yoff, "ellipse");
+		break;
 	    case ELLIPSEAXES_XX:
-	        map_position_r(&pos, &xoff, &junkfoo, "ellipse");
-	        pos.x = pos.y;
-		    map_position_r(&pos, &yoff, &junkfoo, "ellipse");
-	        break;
+		map_position_r(&pos, &xoff, &junkfoo, "ellipse");
+		pos.x = pos.y;
+		map_position_r(&pos, &yoff, &junkfoo, "ellipse");
+		break;
 	    case ELLIPSEAXES_YY:
-	        map_position_r(&pos, &junkfoo, &yoff, "ellipse");
-	        pos.y = pos.x;
-		    map_position_r(&pos, &junkfoo, &xoff, "ellipse");
-		    break;
-		}	        
-	    else {
+		map_position_r(&pos, &junkfoo, &yoff, "ellipse");
+		pos.y = pos.x;
+		map_position_r(&pos, &junkfoo, &xoff, "ellipse");
+		break;
+	    } /* switch */
+	} else {
 	    switch (e->type) {
 	    case ELLIPSEAXES_XY:
-	        map3d_position_r(&pos, &junkw, &junkh, "ellipse");
-	        xoff = junkw;
-	        yoff = junkh;
-		    break;
+		map3d_position_r(&pos, &junkw, &junkh, "ellipse");
+		xoff = junkw;
+		yoff = junkh;
+		break;
 	    case ELLIPSEAXES_XX:
-	        map3d_position_r(&pos, &junkw, &junkh, "ellipse");
-	        xoff = junkw;
-	        pos.x = pos.y;
-		    map3d_position_r(&pos, &junkh, &junkw, "ellipse");
-		    yoff = junkh;
-	        break;
+		map3d_position_r(&pos, &junkw, &junkh, "ellipse");
+		xoff = junkw;
+		pos.x = pos.y;
+		map3d_position_r(&pos, &junkh, &junkw, "ellipse");
+		yoff = junkh;
+		break;
 	    case ELLIPSEAXES_YY:
-	        map3d_position_r(&pos, &junkw, &junkh, "ellipse");
-	        yoff = junkh;
-	        pos.y = pos.x;
-		    map3d_position_r(&pos, &junkh, &junkw, "ellipse");
-		    xoff = junkw;
-		    break;
-		}	      
-	    }
-	    vertex[i].x = cx + xoff;
-	    if (!do_own_mapping) 
-	        vertex[i].y = cy + yoff * aspect;
-	    else
-	        vertex[i].y = cy + yoff;
+		map3d_position_r(&pos, &junkw, &junkh, "ellipse");
+		yoff = junkh;
+		pos.y = pos.x;
+		map3d_position_r(&pos, &junkh, &junkw, "ellipse");
+		xoff = junkw;
+		break;
+	    } /* switch */	      
+	} /* if */
+	vertex[i].x = cx + xoff;
+	if (!do_own_mapping) 
+	    vertex[i].y = cy + yoff * aspect;
+	else
+	    vertex[i].y = cy + yoff;
 	
-	    clip_line((int *)&cx, (int *)&cy, &vertex[i].x, &vertex[i].y);
+	/* clip_line has int* arguments, so transform properly: */
+	{
+	    int cx_to_pass = (int)cx;
+	    int cy_to_pass = (int)cy;
+	    
+	    clip_line(&cx_to_pass, &cy_to_pass, &vertex[i].x, &vertex[i].y);
+	    /* and since clip_line is entitled to modify its arguments, make
+	     * sure they make it back into cx and cy: */
+	    cx = cx_to_pass;
+	    cy = cy_to_pass;
+	}	
     }
 
     if (style) {
@@ -6061,7 +6053,7 @@ do_ellipse( int dimensions, t_ellipse *e, int style, TBOOLEAN do_own_mapping )
 	/* Draw the arc */
 	for (i=0; i<segments; i++)
 	    draw_clip_line( vertex[i].x, vertex[i].y,
-		vertex[i+1].x, vertex[i+1].y );
+			    vertex[i+1].x, vertex[i+1].y );
     }
 }
 
@@ -6148,7 +6140,12 @@ check_for_variable_color(struct curve_points *plot, double *colorvalue)
 	return TRUE;
     } else if (plot->lp_properties.l_type == LT_COLORFROMCOLUMN) {
 	lp_style_type lptmp;
-	lp_use_properties(&lptmp, (int)(*colorvalue));
+	/* lc variable will only pick up line _style_ as opposed to _type_ */
+	/* in the case of "set style increment user".  THIS IS A CHANGE.   */
+	if (prefer_line_styles)
+	    lp_use_properties(&lptmp, (int)(*colorvalue));
+	else
+	    load_linetype(&lptmp, (int)(*colorvalue));
 	apply_pm3dcolor(&(lptmp.pm3d_color), term);
 	return TRUE;
     } else
@@ -6827,10 +6824,12 @@ do_key_layout(legend_key *key, TBOOLEAN key_pass, int *xinkey, int *yinkey)
 		extra_height += 0.3;
 	    adjusted_key_bot -= extra_height * t->v_char;
 	}
-	(*t->set_color)(&background_fill);
-	(*t->fillbox)(FS_OPAQUE, key->bounds.xleft, adjusted_key_bot,
-		key->bounds.xright - key->bounds.xleft,
-		key->bounds.ytop - adjusted_key_bot);
+	if (t->set_color) {
+	    (*t->set_color)(&background_fill);
+	    (*t->fillbox)(FS_OPAQUE, key->bounds.xleft, adjusted_key_bot,
+		    key->bounds.xright - key->bounds.xleft,
+		    key->bounds.ytop - adjusted_key_bot);
+	}
     }
 
     if (*key->title) {

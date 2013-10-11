@@ -1,5 +1,5 @@
 /*
- * $Id: wgraph.c,v 1.144.2.5 2013/04/05 16:39:50 markisch Exp $
+ * $Id: wgraph.c,v 1.144.2.8 2013/06/08 11:54:25 markisch Exp $
  */
 
 /* GNUPLOT - win/wgraph.c */
@@ -76,6 +76,7 @@
 #ifdef HAVE_GDIPLUS
 #include "wgdiplus.h"
 #endif
+#include "fit.h"
 
 #ifdef USE_MOUSE
 /* Petr Mikulik, February 2001
@@ -2452,15 +2453,23 @@ SaveAsEMF(LPGW lpgw)
 		HDC hdc;
 		HENHMETAFILE hemf;
 		HDC hmf;
+		TBOOLEAN antialiasing;
 
 		/* get the context */
 		hdc = GetDC(hwnd);
 		GetPlotRect(lpgw, &rect);
 		GetPlotRectInMM(lpgw, &mfrect, hdc);
 
+		/* temporarily disable antialiasing */
+		antialiasing = lpgw->antialiasing;
+		lpgw->antialiasing = FALSE;
+
 		hmf = CreateEnhMetaFile(hdc, Ofn.lpstrFile, &mfrect, (LPCTSTR)NULL);
+		/* Always create EMF files using GDI only! */
 		drawgraph(lpgw, hmf, (LPRECT) &rect);
 		hemf = CloseEnhMetaFile(hmf);
+
+		lpgw->antialiasing = antialiasing;
 
 		DeleteEnhMetaFile(hemf);
 		ReleaseDC(hwnd, hdc);
@@ -2525,6 +2534,9 @@ CopyClip(LPGW lpgw)
 		/* make copy of window's main status struct for modification */
 		GW gwclip = *lpgw;
 
+		/* disable antialiasing: do not mix GDI/GDI+ */
+		gwclip.antialiasing = FALSE;
+
 		gwclip.hfonth = gwclip.hfontv = 0;
 		MakePens(&gwclip, hdc);
 		MakeFonts(&gwclip, &rect, hdc);
@@ -2532,6 +2544,7 @@ CopyClip(LPGW lpgw)
 		GetPlotRectInMM(lpgw, &mfrect, hdc);
 
 		hmf = CreateEnhMetaFile(hdc, (LPCTSTR)NULL, &mfrect, (LPCTSTR)NULL);
+		/* Always create EMF files using GDI only! */
 		drawgraph(&gwclip, hmf, (LPRECT) &rect);
 		hemf = CloseEnhMetaFile(hmf);
 
@@ -2623,7 +2636,7 @@ CopyPrint(LPGW lpgw)
 	docInfo.lpszDocName = lpgw->Title;
 
 	if (StartDoc(printer, &docInfo) > 0) {
-		bool aa = lpgw->antialiasing;
+		TBOOLEAN aa = lpgw->antialiasing;
 		lpgw->sampling = 1;
 		/* Mixing GDI/GDI+ does not seem to work properly on printer devices. */
 		lpgw->antialiasing = FALSE;
@@ -2634,6 +2647,7 @@ CopyPrint(LPGW lpgw)
 		MakeFonts(lpgw, &rect, printer);
 		DestroyPens(lpgw);	/* rebuild pens */
 		MakePens(lpgw, printer);
+		/* Always print using GDI only! */
 		drawgraph(lpgw, printer, &rect);
 		if (EndPage(printer) > 0)
 			EndDoc(printer);
@@ -3349,23 +3363,10 @@ WndGraphProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 			 * here... */
 #ifndef DISABLE_SPACE_RAISES_CONSOLE
 			if (wParam == VK_SPACE) {
-				HWND console = NULL;
-#ifndef WGP_CONSOLE
-				if (lpgw->lptw != NULL)
-					console = lpgw->lptw->hWndParent;
-#else
-				console = GetConsoleWindow();
-#endif
-				/* HBB 20001023: implement the '<space> in graph returns to
-				 * text window' --- feature already present in OS/2 and X11 */
-				/* Make sure the text window or console is visible: */
-				ShowWindow(console, SW_RESTORE);
-				/* Activate it --> keyboard focus goes there: */
-				BringWindowToTop(console);
-				return 0;
+				WinRaiseConsole();
+				return 0L;
 			}
 #endif /* DISABLE_SPACE_RAISES_CONSOLE */
-
 #ifdef USE_MOUSE
 			Wnd_exec_event(lpgw, lParam, GE_keypress, (TCHAR)wParam);
 #endif
@@ -3501,6 +3502,10 @@ WndGraphProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 				break;
 			case VK_F12:
 				Wnd_exec_event(lpgw, lParam, GE_keypress, GP_F12);
+				break;
+			case VK_CANCEL:
+				/* FIXME: Currently, this only supports interrupting fit. */
+				ctrlc_flag = TRUE;
 				break;
 			} /* switch (wParam) */
 
@@ -3797,7 +3802,7 @@ WndGraphProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 			UpdateToolbar(lpgw);
 
 			return 0;
-	}
+		}
 		case WM_SIZE:
 			SendMessage(lpgw->hStatusbar, WM_SIZE, wParam, lParam);
 			if (lpgw->hToolbar) {
@@ -3810,6 +3815,7 @@ WndGraphProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 			if ((wParam == SIZE_MAXIMIZED) || (wParam == SIZE_RESTORED)) {
 				RECT rect;
 				unsigned width, height;
+
 				GetWindowRect(hwnd, &rect);
 				width = rect.right - rect.left;
 				height = rect.bottom - rect.top;
@@ -3817,6 +3823,14 @@ WndGraphProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 				if ((lpgw->Size.x != width) || (lpgw->Size.y != height)) {
 					lpgw->Size.x = width;
 					lpgw->Size.y = height;
+
+					/* remake fonts */
+					DestroyFonts(lpgw);
+					GetPlotRect(lpgw, &rect);
+					hdc = GetDC(hwnd);
+					MakeFonts(lpgw, &rect, hdc);
+					ReleaseDC(hwnd, hdc);
+
 					GetClientRect(hwnd, &rect);
 					InvalidateRect(hwnd, &rect, 1);
 					UpdateWindow(hwnd);
@@ -3896,7 +3910,7 @@ win_close_terminal_window(LPGW lpgw)
  * window that we need, in a single large structure. */
 
 void WDPROC
-Graph_set_cursor (LPGW lpgw, int c, int x, int y )
+Graph_set_cursor(LPGW lpgw, int c, int x, int y)
 {
 	switch (c) {
 	case -4: /* switch off line between ruler and mouse cursor */
@@ -3930,7 +3944,7 @@ Graph_set_cursor (LPGW lpgw, int c, int x, int y )
 		zoombox.from.y = zoombox.to.y = y;
 		break;
 	case 0:  /* standard cross-hair cursor */
-		SetCursor( (hptrCurrent = mouse_setting.on ? hptrCrossHair : hptrDefault) );
+		SetCursor((hptrCurrent = mouse_setting.on ? hptrCrossHair : hptrDefault));
 		break;
 	case 1:  /* cursor during rotation */
 		SetCursor(hptrCurrent = hptrRotating);
@@ -4000,7 +4014,7 @@ Graph_put_tmptext (LPGW lpgw, int where, LPCSTR text )
 		break;
 	default:
 		; /* should NEVER happen */
-    }
+	}
 }
 
 void WDPROC

@@ -1,5 +1,5 @@
 /*
- * $Id: wxt_gui.cpp,v 1.91.2.11 2013/04/05 16:39:47 markisch Exp $
+ * $Id: wxt_gui.cpp,v 1.91.2.14 2013/06/08 11:52:33 markisch Exp $
  */
 
 /* GNUPLOT - wxt_gui.cpp */
@@ -1344,20 +1344,9 @@ void wxtPanel::RaiseConsoleWindow()
 	}
 #endif /* USE_GTK */
 
-#ifdef _Windows
-	HWND console = NULL;
-#ifdef WGP_CONSOLE
-	console = GetConsoleWindow();
-#else
-	console = textwin.hWndParent;
+#ifdef WIN32
+	WinRaiseConsole();
 #endif
-	if (console != NULL) {
-		/* Make sure the text window is visible: */
-		ShowWindow(console, SW_SHOW);
-		/* and activate it --> Keyboard focus goes there */
-		BringWindowToTop(console);
-	}
-#endif /* _Windows */
 
 #ifdef OS2
 	/* we assume that the console window is managed by PM, not by a X server */
@@ -1588,7 +1577,11 @@ void wxt_init()
 		if (!wxInitialize()) {
 			fprintf(stderr,"Failed to initialize wxWidgets.\n");
 			wxt_abort_init = true;
-			return;
+			if (interactive) {
+				change_term("unknown",7);
+				int_error(NO_CARET,"wxt init failure");
+			} else
+				exit(-1);
 		}
 
 		/* app initialization */
@@ -3690,6 +3683,16 @@ void wxt_sigint_handler(int WXUNUSED(sig))
 {
 	FPRINTF((stderr,"custom interrupt handler called\n"));
 	signal(SIGINT, wxt_sigint_handler);
+
+	/* If this happens, it's bad.  We already flagged that we want	*/
+	/* to quit but nobody acted on it.  This can happen if the 	*/
+	/* connection to the X-server is lost, which can be forced by	*/
+	/* using xkill on the display window.  See bug #991.		*/
+	if (wxt_status == STATUS_INTERRUPT_ON_NEXT_CHECK) {
+		fprintf(stderr,"wxt display server shutting down - no response\n");
+		exit(-1);
+	}
+
 	/* routines must check regularly for wxt_status,
 	 * and abort cleanly on STATUS_INTERRUPT_ON_NEXT_CHECK */
 	wxt_status = STATUS_INTERRUPT_ON_NEXT_CHECK;

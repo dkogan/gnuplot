@@ -136,6 +136,12 @@ If PATTERN is omitted, it defaults to \"[ \\f\\t\\n\\r\\v]+\"."
 	  (setq parts (cons (substring string start (match-beginning 0)) parts)
 		start (match-end 0)))
 	(nreverse (cons (substring string start) parts)))) ))
+(eval-and-compile
+  (and (featurep 'xemacs)
+    ;; XEmacs 21.4 doesn't have replace-regexp-in-string
+    (not (fboundp 'replace-regexp-in-string))
+    (defun replace-regexp-in-string (regexp rep string)
+       (replace-in-string string regexp rep))))
 
 (defconst d2t-work-buffer-name "*doc2texi*"
   "Name of scratch buffer where the doc file will be converted into a
@@ -515,10 +521,10 @@ the end of `d2t-get-terminals'.")
                 (while (re-search-forward "^1[ \t]+\\(.+\\)$" nil t)
                   (setq node   (match-string 1)
                         marker (point-marker))
-                  (replace-match (concat "4  " node) nil nil))
+                  (replace-match (concat "3  " node) nil nil))
                 (goto-char (point-min))
                 (while (re-search-forward "^2" nil t)
-                  (replace-match "5 " nil nil))
+                  (replace-match "4 " nil nil))
                 (goto-char (point-min))
                 ;; set up terminals index
                 (while (re-search-forward "^\?\\([^ ]+\\)$" nil t)

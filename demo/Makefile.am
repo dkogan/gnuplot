@@ -75,14 +75,14 @@ energy_circles.dat finance.dat fit3.dat glass.dat hemisphr.dat \
 histerror.dat histopt.dat immigration.dat klein.dat lcdemo.dat moli3.dat \
 optimize.dat orbital_elements.dat rgb_variable.dat scatter2.dat silver.dat \
 soundvel.dat srl.dat steps.dat table.dat timedat.dat triangle.dat \
-using.dat whale.dat world.dat airfoil.dem all.dem animate2.dem animate.dem \
-approximate.dem arrowstyle.dem autoscale.dem barchart_art.dem binary.dem \
-bivariat.dem borders.dem boxplot.dem candlesticks.dem charset.dem \
-circles.dem cities.dem colorscheme.dem colorwheel.dem contours.dem \
-controls.dem dashcolor.dem datastrings.dem dgrid3d.dem discrete.dem \
-electron.dem ellipse.dem ellipses_style.dem enhancedtext.dem \
-enhanced_utf8.dem epslatex.dem fillbetween.dem fillcrvs.dem \
-fillstyle.dem finance.dem fit.dem fontfile.dem fontfile_latex.dem \
+using.dat whale.dat world.dat airfoil.dem all.dem animate2.dem \
+animate.dem approximate.dem arrowstyle.dem autoscale.dem barchart_art.dem \
+binary.dem bivariat.dem borders.dem boxplot.dem candlesticks.dem \
+charset.dem circles.dem cities.dem colorscheme.dem colorwheel.dem \
+contours.dem controls.dem dashcolor.dem datastrings.dem dgrid3d.dem \
+discrete.dem electron.dem ellipse.dem ellipses_style.dem enhancedtext.dem \
+enhanced_utf8.dem epslatex.dem fillbetween.dem fillcrvs.dem fillstyle.dem \
+finance.dem fit.dem fitmulti.dem fontfile.dem fontfile_latex.dem \
 heatmaps.dem hidden2.dem hidden.dem histograms2.dem histograms.dem \
 image2.dem image.dem imageNaN.dem iterate.dem kdensity2d.dem key.dem \
 layout.dem macros.dem margins.dem mgr.dem molecule.dem mouselab_1.dem \
