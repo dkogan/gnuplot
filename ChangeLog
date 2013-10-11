@@ -1,8 +1,378 @@
+2013-10-06  Tag	Release_4_6_4
+
+2013-10-02  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c (polar_range_fiddling):  In a polar mode plot, if x, y,
+	and r axes are all auto-scaled then prefer a symmetric plot centered at
+	the origin with radius rmax over an asymmetric plot produced by treating
+	the data ranges on x and y independently.
+
+2013-10-01  Christoph Bersch <usenet@bersch.net>
+
+	* src/plot2d.c (store_label):  Plots with labels should accept variable
+	color both for the label text and for the associated point symbol.
+        Bug #1281
+
+2013-09-30  Josh Ovi  <joshovi@users.sourceforge.net>
+
+	* src/graphics.c (plot_bars):  y errorbar whiskers were incorrectly
+	drawn at the end of a clipped error bar.  If the error bar is clipped
+	then it should have no whisker.
+	Bug #1289
+
+2013-09-26  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/axis.h:  Fix order of axis format initializers. Fortunately
+	these were overwritten correctly on program entry by reset_command.
+
+2013-09-23  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* docs/Makefile.in:  It is not an error if a file to be uninstalled
+	is already gone.
+
+2013-09-20  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c (place_grid):  Must initialize tic_direction when
+	drawing r-axis tics.  Otherwise we get whatever the last set of
+	x or y tics used, or if they have not been used then nothing at all.
+	Bug #1286
+
+	* src/qtterminal/QtGnuplotScene.cpp(QtGnuplotScene::processEvent):
+	Revert one line of patch from 2013-05-23. typo? thinko? Anyhow it
+	can cause gnuplot_qt to freeze or terminate.
+	Bugfix
+
+	* src/graphics.c(do_key_layout): If the terminal doesn't support
+	set_color() we can't produce an opaque key box. 
+
+2013-09-17  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/emf.trm (EMF_point): filled circles (pointtype 7) were
+	incorrectly being drawn with a black border.
+
+2013-09-15  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* missing:  Current autoconf complains that our "missing" script is too
+	old.  Replace it with a version timestamped 2012-06-26.16.
+	Unfortunately I don't see how to modify this one to package or install
+	on machines without makeinfo. So...
+
+	* docs/Makefile.in:  install-info is no longer a default target.
+	You can still do "make install-info" as always if you really want it
+	and you do have makeinfo installed.
+
+2013-09-11  Christoph Bersch <usenet@bersch.net>
+
+	* src/set.c src/unset.c: Sanity check "set style increment foo" command,
+	reset to default on "reset" command.
+	Bug #1282
+
+2013-09-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* pm3d.c (set_plot_with_palette): "tc variable" was incorrectly causing
+	the color bar to be drawn by default.
+
+	* graphics.c (check_for_variable_color): "lc variable" should index the
+	line _type_ (not _style_) colors unless "set style increment user".
+	Bug #1281
+
+	* plot2d.c (store_label):  Same fix for "with labels tc variable".
+	Bug #1281
+
+2013-09-09  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/cairo.trm (cairopng_write_cropped_image):  Must free cropped image
+	and the structure that holds it, otherwise there is a memory leak.
+	Bug #1278
+
+2013-09-06  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* scanner.c (scanner):  The syntactic entity $# (number of arguments
+	in a call statment) has been mishandled as introducing a comment since
+	sometime in version 4.5.  Trap it as a special case in the scanner.
+	Bugfix
+
+2013-09-05  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* configure.in docs/titlepag.tex PATCHLEVEL src/version.c:
+	Bump patchlevel to 4.6.4
+
+2013-08-28  Hans-Bernhard Broeker  <broeker@physik.rwth-aachen.de>
+
+	* config/mingw/.cvsignore: Ignore *.d, *.par and *.log, like the
+	trunk version does.
+
+2013-08-24  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/gplt_x11.c term/x11.trm:  Use more precision when writing out
+	the axis dimensions and scale at the end of a plot.  This prevents
+	rounding errors in the mouse coordinates reported in -persist mode.
+	Bug #1276
+
+2013-08-23  Petr Mikulik  <mikulik@physics.muni.cz>
+
+	* src/term.c (test_term): "test" was not respecting "set origin".
+
+2013-08-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/fit.c (regress):  Do not destroy the contents of chisq in the
+	course of doing parameter scaling.  This is a bug just waiting to hit.
+	Bug #1275
+
+2013-08-13  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/eval.c (update_gpval_variables):  Missing GPVAL_* entry
+	for R_AXIS.max.
+
+2013-08-08  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/axis.c:  Add comment noting that axis_position_zeroaxis() must
+	be called for each axis before plotting in order to set axis->term_zero.
+
+	* src/graphics.c:  It is incorrect to skip the initial calls to
+	axis_draw_2d_zeroaxis even if we know the zero axes will be drawn
+	again later (e.g. grid is off or front).
+	Bug #1267
+
+	* src/datafile.c:  Fix segfault from trying to store strlen of a
+	NULL column header string.
+
+2013-08-06  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/eval.c (pop_or_convert_from_string):  Context-dependent 
+	conversion of a string containing a number to an actual number is
+	documented as evaluating to either an integer or a complex variable as
+	appropriate.  However up to now it has always produced a complex in
+	practice.  Now we really do evaluate to an integer if the string
+	contains only digits and whitespace.
+	Bug #1269
+
+	* src/datafile.c:  Generalize the substitution of columnheaders into
+	a string during evaluation of 'using' or 'title' in a plot command.
+	This allows inclusion of more than one columnheader into a single
+	resulting string.
+	Bug #1271
+
+2013-07-22  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/command.h src/command.c (string_expand_macros do_line)
+	src/misc.c (load_file):  Under some conditions, e.g. inside a multi-line
+	clause in curly brackets, the input command line can be extended after
+	it has already been checked for the presence of macros.  This caused any
+	macros in the new part of the input line to be unrecognized.
+	Now we recheck for macros whenever the input line is extended.
+	Bug #1264
+
+2013-07-06  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/win/wtext.c:  Accept Ctrl-C to copy to clipboard.  Fix index out
+	of range error if text selection extends beyond the end of line.
+
+2013-07-05  Dima Kogan  <dima@secretsauce.net>
+
+	* configure.in:  Test for incomplete installation of wxWidgets
+	development environment.
+
+2013-07-03  Mojca Miklavec  <mojca.miklavec.lists@gmail.com>
+
+	* src/command.c src/plot.c src/variable.c:
+	Remove obsolete instances of #ifdef (_Macintosh)
+
+2013-07-03  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graph3d.c: Better fix for	Bug #1252, inverted parallel axis labels
+
+2013-07-02  Ulrich Müller  <ulimueller@users.sf.net>
+
+	* docs/doc2texi.el:  Provide a substitute for the lisp routine
+	replace-regexp-in-string, which is missing in xemacs prior to version
+	25.1.something.
+
+	* docs/Makefile.in:  Modify build commands for gnuplot.texi so that
+	xemacs and newer emacs (25.1) are happy.
+
+	* docs/doc2texi.el:  Map terminal HELP sections to level 3 (subsection)
+	and level 4 (subsubsection) rather than levels 4 and 5.
+	Bug #1226
+
+2013-07-02  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (plot_ticlabel_using):  Explicit error message if
+	required parentheses are missing from using spec.
+	Bug #1256
+
+	* src/time.c (gstrptime): Pass through fractional seconds read with
+	time format "%s"
+
+2013-06-28  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/misc.c (load_file): Expand macros up to 3 levels deep when 
+	stepping through a "load" operation.  This matches the depth allowed
+	at the top level command line.
+	Bug #1246
+
+	* src/graph3d.c (draw3d_graphbox):  "set [xy]label rotate parallel"
+	is affected by the direction of the complementary axis.
+	Bug #1252
+
+2013-06-27  Hans-Bernhard Broeker  <broeker@physik.rwth-aachen.de>
+
+	* src/graphics.c (do_ellipse): Repair atrocious pointer casts
+	spotted by J. Bollinger.
+
+2013-06-24  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/util.c|h (existfile):  New (missing) routine.
+
+2013-06-22  Mojca Miklavec  <mojca.miklavec.lists@gmail.com>
+
+	* term/context.trm: Explicitly disable color in standalone ConTeXt
+	documents when monochrome option is chosen.
+
+2013-06-18  Shigeharu Takeno  <shige@iee.niit.ac.jp>
+
+	* src/datafile.c (plot_option_every):  Treat negative numbers as
+	indicating "default value".
+
+2013-06-16  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_tokenise):  Get rid of erroneous test against
+	axis_array[foo].timefmt (always evaluates as TRUE).
+
+2013-06-07  Thomas Mattison  <mattison <at> phas.ubc.ca>
+
+	* src/fit.c (regress):  Fit did not converge if maximum lambda was
+	exceeded.  Add new message for this case.
+	Patchset #230.
+
+2013-06-07  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	More backports from version 4.7
+
+	* src/fit.c (fit_command):  Always initialize variables which might be
+	set by user variables.  This is necessary since user variables may be
+	`undefine`d.
+
+	* src/fit.c (backup_file):  Remove code path for Win32s.  Backup files 
+	will not get overwritten.  Add error message for that case.
+
+	* src/fit.c (fit_command):  Log file contained the wrong variable name
+	for axis restrictions.  Reported by Victor Slabinski on gnuplot-bugs.
+
+	* src/fit.c|h src/win/wgraph.c src/win/wtext.c:  Ctrl-Break interrupts
+	fitting runs in wgnuplot.
+
+	* src/win/winmain.c|h (WinRaiseConsole) src/fit.c src/win/wgraph.c
+	src/wxterminal/wxt_gui.cpp: Consolidate code to raise console in new
+	routine.
+
+	* src/win/wprinter.c (PrintDlgProc):  Verify that printer info is actually
+	available.
+	Bug 1152.
+
+	* src/win/wgraph.c (SaveAsEMF, CopyClip):  Turn off antialiasing during
+	export to EMF or clipboard in order not to mix GDI and GDI+ calls.  See
+	also change on 2012-07-25.
+
+	* src/win/wgraph.c:  Recreate fonts after resizing the graph window.
+	This bug causes the plot just to be scaled to the new size, without
+	adjusting spacing/borders etc.
+	Bugfix.
+
+	* config/makefile.nt:  Superseded by msvc/Makefile. Removed.
+
+2013-06-07  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	More backports from version 4.7
+
+	* term/win.trm (WIN_options):  Validate argument to title option.
+
+	* term/win.trm (WIN_filled_polygon): Filled polygon are always closed.
+	Ignore the last corner if it's the same as the first one.
+
+	* src/win/wgraph.c: Recreate fonts after resizing the graph window.
+
+2013-06-03  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/wxterminal/wxt_gui.cpp (wxt_sigint_handler):  The wxt terminal
+	deadlocks if connection to the X-server is lost (Bug #991).  Ctrl-C
+	doesn't break the deadlock because this interrupt handler simply flags
+	the signal and waits for the parent process to handle it.  Parent and
+	child are thus waiting on each other -> deadlock.  Now we add a test
+	for Ctrl-C arriving when the Ctrl-C flag is already set, and exit if
+	it happens. Thus hitting Ctrl-C twice breaks the deadlock.
+	Not great but better than hanging.
+	Bug #991.
+
+2013-05-24  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/wxterminal/gp_cairo.c term/cairo.trm term/context.trm term/wxt.trm:
+	Calls to strncat were risking buffer overflow by not accounting for the
+	terminating '\0'.  (backported from 4.7 patch 2012-11-29)
+
+2013-05-23  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c (get_data): Treating timedata columns as strings allows
+	functions column(N) and column("HEADER") to work on time data.
+	Bug #1161
+
+	* src/qtterminal/QtGnuplotScene.cpp: Enhanced text elements were not 
+	being added to the current display group, so they were ignored by the
+	plot toggling operation.  Now they are handled like any other text.
+
+	* src/graphics.c:  Fix two errors in the linetypes used by plot style
+	columnstacked histograms.  The key sample ignored "newhist lt N" and
+	also was off by one in the fillstyle used.  "set style increment user"
+	caused an off-by-one error in the choice of initial line style.
+
+2013-05-20  Shigeharu Takeno  <shige@iee.niit.ac.jp>
+
+	* term/emf.trm:  It doesn't work to call EMF_setfont() before we
+	enter graphics state.  Bugfix.
+
+2013-05-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c:  Valgrind found a case where df_column[foo].position
+	had never been initialized.  Boom.
+
+2013-05-07  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/canvas.trm term/svg.trm:  The 4.6 canvas and svg terminals both 
+	require additional information about axis layout in order to correctly
+	provide mouse coordinates for inverted axes (axis_min > axis_max).
+	This patch changes the output files produced by gnuplot 4.6 so that the
+	same javascript mousing code works for both 4.6 and 4.7 output.
+	Bug #1230
+
+2013-04-28  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_tokenise check_missing):  Treat empty fields in
+	a csv file as "missing" rather than "bad".  This allows generating
+	stacked histogram plots from a csv spreadsheet of sparse data.
+
+2013-04-22  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/wxterminal/wxt_gui.cpp (wxt_init):  Exit cleanly if initialization
+	fails.
+
+	* src/wxterminal/gp_cairo.c (gp_cairo_set_font):  Allow backslash ('\\')
+	to be treated as an escape character in font names.  This can be 
+	necessary if the font name contains a hyphen since otherwise it would be
+	converted to a space.
+
+	* src/qtterminal/QtGnuplotScene.cpp (processEvent):  Add pixmaps to
+	current plot group so that image plots can be toggled.
+
+2013-04-14  Hans-Bernhard Broeker  <broeker@physik.rwth-aachen.de>
+
+	* docs/Makefile.in (gnuplot.info): Fix out-of-tree build (would
+	break make distcheck, too).
+
 2013-04-12  Tag Release_4_6_3
 
 2013-04-12  Ethan A Merritt  <merritt@u.washington.edu>
 
-	* src/stats.c:  Fix incorrect emory allocation for large matrices.
+	* src/stats.c:  Fix incorrect memory allocation for large matrices.
 
 2013-04-11  Ethan A Merritt  <merritt@u.washington.edu>
 

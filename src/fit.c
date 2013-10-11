@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: fit.c,v 1.78 2011/11/15 20:23:43 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: fit.c,v 1.78.2.7 2013/08/21 18:38:32 sfeam Exp $"); }
 #endif
 
 /*  NOTICE: Change of Copyright Status
@@ -85,6 +85,9 @@ static void Dblfn __PROTO(());
 #  include <fcntl.h>
 # endif				/* !VMS */
 #endif /* !(MSDOS) */
+#ifdef WIN32
+# include "win/winmain.h"
+#endif
 
 enum marq_res {
     OK, ML_ERROR, BETTER, WORSE
@@ -102,7 +105,7 @@ typedef enum marq_res marq_res_t;
 #define INITIAL_VALUE 1.0
 
 /* Relative change for derivatives */
-#define DELTA	    0.001
+#define DELTA       0.001
 
 #define MAX_DATA    2048
 #define MAX_PARAMS  32
@@ -121,20 +124,19 @@ typedef enum marq_res marq_res_t;
 
 /* externally visible variables: */
 
-/* saved copy of last 'fit' command -- for output by "save" */
-char fitbuf[256];
-
 /* log-file for fit command */
 char *fitlogfile = NULL;
 TBOOLEAN fit_errorvariables = FALSE;
 TBOOLEAN fit_quiet = FALSE;
+TBOOLEAN ctrlc_flag = FALSE;
+char fitbuf[256]; /* for Eex and error_ex */
 
 /* private variables: */
 
 static int max_data;
 static int max_params;
 
-static double epsilon = 1e-5;	/* convergence limit */
+static double epsilon = DEF_FIT_LIMIT;	/* convergence limit */
 static int maxiter = 0;
 
 static char *fit_script = NULL;
@@ -165,7 +167,6 @@ static double *fit_x = 0;	/* all independent variable values,
 static double *fit_z = 0;	/* dependent data values */
 static double *err_data = 0;	/* standard deviations of dependent data */
 static double *a = 0;		/* array of fitting parameters */
-static TBOOLEAN ctrlc_flag = FALSE;
 static TBOOLEAN user_stop = FALSE;
 
 static struct udft_entry func;
@@ -180,7 +181,9 @@ static double startup_lambda = 0, lambda_down_factor = LAMBDA_DOWN_FACTOR, lambd
 			 internal Prototypes
 *****************************************************************/
 
+#if !defined(WIN32) || defined(WGP_CONSOLE)
 static RETSIGTYPE ctrlc_handle __PROTO((int an_int));
+#endif
 static void ctrlc_setup __PROTO((void));
 static marq_res_t marquardt __PROTO((double a[], double **alpha, double *chisq,
 				     double *lambda));
@@ -224,6 +227,7 @@ wri_to_fil_last_fit_cmd(FILE *fp)
     This is called when a SIGINT occurs during fit
 *****************************************************************/
 
+#if !defined(WIN32) || defined(WGP_CONSOLE)
 static RETSIGTYPE
 ctrlc_handle(int an_int)
 {
@@ -232,6 +236,7 @@ ctrlc_handle(int an_int)
     (void) signal(SIGINT, (sigfunc) ctrlc_handle);
     ctrlc_flag = TRUE;
 }
+#endif
 
 
 /*****************************************************************
@@ -249,7 +254,7 @@ ctrlc_setup()
  *
  *  I hope that other OSes do it better, if not... add #ifdefs :-(
  */
-#if (defined(__EMX__) || !defined(MSDOS))
+#if (defined(__EMX__) || !defined(MSDOS)) && (!defined(WIN32) || defined(WGP_CONSOLE))
     (void) signal(SIGINT, (sigfunc) ctrlc_handle);
 #endif
 }
@@ -274,6 +279,7 @@ getchx()
     return c;
 }
 #endif
+
 
 /*****************************************************************
     in case of fatal errors
@@ -302,10 +308,13 @@ error_ex()
     interrupt_setup();
 
     /* exit via int_error() so that it can clean up state variables */
-    int_error(NO_CARET,"error during fit");
+    int_error(NO_CARET, "error during fit");
 }
 
+
 /* HBB 990829: removed the debug print routines */
+
+
 /*****************************************************************
     Marquardt's nonlinear least squares fit
 *****************************************************************/
@@ -362,6 +371,7 @@ marquardt(double a[], double **C, double *chisq, double *lambda)
 	free_matr(tmp_C);
 	return OK;
     }
+
     /* Givens calculates in-place, so make working copies of C and d */
 
     for (j = 0; j < num_data + num_params; j++)
@@ -378,11 +388,9 @@ marquardt(double a[], double **C, double *chisq, double *lambda)
     }
 
     /* FIXME: residues[] isn't used at all. Why? Should it be used? */
-
     Givens(tmp_C, tmp_d, da, residues, num_params + num_data, num_params, 1);
 
     /* check if trial did ameliorate sum of squares */
-
     for (j = 0; j < num_params; j++)
 	temp_a[j] = a[j] + da[j];
 
@@ -542,18 +550,21 @@ fit_interrupt()
 {
     while (TRUE) {
 	fputs("\n\n(S)top fit, (C)ontinue, (E)xecute FIT_SCRIPT:  ", STANDARD);
-	switch (getc(stdin)) {
+#ifdef WIN32
+	WinRaiseConsole();
+#endif
+	switch (getchar()) {
 
 	case EOF:
 	case 's':
 	case 'S':
-	    fputs("Stop.", STANDARD);
+	    fputs("Stop.\n", STANDARD);
 	    user_stop = TRUE;
 	    return FALSE;
 
 	case 'c':
 	case 'C':
-	    fputs("Continue.", STANDARD);
+	    fputs("Continue.\n", STANDARD);
 	    return TRUE;
 
 	case 'e':
@@ -614,6 +625,8 @@ regress(double a[])
 
     /* HBB 981118: initialize new variable 'user_break' */
     user_stop = FALSE;
+    /* FIXME: This really should not be necessary, but it is not properly initialised in wgnuplot otherwise. */
+    ctrlc_flag = FALSE;
 
     do {
 /*
@@ -636,6 +649,11 @@ regress(double a[])
 	    } while (kbhit());
 	    ctrlc_flag = TRUE;
 	}
+#endif
+#ifdef WIN32
+	/* This call makes the Windows GUI functional during fits.
+	   Pressing Ctrl-Break now finally has an effect. */
+	WinMessageLoop();
 #endif
 
 
@@ -672,6 +690,8 @@ regress(double a[])
 	Dblf2("\nMaximum iteration count (%d) reached. Fit stopped.\n", maxiter);
     } else if (user_stop) {
 	Dblf2("\nThe fit was stopped by the user after %d iterations.\n", iter);
+    } else if (lambda >= MAX_LAMBDA) {
+	Dblf2("\nThe maximum lambda = %e was exceeded. Fit stopped.\n", MAX_LAMBDA);
     } else {
 	Dblf2("\nAfter %d iterations the fit converged.\n", iter);
 	v = add_udv_by_name("FIT_CONVERGED");
@@ -760,9 +780,8 @@ regress(double a[])
 	}
 
 	/* scale parameter errors based on chisq */
-	chisq = sqrt(chisq / (num_data - num_params));
 	for (i = 0; i < num_params; i++)
-	    dpar[i] *= chisq;
+	    dpar[i] *= stdfit;
 
 	Dblf("Final set of parameters            Asymptotic Standard Error\n");
 	Dblf("=======================            ==========================\n\n");
@@ -1129,20 +1148,14 @@ update(char *pfile, char *npfile)
 static void
 backup_file(char *tofile, const char *fromfile)
 {
-#if defined (WIN32) || defined(MSDOS) || defined(VMS)
+#if defined(MSDOS) || defined(VMS)
     char *tmpn;
 #endif
-
-    /* win32 needs to have two attempts at the rename, since it may
-     * be running on win32s with msdos 8.3 names
-     */
 
 /* first attempt, for all o/s other than MSDOS */
 
 #ifndef MSDOS
-
     strcpy(tofile, fromfile);
-
 #ifdef VMS
     /* replace all dots with _, since we will be adding the only
      * dot allowed in VMS names
@@ -1150,17 +1163,15 @@ backup_file(char *tofile, const char *fromfile)
     while ((tmpn = strchr(tofile, '.')) != NULL)
 	*tmpn = '_';
 #endif /*VMS */
-
     strcat(tofile, BACKUP_SUFFIX);
-
     if (rename(fromfile, tofile) == 0)
 	return;			/* hurrah */
+    if (existfile(tofile))
+	Eex2("The backup file %s already exists and will not be overwritten.", tofile);
 #endif
 
-
-#if defined (WIN32) || defined(MSDOS)
-
-    /* first attempt for msdos. Second attempt for win32s */
+#ifdef MSDOS
+    /* first attempt for msdos. */
 
     /* Copy only the first 8 characters of the filename, to comply
      * with the restrictions of FAT filesystems. */
@@ -1173,12 +1184,12 @@ backup_file(char *tofile, const char *fromfile)
 
     if (rename(fromfile, tofile) == 0)
 	return;			/* success */
-
-#endif /* win32 || msdos */
+#endif /* MSDOS */
 
     /* get here => rename failed. */
     Eex3("Could not rename file %s to %s", fromfile, tofile);
 }
+
 
 /* A modified copy of save.c:save_range(), but this one reports
  * _current_ values, not the 'set' ones, by default */
@@ -1188,7 +1199,7 @@ log_axis_restriction(FILE *log_f, AXIS_INDEX axis, char *name)
     char s[80];
     AXIS *this_axis = axis_array + axis;
 
-    fprintf(log_f, "\t%s range restricted to [", name);
+    fprintf(log_f, "        %s range restricted to [", name);
     if (this_axis->autoscale & AUTOSCALE_MIN) {
 	putc('*', log_f);
     } else if (this_axis->datatype == DT_TIMEDATE) {
@@ -1213,6 +1224,7 @@ log_axis_restriction(FILE *log_f, AXIS_INDEX axis, char *name)
     }
     fputs("]\n", log_f);
 }
+
 
 /*****************************************************************
     Interface to the classic gnuplot-software
@@ -1323,7 +1335,7 @@ fit_command()
     if (columns == 1)
 	int_error(c_token, "Need 2 to 7 using specs");
 
-    num_indep = (columns<3)?1:columns-2;
+    num_indep = (columns < 3) ? 1 : columns - 2;
 
     /* The following patch was made by Remko Scharroo, 25-Mar-1999
      * We need to check if one of the columns is time data, like
@@ -1360,13 +1372,13 @@ fit_command()
     else if (num_ranges == num_indep+1 && num_indep < 5) {
       /* last range spec is for the Z axis */
       int i = var_order[num_ranges-1]; /* index for the last range spec */
-      
+
       Z_AXIS.autoscale = axis_array[i].autoscale;
       if (!(axis_array[i].autoscale & AUTOSCALE_MIN))
 	Z_AXIS.min = axis_array[i].min;
       if (!(axis_array[i].autoscale & AUTOSCALE_MAX))
 	Z_AXIS.max = axis_array[i].max;
-      
+
       /* restore former values */
       axis_array[i] = saved_axis;
       dummy_token[num_ranges-1] = dummy_token[6];
@@ -1374,29 +1386,38 @@ fit_command()
 
     /* defer actually reading the data until we have parsed the rest
      * of the line */
-
     token3 = c_token;
 
     tmpd = getdvar(FITLIMIT);	/* get epsilon if given explicitly */
     if (tmpd < 1.0 && tmpd > 0.0)
 	epsilon = tmpd;
+    else
+	epsilon = DEF_FIT_LIMIT;
+    FPRINTF((STANDARD, "epsilon=%e\n", epsilon));
 
     /* HBB 970304: maxiter patch */
     maxiter = getivar(FITMAXITER);
+    if (maxiter < 0)
+	maxiter = 0;
+    FPRINTF((STANDARD, "maxiter=%i\n", maxiter));
 
     /* get startup value for lambda, if given */
     tmpd = getdvar(FITSTARTLAMBDA);
-
     if (tmpd > 0.0) {
 	startup_lambda = tmpd;
-	printf("Lambda Start value set: %g\n", startup_lambda);
+	Dblf2("lambda start value set: %g\n", startup_lambda);
+    } else {
+	startup_lambda = 0.0;
     }
+
     /* get lambda up/down factor, if given */
     tmpd = getdvar(FITLAMBDAFACTOR);
-
     if (tmpd > 0.0) {
 	lambda_up_factor = lambda_down_factor = tmpd;
-	printf("Lambda scaling factors reset:  %g\n", lambda_up_factor);
+	Dblf2("lambda scaling factors reset:  %g\n", lambda_up_factor);
+    } else {
+	lambda_down_factor = LAMBDA_DOWN_FACTOR;
+	lambda_up_factor = LAMBDA_UP_FACTOR;
     }
     free(fit_script);
     fit_script = NULL;
@@ -1406,12 +1427,10 @@ fit_command()
 
     {
 	char *logfile = getfitlogfile();
-
-	if (!log_f && !(log_f = fopen(logfile, "a")))
+	if ((logfile != NULL) && !log_f && !(log_f = fopen(logfile, "a")))
 	    Eex2("could not open log-file %s", logfile);
-
-	if (logfile)
-	    free(logfile);
+	FPRINTF((STANDARD, "log-file=%s\n", logfile));
+	free(logfile);
     }
 
     fputs("\n\n*******************************************************************************\n", log_f);
@@ -1424,21 +1443,21 @@ fit_command()
 	fprintf(log_f, "FIT:    data read from %s\n", line);
 	fprintf(log_f, "        format = ");
 	free(line);
-	for (i=0; i<num_indep && i<columns-1; i++)
-	  fprintf(log_f, "%s:", c_dummy_var[i]);
-	fprintf(log_f, (columns<=2) ? "z\n" : "z:s\n");
+	for (i = 0; (i < num_indep) && (i < columns - 1); i++)
+	    fprintf(log_f, "%s:", c_dummy_var[i]);
+	fprintf(log_f, (columns <= 2) ? "z\n" : "z:s\n");
     }
 
     /* report all range specs */
     j = FIRST_Z_AXIS;		/* check Z axis first */
-    for (i=0; i<=num_indep; i++) {
-      if ((axis_array[j].autoscale & AUTOSCALE_BOTH) != AUTOSCALE_BOTH)
-	log_axis_restriction(log_f, j, i ? c_dummy_var[i] : "z");
-      j=var_order[i];
+    for (i = 0; i <= num_indep; i++) {
+	if ((axis_array[j].autoscale & AUTOSCALE_BOTH) != AUTOSCALE_BOTH)
+	    log_axis_restriction(log_f, j, (i != 0) ? c_dummy_var[i-1] : "z");
+	j = var_order[i];
     }
 
     max_data = MAX_DATA;
-    fit_x = vec(max_data*num_indep); /* start with max. value */
+    fit_x = vec(max_data * num_indep); /* start with max. value */
     fit_z = vec(max_data);
     err_data = vec(max_data);
     num_data = 0;

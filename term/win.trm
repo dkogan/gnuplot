@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: win.trm,v 1.107.2.1 2012/07/18 08:28:42 markisch Exp $
+ * $Id: win.trm,v 1.107.2.3 2013/06/07 18:32:49 markisch Exp $
  */
 
 /* GNUPLOT - win.trm */
@@ -95,8 +95,7 @@ TERM_PUBLIC void WIN_filled_polygon __PROTO((int points, gpiPoint *corners));
 TERM_PUBLIC void WIN_boxfill __PROTO((int, unsigned int, unsigned int, unsigned int, unsigned int));
 TERM_PUBLIC int WIN_set_font __PROTO((const char *font));
 TERM_PUBLIC void WIN_enhanced_open __PROTO((char * fontname, double fontsize,
-	    		double base, TBOOLEAN widthflag, TBOOLEAN showflag,
-			int overprint));
+					double base, TBOOLEAN widthflag, TBOOLEAN showflag, int overprint));
 TERM_PUBLIC void WIN_enhanced_flush __PROTO((void));
 TERM_PUBLIC void WIN_image __PROTO((unsigned int, unsigned int, coordval *, gpiPoint *, t_imagecolor));
 TERM_PUBLIC void WIN_layer __PROTO((t_termlayer syncpoint));
@@ -177,7 +176,7 @@ WIN_options()
 	int window_number;
 
 	while (!END_OF_COMMAND) {
-		switch(lookup_table(&WIN_opts[0],c_token)) {
+		switch (lookup_table(&WIN_opts[0], c_token)) {
 		case WIN_DEFAULT:
 			color = TRUE;
 			dashed = FALSE;
@@ -272,6 +271,10 @@ WIN_options()
 		case WIN_GTITLE:
 			c_token++;
 			title = try_to_get_string();
+			if (title == NULL)
+				int_error(c_token, "expecting string argument");
+			if (strcmp(title, "") == 0)
+				title = NULL;
 			set_title = TRUE;
 			break;
 		case WIN_CLOSE:
@@ -753,11 +756,17 @@ TERM_PUBLIC void
 WIN_filled_polygon(int points, gpiPoint *corners)
 {
 	GraphOp(graphwin, W_fillstyle, corners->style, 0, NULL);
+
+	/* Eliminate duplicate polygon points. */
+	if ((corners[0].x == corners[points - 1].x) &&
+	    (corners[0].y == corners[points - 1].y))
+		points--;
+
 	if ((points == 4) &&
-		(((corners[0].x == corners[3].x) && (corners[0].y == corners[1].y) &&
-		  (corners[2].x == corners[1].x) && (corners[2].y == corners[3].y)) ||
-		 ((corners[0].x == corners[1].x) && (corners[0].y == corners[3].y) &&
-		  (corners[2].x == corners[3].x) && (corners[2].y == corners[1].y)))) {
+	    (((corners[0].x == corners[3].x) && (corners[0].y == corners[1].y) &&
+	      (corners[2].x == corners[1].x) && (corners[2].y == corners[3].y)) ||
+	     ((corners[0].x == corners[1].x) && (corners[0].y == corners[3].y) &&
+	      (corners[2].x == corners[3].x) && (corners[2].y == corners[1].y)))) {
 		/* The polygon describes a rectangle. Thus we use boxfill, which
 		   is more efficient. */
 		GraphOp(graphwin, W_move, corners[0].x, corners[0].y, NULL);
@@ -768,7 +777,6 @@ WIN_filled_polygon(int points, gpiPoint *corners)
 			GraphOp(graphwin, W_filled_polygon_pt, corners[i].x, corners[i].y, NULL);
 		GraphOp(graphwin, W_filled_polygon_draw, points, 0, NULL);
 	}
-
 }
 
 

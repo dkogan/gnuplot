@@ -1,5 +1,5 @@
 /* Hello, Emacs: this is -*-C-*- !
- * $Id: cairo.trm,v 1.51.2.3 2012/05/08 04:19:44 sfeam Exp $
+ * $Id: cairo.trm,v 1.51.2.5 2013/09/09 19:20:26 sfeam Exp $
  */
 
 /* GNUPLOT - cairo.trm */
@@ -523,7 +523,7 @@ TERM_PUBLIC void cairotrm_options()
 	/* Save options back into options string in normalized format */
 	if (cairo_params->transparent)
 		strncat(term_options, ISCAIROLATEX ? " nobackground" : " transparent", 
-			sizeof(term_options) - strlen(term_options));
+			sizeof(term_options) - strlen(term_options) - 1);
 	else {
 		sprintf(tmp_term_options, " background \"#%02x%02x%02x\"", 
 			(int)(255 * cairo_params->background.r), 
@@ -533,28 +533,28 @@ TERM_PUBLIC void cairotrm_options()
 	}
 
 	if (cairo_params->crop)
-		strncat(term_options, " crop", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " crop", sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_enhanced)
-		strncat(term_options, " enhanced", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " enhanced", sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_font) {
 		snprintf(tmp_term_options, sizeof(tmp_term_options), " font \"%s\"", font_setting);
 		free(font_setting);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	/* if (set_fontscale) */
 	{
 		snprintf(tmp_term_options, sizeof(tmp_term_options), " fontscale %.1f", cairo_params->fontscale);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (cairo_params->mono)
-		strncat(term_options, " monochrome", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " monochrome", sizeof(term_options)-strlen(term_options)-1);
 
 	if (cairo_params->dashed)
-		strncat(term_options, " dashed", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " dashed", sizeof(term_options)-strlen(term_options)-1);
 
 	if (1 || set_size) {
 		if (cairo_params->explicit_units == CM)
@@ -572,22 +572,22 @@ TERM_PUBLIC void cairotrm_options()
 				sizeof(tmp_term_options),
 				" size %.2fin, %.2fin ",
 				cairo_params->width/72., cairo_params->height/72.);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (set_capjoin) {
 		strncat(term_options, cairo_params->rounded ? " rounded" : " butt",
-			sizeof(term_options)-strlen(term_options));
+			sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (cairo_params->lw != cairo_params_default->lw) {
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " linewidth %g", cairo_params->lw);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (cairo_params->dash_length != cairo_params_default->dash_length) {
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " dashlength %g", cairo_params->dash_length);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	/* sync settings with ps_params for latex terminal */
@@ -832,10 +832,9 @@ cairostream_write(void *closure, unsigned char *data, unsigned int length)
 	return CAIRO_STATUS_SUCCESS;
 }
 
-cairo_surface_t *
-cairopng_do_crop()
+void
+cairopng_write_cropped_image(cairo_surface_t *surface)
 {
-  cairo_surface_t *surface = cairo_get_target(plot.cr);
   unsigned char *data = cairo_image_surface_get_data(surface);
   int width = cairo_image_surface_get_width(surface);
   int height = cairo_image_surface_get_height(surface);
@@ -844,10 +843,6 @@ cairopng_do_crop()
 
   guint32 *row;
   guint32 BG = (cairo_params->transparent) ? 0x0 : ~0x0;
-
-  /* return unadulterated surface if we're not cropping */
-  if (!cairo_params->crop)
-	return(surface);
 
   /* Row-wise, top-down iteration */
   for (i = 0; i < height; i++) {
@@ -900,12 +895,17 @@ cairopng_do_crop()
   cairo_surface_t *clip = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 
   			clip_width, clip_height);
   cairo_t *clip_cr = cairo_create(clip);
-  cairo_set_source_surface(clip_cr, cairo_get_target(plot.cr),
+  cairo_set_source_surface(clip_cr, surface,
 			-GPMAX(x1 - padding / 2, 0),
 			-GPMAX(y1 - padding / 2, 0));
   cairo_rectangle(clip_cr, 0, 0, clip_width, clip_height);
   cairo_fill(clip_cr);
-  return clip;
+
+    /* Write out the clipped version of the surface and clean up */
+    cairo_surface_write_to_png_stream(clip,
+	    (cairo_write_func_t)cairostream_write, cairostream_error);
+    cairo_surface_destroy(clip);
+    cairo_destroy(clip_cr);
   }
 }
 
@@ -924,8 +924,13 @@ void cairotrm_text()
 	 * to be written */
 	cairo_show_page(plot.cr);
 	if (!strcmp(term->name,"pngcairo")) {
-		cairo_surface_write_to_png_stream(cairopng_do_crop(),
+	    cairo_surface_t *surface = cairo_get_target(plot.cr);
+	    if (cairo_params->crop) {
+		cairopng_write_cropped_image(surface);
+	    } else {
+		cairo_surface_write_to_png_stream(surface,
 			(cairo_write_func_t)cairostream_write, cairostream_error);
+	    }
 	}
 
 	FPRINTF((stderr,"status = %s\n",cairo_status_to_string(cairo_status(plot.cr))));

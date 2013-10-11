@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.18 2013/04/08 16:47:57 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.22 2013/10/03 03:11:20 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot2d.c */
@@ -550,6 +550,13 @@ get_data(struct curve_points *current_plot)
 	current_plot->z_axis = FIRST_Z_AXIS;
 	df_axis[2] = FIRST_Z_AXIS;
     }
+
+    /* EXPERIMENTAL May 2013 - Treating timedata columns as strings allows */
+    /* functions column(N) and column("HEADER") to work on time data.	   */
+    if (axis_array[current_plot->x_axis].datatype == DT_TIMEDATE)
+	expect_string(1);
+    if (axis_array[current_plot->y_axis].datatype == DT_TIMEDATE)
+	expect_string(2);
 
     if (df_no_use_specs > max_cols)
 	int_error(NO_CARET, "Too many using specs for this style");
@@ -1615,6 +1622,27 @@ histogram_range_fiddling(struct curve_points *plot)
     }
 }
 
+/* If the plot is in polar coordinates and the r axis range is autoscaled,
+ * we need to apply the maximum radius found to both x and y.
+ * Otherwise the autoscaling with be done separately for x and y and the 
+ * resulting plot will not be centered at the origin.
+ */
+void
+polar_range_fiddling(struct curve_points *plot)
+{
+    if (axis_array[POLAR_AXIS].set_autoscale & AUTOSCALE_MAX) {
+	double plotmax = GPMAX(axis_array[plot->x_axis].max, -axis_array[plot->x_axis].min);
+	if ((axis_array[plot->x_axis].set_autoscale & AUTOSCALE_BOTH) == AUTOSCALE_BOTH) {
+	    axis_array[plot->x_axis].max = plotmax;
+	    axis_array[plot->x_axis].min = -plotmax;
+	}
+	if ((axis_array[plot->y_axis].set_autoscale & AUTOSCALE_BOTH) == AUTOSCALE_BOTH) {
+	    axis_array[plot->y_axis].max = plotmax;
+	    axis_array[plot->y_axis].min = -plotmax;
+	}
+    }
+}
+
 /* store_label() is called by get_data for each point */
 /* This routine is exported so it can be shared by plot3d */
 void
@@ -1652,7 +1680,10 @@ store_label(
     /* Check for optional (textcolor variable) */
     else if (listhead->textcolor.type == TC_VARIABLE) {
 	struct lp_style_type lptmp;
-	load_linetype(&lptmp, (int)colorval);
+	if (prefer_line_styles)
+	    lp_use_properties(&lptmp, (int)colorval);
+	else
+	    load_linetype(&lptmp, (int)colorval);
 	tl->textcolor = lptmp.pm3d_color;
     }
 
@@ -1667,7 +1698,10 @@ store_label(
 	/* Check for optional (point linecolor variable) */
 	else if (listhead->lp_properties.l_type == LT_COLORFROMCOLUMN) {
 	    struct lp_style_type lptmp;
-	    load_linetype(&lptmp, (int)colorval);
+	    if (prefer_line_styles)
+		lp_use_properties(&lptmp, (int)colorval);
+	    else
+		load_linetype(&lptmp, (int)colorval);
 	    tl->lp_properties.pm3d_color = lptmp.pm3d_color;
 	}
     }
@@ -2489,6 +2523,9 @@ eval_plots()
 			CB_AXIS.min = 0;
 		    if (CB_AXIS.autoscale & AUTOSCALE_MAX)
 			CB_AXIS.max = 255;
+		}
+		if (polar) {
+		    polar_range_fiddling(this_plot);
 		}
 
 		/* if needed, sort boxplot factors and assign tic labels to them */

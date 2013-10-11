@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.17 2013/03/14 19:40:33 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.24 2013/08/08 07:02:35 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - datafile.c */
@@ -169,6 +169,7 @@ static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.17 2013/03/14 19:
 static int check_missing __PROTO((char *s));
 
 static void expand_df_column __PROTO((int));
+static void clear_df_column_headers __PROTO((void));
 static char *df_gets __PROTO((void));
 static int df_tokenise __PROTO((char *s));
 static float *df_read_matrix __PROTO((int *rows, int *columns));
@@ -266,6 +267,7 @@ static int df_current_index;    /* current mesh */
 /* stuff for named index support */
 static char *indexname = NULL;
 static TBOOLEAN index_found = FALSE;
+static int df_longest_columnhead = 0;
 
 /* stuff for every point:line */
 static int everypoint = 1;
@@ -691,13 +693,11 @@ df_tokenise(char *s)
 	if (*s == '"') {
 	    /* treat contents of a quoted string as single column */
 	    in_string = !in_string;
-	    df_column[df_no_cols].good = DF_MISSING;
-	    /* Allow timedata input to be contained in quotes */
-	    if (axis_array[df_axis[df_no_cols]].timefmt)
-		df_column[df_no_cols].good = DF_STRINGDATA;
+	    df_column[df_no_cols].good = DF_STRINGDATA;
 	} else if (check_missing(s)) {
 	    df_column[df_no_cols].good = DF_MISSING;
 	    df_column[df_no_cols].datum = not_a_number();
+	    df_column[df_no_cols].position = NULL;
 	} else {
 	    int used;
 	    int count;
@@ -800,23 +800,35 @@ df_tokenise(char *s)
 	    while (*s && (unsigned char) *s != '"');
 	}
 
-	/* skip to 1st character past next separator */
+	/* skip to 1st character in the next field */
 	if (df_separator != '\0') {
 	    while (*s && NOTSEP)
 		++s;
-	    if (*s == df_separator)
-		/* skip leading whitespace in next field */
-		do
-		    ++s;
-		while (*s && isspace((unsigned char) *s) && NOTSEP);
+	    /* skip to next separator or end of line */
+	    while ((*s != '\0') && NOTSEP)
+		++s;
+	    if (*s == '\0')   /* End of line; we're done */
+		break;
+	    /* step over field separator */
+		++s;
+	    /* skip whitespace at start of next field */
+	    while (isspace((unsigned char) *s) && NOTSEP)
+		++s;
+	    if (*s == '\0')   { /* Last field is empty */
+		df_column[df_no_cols].good = DF_MISSING;
+		df_column[df_no_cols].datum = not_a_number();
+		++df_no_cols;
+		break;
+	    }
 	} else {
-	    /* skip chars to end of column */
+	    /* skip trash chars remaining in this column */
 	    while ((!isspace((unsigned char) *s)) && (*s != '\0'))
 		++s;
-	    /* skip spaces to start of next column */
+	    /* skip whitespace to start of next column */
 	    while (isspace((unsigned char) *s))
 		++s;
 	}
+
     }
 
     return df_no_cols;
@@ -958,6 +970,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     df_key_title = NULL;
 
     initialize_use_spec();
+    clear_df_column_headers();
 
     df_datum = -1;              /* it will be preincremented before use */
     df_line_number = 0;         /* ditto */
@@ -1314,7 +1327,8 @@ plot_option_every()
 
     if (!equals(++c_token, ":")) {
 	everypoint = int_expression();
-	if (everypoint < 1)
+	if (everypoint < 0) everypoint = 1;
+	else if (everypoint < 1)
 	    int_error(c_token, "Expected positive integer");
     }
     /* if it fails on first test, no more tests will succeed. If it
@@ -1322,28 +1336,29 @@ plot_option_every()
      * c_token */
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	everyline = int_expression();
-	if (everyline < 1)
+	if (everyline < 0) everyline = 1;
+	else if (everyline < 1)
 	    int_error(c_token, "Expected positive integer");
     }
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	firstpoint = int_expression();
-	if (firstpoint < 0)
-	    int_error(c_token, "Expected non-negative integer");
+	if (firstpoint < 0) firstpoint = 0;
     }
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	firstline = int_expression();
-	if (firstline < 0)
-	    int_error(c_token, "Expected non-negative integer");
+	if (firstline < 0) firstline = 0;
     }
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	lastpoint = int_expression();
-	if (lastpoint < firstpoint)
+	if (lastpoint < 0) lastpoint = MAXINT;
+	else if (lastpoint < firstpoint)
 	    int_error(c_token, "Last point must not be before first point");
     }
     if (equals(c_token, ":")) {
 	++c_token;
 	lastline = int_expression();
-	if (lastline < firstline)
+	if (lastline < 0) lastline = MAXINT;
+	else if (lastline < firstline)
 	    int_error(c_token, "Last line must not be before first line");
     }
 }
@@ -1510,12 +1525,15 @@ plot_option_using(int max_using)
 }
 
 
-static
-void plot_ticlabel_using(int axis)
+static void
+plot_ticlabel_using(int axis)
 {
     int col = 0;
     
-    c_token += 2;
+    c_token ++;
+    if (!equals(c_token,"("))
+	int_error(c_token, "missing '('");
+    c_token++;
 
     /* FIXME: What we really want is a test for a constant expression as  */
     /* opposed to a dummy expression. This is similar to the problem with */
@@ -1531,6 +1549,8 @@ void plot_ticlabel_using(int axis)
 
     if (col < 1)
 	int_error(c_token, "ticlabels must come from a real column");
+    if (!equals(c_token,")"))
+	int_error(c_token, "missing ')'");
     c_token++;
     use_spec[df_no_use_specs+df_no_tic_specs].expected_type = axis;
     use_spec[df_no_use_specs+df_no_tic_specs].column = col;
@@ -1747,7 +1767,11 @@ df_readascii(double v[], int max)
 	    for (j=0; j<df_no_cols; j++) {
 		free(df_column[j].header);
 		df_column[j].header = df_parse_string_field(df_column[j].position);
-		FPRINTF((stderr,"Col %d: \"%s\"\n",j,df_column[j].header));
+		if (df_column[j].header) {
+		    if (df_longest_columnhead < strlen(df_column[j].header))
+			df_longest_columnhead = strlen(df_column[j].header);
+		    FPRINTF((stderr,"Col %d: \"%s\"\n",j,df_column[j].header));
+		}
 	    }
 	    df_already_got_headers = TRUE;
 
@@ -2183,7 +2207,7 @@ f_column(union argument *arg)
 		int offset = (*df_column[j].header == '"') ? 1 : 0;
 		if (streq(name, df_column[j].header + offset)) {
 		    column = j+1;
-		    if (!df_key_title) /* EAM DEBUG - on the off chance we want it */
+		    if (!df_key_title)
 			df_key_title = gp_strdup(df_column[j].header);
 		    break;
 		}
@@ -2240,7 +2264,7 @@ f_stringcolumn(union argument *arg)
 		int offset = (*df_column[j].header == '"') ? 1 : 0;
 		if (streq(name, df_column[j].header + offset)) {
 		    column = j+1;
-		    if (!df_key_title) /* EAM DEBUG - on the off chance we want it */
+		    if (!df_key_title)
 			df_key_title = gp_strdup(df_column[j].header);
 		    break;
 		}
@@ -2289,6 +2313,7 @@ f_stringcolumn(union argument *arg)
 void
 f_columnhead(union argument *arg)
 {
+    static char placeholder[] = "@COLUMNHEAD00@";
     struct value a;
 
     if (!evaluate_inside_using)
@@ -2297,7 +2322,8 @@ f_columnhead(union argument *arg)
     (void) arg;                 /* avoid -Wunused warning */
     (void) pop(&a);
     column_for_key_title = (int) real(&a);
-    push(Gstring(&a, "@COLUMNHEAD@"));
+    snprintf(placeholder+11, 4, "%02d@", column_for_key_title);
+    push(Gstring(&a, placeholder));
 }
 
 
@@ -2397,6 +2423,10 @@ check_missing(char *s)
 	    (isspace((unsigned char) s[len]) || !s[len]))
 	    return 1;   /* store undefined point in plot */
     }
+    /* April 2013 - Treat an empty csv field as "missing" */
+    if (*s == df_separator)
+	return 1;
+
     return (0);
 }
 
@@ -2488,15 +2518,22 @@ df_set_key_title(struct curve_points *plot)
 
     /* What if there was already a title specified? */
     if (plot->title && !plot->title_is_filename) {
-	char *placeholder = strstr(plot->title, "@COLUMNHEAD@");
-	char *newtitle = NULL;
-	if (!placeholder)
-	    return;
-	newtitle = gp_alloc(strlen(plot->title) + strlen(df_key_title),"plot title");
-	*placeholder = '\0';
-	sprintf(newtitle, "%s%s%s", plot->title, df_key_title, placeholder+12);
-	free(df_key_title);
-	df_key_title = newtitle;
+	int columnhead;
+	char *placeholder = strstr(plot->title, "@COLUMNHEAD");
+
+	while (placeholder) {
+	    char *newtitle = gp_alloc(strlen(plot->title) + df_longest_columnhead, "plot title");
+	    columnhead = atoi(placeholder+11);
+	    *placeholder = '\0';
+	    sprintf(newtitle, "%s%s%s", plot->title, 
+		    (columnhead <= 0) ? df_key_title :
+		    (columnhead <= df_no_cols) ? df_column[columnhead-1].header : "",
+		    placeholder+14);
+	    free(plot->title);
+	    plot->title = newtitle;
+	    placeholder = strstr(newtitle, "@COLUMNHEAD");
+	}
+	return;
     }
     if (plot->title_is_suppressed)
 	return;
@@ -2532,7 +2569,7 @@ df_set_key_title_columnhead(struct curve_points *plot)
     }
     /* This results from  plot 'foo' using (column("name")) title columnhead */
     if (column_for_key_title == NO_COLUMN_HEADER)
-	plot->title = gp_strdup("@COLUMNHEAD@");
+	plot->title = gp_strdup("@COLUMNHEAD-1@");
 }
 
 char *
@@ -4996,5 +5033,18 @@ expand_df_column(int new_max)
     for (; df_max_cols < new_max; df_max_cols++) {
 	df_column[df_max_cols].datum = 0;
 	df_column[df_max_cols].header = NULL;
+	df_column[df_max_cols].position = NULL;
     }
+}
+
+/* Clear column headers stored for previous plot */
+void
+clear_df_column_headers()
+{
+    int i;
+    for (i=0; i<df_max_cols; i++) {
+	free(df_column[i].header);
+	df_column[i].header = NULL;
+    }
+    df_longest_columnhead = 0;
 }

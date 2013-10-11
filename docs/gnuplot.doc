@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.701.2.27 2013/03/14 19:40:33 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.701.2.30 2013/09/17 18:52:45 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -1445,7 +1445,7 @@ C marker below is used to signal this to doc2html:
 #defined(X) & variable name & [DEPRECATED] returns 1 if X is defined, 0 otherwise. \\
 %defined(X)@variable name@ [DEPRECATED] returns 1 if X is defined, 0 otherwise.
  `defined(X)` [DEPRECATED] returns 1 if a variable named X has been defined, otherwise
- it returns 0.
+ it returns 0.  Please use `exists("X")` instead.
 4 exists
 ?expressions functions exists
 ?exists
@@ -1909,8 +1909,11 @@ C ... and restart the table:
  out the summation. If <end> is less than <start> then the value of the
  summation is zero.
 3 Gnuplot-defined variables
+?expressions gnuplot-defined
+?gnuplot-defined
 ?gnuplot-defined variables
 ?GPVAL
+?gpval
  Gnuplot maintains a number of read-only variables that reflect the current
  internal state of the program and the most recent plot. These variables begin
  with the prefix "GPVAL_".
@@ -5365,7 +5368,8 @@ Ffigure_mapcontours
 
  Any of the numbers can be omitted; the increments default to unity, the start
  values to the first point or block, and the end values to the last point or
- block.  If `every` is not specified, all points in all lines are plotted.
+ block. ':' at the end of the `every` option is not permitted.  
+ If `every` is not specified, all points in all lines are plotted.
 
  Examples:
        every :::3::3    # selects just the fourth block ('0' is first)
