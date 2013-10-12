@@ -1,1 +1,4 @@
 .pc
+config.hin
+configure
+src/Makefile.in
