@@ -1,3 +1,14 @@
+gnuplot (4.6.4-1) unstable; urgency=low
+
+  * [9fbd2a7] Add python-gnuplot, feedgnuplot, libgnuplot-iostream-dev 
+              to suggests-section.
+  * [2500301] Imported Upstream version 4.6.4
+  * [f2d5e30] Refresh patches.
+  * [d005afc] Use wrap-and-sort.
+  * [e4ff402] Simplify debian/rules.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 12 Oct 2013 20:46:15 +0200
+
 gnuplot (4.6.3-2) unstable; urgency=low
 
   * [912245b] Change BD to libgd2-dev.
