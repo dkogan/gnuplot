@@ -1,3 +1,10 @@
+gnuplot (4.6.4-2) unstable; urgency=medium
+
+  * [67fb69c] Add texlive-fonts-recommended to Build-Depends. (Closes: #738212)
+  * [bf524ce] Set Standards-Version: 3.9.5. No changes.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 08 Feb 2014 20:44:33 +0100
+
 gnuplot (4.6.4-1) unstable; urgency=low
 
   * [9fbd2a7] Add python-gnuplot, feedgnuplot, libgnuplot-iostream-dev 
