@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.22 2013/10/03 03:11:20 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.29 2014/01/31 05:22:06 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot2d.c */
@@ -545,10 +545,19 @@ get_data(struct curve_points *current_plot)
 	break;
     }
 
-    if (current_plot->plot_smooth == SMOOTH_ACSPLINES) {
+    /* Restictions on plots with "smooth" option */
+    switch (current_plot->plot_smooth) {
+    case SMOOTH_NONE:
+	break;
+    case SMOOTH_ACSPLINES:
 	max_cols = 3;
 	current_plot->z_axis = FIRST_Z_AXIS;
 	df_axis[2] = FIRST_Z_AXIS;
+	break;
+    default:
+	if (df_no_use_specs > 2)
+	    int_warn(NO_CARET, "extra columns ignored by smoothing option");
+	break;
     }
 
     /* EXPERIMENTAL May 2013 - Treating timedata columns as strings allows */
@@ -1137,8 +1146,11 @@ store2d_point(
 	if (y < R_AXIS.data_min)
 	    R_AXIS.data_min = y;
 	if (y < R_AXIS.min) {
+	    /* Jan 2014 - The documentation says autoscaled R_AXIS.min is always 0 */
 	    if (R_AXIS.autoscale & AUTOSCALE_MIN)
-		    R_AXIS.min = (y>0) ? 0 : y;
+		R_AXIS.min = 0;
+	    else
+		cp->type = OUTRANGE;
 	}
 	if (y > R_AXIS.data_max)
 	    R_AXIS.data_max = y;
@@ -1624,14 +1636,17 @@ histogram_range_fiddling(struct curve_points *plot)
 
 /* If the plot is in polar coordinates and the r axis range is autoscaled,
  * we need to apply the maximum radius found to both x and y.
- * Otherwise the autoscaling with be done separately for x and y and the 
+ * Otherwise the autoscaling will be done separately for x and y and the 
  * resulting plot will not be centered at the origin.
  */
 void
 polar_range_fiddling(struct curve_points *plot)
 {
     if (axis_array[POLAR_AXIS].set_autoscale & AUTOSCALE_MAX) {
-	double plotmax = GPMAX(axis_array[plot->x_axis].max, -axis_array[plot->x_axis].min);
+	double plotmax_x, plotmax_y, plotmax;
+	plotmax_x = GPMAX(axis_array[plot->x_axis].max, -axis_array[plot->x_axis].min);
+	plotmax_y = GPMAX(axis_array[plot->y_axis].max, -axis_array[plot->y_axis].min);
+	plotmax = GPMAX(plotmax_x, plotmax_y);
 	if ((axis_array[plot->x_axis].set_autoscale & AUTOSCALE_BOTH) == AUTOSCALE_BOTH) {
 	    axis_array[plot->x_axis].max = plotmax;
 	    axis_array[plot->x_axis].min = -plotmax;
@@ -1975,15 +1990,17 @@ eval_plots()
 		    case SMOOTH_CSPLINES:
 		    case SMOOTH_SBEZIER:
 		    case SMOOTH_UNIQUE:
+		    case SMOOTH_UNWRAP:
 		    case SMOOTH_FREQUENCY:
 		    case SMOOTH_CUMULATIVE:
 		    case SMOOTH_KDENSITY:
 		    case SMOOTH_CUMULATIVE_NORMALISED:
+		    case SMOOTH_MONOTONE_CSPLINE:
 			this_plot->plot_smooth = found_token;
 			break;
 		    case SMOOTH_NONE:
 		    default:
-			int_error(c_token, "expecting 'unique', 'frequency', 'cumulative', 'cnormal', 'kdensity', 'acsplines', 'csplines', 'bezier' or 'sbezier'");
+			int_error(c_token, "unrecognized 'smooth' option");
 			break;
 		    }
 		    this_plot->plot_style = LINES;
@@ -2076,6 +2093,16 @@ eval_plots()
 		    if (xtitle != NULL)
 			xtitle[0] = '\0';
 		    set_title = TRUE;
+		    continue;
+		}
+
+		if (almost_equals(c_token, "enh$anced")) {
+		    c_token++;
+		    this_plot->title_no_enhanced = FALSE;
+		    continue;
+		} else if (almost_equals(c_token, "noenh$anced")) {
+		    c_token++;
+		    this_plot->title_no_enhanced = TRUE;
 		    continue;
 		}
 
@@ -2546,6 +2573,7 @@ eval_plots()
 		case SMOOTH_CSPLINES:
 		case SMOOTH_ACSPLINES:
 		case SMOOTH_SBEZIER:
+		case SMOOTH_MONOTONE_CSPLINE:
 		    sort_points(this_plot);
 		    cp_implode(this_plot);
 		case SMOOTH_NONE:
@@ -2557,6 +2585,9 @@ eval_plots()
 		switch (this_plot->plot_smooth) {
 		/* create new data set by evaluation of
 		 * interpolation routines */
+		case SMOOTH_UNWRAP:
+		    gen_interp_unwrap(this_plot);
+		    break;
 		case SMOOTH_FREQUENCY:
 		case SMOOTH_CUMULATIVE:
 		case SMOOTH_CUMULATIVE_NORMALISED:
@@ -2568,6 +2599,10 @@ eval_plots()
 		case SMOOTH_SBEZIER:
 		case SMOOTH_KDENSITY:
 		    gen_interp(this_plot);
+		    break;
+		case SMOOTH_MONOTONE_CSPLINE:
+		    mcs_interp(this_plot);
+		    break;
 		case SMOOTH_NONE:
 		case SMOOTH_UNIQUE:
 		default:
@@ -2900,8 +2935,17 @@ eval_plots()
 		this_plot = this_plot->next;
 	    }
 
+	    /* Jan 2014: Earlier 2.6 versions missed this case,   */
+	    /*           breaking iteration over parametric plots */
+	    if (in_parametric) {
+		if (equals(c_token, ",")) {
+		    c_token++;
+		    continue;
+		}
+	    }
+
 	    /* Iterate-over-plot mechanism */
-	    if (!in_parametric && next_iteration(plot_iterator)) {
+	    if (next_iteration(plot_iterator)) {
 		c_token = start_token;
 		continue;
 	    }
@@ -2909,8 +2953,7 @@ eval_plots()
 	    plot_iterator = cleanup_iteration(plot_iterator);
 	    if (equals(c_token, ",")) {
 		c_token++;
-		if (!in_parametric)
-		    plot_iterator = check_for_iteration();
+		plot_iterator = check_for_iteration();
 	    } else
 		break;
 	}
@@ -2926,6 +2969,12 @@ eval_plots()
 		axis_checked_extend_empty_range(SECOND_X_AXIS, NULL);
 	    }
 	}
+
+	/* This is the earliest that polar autoscaling can be done for function plots */
+	if (polar) {
+	    polar_range_fiddling(first_plot);
+	}
+
     }   /* some_functions */
 
     /* if first_plot is NULL, we have no functions or data at all. This can
@@ -3097,6 +3146,8 @@ parametric_fixup(struct curve_points *start_plot, int *plot_num)
 			yp->points[i].type = OUTRANGE;
 		    if (!(R_AXIS.autoscale & AUTOSCALE_MIN)) {
 			/* store internally as if plotting r(t)-rmin */
+			if (r < R_AXIS.min)
+			    yp->points[i].type = OUTRANGE;
 			r -= R_AXIS.min;
 		    }
 		    x = r * cos(t);

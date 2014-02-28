@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.24 2013/08/08 07:02:35 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.30 2014/02/01 06:41:39 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - datafile.c */
@@ -164,6 +164,9 @@ static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.24 2013/08/08 07:
 
 /* is it a comment line? */
 #define is_comment(c) ((c) && (strchr(df_commentschars, (c)) != NULL))
+
+/* Used to skip whitespace but not cross a field boundary */
+#define NOTSEP (*s != df_separator)
 
 /*{{{  static fns */
 static int check_missing __PROTO((char *s));
@@ -660,13 +663,11 @@ df_tokenise(char *s)
     for (i = 0; i<MAXDATACOLS; i++)
 	df_tokens[i] = NULL;
 
-#define NOTSEP (*s != df_separator)
-
     df_no_cols = 0;
 
     while (*s) {
-	/* check store - double max cols or add 20, whichever is greater */
-	if (df_max_cols <= df_no_cols)
+	/* We may poke at 2 new fields before coming back here - make sure there is room */
+	if (df_max_cols <= df_no_cols + 2)
 	    expand_df_column((df_max_cols < 20) ? df_max_cols+20 : 2*df_max_cols);
 
 	/* have always skipped spaces at this point */
@@ -832,7 +833,6 @@ df_tokenise(char *s)
     }
 
     return df_no_cols;
-#undef NOTSEP
 }
 
 /*}}} */
@@ -865,7 +865,7 @@ df_read_matrix(int *rows, int *cols)
 	    return linearized_matrix;   
 	}
 
-	while (isspace((unsigned char) *s))
+	while (isspace((unsigned char) *s) && NOTSEP)
 	    ++s;
 
 	if (!*s || is_comment(*s)) {
@@ -1605,7 +1605,7 @@ df_readascii(double v[], int max)
 
 	/*{{{  check for blank lines, and reject by index/every */
 	/*{{{  skip leading spaces */
-	while (isspace((unsigned char) *s))
+	while (isspace((unsigned char) *s) && NOTSEP)
 	    ++s;                /* will skip the \n too, to point at \0  */
 	/*}}} */
 
@@ -1730,9 +1730,7 @@ df_readascii(double v[], int max)
 	    /*{{{  do a sscanf */
 	    int i;
 
-	    assert(MAXDATACOLS == 7);
-
-	    /* check we have room for at least 7 columns */
+	    /* Formatted input is limited to 7 data columns */
 	    if (df_max_cols < 7)
 		expand_df_column(7);
 
@@ -1816,7 +1814,7 @@ df_readascii(double v[], int max)
 		/* Axis labels, plot titles, etc.                     */
 		if (use_spec[output].expected_type >= CT_XTICLABEL) {
 		    int axis, axcol;
-		    float xpos;
+		    double xpos;
 		   
 		    /* EAM FIXME - skip columnstacked histograms also */
 		    if (df_current_plot) {
@@ -4948,26 +4946,30 @@ static char *
 df_generate_pseudodata()
 {
     /* Pseudofile '+' returns a set of (samples) x coordinates */
-    /* This code copied from that in second pass through eval_plots() */
+    /* This code based on that in second pass through eval_plots() */
     if (df_pseudodata == 1) {
 	static double t, t_min, t_max, t_step;
 	if (df_pseudorecord >= samples_1)
 	    return NULL;
 	if (df_pseudorecord == 0) {
-	    if (parametric || polar)
-		int_error(NO_CARET,"Pseudodata not yet implemented for polar or parametric graphs");
-	    if (axis_array[FIRST_X_AXIS].max == -VERYLARGE)
-		axis_array[FIRST_X_AXIS].max = 10;
-	    if (axis_array[FIRST_X_AXIS].min == VERYLARGE)
-		axis_array[FIRST_X_AXIS].min = -10;
-	    t_min = X_AXIS.min;
-	    t_max = X_AXIS.max;
-	    axis_unlog_interval(x_axis, &t_min, &t_max, 1);
+	    if (polar) {
+		int_error(NO_CARET,"Pseudodata not implemented for polar graphs");
+	    } else if (parametric) {
+		t_min = axis_array[T_AXIS].min;
+		t_max = axis_array[T_AXIS].max;
+	    } else {
+		if (axis_array[FIRST_X_AXIS].max == -VERYLARGE)
+		    axis_array[FIRST_X_AXIS].max = 10;
+		if (axis_array[FIRST_X_AXIS].min == VERYLARGE)
+		    axis_array[FIRST_X_AXIS].min = -10;
+		t_min = X_AXIS.min;
+		t_max = X_AXIS.max;
+		axis_unlog_interval(x_axis, &t_min, &t_max, 1);
+	    }
 	    t_step = (t_max - t_min) / (samples_1 - 1);
 	}
 	t = t_min + df_pseudorecord * t_step;
-	t = AXIS_DE_LOG_VALUE(x_axis, t);
-	sprintf(line,"%g",t);
+	sprintf(line,"%g", (parametric) ? t : AXIS_DE_LOG_VALUE(x_axis, t));
 	++df_pseudorecord;
     }
 
@@ -4992,12 +4994,19 @@ df_generate_pseudodata()
 	if (df_pseudospan == 0) {
 	    if (samples_1 < 2 || samples_2 < 2 || iso_samples_1 < 2 || iso_samples_2 < 2)
 		int_error(NO_CARET, "samples or iso_samples < 2. Must be at least 2.");
-	    axis_checked_extend_empty_range(FIRST_X_AXIS, "x range is invalid");
-	    axis_checked_extend_empty_range(FIRST_Y_AXIS, "y range is invalid");
-	    u_min = axis_log_value_checked(u_axis, axis_array[u_axis].min, "x range");
-	    u_max = axis_log_value_checked(u_axis, axis_array[u_axis].max, "x range");
-	    v_min = axis_log_value_checked(v_axis, axis_array[v_axis].min, "y range");
-	    v_max = axis_log_value_checked(v_axis, axis_array[v_axis].max, "y range");
+	    if (parametric) {
+		u_min = axis_array[U_AXIS].min;
+		u_max = axis_array[U_AXIS].max;
+		v_min = axis_array[V_AXIS].min;
+		v_max = axis_array[V_AXIS].max;
+	    } else {
+		axis_checked_extend_empty_range(FIRST_X_AXIS, "x range is invalid");
+		axis_checked_extend_empty_range(FIRST_Y_AXIS, "y range is invalid");
+		u_min = axis_log_value_checked(u_axis, axis_array[u_axis].min, "x range");
+		u_max = axis_log_value_checked(u_axis, axis_array[u_axis].max, "x range");
+		v_min = axis_log_value_checked(v_axis, axis_array[v_axis].min, "y range");
+		v_max = axis_log_value_checked(v_axis, axis_array[v_axis].max, "y range");
+	    }
 
 	    if (hidden3d) {
 		 u_step = (u_max - u_min) / (iso_samples_1 - 1);
@@ -5016,7 +5025,10 @@ df_generate_pseudodata()
 	/* Duplicate algorithm from calculate_set_of_isolines() */
 	u = u_min + df_pseudorecord * u_step;
 	v = v_max - df_pseudospan * v_isostep;
-	sprintf(line,"%g %g", AXIS_DE_LOG_VALUE(u_axis,u), AXIS_DE_LOG_VALUE(v_axis,v));
+	if (parametric) 
+	    sprintf(line,"%g %g", u, v);
+	else
+	    sprintf(line,"%g %g", AXIS_DE_LOG_VALUE(u_axis,u), AXIS_DE_LOG_VALUE(v_axis,v));
 	++df_pseudorecord;
     }
 

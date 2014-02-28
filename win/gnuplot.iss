@@ -1,5 +1,5 @@
 ﻿;
-; $Id: gnuplot.iss,v 1.2.2.9 2013/04/12 16:33:14 markisch Exp $
+; $Id: gnuplot.iss,v 1.2.2.11 2014/01/11 08:45:29 markisch Exp $
 ;
 ; GNUPLOT - gnuplot.iss
 ;
@@ -39,12 +39,12 @@
 
 #define MyAppName "gnuplot"
 #define MyAppVersionShort "4.6"
-#define MyAppVersion "4.6.3"
-#define MyAppNumVersion "4.6.3"
+#define MyAppVersion "4.6.5"
+#define MyAppNumVersion "4.6.5"
 #define MyAppPublisher "gnuplot development team"
 #define MyAppURL "http://www.gnuplot.info/"
 #define MyAppExeName "wgnuplot.exe"
-#define MyInstallerName "gp463-win32-setup"
+#define MyInstallerName "gp465-win32-setup"
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
@@ -71,7 +71,7 @@ OutputBaseFilename={#MyInstallerName}
 SetupIconFile=bin\grpicon.ico
 Compression=lzma2/Max
 SolidCompression=true
-MinVersion=,5.0.2195
+MinVersion=0,5.01
 Uninstallable=true
 ChangesEnvironment=true
 PrivilegesRequired=admin

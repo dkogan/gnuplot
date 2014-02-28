@@ -1,3 +1,303 @@
+2014-02-26  Release 4.6.5  (cvs tag Release_4_6_5)
+
+2014-02-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/qt_term.cpp (qt_waitforinput):
+	If the amount of data available via the socket from gnuplot_qt is too
+	small to be an event structure, issue an error and continue rather than
+	spinning futilely.  Suggested by Yuriy Kaminskiy <yumkam@gmail.com>
+
+	* src/qtterminal/qt_term.cpp (qt_connectToServer):
+	The timeout parameter in socket.waitForConnected() cannot be used to
+	wait for an unready socket, as that returns an error immediately.
+	Rewrite the delay loop using an explicit GP_SLEEP() instead.
+	Also increase the overall timeout for the retry loop.
+
+2014-02-11  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/win/wgraph.c:  Horizontal scroll wheel support.
+
+2014-02-04  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* configure.in src/wxterminal/wxt_gui.h:  New configure option
+	--with-wx-single-threaded forces the WXT_MONOTHREADED code option even
+	if the platform otherwise would default to WXT_MULTITHREADED.
+	This is intended to provide a workaround for reported problems using
+	the wxt terminal on Haswell CPUs, where apparently gnuplot's use of a
+	mutex to synchronize communication with the gui can fail badly.
+
+	* term/svg.trm:  Remove "horrible kludge" added in 2011 to work around
+	a bug in Firefox 3.x rendering.  Now it is causing more problems than it
+	solves.
+
+2014-01-31  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_tokenise):  Fix off-by-one allocation error
+	affecting cvs files.
+	Bug #1333
+
+2014-01-30  Jon Gjengset <jon@thesquareplanet.com>
+
+	* src/gp_types.h src/interpol.c src/interpol.h src/plot2d.c
+	src/tables.c docs/gnuplot.doc:  New smoothing option "unwrap" adjusts
+	input y values by multiples of 2pi so that the difference between two
+	successive y values is never more than pi.
+
+2014-01-30  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/QtGnuplotScene.cpp (mouseReleaseEvent):
+	Timing initialization failure of mouse clicks can result in a spurious
+	event that the program does not handle well.
+
+2014-01-29  Jérôme Lodewyck  <lodewyck@users.sourceforge.net>
+
+	* src/command.c: Update GPVAL_* variables after a refresh command.
+	Bug #1327
+
+2014-01-27  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/time.c (xstrftime):  Explicit use of (double) when processing
+	fractional seconds.
+
+	* src/datafile.c:  [xyz]ticlabels were losing resolution due to being
+	passed through a float rather than a double.
+
+2014-01-26  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c:  Fix several problems with autoscaling of plots in 
+	polar mode (related to Bug #1323).
+
+2014-01-13  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/set.c (set_palette_defined set_clip set_encoding):
+	Fuzz-testing found improper handling of END_OF_COMMAND cases.
+
+2014-01-11  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/readline.c (readline, ansi_getc) src/win/wtext.c (WndTextProc)
+	src/win/winmain.c (ConsoleGetch):  Builtin-readline: Shift-Tab cycles
+	through the list of completions in reverse direction.
+
+	* src/win/winmain.c:  Current version of MinGW does not offer working
+	version of __argc/__argv, but _argv/_argv. A web search shows that
+	MinGW-w64 is different. This is a bug in MinGW's runtime.
+
+	* win/gnuplot.iss (MinVersion):  Minimum required version of the
+	installer is XP.
+
+2014-01-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c:  Fix iteration over parametric function plots.
+	Bug #1314
+
+	* src/datafile.c (df_generate_pseudodata):  Allow use of '++' pseudofile
+	to sample the parametric variables U and V in 3D parametric mode.
+
+2014-01-03  Christoph Bersch <usenet@bersch.net>
+
+	* src/graphics.c (do_key_sample):  Apply requested border around filled
+	circle or ellipse used as a key sample.
+	Bug #1315
+
+2014-01-03  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_generate_pseudodata):  Allow use of '+' pseudofile
+	to sample the parametric variable T in 2D parametric mode.
+
+2013-12-31  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/graphics.c (get_arrow) src/term.c (do_arc):  The aspect ratio
+	of the internal coordinates of the windows terminal is always one.
+	Bug #1253
+
+	* src/win/wtext.c (WndTextProc) src/fit.c (regress):  The ctrlc_flag
+	got clobbered due to a missing break statement.
+
+2013-12-31  Ethan A Merritt  <merritt@u.washington.edu>
+
+	Increment patchlevel to 4.6.5
+
+2013-12-29  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/win/wgraph.c (drawgraph) term/win.trm (WIN_filled_polygon):
+	Rectangular filled polygons are drawn using boxfill. This routine
+	contained a bug in the allocation of an internal bitmap which prevented
+	those polygons from being drawn under certain circumstances. The 
+	routine was also sensitive to the order of the corner points.
+	Bug #1279
+
+2013-12-26  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/gp_types.h src/plot2d.c src/tables.c src/interpol.c src/interpol.h
+	docs/gnuplot.doc:
+
+	New smoothing option "mcsplines" - piecewise monotonic cubic splines
+	calculated using the algorithm of FN Fritsch & RE Carlson (1980),
+	SIAM Journal on Numerical Analysis 17: 238-246.
+
+2013-12-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/Makefile.am: automake 1.14 wants an option subdir-objects
+	
+	* configure.in src/show.c:
+	The option --enable-thin-splines no longer does anything; remove it.
+
+	* src/parse.c (next_iteration): survive clobbered iteration variable
+	Bug #1312
+
+2013-12-15  Jyrki Yli-Nokari  <jyrkiylinokari@gmail.com>
+
+	* src/bitmap.c configure.in:
+	Jyrki Yli-Nokari, the original author of the code in bitmap.c,
+	has agreed to relicense it as dual license (gnuplot + BSD).
+	This removes a restriction to non-commercial use imposed by the
+	license terms that appeared in earlier versions of file bitmap.c.
+
+2013-12-12  Erik Olofsen  <olofsen@users.sf.net>
+
+	* term/tek.trm:  New terminal driver "sixel" for old DEC terminals
+	and printers, emulated by some versions of xterm.
+
+2013-12-12  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/util.h (gprintf):  Interpret %h as %g (forward compatibility
+	with version 4.7 save files).
+
+	* term/emf.trm:  Invalidate font name at start of each plot.
+	Bug #1306
+
+	* src/wxterminal/gp_cairo.c src/wxterminal/wxt_gui.*:
+	Modify vertical centering of enhanced text to match default case.
+	Bug #1309
+
+2013-12-11  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graph3d.c (key_text):  Apply key title font to key entries.
+	Bug #1309
+
+2013-12-11  Shigeharu Takeno  <shige@iee.niit.ac.jp>
+
+	* term/emf.trm: Support true pattern-fill. Apply global linewidth.
+
+2013-11-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c src/plot3d.c:
+	Allowed enhanced/noenhanced key word after individual plot titles.
+
+2013-11-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/mouse.c (event_buttonrelease): "pause mouse" only worked for
+	center and right mouse buttons, not for left mouse.
+	Bug #1301
+
+2013-11-09  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/qt_term.cpp (qt_set_color):  Do not change line type
+	just because a color request specifies a linetype color.
+	Bugfix.
+
+	* Add a check for valid timer status.  This reduces the number of
+	spurious events that are passed through to the main program.
+
+2013-11-07  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/save.c (save_range):  Due to a typo, the fix/nofix axis property
+	was not written out by the "save" command.
+
+2013-10-29  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c src/datafile.h (MAXDATACOLS):  (MAXDATACOLS=7) assumed
+	that every column in a using spec needs to be stored in the coordinate
+	data structure.  But that is no longer true since xticlabel and friends
+	take up a using spec column but store their content elsewhere.  Increase
+	MAXDATACOLS from 7 to 11 (6 data + 1 variable color + 4 axis ticlabels).
+	Bug #1297
+
+2013-10-27  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graph3d.c src/plot3d.c src/misc.c(lp_parse):
+	Fix several bugs involving color assignment to contour lines.
+	Unfortunately this negates a previous fix that allowed explicit surface
+	colors in a hidden3d plot to implicitly do "set hidden3d offset 0".
+	Bug #1284 and others.
+
+2013-10-25  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_readascii df_readmatrix):  If the first field of a
+	tab-separated csv file was empty, it would be incorrectly ignored when
+	processing that input line.
+	Bugfix. 
+
+	* src/wxterminal/wxt_gui.cpp:  Extend toggling active region in key box
+	to include enhanced text as well as non-enhanced text.
+	Bugfix. 
+
+2013-10-25  Thomas Bleher <tbleher@gmx.de>
+
+	* src/getcolor.c (quantize_gray):  Windows compile error ("small" is not
+	accepted as a variable name).
+
+2013-10-23  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot.c (main):  If commands are being executed interactively
+	because the user said something like "gnuplot -", then execution should
+	continue after an error message just as in a normal interactive session.
+	Bug #1295
+
+	* src/mouse.c (event_reset):  Must not send commands to the terminal if
+	it has not yet been initialized.
+
+2013-10-23  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot.c (main):  If commands are being executed interactively
+	because the user said something like "gnuplot -", then execution should
+	continue after an error message just as in a normal interactive session.
+	Bug #1295
+
+2013-10-21  Christoph Bersch <usenet@bersch.net>
+
+	* src/gadgets.h  src/graphics.c  src/graphics.h src/save.c src/set.c
+	demo/clipobject.dem docs/gnuplot.doc:
+	New object attribute clip/noclip.  "clip" retains the current default,
+	clip to plot boundary unless one or more vertices are given in screen
+	coordinates.  "noclip" clips to the canvas. Does not fix broken ellipse
+	clipping.
+
+2013-10-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/color.h src/set.c src/getcolor.c (quantize_gray):
+	Change the algorithm used to assign palette colors in the case
+	   set palette defined (...) maxcolors N
+	where the gradient boundaries are unevenly spaced. Previous versions
+	of quantize_gray() have shown a variety of bad outcomes.  This version
+	has fewer, less ugly, bad outcomes but it is still sensitive to the
+	choice of maxcolors.  Try changing maxcolors by +/- one if the generated
+	palette is bad.
+	Bug #1140 and others
+
+	* src/command.c (test_palette_subcommand):  The "test palette" command
+	does not need to zero the current input line, and hasn't needed to since
+	lf_push/lf_pop were introduced 5 years ago.
+
+2013-10-17  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/save.c (place_objects): "show object N" was incorrectly printing
+	lines for other objects as well.
+
+2013-10-16  Shigeharu Takeno  <shige@iee.niit.ac.jp>
+
+	* docs/gnuplot-ja.doc docs/term-ja.diff:
+	Sync with English documentation rev. 1.701.2.30
+
+2013-10-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/pm3d.c: Allow "set pm3d top/bottom" and "set pm3d interpolate N,M"
+	to be active at the same time.
+
+	* src/axis.c (gen_tics): Suppress log-scaled mtics and minor grid lines
+	that would lie on top of the major tic/grid.
+	Bug #1292
+
 2013-10-06  Tag	Release_4_6_4
 
 2013-10-02  Ethan A Merritt  <merritt@u.washington.edu>
