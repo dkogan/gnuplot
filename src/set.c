@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.6 2013/09/11 23:38:37 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.10 2014/01/27 02:00:50 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - set.c */
@@ -1111,18 +1111,20 @@ static void
 set_clip()
 {
     c_token++;
-    if (END_OF_COMMAND)
+    if (END_OF_COMMAND) {
 	/* assuming same as points */
 	clip_points = TRUE;
-    else if (almost_equals(c_token, "p$oints"))
+    } else if (almost_equals(c_token, "p$oints")) {
 	clip_points = TRUE;
-    else if (almost_equals(c_token, "o$ne"))
+	c_token++;
+    } else if (almost_equals(c_token, "o$ne")) {
 	clip_lines1 = TRUE;
-    else if (almost_equals(c_token, "t$wo"))
+	c_token++;
+    } else if (almost_equals(c_token, "t$wo")) {
 	clip_lines2 = TRUE;
-    else
+	c_token++;
+    } else
 	int_error(c_token, "expecting 'points', 'one', or 'two'");
-    c_token++;
 }
 
 
@@ -1420,10 +1422,21 @@ set_encoding()
     } else {
 	int temp = lookup_table(&set_encoding_tbl[0],c_token);
 
+	/* allow string variables as parameter */
+	if ((temp == S_ENC_INVALID) && isstringvalue(c_token)) {
+	    int i;
+	    char *senc = try_to_get_string();
+	    for (i = 0; encoding_names[i] != NULL; i++)
+		if (strcmp(encoding_names[i], senc) == 0)
+		    temp = i;
+	    free(senc);
+	} else {
+	    c_token++;
+	}
+
 	if (temp == S_ENC_INVALID)
 	    int_error(c_token, "unrecognized encoding specification; see 'help encoding'.");
 	encoding = temp;
-	c_token++;
     }
 
     /* Set degree sign to match encoding */
@@ -2833,6 +2846,7 @@ set_palette_defined()
 
     free( sm_palette.gradient );
     sm_palette.gradient = gp_alloc( actual_size*sizeof(gradient_struct), "pm3d gradient" );
+    sm_palette.smallest_gradient_interval = 1;
 
     if (END_OF_COMMAND) {
 	/* lets use some default gradient */
@@ -2849,6 +2863,8 @@ set_palette_defined()
 	}
 	sm_palette.gradient_num = 8;
 	sm_palette.cmodel = C_MODEL_RGB;
+	sm_palette.smallest_gradient_interval = 0.1;  /* From pal[][] */
+	c_token--; /* Caller will increment! */
 	return 0;
     }
 
@@ -3098,24 +3114,33 @@ check_palette_grayscale()
 {
     int i;
     double off, f;
+    gradient_struct *gradient = sm_palette.gradient;
 
     /* check if gray values are sorted */
     for (i=0; i<sm_palette.gradient_num-1; ++i ) {
-	if (sm_palette.gradient[i].pos > sm_palette.gradient[i+1].pos) {
+	if (gradient[i].pos > gradient[i+1].pos) {
 	    int_error( c_token, "Gray scale not sorted in gradient." );
 	}
     }
 
     /* fit gray axis into [0:1]:  subtract offset and rescale */
-    off = sm_palette.gradient[0].pos;
-    f = 1.0 / ( sm_palette.gradient[sm_palette.gradient_num-1].pos-off );
+    off = gradient[0].pos;
+    f = 1.0 / ( gradient[sm_palette.gradient_num-1].pos-off );
     for (i=1; i<sm_palette.gradient_num-1; ++i ) {
-	sm_palette.gradient[i].pos = f*(sm_palette.gradient[i].pos-off);
+	gradient[i].pos = f*(gradient[i].pos-off);
     }
 
     /* paranoia on the first and last entries */
-    sm_palette.gradient[0].pos = 0.0;
-    sm_palette.gradient[sm_palette.gradient_num-1].pos = 1.0;
+    gradient[0].pos = 0.0;
+    gradient[sm_palette.gradient_num-1].pos = 1.0;
+
+    /* save smallest interval */
+    sm_palette.smallest_gradient_interval = 1.0;
+    for (i=1; i<sm_palette.gradient_num-1; ++i ) {
+	if (((gradient[i].pos - gradient[i-1].pos) > 0)
+	&&  (sm_palette.smallest_gradient_interval > (gradient[i].pos - gradient[i-1].pos)))
+	     sm_palette.smallest_gradient_interval = (gradient[i].pos - gradient[i-1].pos);
+    }
 }
 
 
@@ -3916,6 +3941,14 @@ set_obj(int tag, int obj_type)
 	    got_fill = got_lt = TRUE;
 	    c_token++;
 	    continue;
+	} else if (equals(c_token, "clip")) {
+	    this_object->clip = OBJ_CLIP;
+	    c_token++;
+	    continue;
+	} else if (equals(c_token, "noclip")) {
+	    this_object->clip = OBJ_NOCLIP;
+	    c_token++;
+	    continue;
 	}
 
 	/* Now parse the style options; default to whatever the global style is  */
@@ -4097,8 +4130,17 @@ set_style()
 	break;
     case SHOW_STYLE_CIRCLE:
 	c_token++;
-	if (almost_equals(c_token++,"r$adius")) {
-	    get_position(&default_circle.o.circle.extent);
+	while (!END_OF_COMMAND) {
+	    if (almost_equals(c_token++,"r$adius")) {
+		get_position(&default_circle.o.circle.extent);
+	    } else if (equals(c_token, "clip")) {
+		c_token++;
+		default_circle.clip = OBJ_CLIP;
+	    } else if (equals(c_token, "noclip")) {
+		c_token++;
+		default_circle.clip = OBJ_NOCLIP;
+	    } else 
+		int_error(c_token, "unrecognized style option" );
 	}
 	break;
     case SHOW_STYLE_ELLIPSE:
@@ -4125,8 +4167,14 @@ set_style()
 	        } else {
 	            int_error(c_token, "expecting 'xy', 'xx' or 'yy'" );
 	        }
+	    } else if (equals(c_token, "clip")) {
+		c_token++;
+		default_ellipse.clip = OBJ_CLIP;
+	    } else if (equals(c_token, "noclip")) {
+		c_token++;
+		default_ellipse.clip = OBJ_NOCLIP;
 	    } else 
-	        int_error(c_token, "expecting 'units {xy|xx|yy}', 'angle <number>' or 'size <position>'" );
+	        int_error(c_token, "unrecognized style option" );
 	    
 	    c_token++;
 	}
@@ -4142,15 +4190,14 @@ set_style()
 	else if (almost_equals(c_token,"u$serstyles"))
 	    prefer_line_styles = TRUE;
 	else
-	    int_error(c_token,"unrecognized option");
+	    int_error(c_token,"unrecognized style option");
 	c_token++;
 	break;
     case SHOW_STYLE_BOXPLOT:
 	set_boxplot();
 	break;
     default:
-	int_error(c_token,
-		  "expecting 'data', 'function', 'line', 'fill', 'rectangle', 'circle', 'ellipse' or 'arrow'" );
+	int_error(c_token, "unrecognized style");
     }
 }
 

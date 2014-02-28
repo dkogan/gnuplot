@@ -75,10 +75,10 @@ energy_circles.dat finance.dat fit3.dat glass.dat hemisphr.dat \
 histerror.dat histopt.dat immigration.dat klein.dat lcdemo.dat moli3.dat \
 optimize.dat orbital_elements.dat rgb_variable.dat scatter2.dat silver.dat \
 soundvel.dat srl.dat steps.dat table.dat timedat.dat triangle.dat \
-using.dat whale.dat world.dat airfoil.dem all.dem animate2.dem \
-animate.dem approximate.dem arrowstyle.dem autoscale.dem barchart_art.dem \
-binary.dem bivariat.dem borders.dem boxplot.dem candlesticks.dem \
-charset.dem circles.dem cities.dem colorscheme.dem colorwheel.dem \
+using.dat whale.dat world.dat airfoil.dem all.dem animate2.dem animate.dem \
+approximate.dem arrowstyle.dem autoscale.dem barchart_art.dem binary.dem \
+bivariat.dem borders.dem boxplot.dem candlesticks.dem charset.dem \
+circles.dem cities.dem clipobject.dem colorscheme.dem colorwheel.dem \
 contours.dem controls.dem dashcolor.dem datastrings.dem dgrid3d.dem \
 discrete.dem electron.dem ellipse.dem ellipses_style.dem enhancedtext.dem \
 enhanced_utf8.dem epslatex.dem fillbetween.dem fillcrvs.dem fillstyle.dem \

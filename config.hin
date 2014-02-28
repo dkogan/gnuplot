@@ -487,9 +487,6 @@
 /* Define if you want to use the sunview terminal (sun). */
 #undef SUN
 
-/* Define to use thin plate spines. */
-#undef THIN_PLATE_SPLINES_GRID
-
 /* Define if the 3dkit libray is present. */
 #undef THREEDKIT
 

@@ -104,13 +104,13 @@ am__gnuplot_SOURCES_DIST = alloc.c alloc.h ansichek.h axis.c axis.h \
 	version.c version.h wxterminal/wxt_gui.cpp \
 	wxterminal/gp_cairo.c wxterminal/gp_cairo_helpers.c bitmap.c \
 	qtterminal/qt_term.cpp qtterminal/qt_term_mac.m
-@BUILD_WXWIDGETS_TRUE@am__objects_1 = wxt_gui.$(OBJEXT)
-@BUILD_GPCAIRO_TRUE@am__objects_2 = gp_cairo.$(OBJEXT) \
-@BUILD_GPCAIRO_TRUE@	gp_cairo_helpers.$(OBJEXT)
+am__dirstamp = $(am__leading_dot)dirstamp
+@BUILD_WXWIDGETS_TRUE@am__objects_1 = wxterminal/wxt_gui.$(OBJEXT)
+@BUILD_GPCAIRO_TRUE@am__objects_2 = wxterminal/gp_cairo.$(OBJEXT) \
+@BUILD_GPCAIRO_TRUE@	wxterminal/gp_cairo_helpers.$(OBJEXT)
 @BUILD_BITMAP_TRUE@am__objects_3 = bitmap.$(OBJEXT)
-@BUILD_QT_TRUE@am__objects_4 = qt_term.$(OBJEXT)
-@BUILD_ON_APPLE_TRUE@@BUILD_QT_TRUE@am__objects_5 =  \
-@BUILD_ON_APPLE_TRUE@@BUILD_QT_TRUE@	qt_term_mac.$(OBJEXT)
+@BUILD_QT_TRUE@am__objects_4 = qtterminal/qt_term.$(OBJEXT)
+@BUILD_ON_APPLE_TRUE@@BUILD_QT_TRUE@am__objects_5 = qtterminal/qt_term_mac.$(OBJEXT)
 am_gnuplot_OBJECTS = alloc.$(OBJEXT) axis.$(OBJEXT) binary.$(OBJEXT) \
 	breaders.$(OBJEXT) color.$(OBJEXT) command.$(OBJEXT) \
 	contour.$(OBJEXT) datafile.$(OBJEXT) dynarray.$(OBJEXT) \
@@ -137,13 +137,14 @@ am__gnuplot_qt_SOURCES_DIST = qtterminal/gnuplot_qt.cpp \
 	qtterminal/QtGnuplotApplication.cpp \
 	qtterminal/QtGnuplotWidget.cpp qtterminal/QtGnuplotScene.cpp \
 	qtterminal/QtGnuplotItems.cpp qtterminal/QtGnuplotEvent.cpp
-@BUILD_QT_TRUE@am_gnuplot_qt_OBJECTS = gnuplot_qt.$(OBJEXT) \
-@BUILD_QT_TRUE@	QtGnuplotWindow.$(OBJEXT) \
-@BUILD_QT_TRUE@	QtGnuplotApplication.$(OBJEXT) \
-@BUILD_QT_TRUE@	QtGnuplotWidget.$(OBJEXT) \
-@BUILD_QT_TRUE@	QtGnuplotScene.$(OBJEXT) \
-@BUILD_QT_TRUE@	QtGnuplotItems.$(OBJEXT) \
-@BUILD_QT_TRUE@	QtGnuplotEvent.$(OBJEXT)
+@BUILD_QT_TRUE@am_gnuplot_qt_OBJECTS =  \
+@BUILD_QT_TRUE@	qtterminal/gnuplot_qt.$(OBJEXT) \
+@BUILD_QT_TRUE@	qtterminal/QtGnuplotWindow.$(OBJEXT) \
+@BUILD_QT_TRUE@	qtterminal/QtGnuplotApplication.$(OBJEXT) \
+@BUILD_QT_TRUE@	qtterminal/QtGnuplotWidget.$(OBJEXT) \
+@BUILD_QT_TRUE@	qtterminal/QtGnuplotScene.$(OBJEXT) \
+@BUILD_QT_TRUE@	qtterminal/QtGnuplotItems.$(OBJEXT) \
+@BUILD_QT_TRUE@	qtterminal/QtGnuplotEvent.$(OBJEXT)
 @BUILD_QT_TRUE@nodist_gnuplot_qt_OBJECTS =  \
 @BUILD_QT_TRUE@	moc_QtGnuplotWindow.$(OBJEXT) \
 @BUILD_QT_TRUE@	moc_QtGnuplotApplication.$(OBJEXT) \
@@ -177,10 +178,6 @@ DEFAULT_INCLUDES = -I.@am__isrc@ -I$(top_builddir)
 depcomp = $(SHELL) $(top_srcdir)/depcomp
 am__depfiles_maybe = depfiles
 am__mv = mv -f
-AM_V_lt = $(am__v_lt_@AM_V@)
-am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
-am__v_lt_0 = --silent
-am__v_lt_1 = 
 COMPILE = $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) \
 	$(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS)
 AM_V_CC = $(am__v_CC_@AM_V@)
@@ -476,7 +473,7 @@ target_alias = @target_alias@
 top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
-AUTOMAKE_OPTIONS = foreign
+AUTOMAKE_OPTIONS = foreign subdir-objects
 
 # Where to send email about bugs and comments (locally)
 EMAIL = gnuplot-bugs@lists.sourceforge.net
@@ -733,9 +730,45 @@ clean-pkglibexecPROGRAMS:
 bf_test$(EXEEXT): $(bf_test_OBJECTS) $(bf_test_DEPENDENCIES) $(EXTRA_bf_test_DEPENDENCIES) 
 	@rm -f bf_test$(EXEEXT)
 	$(AM_V_CCLD)$(LINK) $(bf_test_OBJECTS) $(bf_test_LDADD) $(LIBS)
+wxterminal/$(am__dirstamp):
+	@$(MKDIR_P) wxterminal
+	@: > wxterminal/$(am__dirstamp)
+wxterminal/$(DEPDIR)/$(am__dirstamp):
+	@$(MKDIR_P) wxterminal/$(DEPDIR)
+	@: > wxterminal/$(DEPDIR)/$(am__dirstamp)
+wxterminal/wxt_gui.$(OBJEXT): wxterminal/$(am__dirstamp) \
+	wxterminal/$(DEPDIR)/$(am__dirstamp)
+wxterminal/gp_cairo.$(OBJEXT): wxterminal/$(am__dirstamp) \
+	wxterminal/$(DEPDIR)/$(am__dirstamp)
+wxterminal/gp_cairo_helpers.$(OBJEXT): wxterminal/$(am__dirstamp) \
+	wxterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/$(am__dirstamp):
+	@$(MKDIR_P) qtterminal
+	@: > qtterminal/$(am__dirstamp)
+qtterminal/$(DEPDIR)/$(am__dirstamp):
+	@$(MKDIR_P) qtterminal/$(DEPDIR)
+	@: > qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/qt_term.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/qt_term_mac.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
 gnuplot$(EXEEXT): $(gnuplot_OBJECTS) $(gnuplot_DEPENDENCIES) $(EXTRA_gnuplot_DEPENDENCIES) 
 	@rm -f gnuplot$(EXEEXT)
 	$(AM_V_CXXLD)$(CXXLINK) $(gnuplot_OBJECTS) $(gnuplot_LDADD) $(LIBS)
+qtterminal/gnuplot_qt.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/QtGnuplotWindow.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/QtGnuplotApplication.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/QtGnuplotWidget.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/QtGnuplotScene.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/QtGnuplotItems.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
+qtterminal/QtGnuplotEvent.$(OBJEXT): qtterminal/$(am__dirstamp) \
+	qtterminal/$(DEPDIR)/$(am__dirstamp)
 gnuplot_qt$(EXEEXT): $(gnuplot_qt_OBJECTS) $(gnuplot_qt_DEPENDENCIES) $(EXTRA_gnuplot_qt_DEPENDENCIES) 
 	@rm -f gnuplot_qt$(EXEEXT)
 	$(AM_V_CXXLD)$(CXXLINK) $(gnuplot_qt_OBJECTS) $(gnuplot_qt_LDADD) $(LIBS)
@@ -745,16 +778,12 @@ gnuplot_x11$(EXEEXT): $(gnuplot_x11_OBJECTS) $(gnuplot_x11_DEPENDENCIES) $(EXTRA
 
 mostlyclean-compile:
 	-rm -f *.$(OBJEXT)
+	-rm -f qtterminal/*.$(OBJEXT)
+	-rm -f wxterminal/*.$(OBJEXT)
 
 distclean-compile:
 	-rm -f *.tab.c
 
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/QtGnuplotApplication.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/QtGnuplotEvent.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/QtGnuplotItems.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/QtGnuplotScene.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/QtGnuplotWidget.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/QtGnuplotWindow.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/alloc.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/axis.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bf_test.Po@am__quote@
@@ -771,9 +800,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/fit.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/gadgets.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/getcolor.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/gnuplot_qt.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/gp_cairo.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/gp_cairo_helpers.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/gpexecute.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/gplt_x11.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/graph3d.Po@am__quote@
@@ -798,8 +824,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/plot3d.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/pm3d.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/qrc_QtGnuplotResource.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/qt_term.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/qt_term_mac.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/readline.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/save.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/scanner.Po@am__quote@
@@ -820,217 +844,66 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/variable.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/version.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vms.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/wxt_gui.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/QtGnuplotApplication.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/QtGnuplotEvent.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/QtGnuplotItems.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/QtGnuplotScene.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/QtGnuplotWidget.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/QtGnuplotWindow.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/gnuplot_qt.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/qt_term.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@qtterminal/$(DEPDIR)/qt_term_mac.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@wxterminal/$(DEPDIR)/gp_cairo.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@wxterminal/$(DEPDIR)/gp_cairo_helpers.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@wxterminal/$(DEPDIR)/wxt_gui.Po@am__quote@
 
 .c.o:
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(COMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -c -o $@ $<
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/$*.Tpo $(DEPDIR)/$*.Po
+@am__fastdepCC_TRUE@	$(AM_V_CC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.o$$||'`;\
+@am__fastdepCC_TRUE@	$(COMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -o $@ $< &&\
+@am__fastdepCC_TRUE@	$(am__mv) $$depbase.Tpo $$depbase.Po
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='$<' object='$@' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(COMPILE) -c $<
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(COMPILE) -c -o $@ $<
 
 .c.obj:
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(COMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -c -o $@ `$(CYGPATH_W) '$<'`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/$*.Tpo $(DEPDIR)/$*.Po
+@am__fastdepCC_TRUE@	$(AM_V_CC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.obj$$||'`;\
+@am__fastdepCC_TRUE@	$(COMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -o $@ `$(CYGPATH_W) '$<'` &&\
+@am__fastdepCC_TRUE@	$(am__mv) $$depbase.Tpo $$depbase.Po
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='$<' object='$@' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(COMPILE) -c `$(CYGPATH_W) '$<'`
-
-gp_cairo.o: wxterminal/gp_cairo.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT gp_cairo.o -MD -MP -MF $(DEPDIR)/gp_cairo.Tpo -c -o gp_cairo.o `test -f 'wxterminal/gp_cairo.c' || echo '$(srcdir)/'`wxterminal/gp_cairo.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/gp_cairo.Tpo $(DEPDIR)/gp_cairo.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='wxterminal/gp_cairo.c' object='gp_cairo.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o gp_cairo.o `test -f 'wxterminal/gp_cairo.c' || echo '$(srcdir)/'`wxterminal/gp_cairo.c
-
-gp_cairo.obj: wxterminal/gp_cairo.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT gp_cairo.obj -MD -MP -MF $(DEPDIR)/gp_cairo.Tpo -c -o gp_cairo.obj `if test -f 'wxterminal/gp_cairo.c'; then $(CYGPATH_W) 'wxterminal/gp_cairo.c'; else $(CYGPATH_W) '$(srcdir)/wxterminal/gp_cairo.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/gp_cairo.Tpo $(DEPDIR)/gp_cairo.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='wxterminal/gp_cairo.c' object='gp_cairo.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o gp_cairo.obj `if test -f 'wxterminal/gp_cairo.c'; then $(CYGPATH_W) 'wxterminal/gp_cairo.c'; else $(CYGPATH_W) '$(srcdir)/wxterminal/gp_cairo.c'; fi`
-
-gp_cairo_helpers.o: wxterminal/gp_cairo_helpers.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT gp_cairo_helpers.o -MD -MP -MF $(DEPDIR)/gp_cairo_helpers.Tpo -c -o gp_cairo_helpers.o `test -f 'wxterminal/gp_cairo_helpers.c' || echo '$(srcdir)/'`wxterminal/gp_cairo_helpers.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/gp_cairo_helpers.Tpo $(DEPDIR)/gp_cairo_helpers.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='wxterminal/gp_cairo_helpers.c' object='gp_cairo_helpers.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o gp_cairo_helpers.o `test -f 'wxterminal/gp_cairo_helpers.c' || echo '$(srcdir)/'`wxterminal/gp_cairo_helpers.c
-
-gp_cairo_helpers.obj: wxterminal/gp_cairo_helpers.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT gp_cairo_helpers.obj -MD -MP -MF $(DEPDIR)/gp_cairo_helpers.Tpo -c -o gp_cairo_helpers.obj `if test -f 'wxterminal/gp_cairo_helpers.c'; then $(CYGPATH_W) 'wxterminal/gp_cairo_helpers.c'; else $(CYGPATH_W) '$(srcdir)/wxterminal/gp_cairo_helpers.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/gp_cairo_helpers.Tpo $(DEPDIR)/gp_cairo_helpers.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='wxterminal/gp_cairo_helpers.c' object='gp_cairo_helpers.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o gp_cairo_helpers.obj `if test -f 'wxterminal/gp_cairo_helpers.c'; then $(CYGPATH_W) 'wxterminal/gp_cairo_helpers.c'; else $(CYGPATH_W) '$(srcdir)/wxterminal/gp_cairo_helpers.c'; fi`
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(COMPILE) -c -o $@ `$(CYGPATH_W) '$<'`
 
 .cpp.o:
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXXCOMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -c -o $@ $<
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/$*.Tpo $(DEPDIR)/$*.Po
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.o$$||'`;\
+@am__fastdepCXX_TRUE@	$(CXXCOMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -o $@ $< &&\
+@am__fastdepCXX_TRUE@	$(am__mv) $$depbase.Tpo $$depbase.Po
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='$<' object='$@' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXXCOMPILE) -c -o $@ $<
 
 .cpp.obj:
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXXCOMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -c -o $@ `$(CYGPATH_W) '$<'`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/$*.Tpo $(DEPDIR)/$*.Po
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.obj$$||'`;\
+@am__fastdepCXX_TRUE@	$(CXXCOMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -o $@ `$(CYGPATH_W) '$<'` &&\
+@am__fastdepCXX_TRUE@	$(am__mv) $$depbase.Tpo $$depbase.Po
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='$<' object='$@' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXXCOMPILE) -c -o $@ `$(CYGPATH_W) '$<'`
 
-wxt_gui.o: wxterminal/wxt_gui.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT wxt_gui.o -MD -MP -MF $(DEPDIR)/wxt_gui.Tpo -c -o wxt_gui.o `test -f 'wxterminal/wxt_gui.cpp' || echo '$(srcdir)/'`wxterminal/wxt_gui.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/wxt_gui.Tpo $(DEPDIR)/wxt_gui.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='wxterminal/wxt_gui.cpp' object='wxt_gui.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o wxt_gui.o `test -f 'wxterminal/wxt_gui.cpp' || echo '$(srcdir)/'`wxterminal/wxt_gui.cpp
-
-wxt_gui.obj: wxterminal/wxt_gui.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT wxt_gui.obj -MD -MP -MF $(DEPDIR)/wxt_gui.Tpo -c -o wxt_gui.obj `if test -f 'wxterminal/wxt_gui.cpp'; then $(CYGPATH_W) 'wxterminal/wxt_gui.cpp'; else $(CYGPATH_W) '$(srcdir)/wxterminal/wxt_gui.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/wxt_gui.Tpo $(DEPDIR)/wxt_gui.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='wxterminal/wxt_gui.cpp' object='wxt_gui.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o wxt_gui.obj `if test -f 'wxterminal/wxt_gui.cpp'; then $(CYGPATH_W) 'wxterminal/wxt_gui.cpp'; else $(CYGPATH_W) '$(srcdir)/wxterminal/wxt_gui.cpp'; fi`
-
-qt_term.o: qtterminal/qt_term.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT qt_term.o -MD -MP -MF $(DEPDIR)/qt_term.Tpo -c -o qt_term.o `test -f 'qtterminal/qt_term.cpp' || echo '$(srcdir)/'`qtterminal/qt_term.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/qt_term.Tpo $(DEPDIR)/qt_term.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/qt_term.cpp' object='qt_term.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o qt_term.o `test -f 'qtterminal/qt_term.cpp' || echo '$(srcdir)/'`qtterminal/qt_term.cpp
-
-qt_term.obj: qtterminal/qt_term.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT qt_term.obj -MD -MP -MF $(DEPDIR)/qt_term.Tpo -c -o qt_term.obj `if test -f 'qtterminal/qt_term.cpp'; then $(CYGPATH_W) 'qtterminal/qt_term.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/qt_term.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/qt_term.Tpo $(DEPDIR)/qt_term.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/qt_term.cpp' object='qt_term.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o qt_term.obj `if test -f 'qtterminal/qt_term.cpp'; then $(CYGPATH_W) 'qtterminal/qt_term.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/qt_term.cpp'; fi`
-
-gnuplot_qt.o: qtterminal/gnuplot_qt.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT gnuplot_qt.o -MD -MP -MF $(DEPDIR)/gnuplot_qt.Tpo -c -o gnuplot_qt.o `test -f 'qtterminal/gnuplot_qt.cpp' || echo '$(srcdir)/'`qtterminal/gnuplot_qt.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/gnuplot_qt.Tpo $(DEPDIR)/gnuplot_qt.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/gnuplot_qt.cpp' object='gnuplot_qt.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o gnuplot_qt.o `test -f 'qtterminal/gnuplot_qt.cpp' || echo '$(srcdir)/'`qtterminal/gnuplot_qt.cpp
-
-gnuplot_qt.obj: qtterminal/gnuplot_qt.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT gnuplot_qt.obj -MD -MP -MF $(DEPDIR)/gnuplot_qt.Tpo -c -o gnuplot_qt.obj `if test -f 'qtterminal/gnuplot_qt.cpp'; then $(CYGPATH_W) 'qtterminal/gnuplot_qt.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/gnuplot_qt.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/gnuplot_qt.Tpo $(DEPDIR)/gnuplot_qt.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/gnuplot_qt.cpp' object='gnuplot_qt.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o gnuplot_qt.obj `if test -f 'qtterminal/gnuplot_qt.cpp'; then $(CYGPATH_W) 'qtterminal/gnuplot_qt.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/gnuplot_qt.cpp'; fi`
-
-QtGnuplotWindow.o: qtterminal/QtGnuplotWindow.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotWindow.o -MD -MP -MF $(DEPDIR)/QtGnuplotWindow.Tpo -c -o QtGnuplotWindow.o `test -f 'qtterminal/QtGnuplotWindow.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotWindow.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotWindow.Tpo $(DEPDIR)/QtGnuplotWindow.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotWindow.cpp' object='QtGnuplotWindow.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotWindow.o `test -f 'qtterminal/QtGnuplotWindow.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotWindow.cpp
-
-QtGnuplotWindow.obj: qtterminal/QtGnuplotWindow.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotWindow.obj -MD -MP -MF $(DEPDIR)/QtGnuplotWindow.Tpo -c -o QtGnuplotWindow.obj `if test -f 'qtterminal/QtGnuplotWindow.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotWindow.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotWindow.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotWindow.Tpo $(DEPDIR)/QtGnuplotWindow.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotWindow.cpp' object='QtGnuplotWindow.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotWindow.obj `if test -f 'qtterminal/QtGnuplotWindow.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotWindow.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotWindow.cpp'; fi`
-
-QtGnuplotApplication.o: qtterminal/QtGnuplotApplication.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotApplication.o -MD -MP -MF $(DEPDIR)/QtGnuplotApplication.Tpo -c -o QtGnuplotApplication.o `test -f 'qtterminal/QtGnuplotApplication.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotApplication.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotApplication.Tpo $(DEPDIR)/QtGnuplotApplication.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotApplication.cpp' object='QtGnuplotApplication.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotApplication.o `test -f 'qtterminal/QtGnuplotApplication.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotApplication.cpp
-
-QtGnuplotApplication.obj: qtterminal/QtGnuplotApplication.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotApplication.obj -MD -MP -MF $(DEPDIR)/QtGnuplotApplication.Tpo -c -o QtGnuplotApplication.obj `if test -f 'qtterminal/QtGnuplotApplication.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotApplication.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotApplication.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotApplication.Tpo $(DEPDIR)/QtGnuplotApplication.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotApplication.cpp' object='QtGnuplotApplication.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotApplication.obj `if test -f 'qtterminal/QtGnuplotApplication.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotApplication.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotApplication.cpp'; fi`
-
-QtGnuplotWidget.o: qtterminal/QtGnuplotWidget.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotWidget.o -MD -MP -MF $(DEPDIR)/QtGnuplotWidget.Tpo -c -o QtGnuplotWidget.o `test -f 'qtterminal/QtGnuplotWidget.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotWidget.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotWidget.Tpo $(DEPDIR)/QtGnuplotWidget.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotWidget.cpp' object='QtGnuplotWidget.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotWidget.o `test -f 'qtterminal/QtGnuplotWidget.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotWidget.cpp
-
-QtGnuplotWidget.obj: qtterminal/QtGnuplotWidget.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotWidget.obj -MD -MP -MF $(DEPDIR)/QtGnuplotWidget.Tpo -c -o QtGnuplotWidget.obj `if test -f 'qtterminal/QtGnuplotWidget.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotWidget.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotWidget.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotWidget.Tpo $(DEPDIR)/QtGnuplotWidget.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotWidget.cpp' object='QtGnuplotWidget.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotWidget.obj `if test -f 'qtterminal/QtGnuplotWidget.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotWidget.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotWidget.cpp'; fi`
-
-QtGnuplotScene.o: qtterminal/QtGnuplotScene.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotScene.o -MD -MP -MF $(DEPDIR)/QtGnuplotScene.Tpo -c -o QtGnuplotScene.o `test -f 'qtterminal/QtGnuplotScene.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotScene.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotScene.Tpo $(DEPDIR)/QtGnuplotScene.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotScene.cpp' object='QtGnuplotScene.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotScene.o `test -f 'qtterminal/QtGnuplotScene.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotScene.cpp
-
-QtGnuplotScene.obj: qtterminal/QtGnuplotScene.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotScene.obj -MD -MP -MF $(DEPDIR)/QtGnuplotScene.Tpo -c -o QtGnuplotScene.obj `if test -f 'qtterminal/QtGnuplotScene.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotScene.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotScene.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotScene.Tpo $(DEPDIR)/QtGnuplotScene.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotScene.cpp' object='QtGnuplotScene.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotScene.obj `if test -f 'qtterminal/QtGnuplotScene.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotScene.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotScene.cpp'; fi`
-
-QtGnuplotItems.o: qtterminal/QtGnuplotItems.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotItems.o -MD -MP -MF $(DEPDIR)/QtGnuplotItems.Tpo -c -o QtGnuplotItems.o `test -f 'qtterminal/QtGnuplotItems.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotItems.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotItems.Tpo $(DEPDIR)/QtGnuplotItems.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotItems.cpp' object='QtGnuplotItems.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotItems.o `test -f 'qtterminal/QtGnuplotItems.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotItems.cpp
-
-QtGnuplotItems.obj: qtterminal/QtGnuplotItems.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotItems.obj -MD -MP -MF $(DEPDIR)/QtGnuplotItems.Tpo -c -o QtGnuplotItems.obj `if test -f 'qtterminal/QtGnuplotItems.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotItems.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotItems.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotItems.Tpo $(DEPDIR)/QtGnuplotItems.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotItems.cpp' object='QtGnuplotItems.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotItems.obj `if test -f 'qtterminal/QtGnuplotItems.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotItems.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotItems.cpp'; fi`
-
-QtGnuplotEvent.o: qtterminal/QtGnuplotEvent.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotEvent.o -MD -MP -MF $(DEPDIR)/QtGnuplotEvent.Tpo -c -o QtGnuplotEvent.o `test -f 'qtterminal/QtGnuplotEvent.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotEvent.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotEvent.Tpo $(DEPDIR)/QtGnuplotEvent.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotEvent.cpp' object='QtGnuplotEvent.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotEvent.o `test -f 'qtterminal/QtGnuplotEvent.cpp' || echo '$(srcdir)/'`qtterminal/QtGnuplotEvent.cpp
-
-QtGnuplotEvent.obj: qtterminal/QtGnuplotEvent.cpp
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT QtGnuplotEvent.obj -MD -MP -MF $(DEPDIR)/QtGnuplotEvent.Tpo -c -o QtGnuplotEvent.obj `if test -f 'qtterminal/QtGnuplotEvent.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotEvent.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotEvent.cpp'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/QtGnuplotEvent.Tpo $(DEPDIR)/QtGnuplotEvent.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='qtterminal/QtGnuplotEvent.cpp' object='QtGnuplotEvent.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o QtGnuplotEvent.obj `if test -f 'qtterminal/QtGnuplotEvent.cpp'; then $(CYGPATH_W) 'qtterminal/QtGnuplotEvent.cpp'; else $(CYGPATH_W) '$(srcdir)/qtterminal/QtGnuplotEvent.cpp'; fi`
-
 .m.o:
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(OBJCCOMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -c -o $@ $<
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/$*.Tpo $(DEPDIR)/$*.Po
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.o$$||'`;\
+@am__fastdepOBJC_TRUE@	$(OBJCCOMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -o $@ $< &&\
+@am__fastdepOBJC_TRUE@	$(am__mv) $$depbase.Tpo $$depbase.Po
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='$<' object='$@' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(OBJCCOMPILE) -c -o $@ $<
 
 .m.obj:
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(OBJCCOMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -c -o $@ `$(CYGPATH_W) '$<'`
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/$*.Tpo $(DEPDIR)/$*.Po
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.obj$$||'`;\
+@am__fastdepOBJC_TRUE@	$(OBJCCOMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -o $@ `$(CYGPATH_W) '$<'` &&\
+@am__fastdepOBJC_TRUE@	$(am__mv) $$depbase.Tpo $$depbase.Po
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='$<' object='$@' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(OBJCCOMPILE) -c -o $@ `$(CYGPATH_W) '$<'`
-
-qt_term_mac.o: qtterminal/qt_term_mac.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT qt_term_mac.o -MD -MP -MF $(DEPDIR)/qt_term_mac.Tpo -c -o qt_term_mac.o `test -f 'qtterminal/qt_term_mac.m' || echo '$(srcdir)/'`qtterminal/qt_term_mac.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/qt_term_mac.Tpo $(DEPDIR)/qt_term_mac.Po
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='qtterminal/qt_term_mac.m' object='qt_term_mac.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o qt_term_mac.o `test -f 'qtterminal/qt_term_mac.m' || echo '$(srcdir)/'`qtterminal/qt_term_mac.m
-
-qt_term_mac.obj: qtterminal/qt_term_mac.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT qt_term_mac.obj -MD -MP -MF $(DEPDIR)/qt_term_mac.Tpo -c -o qt_term_mac.obj `if test -f 'qtterminal/qt_term_mac.m'; then $(CYGPATH_W) 'qtterminal/qt_term_mac.m'; else $(CYGPATH_W) '$(srcdir)/qtterminal/qt_term_mac.m'; fi`
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/qt_term_mac.Tpo $(DEPDIR)/qt_term_mac.Po
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='qtterminal/qt_term_mac.m' object='qt_term_mac.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o qt_term_mac.obj `if test -f 'qtterminal/qt_term_mac.m'; then $(CYGPATH_W) 'qtterminal/qt_term_mac.m'; else $(CYGPATH_W) '$(srcdir)/qtterminal/qt_term_mac.m'; fi`
 install-qtgnuplotDATA: $(qtgnuplot_DATA)
 	@$(NORMAL_INSTALL)
 	@list='$(qtgnuplot_DATA)'; test -n "$(qtgnuplotdir)" || list=; \
@@ -1242,6 +1115,10 @@ clean-generic:
 distclean-generic:
 	-test -z "$(CONFIG_CLEAN_FILES)" || rm -f $(CONFIG_CLEAN_FILES)
 	-test . = "$(srcdir)" || test -z "$(CONFIG_CLEAN_VPATH_FILES)" || rm -f $(CONFIG_CLEAN_VPATH_FILES)
+	-rm -f qtterminal/$(DEPDIR)/$(am__dirstamp)
+	-rm -f qtterminal/$(am__dirstamp)
+	-rm -f wxterminal/$(DEPDIR)/$(am__dirstamp)
+	-rm -f wxterminal/$(am__dirstamp)
 
 maintainer-clean-generic:
 	@echo "This command is intended for maintainers to use"
@@ -1253,7 +1130,7 @@ clean-am: clean-binPROGRAMS clean-generic clean-local \
 	clean-noinstPROGRAMS clean-pkglibexecPROGRAMS mostlyclean-am
 
 distclean: distclean-recursive
-	-rm -rf ./$(DEPDIR)
+	-rm -rf ./$(DEPDIR) qtterminal/$(DEPDIR) wxterminal/$(DEPDIR)
 	-rm -f Makefile
 distclean-am: clean-am distclean-compile distclean-generic \
 	distclean-tags
@@ -1299,7 +1176,7 @@ install-ps-am:
 installcheck-am:
 
 maintainer-clean: maintainer-clean-recursive
-	-rm -rf ./$(DEPDIR)
+	-rm -rf ./$(DEPDIR) qtterminal/$(DEPDIR) wxterminal/$(DEPDIR)
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic
 

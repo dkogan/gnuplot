@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.701.2.30 2013/09/17 18:52:45 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.701.2.35 2014/01/31 05:22:05 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -24,11 +24,12 @@ C
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2011 various authors</p>
+^     Copyright (C) 2004 - 2014 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
 ^      Mailing list for bug reports: <tt>gnuplot-bugs@lists.sourceforge.net</tt><br>
 ^      Web access (preferred): <tt>http://sourceforge.net/projects/gnuplot</tt></p>
 ^<p align="center"> This manual was originally prepared by Dick Crawford</p>
+^<p align="right">2014 Version 4.6.5</p>
 2 Copyright
 ?copyright
 ?license
@@ -5508,13 +5509,14 @@ Ffigure_mapcontours
  externally or by using `fit` with an appropriate model.
 
  Syntax:
-       smooth {unique | frequency | cumulative | cnormal | kdensity 
-                      | csplines | acsplines | bezier | sbezier}
+       smooth {unique | frequency | cumulative | cnormal | kdensity | unwrap
+                      | csplines | acsplines | mcsplines | bezier | sbezier}
 
  `unique`, `frequency`, `cumulative` and `cnormal` plot the data after
- making them monotonic.  Each of the other routines uses the data to
- determine the coefficients of a continuous curve between the endpoints
- of the data.  This curve is then plotted in the same manner as a
+ making them monotonic.  `unwrap` manipulates the data to avoid jumps of more
+ than pi between the y value of successive points.  Each of the other routines
+ uses the data to determine the coefficients of a continuous curve between the
+ endpoints of the data.  This curve is then plotted in the same manner as a
  function, that is, by finding its value at uniform intervals along the
  abscissa (see `set samples`) and connecting these points with straight
  line segments (if a line style is chosen).
@@ -5585,6 +5587,21 @@ Ffigure_mapcontours
 ?csplines
  The `csplines` option connects consecutive points by natural cubic splines
  after rendering the data monotonic (see `smooth unique`).
+5 mcsplines
+?commands plot datafile smooth mcsplines
+?plot datafile smooth mcsplines
+?plot smooth mcsplines
+?data-file smooth mcsplines
+?datafile smooth mcsplines
+?plot mcsplines
+?smooth mcsplines
+?mcsplines
+ The `mcsplines` option connects consecutive points by cubic splines constrained
+ such that the smoothed function preserves the monotonicity and convexity of the
+ original data points.
+ FN Fritsch & RE Carlson (1980) "Monotone Piecewise Cubic Interpolation",
+ SIAM Journal on Numerical Analysis 17: 238–246.
+5 sbezier
 5 sbezier
 ?commands plot datafile smooth sbezier
 ?plot datafile smooth sbezier
@@ -5608,6 +5625,20 @@ Ffigure_mapcontours
  The `unique` option makes the data monotonic in x; points with the same
  x-value are replaced by a single point having the average y-value.  The
  resulting points are then connected by straight line segments.
+5 unwrap
+?commands plot datafile smooth unwrap
+?plot datafile smooth unwrap
+?plot smooth unwrap
+?data-file smooth unwrap
+?datafile smooth unwrap
+?plot unwrap
+?smooth unwrap
+?unwrap
+ The `unwrap` option modifies the input data so that any two successive
+ points will not differ by more than pi; a point whose y value is
+ outside this range will be incremented or decremented by multiples of
+ 2pi until it falls within pi of the previous point. This operation is
+ useful for making wrapped phase measurements continuous over time.
 5 frequency
 ?commands plot datafile smooth frequency
 ?plot datafile smooth frequency
@@ -5711,7 +5742,8 @@ Ffigure_mapcontours
  Similarly the pseudo-file '++' returns 2 columns of data forming a regular
  grid of [x,y] coordinates with the number of points along x controlled by
  `set samples` and the number of points along y controlled by `set isosamples`.
- You must set xrange and yrange before plotting '++'.
+ In parametric mode the samples are along u and v rather than along x and y.
+ You must set xrange and yrange (or urange and vrange) before plotting '++'.
  Examples:
 
        splot '++' using 1:2:(sin($1)*sin($2)) with pm3d
@@ -9642,7 +9674,8 @@ Ffigure_mapcontours
  Syntax:
      set object <index>
          <object-type> <object-properties>
-         {front|back|behind} {fc|fillcolor <colorspec>} {fs <fillstyle>}
+         {front|back|behind} {clip|noclip}
+         {fc|fillcolor <colorspec>} {fs <fillstyle>}
          {default} {lw|linewidth <width>}
 
  <object-type> is either `rectangle`, `ellipse`, `circle`, or `polygon`.
@@ -9654,6 +9687,10 @@ Ffigure_mapcontours
  object behind everything including the axes and `back` rectangles, thus
      set object rectangle from screen 0,0 to screen 1,1 behind
  can be used to provide a colored background for the entire graph or page.
+
+ By default, objects are clipped to the graph boundary unless one or more
+ vertices are given in screen coordinates.  Setting `noclip` will disable
+ clipping to the graph boundary, but will still clip against the screen size.
 
  The fill color of the object is taken from the <colorspec>. `fillcolor`
  may be abbreviated `fc`.  The fill style is taken from <fillstyle>.
@@ -10829,8 +10866,8 @@ Ffigure_mapcontours
 
  Syntax:
        set style rectangle <object options> <linestyle> <fillstyle>
-       set style circle radius <size>
-       set style ellipse size <size> units {xy|xx|yy}
+       set style circle radius <size> {clip|noclip}
+       set style ellipse size <size> units {xy|xx|yy} {clip|noclip}
 
 4 set style arrow
 ?commands set style arrow
@@ -11274,11 +11311,12 @@ Ffigure_mapcontours
 ?show style circle
 
  Syntax:
-       set style circle {radius {graph|screen} <R>}
+       set style circle {radius {graph|screen} <R>} {clip|noclip}
 
  This command sets the default radius used in plot style "with circles".  It
  applies to data plots with only 2 columns of data (x,y) and to function plots.
- The default is "set style circle radius graph 0.02".
+ "noclip" disables clippling the circle to the plot boundary.
+ The default is "set style circle radius graph 0.02 clip".
 
 4 set style rectangle
 ?commands set style rectangle
@@ -11313,7 +11351,7 @@ Ffigure_mapcontours
 ?show style ellipse
 
  Syntax:
-       set style ellipse {units xx|xy|yy}
+       set style ellipse {units xx|xy|yy} {clip|noclip}
                          {size {graph|screen} <a>, {{graph|screen} <b>}}
                          {angle <angle>}
 
@@ -11344,6 +11382,8 @@ Ffigure_mapcontours
  Last, but not least it is possible to set the default orientation with the
  `angle` keyword. The orientation, which is defined as the angle between the
  major axis of the ellipse and the plot's x axis, must be given in degrees.
+
+ "noclip" disables clippling the circle to the plot boundary.
 
  For defining ellipse objects, see `set object ellipse`;
  for the 2D plot style, see `ellipses`.
