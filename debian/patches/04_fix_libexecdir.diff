@@ -3,7 +3,7 @@ Description: fix libexecdir
 --- a/src/Makefile.am
 +++ b/src/Makefile.am
 @@ -2,7 +2,7 @@
- AUTOMAKE_OPTIONS = foreign
+ AUTOMAKE_OPTIONS = foreign subdir-objects
  
  # in the spirit of automake ...
 -pkglibexecdir = $(libexecdir)/@PACKAGE@/@VERSION_MAJOR@
