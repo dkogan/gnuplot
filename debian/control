@@ -17,7 +17,7 @@ Build-Depends:
  libpango1.0-dev,
  libpng-dev,
  libqt4-dev (>=4:4.5),
- libwxgtk2.8-dev,
+ libwxgtk3.0-dev,
  libx11-dev,
  libxt-dev,
  pkg-config,
