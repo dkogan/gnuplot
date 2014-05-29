@@ -34,7 +34,7 @@ Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/gnuplot
 Package: gnuplot
 Architecture: all
 Depends:
- gnuplot-nox | gnuplot-x11 | gnuplot-qt,
+  gnuplot-x11 | gnuplot-qt | ,gnuplot-nox,
  ${misc:Depends}
 Suggests:
  feedgnuplot,
