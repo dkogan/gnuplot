@@ -30,6 +30,7 @@ Build-Depends:
 Homepage: http://gnuplot.sourceforge.net/
 Vcs-Git: git://anonscm.debian.org/debian-science/packages/gnuplot.git
 Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/gnuplot.git
+XS-Testsuite: autopkgtest
 
 Package: gnuplot
 Architecture: all
