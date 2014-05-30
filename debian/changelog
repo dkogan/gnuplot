@@ -1,3 +1,9 @@
+gnuplot (4.6.5-3) unstable; urgency=medium
+
+  * [5aef72d] Fix typo in control-file. (Closes: #749820)
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 30 May 2014 07:40:33 +0200
+
 gnuplot (4.6.5-2) unstable; urgency=medium
 
   [ Olly Betts ]
