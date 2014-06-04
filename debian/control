@@ -34,7 +34,7 @@ XS-Testsuite: autopkgtest
 Package: gnuplot
 Architecture: all
 Depends:
-  gnuplot-x11 | gnuplot-qt | gnuplot-nox,
+  gnuplot-qt | gnuplot-x11 | gnuplot-nox,
  ${misc:Depends}
 Suggests:
  feedgnuplot,
