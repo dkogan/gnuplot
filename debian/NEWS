@@ -1,0 +1,10 @@
+
+gnuplot (4.6.5-4) unstable; urgency=medium
+
+  We stop to provide wxt-terminal because wxwidgets 3.0 is not compatible
+  with gnuplot [1], [2]. wxt-terminal will be enabled again if the bug will be fixed.
+
+  [1] https://sourceforge.net/p/gnuplot/bugs/1401
+  [2] https://bugs.debian.org/750045
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 30 May 2014 07:40:33 +0200
