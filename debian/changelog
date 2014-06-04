@@ -1,3 +1,9 @@
+gnuplot (4.6.5-4) unstable; urgency=medium
+
+  * [4d67729] Disable wxt-terminal. (Closes: #750045)
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 04 Jun 2014 22:46:22 +0200
+
 gnuplot (4.6.5-3) unstable; urgency=medium
 
   * [5aef72d] Fix typo in control-file. (Closes: #749820)
