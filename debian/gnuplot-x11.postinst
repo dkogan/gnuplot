@@ -1,0 +1,11 @@
+#!/bin/sh
+
+set -e
+
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ]; then
+    update-alternatives --install /usr/bin/gnuplot gnuplot /usr/bin/gnuplot4-x11 40 \
+      --slave /usr/share/man/man1/gnuplot.1.gz gnuplot.1.gz \
+      /usr/share/man/man1/gnuplot4-x11.1.gz
+fi
+
+#DEBHELPER#
