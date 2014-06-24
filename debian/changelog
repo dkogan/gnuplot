@@ -1,3 +1,12 @@
+gnuplot (4.6.5-5) unstable; urgency=medium
+
+  * [414feb8] Remove old postinst, postrm and prerm scripts.
+  * [840441d] Do not override autoclean
+  * [43aac33] Rename binaries from gnuplot to gnuplot4-*.
+  * [e065af5],[893f8be] Use update-alternatives to provide gnuplot.
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 24 Jun 2014 23:51:18 +0200
+
 gnuplot (4.6.5-4) unstable; urgency=medium
 
   * [4d67729] Disable wxt-terminal. (Closes: #750045)
