@@ -1,3 +1,9 @@
+gnuplot (4.6.5-6) unstable; urgency=medium
+
+  * [87404d3] Add breaks/replaces construction for gnuplot. (Closes: #754162)
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 08 Jul 2014 19:54:12 +0200
+
 gnuplot (4.6.5-5) unstable; urgency=medium
 
   * [414feb8] Remove old postinst, postrm and prerm scripts.
