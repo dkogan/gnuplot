@@ -13,7 +13,7 @@ gnuplot (4.6.5-7) unstable; urgency=medium
   These changes are needed due to a new gnuplot major version 5 and
   allows to install both versions simultaneously.
 
- -- Anton Gladky <gladk@debian.org>  Wed, 04 Jun 2014 22:46:22 +0200
+ -- Anton Gladky <gladk@debian.org>  Sat, 12 Jul 2014 10:46:21 +0200
 
 gnuplot (4.6.5-4) unstable; urgency=medium
 

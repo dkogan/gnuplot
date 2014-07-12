@@ -1,3 +1,11 @@
+gnuplot (4.6.5-7) unstable; urgency=medium
+
+  * [716ff2d] Update autopkgtest.
+  * [f8828aa] Provide gnuplot4 symlink through update-alternatives
+  * [b5b3c3b] Do not let install -nox together with -x11 or -qt.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 12 Jul 2014 10:46:21 +0200
+
 gnuplot (4.6.5-6) unstable; urgency=medium
 
   * [87404d3] Add breaks/replaces construction for gnuplot. (Closes: #754162)
