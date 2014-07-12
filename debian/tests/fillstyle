@@ -17,7 +17,7 @@ cat <<EOF > fillstyle.dem
 # ./configure --enable-filledboxes --enable-relative-boxwidth
 #
 reset
-
+set terminal postscript eps color 
 set samples 25
 unset xtics
 unset ytics

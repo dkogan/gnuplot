@@ -201,6 +201,7 @@ cat <<EOF > arrowstyle.dem
 #
 #
 #
+set terminal postscript eps color 
 set xrange [-1000:1000]
 set yrange [-178:86]
 set tics scale 0
@@ -241,42 +242,34 @@ set label 'arrowstyle 8:' at -520,-170 right
 set title 'Top: plot with vectors arrowstyle 1, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 1
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 2, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 2
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 3, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 3
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 4, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 4
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 5, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 5
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 6, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 6
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 7, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 7
-pause -1 "Hit return to continue"
 
 set title 'Top: plot with vectors arrowstyle 8, Bottom: explicit arrows'
 plot \
      'arrowstyle.dat' using 1:2:(0):3 notitle with vectors arrowstyle 8
-pause -1 "Hit return to continue"
 
 #reset
 
@@ -292,7 +285,6 @@ plot '1.dat' using 1:2:(+1):(+1) with vectors lt 4 filled title 'filled', \
      '2.dat' using 1:2:(+1):(+1) with vectors lt 1 heads title 'double-headed', \
      '2.dat' using (\$1):(2-\$2/3):(+1):(+2.5):(int(\$0)%8 + 1) with vectors as var ti 'arrowstyle variable'
 #
-pause -1 "Hi return to continue"
 #
 reset
 EOF
