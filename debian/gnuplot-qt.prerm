@@ -4,6 +4,7 @@ set -e
 
 if [ "$1" != "upgrade" ]; then
     update-alternatives --remove gnuplot /usr/bin/gnuplot4-qt
+    update-alternatives --remove gnuplot4 /usr/bin/gnuplot4-qt
 fi
 
 #DEBHELPER#

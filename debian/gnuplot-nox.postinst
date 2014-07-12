@@ -8,6 +8,10 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ]; then
       /usr/share/man/man1/gnuplot4-nox.1.gz \
       --slave /usr/share/gnuplot/gnuplot.gih gnuplot4.gih \
       /usr/share/gnuplot/gnuplot4-nox.gih
+
+    update-alternatives --install /usr/bin/gnuplot4 gnuplot4 /usr/bin/gnuplot4-nox 20 \
+      --slave /usr/share/man/man1/gnuplot4.1.gz gnuplot4.1.gz \
+      /usr/share/man/man1/gnuplot4-nox.1.gz
 fi
 
 #DEBHELPER#
