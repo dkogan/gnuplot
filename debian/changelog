@@ -1,3 +1,10 @@
+gnuplot (4.6.5-9) unstable; urgency=medium
+
+  * [754170b] Update version number in Breaks/Replaces. (Closes: #754890)
+  * [3859306] Add missing entries into d./copyright. (Closes: #754872)
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 15 Jul 2014 18:58:51 +0200
+
 gnuplot (4.6.5-8) unstable; urgency=medium
 
   * [27a6ce3] Add gnuplot-data and move there all arch-independent files.
