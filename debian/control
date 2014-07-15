@@ -82,7 +82,7 @@ Description: Command-line driven interactive plotting program. Doc-package
 Package: gnuplot-nox
 Architecture: any
 Depends:
- gnuplot-data (= ${Source:Version}),
+ gnuplot-data (= ${source:Version}),
  ${misc:Depends},
  ${shlibs:Depends}
 Recommends:
@@ -111,7 +111,7 @@ Description: Command-line driven interactive plotting program. No-X package
 Package: gnuplot-qt
 Architecture: any
 Depends:
- gnuplot-data (= ${Source:Version}),
+ gnuplot-data (= ${source:Version}),
  ${misc:Depends},
  ${shlibs:Depends}
 Suggests:
@@ -144,7 +144,7 @@ Description: Command-line driven interactive plotting program. QT-package
 Package: gnuplot-x11
 Architecture: any
 Depends:
- gnuplot-data (= ${Source:Version}),
+ gnuplot-data (= ${source:Version}),
  ${misc:Depends},
  ${shlibs:Depends}
 Conflicts:

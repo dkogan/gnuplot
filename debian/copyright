@@ -170,6 +170,6 @@ License: BSD-like
  * This software is provided "as is" without express or implied warranty
  * to the extent permitted by applicable law.
 
- Files: pm3d/contrib/pm3dConvertToImage.awk
- Copyright: 2002 Petr Mikulik, mikulik@physics.muni.cz
- License: public-domain
+Files: pm3d/contrib/pm3dConvertToImage.awk
+Copyright: 2002 Petr Mikulik, mikulik@physics.muni.cz
+License: public-domain
