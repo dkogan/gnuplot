@@ -1,3 +1,12 @@
+gnuplot (4.6.5-8) unstable; urgency=medium
+
+  * [27a6ce3] Add gnuplot-data and move there all arch-independent files.
+              Prevemts circular dependencies. (Closes: #754598)
+  * [5db8c84] Provide by -x11 and -qt the binary gnuplot-nox. 
+              (Closes: #754603)
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 13 Jul 2014 14:53:47 +0200
+
 gnuplot (4.6.5-7) unstable; urgency=medium
 
   * [716ff2d] Update autopkgtest.
