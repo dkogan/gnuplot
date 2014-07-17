@@ -1,2 +1,2 @@
 Tests: arrowstyle epslatex fillstyle
-Depends: gnuplot5-nox
+Depends: gnuplot-nox
