@@ -1,3 +1,12 @@
+gnuplot (4.6.5-10) unstable; urgency=medium
+
+  * [684bb08] Depend on the same version of gnuplot-data as a source-version.
+  * [2e069b9] Fix package name in autopkgtest.
+  * [6aae61e] Simplify and update autotest. (Closes: #756156)
+  * [dfdd105] Provide -x11 by -qt. (Closes: #756163)
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 01 Aug 2014 19:48:33 +0200
+
 gnuplot (4.6.5-9) unstable; urgency=medium
 
   * [754170b] Update version number in Breaks/Replaces. (Closes: #754890)
