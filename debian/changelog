@@ -1,3 +1,12 @@
+gnuplot (4.6.6-1) unstable; urgency=medium
+
+  * [5b5e9cd] Imported Upstream version 4.6.6
+  * [0a383da] Refresh patches.
+  * [006e379] Set Standards-Version: 3.9.6. No changes.
+  * [cc0778a] Fix lintian warning in d/copyright.
+
+ -- Anton Gladky <gladk@debian.org>  Mon, 29 Sep 2014 19:33:35 +0200
+
 gnuplot (4.6.5-10) unstable; urgency=medium
 
   * [684bb08] Depend on the same version of gnuplot-data as a source-version.
