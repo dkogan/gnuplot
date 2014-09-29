@@ -173,3 +173,7 @@ License: BSD-like
 Files: pm3d/contrib/pm3dConvertToImage.awk
 Copyright: 2002 Petr Mikulik, mikulik@physics.muni.cz
 License: public-domain
+ Distribution policy: this script belongs to the distribution of pm3d and
+ gnuplot programs.
+ .
+ License: public domain.
