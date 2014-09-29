@@ -1,8 +1,10 @@
 Description: change the default font
 
---- a/term/gd.trm
-+++ b/term/gd.trm
-@@ -981,7 +981,7 @@
+Index: gnuplot/term/gd.trm
+===================================================================
+--- gnuplot.orig/term/gd.trm
++++ gnuplot/term/gd.trm
+@@ -981,7 +981,7 @@ PNG_options()
  	if (external_default)
  		png_state.ttffont = gp_strdup(external_default);
  	else	/* Might as well try some plausible font; it's no worse than failing immediately */

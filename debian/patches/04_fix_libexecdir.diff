@@ -1,7 +1,9 @@
 Description: fix libexecdir
 
---- a/src/Makefile.am
-+++ b/src/Makefile.am
+Index: gnuplot/src/Makefile.am
+===================================================================
+--- gnuplot.orig/src/Makefile.am
++++ gnuplot/src/Makefile.am
 @@ -2,7 +2,7 @@
  AUTOMAKE_OPTIONS = foreign subdir-objects
  

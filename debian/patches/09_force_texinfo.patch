@@ -3,9 +3,11 @@ Bug-Debian: 711067
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2013-06-04
 
---- a/docs/Makefile.in
-+++ b/docs/Makefile.in
-@@ -390,7 +390,7 @@
+Index: gnuplot/docs/Makefile.in
+===================================================================
+--- gnuplot.orig/docs/Makefile.in
++++ gnuplot/docs/Makefile.in
+@@ -390,7 +390,7 @@ wxhelp/doc2html: wxhelp/doc2html.o termd
  info: gnuplot.info
  
  gnuplot.info: gnuplot.texi
@@ -14,7 +16,7 @@ Last-Update: 2013-06-04
  
  # Thanks to Bruce Ravel for doc2texi.el!
  gnuplot.texi $(srcdir)/gnuplot-eldoc.el $(srcdir)/gnuplot-eldoc.elc: $(srcdir)/doc2texi.el $(srcdir)/gnuplot.doc
-@@ -454,18 +454,15 @@
+@@ -454,18 +454,15 @@ checkdoc.o: checkdoc.c $(BUILT_SOURCES)
  install: install-gih install-pdf
  
  install-gih: gnuplot.gih
