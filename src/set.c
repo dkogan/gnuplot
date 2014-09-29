@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.10 2014/01/27 02:00:50 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.15 2014/07/15 21:22:51 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - set.c */
@@ -1389,7 +1389,7 @@ set_dummy()
     if (END_OF_COMMAND)
 	int_error(c_token, "expecting dummy variable name");
     else {
-	if (!equals(c_token,","))
+	if (isalpha(gp_input_line[token[c_token].start_index]))
 	    copy_str(set_dummy_var[0],c_token++, MAX_ID_LEN);
 	if (!END_OF_COMMAND && equals(c_token,",")) {
 	    c_token++;
@@ -1411,12 +1411,62 @@ set_encoding()
     if (END_OF_COMMAND) {
 	encoding = S_ENC_DEFAULT;
 #ifdef HAVE_LOCALE_H
-    } else if (equals(c_token,"locale")) {
-	l = setlocale(LC_CTYPE,"");
-	if (l && (strstr(l,"utf") || strstr(l,"UTF")))
+    } else if (equals(c_token, "locale")) {
+#ifndef WIN32
+	l = setlocale(LC_CTYPE, "");
+	if (l && (strstr(l, "utf") || strstr(l, "UTF")))
 	    encoding = S_ENC_UTF8;
-	if (l && (strstr(l,"sjis") || strstr(l,"SJIS") || strstr(l,"932")))
+	if (l && (strstr(l, "sjis") || strstr(l, "SJIS") || strstr(l, "932")))
 	    encoding = S_ENC_SJIS;
+	/* FIXME: "set encoding locale" supports only sjis and utf8 on non-Windows systems */
+#else
+	char * cp_str;
+
+	l = setlocale(LC_CTYPE, "");
+	/* preserve locale string, skip language information */
+	cp_str = strchr(l, '.');
+	if (cp_str) {
+	    unsigned cp;
+
+	    cp_str++; /* Step past the dot in, e.g., German_Germany.1252 */
+	    cp = strtoul(cp_str, NULL, 10);
+
+	    /* The code below is the inverse to the code found in UnicodeText().
+	       For a list of code page identifiers see
+	       http://msdn.microsoft.com/en-us/library/dd317756%28v=vs.85%29.aspx
+	    */
+	    switch (cp) {
+	    case 437:   encoding = S_ENC_CP437; break;
+	    case 850:   encoding = S_ENC_CP850; break;
+	    case 852:   encoding = S_ENC_CP852; break;
+	    case 932:   encoding = S_ENC_SJIS; break;
+	    case 950:   encoding = S_ENC_CP950; break;
+	    case 1250:  encoding = S_ENC_CP1250; break;
+	    case 1251:  encoding = S_ENC_CP1251; break;
+	    case 1254:  encoding = S_ENC_CP1254; break;
+	    case 20866: encoding = S_ENC_KOI8_R; break;
+	    case 21866: encoding = S_ENC_KOI8_U; break;
+	    case 28591: encoding = S_ENC_ISO8859_1; break;
+	    case 28592: encoding = S_ENC_ISO8859_2; break;
+	    case 28599: encoding = S_ENC_ISO8859_9; break;
+	    case 28605: encoding = S_ENC_ISO8859_15; break;
+	    case 65001: encoding = S_ENC_UTF8; break;
+	    case 1252:
+		/* FIXME: The default western european encoding is not supported by gnuplot! */
+		int_warn(NO_CARET, "Locale \"%s\" not supported by gnuplot.", l);
+		int_warn(NO_CARET, "Using closest match \"iso_8859_1\" instead.");
+		encoding = S_ENC_ISO8859_1;
+		break;
+	    case 0:
+		int_warn(NO_CARET, "Error converting locale \"%s\" to codepage number", l);
+		encoding = S_ENC_DEFAULT;
+		break;
+	    default:
+		int_warn(NO_CARET, "Locale not supported by gnuplot: %s", l);
+		encoding = S_ENC_DEFAULT;
+	    }
+	}
+#endif
 	c_token++;
 #endif
     } else {
@@ -1535,6 +1585,12 @@ set_fit()
 	    c_token++;
 	} else if (equals(c_token,"noquiet")) {
 	    fit_quiet = FALSE;
+	    c_token++;
+	} else if (equals(c_token, "prescale")) {
+	    fit_prescale = TRUE;
+	    c_token++;
+	} else if (equals(c_token, "noprescale")) {
+	    fit_prescale = FALSE;
 	    c_token++;
 	} else {
 	    int_error(c_token,
@@ -2440,23 +2496,28 @@ set_margin(t_position *margin)
 static void
 set_separator()
 {
+    char *sep;
+
+    df_separator = '\0';	/* default to whitespace */
     c_token++;
-    if (END_OF_COMMAND) {
-	df_separator = '\0';
-	return;
+    if (!END_OF_COMMAND) {
+	if (almost_equals(c_token, "white$space")) {
+	    c_token++;
+	} else if (almost_equals(c_token, "comma")) {
+	    df_separator = ',';
+	    c_token++;
+	} else if (almost_equals(c_token, "tab")) {
+	    df_separator = '\t';
+	    c_token++;
+	} else if ((sep = try_to_get_string()) != NULL) {
+	    if (strncmp(sep,"\\t",2) == 0)
+		df_separator = '\t';
+	    else
+		df_separator = sep[0];
+	    free(sep);
+	} else
+	    int_error(c_token, "expected \"<separation_char>\"");
     }
-    if (almost_equals(c_token, "white$space"))
-	df_separator = '\0';
-    else if (!isstring(c_token))
-	int_error(c_token, "expected \"<separator_char>\"");
-    else if (equals(c_token, "\"\\t\"") || equals(c_token, "\'\\t\'"))
-	df_separator = '\t';
-    else if (gp_input_line[token[c_token].start_index]
-	     != gp_input_line[token[c_token].start_index + 2])
-	int_error(c_token, "extra chars after <separation_char>");
-    else
-	df_separator = gp_input_line[token[c_token].start_index + 1];
-    c_token++;
 }
 
 static void
@@ -5316,10 +5377,8 @@ static void
 load_tics(AXIS_INDEX axis)
 {
     if (equals(c_token, "(")) {	/* set : TIC_USER */
-	if (equals(++c_token, ")"))
-	    c_token++;
-	else
-	    load_tic_user(axis);
+	c_token++;
+	load_tic_user(axis);
     } else {			/* series : TIC_SERIES */
 	load_tic_series(axis);
     }
@@ -5342,7 +5401,12 @@ load_tic_user(AXIS_INDEX axis)
 	axis_array[axis].ticdef.def.user = NULL;
     }
 
-    while (!END_OF_COMMAND) {
+    /* Mark this axis as user-generated ticmarks only, unless the */
+    /* mix flag indicates that both user- and auto- tics are OK.  */
+    if (!axis_array[axis].ticdef.def.mix)
+	axis_array[axis].ticdef.type = TIC_USER;
+
+    while (!END_OF_COMMAND && !equals(c_token,")")) {
 	int ticlevel=0;
 	int save_token;
 	/* syntax is  (  {'format'} value {level} {, ...} )

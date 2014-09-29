@@ -1,5 +1,5 @@
 /*
- * $Id: syscfg.h,v 1.47.2.1 2011/12/11 11:41:03 markisch Exp $
+ * $Id: syscfg.h,v 1.47.2.3 2014/07/31 16:13:14 sfeam Exp $
  */
 
 /* GNUPLOT - syscfg.h */
@@ -103,7 +103,11 @@
 # ifndef _Windows
 #  define _Windows
 # endif
-# define OS "MS-Windows 32 bit"
+# ifdef _WIN64
+#  define OS "MS-Windows 64 bit"
+# else
+#  define OS "MS-Windows 32 bit"
+# endif
 /* introduced by Pedro Mendes, prm@aber.ac.uk */
 #  define far
 /* Fix for broken compiler headers

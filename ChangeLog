@@ -1,3 +1,319 @@
+2014-09-21  Release 4.6.6  (cvs tag Release_4_6_6)
+
+2014-09-14  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/mouse.c (xDateTimeFormat):  Use gnuplot's own ggmtime() instead
+	of gmtime() to avoid platform dependant restrictions. Revert last change
+	since it's now unnecessary. Fixes display of dates before 1970 and after
+	2038 in the status bar on Windows.
+	Bug #1470
+
+2014-09-12  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/mouse.c (xDateTimeFormat):  gmtime() might return NULL for
+	invalid arguments.
+	Bug #1470
+
+2014-09-11  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/fit.c (update):  Revert to same code as in 4.6.5.
+	Fixes regression that caused "update foo" to fail on linux if foo was
+	not in the current directory.
+	See bug #1385
+
+2014-09-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/pdf.trm: Backport two sanity checks from v5.
+	May prevent failures reported on OSX due to overlapping strcpy range.
+	Bug #1336
+
+2014-09-09  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/misc.c (lp_parse parse_colorspec):  Add forward-compatibility
+	with v5 syntax that makes "rgb" optional in lc|fc {rgb} "colorname".
+
+2014-08-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/fit.c:  Handle columnheaders in input to "fit".
+	Bug #1467
+
+2014-08-14 Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c (do_rectangle) src/graph3d.c (map3d_position_r):
+	Fix y extent and clipping of rectangles with negative y coord or
+	inverted axes.
+	Bug #1462
+
+2014-08-01 Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/mouse.c (event_buttonpress):  Trap mouse button click on
+	press rather than on release so that "pause mouse {button1|any}"
+	takes precedence over a key binding to the mouse button.
+	Bugfix
+
+2014-07-31 Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/syscfg.h:  Revert most of the 2014-07-28 patch with the hope
+	of correcting a build problem for bf_test.  All that is left of the
+	original patch is the version info for 64-bit Windows.
+
+2014-07-30 Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/eval.c (update_plot_bounds):  Provide a user-visible copy of
+	the current terminal scale (oversampling, etc) as GPVAL_TERM_SCALE.
+	Bug #1291
+
+2014-07-28 Allin Cottrell  <cottrell@wfu.edu>
+
+	* src/syscfg.h:  Report 32/64 bit Windows build in version string
+
+2014-07-15 Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/set.c (set_sep):  Revise parsing of "set datafile separator".
+	Allow string constants, keywords "tab" and "comma".
+
+2014-07-12 Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/parse.c (check_for_iteration):  Fix failure to detect some loop
+	[start:end:increment] combinations that should be executed only once
+	or not executed at all.
+	Bug #1441
+
+2014-07-10  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/set.c (set_dummy):  More sanity checks on "set dummy" syntax.
+	Bug #1442
+
+2014-07-06  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/set.c (load_tic_user):  "set Xtics ()" should clear the list
+	of user-specified tics rather than setting tic generation to auto.
+
+2013-07-04  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/internal.c src/win/wcommon.h src/win/wgraph.c src/win/winmain.c
+	src/win/wmenu.c src/win/wprinter.c src/win/wtext.c  
+	src/win/wgnuplot.rc src/win/wgnuplot.exe.manifest64:
+	Backport support for Win64 from version 5 which was originally
+	developed by Allin Cottrell.
+
+	* src/win/wgraph.c:  'q' closes graph window.
+
+2014-07-03  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/wxt/wxt_gui.c|h:  Automatically remove reference to frame from
+	window list when destroying it. Prevents segfault on program exit when
+	windows and wxt windows are open.
+	Bugfix
+
+2014-06-30  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/QtGnuplotScene.cpp (mouseReleaseEvent):
+	Bugfix for timing problem with click+release of left mouse button.
+	The symptom was "sticky" 3D rotation.
+	Bugfix
+
+2014-06-17  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c src/plot2d.c (eval_plots): 
+	Unlike all other axes, log scaling was being applied to the color axis
+	(cb) in do_plot() rather than in the caller eval_plots().
+	This caused "refresh" (as opposed to "replot") to fail.  Move the
+	log-scale correction up to eval_plots() like the other axes.
+	Bug #1425
+
+2014-06-16  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c (xtick2d_callback): Clip r axis tics and tic labels to 
+	the bounding box of the plot.
+	Bug #1290
+
+2014-06-15  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/plot.c (main) src/win/winmain.c|h:
+	Fix persist mode on Windows when reading from a pipe.
+	See Bug #1322
+
+2014-06-11  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/mouse.c (event_reset) src/qtterminal/QtGnuplotWindow.{h|cpp}:
+	Window close events from qt were not being passed through to the main
+	program, so "pause mouse close" did not work. Also a backgrounded 
+	instance could hang rather than exit when the last plot window closed.
+	Bug #1418
+
+	* term/post.trm term/cairo.trm:  The "header" keyword for epslatex
+	and related terminals can introduce a string of arbitrary length.
+	Therefore it is not safe to try to store it in the fixed length 
+	term_options character array.
+	Bug #1413
+
+2014-06-04  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/plot.c:  Only if a wxt or windows terminal window is open, the 
+	-persist option is handled by keeping the main input loop running. 
+	This is unfortunate but maybe the best we can do since we are missing
+	a process fork or detach mechanism. This eliminates zombie process when
+	no plot windows are open in session.
+	Bugs #1308, #1335, #1343
+
+2014-06-01  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/fit.c:  'update' fails if parameter file does not exits yet.
+	Provide proper error message.
+	See bugs #1385 and #1156
+
+	config/config.nt config/config.mgw:  Sync with config.h from configure
+	script.
+
+	config/mingw/Makefile:  Use -pipe option to speed up compilation.
+
+2014-05-27  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_readascii): Report status DF_UNDEFINED if a data
+	value evaluates to the constant "NaN", just as if we calculated it on
+	the fly to be e.g. 1/0.
+	Bug #1408
+
+2014-05-26  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/js/gnuplot_svg.js term/svg.trm:
+	Grey out key entries when corresponding plot is toggled off.
+
+	* src/graphics.c: Autoincremented user linestyle was not applied to
+	histograms if the key was disabled. 
+	Bugfix
+
+2014-05-23  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/boundary.c:  A width adjustment for the length of the key title
+	was being applied to every column of entries in the key instead of just
+	once for the whole key.
+	Bugfix
+
+2014-05-11  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (f_stringcolumn): Return an empty string if asked for
+	stringcolumn(N) on an empty field of a *.csv file.  Otherwise it would
+	return NULL which may cause a segfault later on.
+	Bugfix.
+
+2014-05-02  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/gadgets.c (clip_line): It is not safe to use (A*B >= 0) as a
+	substitute for the test (sign(A) != sign(B)).
+	It fails when A and B are integers and their product overflows.
+	Bugs #1390, #1392       See also Bug #1358
+
+2014-04-28  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (f_timecolumn):  This function basically does not work.
+	If it ever appears in a using spec slot other than 0 or 1, it will fail
+	with either a segfault or a garbage return value because there is no
+	no associated timefmt.  Version 5 fixes this by requiring the timefmt to
+	be passed as a second parameter. Here we don't redefine the function but
+	we try the FIRST_X_AXIS timefmt rather than faulting.
+	Bug #1394
+
+2014-04-23  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_readascii):  If a read request returns a string
+	rather than a numerical value, nevertheless fill in the numerical 
+	value as NaN.  This is better than leaving some random garbage there
+	(in practice probably some earlier data value).
+	Bugfix.
+
+	* src/term.c (enhanced_recursion):  Consume only a single space
+	following the font name in an enhanced test string "{/Font    text}".
+
+2014-04-13  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.h src/datafile.c:  Change the declared type of all
+	variables contributing to file offsets from (int) to (long). This 
+	should allow fseek in large (>2GB) files on 64bit platforms.
+
+2014-04-11  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_binary_details[]): Handle int64 and uint64 types 
+	even if current platform has sizeof(long) = 4.
+	Bugfix
+
+2014-04-08  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/misc.c (lp_parse) src/graphics.c (plot_lines do_key_sample):
+	New linetype keyword "nodraw" maps to existing internal value LT_NODRAW.
+	Apply this in the graphics layer rather than the terminal layer in order
+	to distinguish between line properties and point properties.
+	I.e. this draws blue points but no lines:
+	  plot $FOO with linespoints lt nodraw pointtype 6 lc rgb "blue"
+	Bug #1374
+
+2014-04-02  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/misc.c: Accept "with image pixels" as a synonym for
+	"with image failsafe".
+
+2014-03-24  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/graphics.c (place_objects do_rectangle): When fillcolor for an
+	object is given as a linecolor it should be interpreted as referring
+	to the color of a current linetype.
+
+2014-03-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/parse.c (check_for_iteration next_iteration):
+	Replace overly clever checks for end condition already satisfied with
+	one that doesn't fail due to overflow of integer multiplication.
+	Bug #1358
+
+2014-03-20  Bastian Maerkisch  <bmaerkisch@web.de>
+
+	* src/set.c:  "set encoding locale" only handles utf8 and sjis. Extend
+	this to all supported encodings on Windows, probably the only platform
+	where this is still relevant.
+	Bug #1270
+
+2014-03-20  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/svg.trm:  svg was losing the current linetype (i.e. dash type)
+	between drawing the key sample and drawing the main plot.
+
+2014-03-14  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_parse_string_field):  Memory allocation for column
+	header strings had O(n^2) dependence on the length of the first line.
+	Replace this with an O(n) scheme.  This should also improve performance
+	when handling string-value data columns in long input lines.
+	Bug #1355
+
+2014-03-13  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c (df_open df_readascii):  New keyword "skip" tells the
+	program to skip lines at the start of an ascii data file.  Note this is
+	different from "every ::N", which skips lines at the start of the data
+	file but also at the start of each subsequent data block in the file.
+	Backport from 4.7
+
+2014-03-03  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* docs/Makefile.in:  Do not include generated file pdffigures.tex
+	in the distribution package.
+
+2014-02-26  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/qtterminal/qt_term.cpp(qt_connectToServer qt_waitforinput):
+	If the outboard server gnuplot_qt is killed while gnuplot is connected
+	to it, it gets restarted with a different server name.  Don't waste
+	time trying to connect to a server with the old name.
+
+2014-02-26  Carl Michal <michal@phas.ubc.ca>
+
+	* src/fit.c src/fit.h src/save.c src/set.c src/show.c src/unset.c
+	docs/gnuplot.doc:
+	"set fit [no]prescale" optionally normalizes fit parameters before
+	starting M-L refinement. Backport from 4.7.
+	Patch #507
+
 2014-02-26  Release 4.6.5  (cvs tag Release_4_6_5)
 
 2014-02-14  Ethan A Merritt  <merritt@u.washington.edu>
@@ -311,7 +627,7 @@
 
 	* src/plot2d.c (store_label):  Plots with labels should accept variable
 	color both for the label text and for the associated point symbol.
-        Bug #1281
+	Bug #1281
 
 2013-09-30  Josh Ovi  <joshovi@users.sourceforge.net>
 

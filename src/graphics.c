@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graphics.c,v 1.379.2.27 2014/01/04 00:16:15 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graphics.c,v 1.379.2.34 2014/08/14 22:53:40 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graphics.c */
@@ -586,12 +586,8 @@ boundary(struct curve_points *plots, int count)
 
 	/* Key title length and height */
 	if (key->title) {
-	    int ytlen, ytheight;
-	    ytlen = label_width(key->title, &ytheight);
-	    ytlen -= key->swidth + 2;
-	    /* EAM FIXME */
-	    if ((ytlen > max_ptitl_len) && (key->stack_dir != GPKEY_HORIZONTAL))
-		max_ptitl_len = ytlen;
+	    int ytheight;
+	    (void) label_width(key->title, &ytheight);
 	    ktitl_lines = (int)ytheight;
 	}
 
@@ -665,7 +661,15 @@ boundary(struct curve_points *plots, int count)
 	    }
 	}
 
-	/* adjust for outside key, leave manually set margins alone */
+	/* If the key title is wider than the content, try to make room for it */
+	if (key->title) {
+	    int ytlen = label_width(key->title, NULL) - key->swidth + 2;
+	    ytlen *= t->h_char;
+	    if (ytlen > key_cols * key_col_wth)
+		key_col_wth = ytlen / key_cols;
+	}
+
+	/* Adjust for outside key, leave manually set margins alone */
 	if ((key->region == GPKEY_AUTO_EXTERIOR_LRTBC && (key->vpos != JUST_CENTRE || key->hpos != CENTRE))
 	    || key->region == GPKEY_AUTO_EXTERIOR_MARGIN) {
 	    int more = 0;
@@ -713,7 +717,7 @@ boundary(struct curve_points *plots, int count)
 
     /* Adjust color axis limits if necessary. */
     if (is_plot_with_palette()) {
-	set_cbminmax();
+	/* set_cbminmax(); */
 	axis_checked_extend_empty_range(COLOR_AXIS, "All points of color axis undefined.");
 	if (color_box.where != SMCOLOR_BOX_NO)
 	    setup_tics(COLOR_AXIS, 20);
@@ -1450,6 +1454,7 @@ place_objects(struct object *listhead, int layer, int dimensions)
     for (this_object = listhead; this_object != NULL; this_object = this_object->next) {
 	struct lp_style_type lpstyle;
 	struct fill_style_type *fillstyle;
+	double border_width;
     
 	if (this_object->layer != layer)
 	    continue;
@@ -1460,6 +1465,10 @@ place_objects(struct object *listhead, int layer, int dimensions)
 	    lpstyle = default_rectangle.lp_properties;
 	else
 	    lpstyle = this_object->lp_properties;
+	border_width = lpstyle.l_width;
+	if (lpstyle.pm3d_color.type == TC_LT)
+	    load_linetype(&lpstyle, lpstyle.pm3d_color.lt + 1);
+	lpstyle.l_width = border_width;
 	
 	if (this_object->fillstyle.fillstyle == FS_DEFAULT
 	    && this_object->object_type == OBJ_RECTANGLE)
@@ -2203,6 +2212,10 @@ plot_lines(struct curve_points *plot)
     enum coord_type prev = UNDEFINED;	/* type of previous point */
     double ex, ey;		/* an edge point */
     double lx[2], ly[2];	/* two edge points */
+
+    /* If all the lines are invisible, don't bother to draw them */
+    if (plot->lp_properties.l_type == LT_NODRAW)
+	return;
 
     for (i = 0; i < plot->p_count; i++) {
 
@@ -3575,6 +3588,11 @@ plot_boxes(struct curve_points *plot, int xaxis_y)
 			dxl += plot->histogram->start;
 			dxr += plot->histogram->start;
 		    }
+
+		    /* May 2014: This is necessary if the key is disabled.	*/
+		    /*           Without it user linestyles are ignored. Why?	*/
+		    if (plot->lp_properties.use_palette)
+			apply_pm3dcolor(&plot->lp_properties.pm3d_color,t);
 
 		    switch (histogram_opts.type) {
 		    case HT_STACKED_IN_TOWERS: /* columnstacked */
@@ -5240,6 +5258,8 @@ xtick2d_callback(
 
 
     /* we precomputed tic posn and text posn in global vars */
+    if (x < clip_area->xleft || x > clip_area->xright)
+	return;
 
     (*t->move) (x, tic_start);
     (*t->vector) (x, tic_start + ticsize);
@@ -5248,6 +5268,7 @@ xtick2d_callback(
 	(*t->move) (x, tic_mirror);
 	(*t->vector) (x, tic_mirror - ticsize);
     }
+
     if (text) {
 	/* get offset */
 	double offsetx_d, offsety_d;
@@ -5831,6 +5852,7 @@ do_key_sample(
     } else if ((this_plot->plot_style & PLOT_STYLE_HAS_LINE)
 		   || ((this_plot->plot_style & PLOT_STYLE_HAS_ERRORBAR)
 		       && this_plot->plot_type == DATA)) {
+	if (this_plot->lp_properties.l_type != LT_NODRAW)
 	    /* errors for data plots only */
 	    draw_clip_line(xl + key_sample_left, yl, xl + key_sample_right, yl);
     }
@@ -5880,8 +5902,8 @@ do_rectangle( int dimensions, t_object *this_object, int style )
 		int junkw, junkh;
 		map3d_position_double(&this_rect->center, &x1, &y1, "rect");
 		map3d_position_r(&this_rect->extent, &junkw, &junkh, "rect");
-		width = junkw;
-		height = junkh;
+		width = abs(junkw);
+		height = abs(junkh);
 	    } else
 		return;
 
@@ -5925,16 +5947,17 @@ do_rectangle( int dimensions, t_object *this_object, int style )
 	/* Clip to the graph boundaries, but only if the rectangle 	*/
 	/* itself was specified in plot coords.				*/
 	if (clip_area) {
-	    if (clip_x && x1 < clip_area->xleft)
-		x1 = clip_area->xleft;
-	    if (clip_x && x2 > clip_area->xright)
-		x2 = clip_area->xright;
-	    if (clip_y && y1 < clip_area->ybot)
-		y1 = clip_area->ybot;
-	    if (clip_y && y2 > clip_area->ytop)
-		y2 = clip_area->ytop;
-	    if (x1 > x2 || y1 > y2)
-		return;
+	    BoundingBox *clip_save = clip_area;
+	    clip_area = &plot_bounds;
+	    if (clip_x) {
+		cliptorange(x1, clip_area->xleft, clip_area->xright);
+		cliptorange(x2, clip_area->xleft, clip_area->xright);
+	    }
+	    if (clip_y) {
+		cliptorange(y1, clip_area->ybot, clip_area->ytop);
+		cliptorange(y2, clip_area->ybot, clip_area->ytop);
+	    }
+	    clip_area = clip_save;
 	}
 
 	w = x2 - x1;
@@ -5945,24 +5968,32 @@ do_rectangle( int dimensions, t_object *this_object, int style )
 	if (w == 0 || h == 0)
 	    return;
 
+	/* First the fill color */
 	if (this_object->lp_properties.l_type == LT_DEFAULT)
 	    lpstyle = default_rectangle.lp_properties;
 	else
 	    lpstyle = this_object->lp_properties;
-	if (lpstyle.l_width > 0)
-	    lpstyle.l_width = this_object->lp_properties.l_width;
 	
 	if (this_object->fillstyle.fillstyle == FS_DEFAULT)
 	    fillstyle = &default_rectangle.fillstyle;
 	else
 	    fillstyle = &this_object->fillstyle;
 
+	if (lpstyle.pm3d_color.type == TC_LT)
+	    load_linetype(&lpstyle, lpstyle.pm3d_color.lt + 1);
+	if (lpstyle.l_width > 0)
+	    lpstyle.l_width = this_object->lp_properties.l_width;
 	term_apply_lp_properties(&lpstyle);
-	style = style_from_fill(fillstyle);
 
+	style = style_from_fill(fillstyle);
 	if (style != FS_EMPTY && term->fillbox)
 		(*term->fillbox) (style, x, y, w, h);
 
+	/* Now the border */
+	if (this_object->lp_properties.l_type == LT_DEFAULT)
+	    lpstyle = default_rectangle.lp_properties;
+	else
+	    lpstyle = this_object->lp_properties;
 	if (need_fill_border(fillstyle)) {
 	    (*term->move)   (x, y);
 	    (*term->vector) (x, y+h);
