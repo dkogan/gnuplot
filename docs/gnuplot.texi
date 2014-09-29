@@ -107,6 +107,7 @@ Major contributors (alphabetic order):
 * Glossary::
 * linetypes::
 * mouse_input::
+* Persist::
 * Plotting::
 * Start-up_(initialization)::
 * String_constants_and_string_variables::
@@ -3085,7 +3086,7 @@ Examples:
 @end example
 
 
-@node mouse_input, Plotting, linetypes, gnuplot
+@node mouse_input, Persist, linetypes, gnuplot
 @section mouse input
 
 @c ?mouse input
@@ -3282,9 +3283,38 @@ then MOUSE_KEY will equal -1.
 Note that after a zoom by mouse, you can read the new ranges as GPVAL_X_MIN,
 GPVAL_X_MAX, GPVAL_Y_MIN, and GPVAL_Y_MAX, see @ref{variables}.
 
+@node Persist, Plotting, mouse_input, gnuplot
+@section Persist
+
+@cindex persist
+
+Many gnuplot terminals (aqua, pm, qt, x11, windows, wxt, ...) open separate 
+display windows on the screen into which plots are drawn.  The `persist` option 
+tells gnuplot to leave these windows open when the main program exits.
+It has no effect on non-interactive terminal output.
+For example if you issue the command
+
+@example
+     gnuplot -persist -e 'plot [-5:5] sinh(x)'
+
+@end example
+
+gnuplot will open a display window, draw the plot into it, and then exit,
+leaving the display window containing the plot on the screen.  Depending on
+the terminal type, some mousing operations may still be possible in the
+persistent window.  However operations like zoom/unzoom that require redrawing
+the plot are generally not possible because the main program has already exited.
+
+You can also specify `persist` or `nopersist` at the time you set a new terminal
+type. For example
+
+@example
+     set term qt persist size 700,500
+
+@end example
 
 
-@node Plotting, Start-up_(initialization), mouse_input, gnuplot
+@node Plotting, Start-up_(initialization), Persist, gnuplot
 @section Plotting
 
 @cindex plotting
@@ -3699,12 +3729,19 @@ command line.  See `substitution`.
 
 @cindex time/date
 
+@cindex epoch
+
 `gnuplot` supports the use of time and/or date information as input data.
 This feature is activated by the commands `set xdata time`, `set ydata time`,
 etc.
 
-Internally all times and dates are converted to the number of seconds from
-the year 2000.  The command @ref{timefmt} defines the format for all inputs:
+Internal times and dates are stored as an offset in seconds from 1-Jan-2000.
+Note that this is *not* the same as the standard Unix epoch 1-Jan-1970.
+The difference between the two epochs is EPOCH_OFFSET = 946684800.0 seconds.
+You may need this to convert between unix time stamps and gnuplot's private
+representations of time in seconds. This will change in gnuplot version 5.
+
+The command @ref{timefmt} defines the format for all inputs:
 data files, ranges, tics, label positions---in short, anything that accepts a
 data value must receive it in this format.  Since only one input format can
 be in force at a given time, all time/date quantities being input at the same
@@ -4480,7 +4517,7 @@ requires additional columns of input for each entry. The first column holds
 the height (y value) of that box, exactly as for the `clustered` style.
 @example
      2 columns:        y yerr          bar extends from y-yerr to y+err
-     3 columns:        y ymin yman     bar extends from ymin to ymax
+     3 columns:        y ymin ymax     bar extends from ymin to ymax
 @end example
 
 The appearance of the error bars is controlled by the current value of
@@ -5662,7 +5699,12 @@ errorvariables`, the error for each fitted parameter will be stored in
 a variable named like the parameter, but with "_err" appended.  Thus the
 errors can be used as input for further computations.
 
-The fit may be interrupted by pressing Ctrl-C.
+If `set fit prescale` is activated, fit parameters are prescaled by
+their initial values. This helps the Marquardt-Levenberg routine
+converge more quickly and reliably in cases where parameters differ
+in size by several orders of magnitude.
+
+The fit may be interrupted by pressing Ctrl-C (Ctrl-Break in wgnuplot).
 After the current iteration completes, you have the option to
 (1) stop the fit and accept the current parameter values,
 (2) continue the fit, (3) execute a `gnuplot` command as specified by the
@@ -6140,13 +6182,14 @@ Make sure that there is no mutual dependency among parameters of the function
 you are fitting.  For example, don't try to fit a*exp(x+b), because
 a*exp(x+b)=a*exp(b)*exp(x).  Instead, fit either a*exp(x) or exp(x+b).
 
-A technical issue:  the parameters must not be too different in magnitude.
-The larger the ratio of the largest and the smallest absolute parameter
-values, the slower the fit will converge.  If the ratio is close to or above
-the inverse of the machine floating point precision, it may take next to
-forever to converge, or refuse to converge at all.  You will have to adapt
-your function to avoid this, e.g., replace 'parameter' by '1e9*parameter' in
-the function definition, and divide the starting value by 1e9.
+A technical issue: The larger the ratio of the largest and the
+smallest absolute parameter values, the slower the fit will converge.
+If the ratio is close to or above the inverse of the machine floating
+point precision, it may take next to forever to converge, or refuse
+to converge at all.  You will either have to adapt your function to avoid
+this, e.g., replace 'parameter' by '1e9*parameter' in the function
+definition, and divide the starting value by 1e9 or use `set fit prescale` 
+which does this internally according to the parameter starting values.
 
 If you can write your function as a linear combination of simple functions
 weighted by the parameters to be fitted, by all means do so.  That helps a
@@ -7027,13 +7070,14 @@ Syntax:
                          @{index <index list> | index "<name>"@}
                          @{every <every list>@}
                          @{thru <thru expression>@}
+                         @{skip <number-of-lines>@}
                          @{using <using list>@}
                          @{smooth <option>@}
                          @{volatile@} @{noautoscale@}
 
 @end example
 
-The modifiers @ref{binary}, @ref{index}, @ref{every}, @ref{thru}, @ref{using}, and @ref{smooth} are
+The modifiers @ref{binary}, @ref{index}, @ref{every}, @ref{skip}, @ref{using}, and @ref{smooth} are
 discussed separately.  In brief, @ref{binary} allows data entry from a binary
 file (default is ASCII), @ref{index} selects which data sets in a multi-data-set
 file are to be plotted, @ref{every} specifies which points within a single data
@@ -7113,6 +7157,7 @@ Label coordinates and text can also be read from a data file (see @ref{labels}).
 * every::
 * example_datafile::
 * index::
+* skip_::
 * smooth::
 * special-filenames::
 * thru::
@@ -7260,7 +7305,7 @@ Binary examples:
 
 See also @ref{matrix}.
 
-@node index, smooth, example_datafile, data
+@node index, skip_, example_datafile, data
 @subsubsection index
 
 @c ?commands plot datafile index
@@ -7327,7 +7372,22 @@ data set.  To avoid problems it may be useful to choose a naming scheme like
 @uref{http://www.gnuplot.info/demo/multimsh.html, splot with indices demo.
 }</p>
 
-@node smooth, special-filenames, index, data
+@node skip_, smooth, index, data
+@subsubsection skip
+
+@c ?plot datafile skip
+@c ?data-file skip
+@c ?datafile skip
+@cindex skip
+
+The @ref{skip} keyword tells the program to skip lines at the start of a text
+(i.e. not binary) data file.  The lines that are skipped do not count toward 
+the line count used in processing the @ref{every} keyword.  Note that `skip N`
+skips lines only at the start of the file, whereas `every ::N` skips lines at
+the start of every data block in the file.  See also @ref{skip} for a
+similar option that applies to binary data files.
+
+@node smooth, special-filenames, skip_, data
 @subsubsection smooth
 
 @c ?commands plot datafile smooth
@@ -10817,11 +10877,17 @@ the device must be able to produce the desired non-standard characters.
 @c ?commands show fit
 @c ?set fit
 @c ?show fit
-The @ref{fit} setting defines where the @ref{fit} command writes its output.
+@c ?set fit quiet
+@c ?set fit prescale
+@c ?set fit logfile
+The @ref{fit} command controls the options for the @ref{fit} command.
 
 Syntax:
 @example
-      set fit @{logfile @{"<filename>"@}@} @{@{no@}errorvariables@} @{@{no@}quiet@}
+      set fit @{logfile @{"<filename>"@}@}
+              @{@{no@}quiet@}
+              @{@{no@}errorvariables@}
+              @{@{no@}prescale@}
       unset fit
       show fit
 
@@ -10851,6 +10917,12 @@ a plot of the data and the fitted function, for reference, as in:
        plot 'datafile' using 1:2, f(x)
 
 @end example
+
+If the `prescale` option is turned on, parameters are prescaled by their
+initial values before being passed to the Marquardt-Levenberg
+routine. This helps tremendously if there are parameters that differ
+in size by many orders of magnitude. Fit parameters with an initial value
+of exactly zero are never prescaled.
 
 By default the information written to the log file is also echoed to
 the terminal session. `set fit quiet` turns off the echo.
@@ -15243,9 +15315,9 @@ desired, justification can be overridden with an explicit `left`, `right` or
 `set tics` with no options restores to place tics inwards. Every other
 options are retained.
 
-See also `set xtics` for more control of major (labelled) tic marks and
+See also `set xtics` for more control of major (labeled) tic marks and
 @ref{mxtics} for control of minor tic marks.  These commands provide control
-at a axis by axis basis.
+for each axis separately.
 
 @node ticslevel, ticscale, tics, set-show
 @subsection ticslevel
