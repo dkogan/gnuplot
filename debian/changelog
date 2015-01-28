@@ -1,3 +1,10 @@
+gnuplot (4.6.6-2) unstable; urgency=medium
+
+  * [e141e1d] Move update-alternatives for gnuplot.gih from 
+              gnuplot to gnuplot4. (Closes: #776434)
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 28 Jan 2015 20:48:39 +0100
+
 gnuplot (4.6.6-1) unstable; urgency=medium
 
   * [5b5e9cd] Imported Upstream version 4.6.6
