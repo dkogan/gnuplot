@@ -34,16 +34,8 @@ XS-Testsuite: autopkgtest
 Package: gnuplot
 Architecture: all
 Depends:
- gnuplot-qt (>= 4.6.5-5) | gnuplot-x11 (>= 4.6.5-5) | gnuplot-nox (>= 4.6.5-5),
+ gnuplot5-qt | gnuplot5-x11 | gnuplot5-nox,
  ${misc:Depends}
-Breaks:
- gnuplot-nox (<<4.6.5-5),
- gnuplot-qt  (<<4.6.5-5),
- gnuplot-x11 (<<4.6.5-5)
-Replaces:
- gnuplot-nox (<<4.6.5-5),
- gnuplot-qt  (<<4.6.5-5),
- gnuplot-x11 (<<4.6.5-5)
 Suggests:
  feedgnuplot,
  gnuplot-doc,
