@@ -1,46 +1,42 @@
 Source: gnuplot
-Section: math
-Priority: optional
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
-Uploaders:
- Anton Gladky <gladk@debian.org>
+Uploaders: Anton Gladky <gladk@debian.org>
+Section: math
+Testsuite: autopkgtest
+Priority: optional
+Build-Depends: autoconf,
+               automake,
+               debhelper (>= 9),
+               dh-autoreconf,
+               libcairo2-dev,
+               libedit-dev,
+               libgd2-dev,
+               liblua5.1-dev,
+               libpango1.0-dev,
+               libpng-dev,
+               libqt4-dev,
+               libx11-dev,
+               libxt-dev,
+               pkg-config,
+               texinfo,
+               texlive-fonts-recommended,
+               texlive-latex-base,
+               texlive-latex-extra,
+               texlive-latex-recommended,
+               zlib1g-dev
 Standards-Version: 3.9.6
-Build-Depends:
- autoconf,
- automake,
- debhelper (>= 9),
- dh-autoreconf,
- libcairo2-dev,
- libedit-dev,
- libgd2-dev,
- liblua5.1-dev,
- libpango1.0-dev,
- libpng-dev,
- libqt4-dev (>=4:4.5),
- libx11-dev,
- libxt-dev,
- pkg-config,
- texinfo,
- texlive-fonts-recommended,
- texlive-latex-base,
- texlive-latex-extra,
- texlive-latex-recommended,
- zlib1g-dev
-Homepage: http://gnuplot.sourceforge.net/
+Vcs-Browser: https://anonscm.debian.org/cgit/debian-science/packages/gnuplot.git
 Vcs-Git: git://anonscm.debian.org/debian-science/packages/gnuplot.git
-Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/gnuplot.git
-XS-Testsuite: autopkgtest
+Homepage: http://gnuplot.sourceforge.net/
 
 Package: gnuplot
 Architecture: all
-Depends:
- gnuplot5-qt | gnuplot5-x11 | gnuplot5-nox,
- ${misc:Depends}
-Suggests:
- feedgnuplot,
- gnuplot-doc,
- libgnuplot-iostream-dev,
- python-gnuplot
+Depends: gnuplot5-qt | gnuplot5-x11 | gnuplot5-nox,
+         ${misc:Depends}
+Suggests: feedgnuplot,
+          gnuplot-doc,
+          libgnuplot-iostream-dev,
+          python-gnuplot
 Description: Command-line driven interactive plotting program
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -57,8 +53,7 @@ Description: Command-line driven interactive plotting program
 Package: gnuplot-doc
 Architecture: all
 Section: doc
-Depends:
- ${misc:Depends}
+Depends: ${misc:Depends}
 Description: Command-line driven interactive plotting program. Doc-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -73,21 +68,16 @@ Description: Command-line driven interactive plotting program. Doc-package
 
 Package: gnuplot-nox
 Architecture: any
-Depends:
- gnuplot-data (= ${source:Version}),
- ${misc:Depends},
- ${shlibs:Depends}
-Recommends:
- fonts-liberation,
- groff
-Conflicts:
- gnuplot-qt,
- gnuplot-x11
-Replaces:
- gnuplot-qt,
- gnuplot-x11
-Suggests:
- gnuplot-doc
+Depends: gnuplot-data (= ${source:Version}),
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: fonts-liberation,
+            groff
+Suggests: gnuplot-doc
+Conflicts: gnuplot-qt,
+           gnuplot-x11
+Replaces: gnuplot-qt,
+          gnuplot-x11
 Description: Command-line driven interactive plotting program. No-X package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -102,21 +92,16 @@ Description: Command-line driven interactive plotting program. No-X package
 
 Package: gnuplot-qt
 Architecture: any
-Depends:
- gnuplot-data (= ${source:Version}),
- ${misc:Depends},
- ${shlibs:Depends}
-Suggests:
- gnuplot-doc
-Conflicts:
- gnuplot-x11,
- gnuplot-nox
-Replaces:
- gnuplot-x11,
- gnuplot-nox
-Provides:
- gnuplot-nox,
- gnuplot-x11
+Depends: gnuplot-data (= ${source:Version}),
+         ${misc:Depends},
+         ${shlibs:Depends}
+Suggests: gnuplot-doc
+Conflicts: gnuplot-x11,
+           gnuplot-nox
+Provides: gnuplot-nox,
+          gnuplot-x11
+Replaces: gnuplot-x11,
+          gnuplot-nox
 Description: Command-line driven interactive plotting program. QT-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -136,20 +121,15 @@ Description: Command-line driven interactive plotting program. QT-package
 
 Package: gnuplot-x11
 Architecture: any
-Depends:
- gnuplot-data (= ${source:Version}),
- ${misc:Depends},
- ${shlibs:Depends}
-Conflicts:
- gnuplot-qt,
- gnuplot-nox
-Replaces:
- gnuplot-qt,
- gnuplot-nox
-Provides:
- gnuplot-nox
-Suggests:
- gnuplot-doc
+Depends: gnuplot-data (= ${source:Version}),
+         ${misc:Depends},
+         ${shlibs:Depends}
+Suggests: gnuplot-doc
+Conflicts: gnuplot-qt,
+           gnuplot-nox
+Provides: gnuplot-nox
+Replaces: gnuplot-qt,
+          gnuplot-nox
 Description: Command-line driven interactive plotting program. X-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -168,12 +148,10 @@ Description: Command-line driven interactive plotting program. X-package
 Package: gnuplot-tex
 Architecture: all
 Section: doc
-Breaks:
- gnuplot-nox (<<4.6.5-5),
- gnuplot-qt  (<<4.6.5-5),
- gnuplot-x11 (<<4.6.5-5)
-Depends:
- ${misc:Depends}
+Depends: ${misc:Depends}
+Breaks: gnuplot-nox (<< 4.6.5-5),
+        gnuplot-qt (<< 4.6.5-5),
+        gnuplot-x11 (<< 4.6.5-5)
 Description: Command-line driven interactive plotting program. Tex-files
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -189,17 +167,14 @@ Description: Command-line driven interactive plotting program. Tex-files
 Package: gnuplot-data
 Architecture: all
 Section: doc
-Breaks:
- gnuplot-nox (<<4.6.5-5),
- gnuplot-qt  (<<4.6.5-5),
- gnuplot-x11 (<<4.6.5-5),
- gnuplot     (<<4.6.5-9)
-Replaces:
- gnuplot     (<<4.6.5-9)
-Depends:
- aglfn,
- gnuplot-tex,
- ${misc:Depends}
+Depends: aglfn,
+         gnuplot-tex,
+         ${misc:Depends}
+Breaks: gnuplot-nox (<< 4.6.5-5),
+        gnuplot-qt (<< 4.6.5-5),
+        gnuplot-x11 (<< 4.6.5-5),
+        gnuplot (<< 4.6.5-9)
+Replaces: gnuplot (<< 4.6.5-9)
 Description: Command-line driven interactive plotting program. Data-files
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
