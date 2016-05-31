@@ -1,3 +1,12 @@
+gnuplot (4.6.6-4) unstable; urgency=medium
+
+  * [701337b] Remove gnuplot4 binaries in favor of gnuplot5.
+              Let gnuplot be virtual package only.
+  * [720f498] Do not compile gnuplot4.
+  * [c11ce5e] Apply cme fix dpkg.
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 31 May 2016 21:34:35 +0200
+
 gnuplot (4.6.6-3) unstable; urgency=medium
 
   * [5b6c81a] Make gnuplot be dependent on version 5.
