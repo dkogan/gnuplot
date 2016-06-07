@@ -11,6 +11,7 @@ Files-Excluded:
   win
   src/os2
   src/beos
+  demo/lena*
 
 Files: *
 Copyright: Copyright 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
