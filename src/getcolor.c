@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: getcolor.c,v 1.32.2.2 2013/10/25 15:36:37 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: getcolor.c,v 1.36 2013/10/25 15:37:21 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - getcolor.c */
@@ -714,8 +714,9 @@ GetColorValueFromFormula(int formula, double x)
 	   sm_palette, first item---search for "t_sm_palette sm_palette = "
 	 */
     default:
-	fprintf(stderr, "Fatal: undefined color formula (can be 0--%i)\n", sm_palette.colorFormulae - 1);
-	exit(1);
+	/* Cannot happen! */
+	FPRINTF((stderr, "gnuplot:  invalid palette rgbformula"));
+	x = 0;
     }
     if (x <= 0)
 	return 0;
@@ -875,5 +876,17 @@ HSV_2_RGB(rgb_color *col)
 }
 #undef CONSTRAIN
 
+/*
+ * Support for user-callable rgb = hsv2rgb(h,s,v)
+ */
+unsigned int 
+hsv2rgb ( rgb_color *color )
+{
+    HSV_2_RGB(color);
+
+    return    ((unsigned int)(255.*color->r) << 16) 
+	    + ((unsigned int)(255.*color->g) << 8)
+	    + ((unsigned int)(255.*color->b));
+}
 
 /* eof getcolor.c */

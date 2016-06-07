@@ -1,5 +1,5 @@
 /*
- * $Id: internal.h,v 1.23 2011/08/01 05:14:23 sfeam Exp $
+ * $Id: internal.h,v 1.25 2014/03/30 19:05:46 markisch Exp $
  */
 
 /* GNUPLOT - internal.h */
@@ -70,6 +70,8 @@ void f_gt __PROTO((union argument *x));
 void f_lt __PROTO((union argument *x));
 void f_ge __PROTO((union argument *x));
 void f_le __PROTO((union argument *x));
+void f_leftshift __PROTO((union argument *x));
+void f_rightshift __PROTO((union argument *x));
 void f_plus __PROTO((union argument *x));
 void f_minus __PROTO((union argument *x));
 void f_mult __PROTO((union argument *x));
@@ -87,6 +89,7 @@ void f_sprintf __PROTO((union argument *x));
 void f_strlen __PROTO((union argument *x));
 void f_strstrt __PROTO((union argument *x));
 void f_system __PROTO((union argument *x));
+void f_word __PROTO((union argument *x));
 void f_words __PROTO((union argument *x));
 void f_strftime __PROTO((union argument *x));
 void f_strptime __PROTO((union argument *x));

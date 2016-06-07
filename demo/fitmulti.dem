@@ -33,7 +33,7 @@ k6=  -0.25
 # and linear combinations k1*f1(x) to k1*f1(x)+...+k6*f6(x)
 # in increments of dx, up to a value xmax
 #
-set print "fitmulti.dat"
+set print $fitmulti
 #
 x=0
 dx=0.5
@@ -77,7 +77,7 @@ m6(f1,f2,f3,f4,f5,f6) = c1*f1 + c2*f2 + c3*f3 + c4*f4 + c5*f5 + c6*f6
 # for all fits, the assumed error is 1, and is given last in the using spec.
 
 c1=1
-fit m1(x) "fitmulti.dat" u 1:6:(1) via c1
+fit m1(x) $fitmulti u 1:6:(1) via c1
 print "---------------------------------------------------------"
 print "1D fit: expected ", k1, " c1 = ", c1
 print "---------------------------------------------------------"
@@ -93,7 +93,7 @@ pause -1 "Hit return to try for a 2D fit"
 c1=1
 c2=1
 set yrange [0:.99]
-fit m2(x,y) "fitmulti.dat" u 1:2:7:(1) via c1,c2
+fit m2(x,y) $fitmulti u 1:2:7:(1) via c1,c2
 print "---------------------------------------------------------"
 print "2D fit: expected ", k1, " c1 = ", c1
 print "2D fit: expected ", k2, " c2 = ", c2
@@ -105,12 +105,11 @@ pause -1 "Hit return to try for a 3D fit"
 # basis functions in columns 1, 2, 3,
 # combination with three components in column 8
 
-print "3D fit will fail without patch..."
 c1=1
 c2=1
 c3=1
-
-fit [] [] [x2=*:*] m3(x,y,x2) "fitmulti.dat" u 1:2:3:8:(1) via c1,c2,c3
+set dummy x, y, x2, x3, x4, x5
+fit m3(x,y,x2) $fitmulti u 1:2:3:8:(1) via c1,c2,c3
 print "---------------------------------------------------------"
 print "3D fit: expected ", k1, " c1 = ", c1
 print "3D fit: expected ", k2, " c2 = ", c2
@@ -126,7 +125,7 @@ c1=1
 c2=1
 c3=1
 c4=1
-fit [][][x2=*:*][x3=*:*] m4(x,y,x2,x3) "fitmulti.dat" u 1:2:3:4:9:(1) via c1,c2,c3,c4
+fit m4(x,y,x2,x3) $fitmulti u 1:2:3:4:9:(1) via c1,c2,c3,c4
 print "---------------------------------------------------------"
 print "4D fit: expected ", k1, " c1 = ", c1
 print "4D fit: expected ", k2, " c2 = ", c2
@@ -144,8 +143,7 @@ c2=1
 c3=1
 c4=1
 c5=1
-fit [][][x2=*:*][x3=*:*][x4=*:*] \
-    m5(x,y,x2,x3,x4) "fitmulti.dat" u 1:2:3:4:5:10:(1) via c1,c2,c3,c4,c5
+fit m5(x,y,x2,x3,x4) $fitmulti u 1:2:3:4:5:10:(1) via c1,c2,c3,c4,c5
 print "---------------------------------------------------------"
 print "5D fit: expected ", k1, " c1 = ", c1
 print "5D fit: expected ", k2, " c2 = ", c2
@@ -155,11 +153,11 @@ print "5D fit: expected ", k5, " c5 = ", c5
 print "---------------------------------------------------------"
 pause -1 "Hit return to try for a 6D fit"
 
+print "This 6D fit will fail in 4.6 but 4.7 can handle more parameters"
 # 6D fit:
 # basis functions in columns 1, 2, 3, 4, 5, 11
 # combination with five components in column 12
 # test inline range spec
-print "6D not possible in version 4.6"
 
 c1=1
 c2=1
@@ -167,7 +165,7 @@ c3=1
 c4=1
 c5=1
 c6=1
-fit [][][][][][-0.2:*] m6(x,y,x2,x3,x4,x5) "fitmulti.dat" u 1:2:3:4:5:11:12:(1) via c1,c2,c3,c4,c5,c6
+fit [][][][][][-0.2:*] m6(x,y,x2,x3,x4,x5) $fitmulti u 1:2:3:4:5:11:12:(1) via c1,c2,c3,c4,c5,c6
 print "---------------------------------------------------------"
 print "6D fit: expected ", k1, " c1 = ", c1
 print "6D fit: expected ", k2, " c2 = ", c2
@@ -175,6 +173,7 @@ print "6D fit: expected ", k3, " c3 = ", c3
 print "6D fit: expected ", k4, " c4 = ", c4
 print "6D fit: expected ", k5, " c5 = ", c5
 print "6D fit: expected ", k6, " c6 = ", c6
+print "FIT_NDF = ",FIT_NDF," after range filters (expected 14)"
 print "---------------------------------------------------------"
 pause -1 "Hit return to end multidimension fit demo"
 reset
