@@ -82,6 +82,7 @@ Depends: gnuplot-data (= ${source:Version}),
 Recommends: fonts-liberation,
             groff
 Suggests: gnuplot-doc
+Provides: gnuplot5-nox
 Conflicts: gnuplot-qt,
            gnuplot-x11
 Replaces: gnuplot-qt,
