@@ -34,7 +34,7 @@ Build-Depends: autoconf,
                libwxgtk3.0-dev,
                zlib1g-dev,
                emacs24
-Standards-Version: 3.9.7
+Standards-Version: 3.9.8
 Vcs-Browser: https://anonscm.debian.org/cgit/debian-science/packages/gnuplot.git
 Vcs-Git: https://anonscm.debian.org/git/debian-science/packages/gnuplot.git
 Homepage: http://gnuplot.sourceforge.net/
@@ -106,7 +106,8 @@ Depends: gnuplot-data (= ${source:Version}),
 Suggests: gnuplot-doc
 Conflicts: gnuplot-x11,
            gnuplot-nox
-Provides: gnuplot-nox, gnuplot5-qt
+Provides: gnuplot-nox,
+          gnuplot5-qt
 Replaces: gnuplot-x11,
           gnuplot-nox
 Description: Command-line driven interactive plotting program. QT-package
@@ -134,7 +135,8 @@ Depends: gnuplot-data (= ${source:Version}),
 Suggests: gnuplot-doc
 Conflicts: gnuplot-qt,
            gnuplot-nox
-Provides: gnuplot-nox, gnuplot5-x11
+Provides: gnuplot-nox,
+          gnuplot5-x11
 Replaces: gnuplot-qt,
           gnuplot-nox
 Description: Command-line driven interactive plotting program. X-package
