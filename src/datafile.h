@@ -1,5 +1,5 @@
 /*
- * $Id: datafile.h,v 1.35.2.5 2014/04/13 18:09:05 sfeam Exp $
+ * $Id: datafile.h,v 1.49 2014/06/14 23:22:56 markisch Exp $
  */
 
 /* GNUPLOT - datafile.h */
@@ -45,32 +45,45 @@
 
 /* returns from DF_READLINE in datafile.c */
 /* +ve is number of columns read */
-#define DF_EOF          (-1)
-#define DF_UNDEFINED    (-2)
-#define DF_FIRST_BLANK  (-3)
-#define DF_SECOND_BLANK (-4)
-#define DF_MISSING      (-5)
-#define DF_FOUND_KEY_TITLE   (-6)
-#define DF_KEY_TITLE_MISSING (-7)
-#define DF_STRINGDATA	(-8)
-#define DF_COLUMN_HEADERS (-9)
+enum DF_STATUS {
+    DF_BAD = 0,
+    DF_GOOD = 1,
+    DF_EOF = -1,
+    DF_UNDEFINED = -2,
+    DF_FIRST_BLANK = -3,
+    DF_SECOND_BLANK = -4,
+    DF_MISSING = -5,
+    DF_FOUND_KEY_TITLE = -6,
+    DF_KEY_TITLE_MISSING = -7,
+    DF_STRINGDATA = -8,
+    DF_COLUMN_HEADERS = -9
+};
 
-
-#ifndef MAXINT			/* should there be one already defined ? */
-# ifdef INT_MAX			/* in limits.h ? */
-#  define MAXINT INT_MAX
-# else
-#  define MAXINT ((~0)>>1)
-# endif
+/* large file support (offsets potentially > 2GB) */
+#if defined(HAVE_FSEEKO) && defined(HAVE_OFF_T)
+#  define fseek(stream,pos,whence) fseeko(stream,pos,whence)
+#  define ftell(stream) ftello(stream)
+#elif defined(_MSC_VER)
+#  define fseek(stream,pos,whence) _fseeki64(stream,pos,whence)
+#  define ftell(stream) _ftelli64(stream)
+#elif defined(__MINGW32__)
+#  define fseek(stream,pos,whence) fseeko64(stream,pos,whence)
+#  define ftell(stream) ftello64(stream)
 #endif
 
 /* Variables of datafile.c needed by other modules: */
 
-/* how many using columns were specified */
+/* how many using columns were specified in the current command */
 extern int df_no_use_specs;
-/* Maximum allowed number of using specs */
-/* 6 data columns (boxxyerror) + 1 variable color + 4 axis tic labels */
-#define MAXDATACOLS 11 
+
+/* Maximum number of columns returned to caller by df_readline		*/
+/* Various data structures are dimensioned to hold this many entries.	*/
+/* As of June 2013, plot commands never ask for more than 7 columns of	*/
+/* data, but fit commands can use more. "fit" is also limited by	*/
+/* the number of parameters that can be passed	to a user function, so	*/
+/* let's try setting MAXDATACOLS to match.				*/
+/* At present this bumps it from 7 to 14.				*/
+#define MAXDATACOLS (MAX_NUM_VAR+2)
 
 /* suggested x value if none given */
 extern int df_datum;
@@ -84,16 +97,22 @@ extern TBOOLEAN df_binary;
 extern char *df_filename;
 extern int df_line_number;
 extern AXIS_INDEX df_axis[];
-extern struct udft_entry ydata_func; /* HBB 990829: moved from command.h */
+
+#ifdef BACKWARDS_COMPATIBLE
+extern struct udft_entry ydata_func; /* deprecated "thru" function */
+#endif
 
 /* Returned to caller by df_readline() */
 extern char *df_tokens[];
 
+/* number of columns in first row of data return to user in STATS_columns */
+extern int df_last_col;
+
 /* string representing missing values, ascii datafiles */
 extern char *missing_val;
 
-/* input field separator, NUL if whitespace is the separator */
-extern char df_separator;
+/* input field separators, NULL if whitespace is the separator */
+extern char *df_separators;
 
 /* comments chars */
 extern char *df_commentschars;
@@ -231,7 +250,7 @@ typedef struct df_binary_file_record_struct {
 
     df_sample_scan_type cart_scan[3]; /* how to assign the dimensions read from file when generating coordinates */
     TBOOLEAN scan_generate_coord;     /* whether or not Gnuplot should generate coordinates. */
-    long scan_skip[3];                /* skip bytes before the record, line, plane */
+    off_t scan_skip[3];               /* skip bytes before the record, line, plane */
 
     /* Not controllable by the user, only by file type functions.
      * These are all points/lines/planes format.

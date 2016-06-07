@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: internal.c,v 1.67.2.3 2014/07/04 07:45:43 markisch Exp $"); }
+static char *RCSid() { return RCSid("$Id: internal.c,v 1.79.2.2 2016/01/06 23:46:20 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - internal.c */
@@ -39,13 +39,20 @@ static char *RCSid() { return RCSid("$Id: internal.c,v 1.67.2.3 2014/07/04 07:45
 
 #include "stdfn.h"
 #include "alloc.h"
-#include "util.h"		/* for int_error() */
-#include "gp_time.h"           /* for str(p|f)time */
-#include "command.h"            /* for do_system_func */
-#include "variable.h" /* For locale handling */
+#include "util.h"	/* for int_error() */
+#include "gp_time.h"	/* for str(p|f)time */
+#include "command.h"	/* for do_system_func */
+#include "variable.h"	/* for locale handling */
+#include "parse.h"	/* for string_result_only */
 
 #include <math.h>
 
+#ifndef _WIN64
+/*
+ * FIXME: This is almost certainly out of date on linux, since the matherr
+ * mechanism has been replaced by math_error() and supposedly is only 
+ * enabled via an explicit declaration #define _SVID_SOURCE.
+ */
 /*
  * Excerpt from the Solaris man page for matherr():
  *
@@ -56,9 +63,6 @@ static char *RCSid() { return RCSid("$Id: internal.c,v 1.67.2.3 2014/07/04 07:45
  *   matherr() in their programs.
  */
 
-static enum DATA_TYPES sprintf_specifier __PROTO((const char *format));
-
-#ifndef _WIN64
 int
 GP_MATHERR( STRUCT_EXCEPTION_P_X )
 {
@@ -66,7 +70,10 @@ GP_MATHERR( STRUCT_EXCEPTION_P_X )
 }
 #endif
 
+static enum DATA_TYPES sprintf_specifier __PROTO((const char *format));
+
 #define BAD_DEFAULT default: int_error(NO_CARET, "internal error : type neither INT or CMPLX"); return;
+#define BADINT_DEFAULT default: int_error(NO_CARET, "error: bit shift applied to non-INT"); return;
 
 static int recursion_depth = 0;
 void
@@ -81,8 +88,12 @@ f_push(union argument *x)
     struct udvt_entry *udv;
 
     udv = x->udv_arg;
-    if (udv->udv_undef) {	/* undefined */
-	int_error(NO_CARET, "undefined variable: %s", udv->udv_name);
+    if (udv->udv_undef) {
+	if (string_result_only)
+	/* We're only here to check whether this is a string. It isn't. */
+	    udv = udv_NaN;
+	else
+	    int_error(NO_CARET, "undefined variable: %s", udv->udv_name);
     }
     push(&(udv->udv_value));
 }
@@ -132,8 +143,15 @@ f_call(union argument *x)
     struct value save_dummy;
 
     udf = x->udf_arg;
-    if (!udf->at)
+    if (!udf->at) {
+	if (string_result_only) {
+	    /* We're only here to check whether this is a string. It isn't. */
+	    f_pop(x);
+	    push(&(udv_NaN->udv_value));
+	    return;
+	}
 	int_error(NO_CARET, "undefined function: %s", udf->udf_name);
+    }
 
     save_dummy = udf->dummy_values[0];
     (void) pop(&(udf->dummy_values[0]));
@@ -172,7 +190,7 @@ f_calln(union argument *x)
     (void) pop(&num_params);
 
     if (num_params.v.int_val != udf->dummy_num)
-	int_error(NO_CARET, "function %s requires %d variable%c",
+	int_error(NO_CARET, "function %s requires %d variable%c", 
 	    udf->udf_name, udf->dummy_num, (udf->dummy_num == 1)?'\0':'s');
 
     /* if there are more parameters than the function is expecting */
@@ -623,6 +641,54 @@ f_le(union argument *arg)
     }
     push(Ginteger(&a, result));
 }
+
+
+void
+f_leftshift(union argument *arg)
+{
+    struct value a, b, result;
+
+    (void) arg;			/* avoid -Wunused warning */
+    (void) pop(&b);
+    (void) pop(&a);
+    switch (a.type) {
+    case INTGR:
+	switch (b.type) {
+	case INTGR:
+	    (void) Ginteger(&result, (unsigned)(a.v.int_val) << b.v.int_val);
+	    break;
+	BADINT_DEFAULT
+	}
+	break;
+    BADINT_DEFAULT
+    }
+    push(&result);
+}
+
+
+
+void
+f_rightshift(union argument *arg)
+{
+    struct value a, b, result;
+
+    (void) arg;			/* avoid -Wunused warning */
+    (void) pop(&b);
+    (void) pop(&a);
+    switch (a.type) {
+    case INTGR:
+	switch (b.type) {
+	case INTGR:
+	    (void) Ginteger(&result, (unsigned)(a.v.int_val) >> b.v.int_val);
+	    break;
+	BADINT_DEFAULT
+	}
+	break;
+    BADINT_DEFAULT
+    }
+    push(&result);
+}
+
 
 
 void
@@ -1131,30 +1197,41 @@ f_range(union argument *arg)
 {
     struct value beg, end, full;
     struct value substr;
+    int ibeg, iend;
 
     (void) arg;			/* avoid -Wunused warning */
     (void) pop(&end);
     (void) pop(&beg);
     (void) pop(&full);
 
-    if (end.type != INTGR || beg.type != INTGR)
-	int_error(NO_CARET, "internal error: substring range specifiers must have integer values");
-
+    if (beg.type == INTGR)
+	ibeg = beg.v.int_val;
+    else if (beg.type == CMPLX)
+	ibeg = floor(beg.v.cmplx_val.real);
+    else
+	int_error(NO_CARET, "internal error: non-numeric substring range specifier");
+    if (end.type == INTGR)
+	iend = end.v.int_val;
+    else if (end.type == CMPLX)
+	iend = floor(end.v.cmplx_val.real);
+    else
+	int_error(NO_CARET, "internal error: non-numeric substring range specifier");
+	
     if (full.type != STRING)
 	int_error(NO_CARET, "internal error: substring range operator applied to non-STRING type");
 
     FPRINTF((stderr,"f_range( \"%s\", %d, %d)\n", full.v.string_val, beg.v.int_val, end.v.int_val));
 
-    if (end.v.int_val > gp_strlen(full.v.string_val))
-	end.v.int_val = gp_strlen(full.v.string_val);
-    if (beg.v.int_val < 1)
-	beg.v.int_val = 1;
+    if (iend > gp_strlen(full.v.string_val))
+	iend = gp_strlen(full.v.string_val);
+    if (ibeg < 1)
+	ibeg = 1;
 
-    if (beg.v.int_val > end.v.int_val) {
+    if (ibeg > iend) {
 	push(Gstring(&substr, ""));
     } else {
-	char *begp = gp_strchrn(full.v.string_val,beg.v.int_val-1);
-	char *endp = gp_strchrn(full.v.string_val,end.v.int_val);
+	char *begp = gp_strchrn(full.v.string_val,ibeg-1);
+	char *endp = gp_strchrn(full.v.string_val,iend);
 	*endp = '\0';
 	push(Gstring(&substr, begp));
     }
@@ -1164,9 +1241,21 @@ f_range(union argument *arg)
 void
 f_words(union argument *arg)
 {
+    struct value a;
+
+    /* "words(s)" is implemented as "word(s,-1)" */
+    push(Ginteger(&a, -1));
+    f_word(arg);
+}
+
+void
+f_word(union argument *arg)
+{
     struct value a, b, result;
     int nwords = 0;
+    int in_string = 0;
     int ntarget;
+    char q;
     char *s;
 
     (void) arg;
@@ -1180,18 +1269,27 @@ f_words(union argument *arg)
 
     Gstring(&result, "");
     while (*s) {
-	while (isspace(*s)) s++;
+	while (isspace((unsigned char)*s)) s++;
 	if (!*s)
 	    break;
 	nwords++;
+	if (*s == '"' || *s == '\'') {
+	    q = *s;
+	    s++;
+	    in_string = 1;
+	}
 	if (nwords == ntarget) { /* Found the one we wanted */
 	    Gstring(&result,s);
 	    s = result.v.string_val;
 	}
-	while (*s && !isspace(*s)) s++;
+	while (*s && ((!isspace((unsigned char)*s) && !in_string) || (in_string && *s != q))) s++;
 	if (nwords == ntarget) { /* Terminate this word cleanly */
 	    *s = '\0';
 	    break;
+	}
+	if (in_string && (*s == q)) {
+	    in_string = 0;
+	    s++;
 	}
     }
 
@@ -1223,10 +1321,10 @@ f_sprintf(union argument *arg)
     int prev_pos;
     int i, remaining;
     int nargs = 0;
-    int save_errno;
     enum DATA_TYPES spec_type;
 
     /* Retrieve number of parameters from top of stack */
+    (void) arg;
     pop(&num_params);
     nargs = num_params.v.int_val;
     if (nargs > 10) {	/* Fall back to slow but sure allocation */
@@ -1292,7 +1390,6 @@ f_sprintf(union argument *arg)
 
 #ifdef HAVE_SNPRINTF
 	/* Use the format to print next arg */
-	save_errno = errno;
 	switch(spec_type) {
 	case INTGR:
 	    snprintf(outpos,bufsize-(outpos-buffer),
@@ -1309,11 +1406,6 @@ f_sprintf(union argument *arg)
 	default:
 	    int_error(NO_CARET,"internal error: invalid spec_type");
 	}
-#if _MSC_VER
-       buffer[bufsize-1] = '\0';	/* VC++ is not ANSI-compliant */
-       if (errno == ERANGE) errno = save_errno;
-#endif
-
 #else
 	/* FIXME - this is bad; we should dummy up an snprintf equivalent */
 	switch(spec_type) {
@@ -1389,8 +1481,9 @@ f_gprintf(union argument *arg)
     char *buffer;
     int length;
     double base = 10.;
-
+ 
     /* Retrieve parameters from top of stack */
+    (void) arg;
     pop(&val);
     pop(&fmt);
 
@@ -1503,13 +1596,13 @@ f_strptime(union argument *arg)
     push(Gcomplex(&val, result, 0.0));
 }
 
-/* Get current system time in seconds since 2000
- * The type of the value popped from the stack
+/* Get current system time in seconds since 2000 
+ * The type of the value popped from the stack 
  * determines what is returned.
  * If integer, the result is also an integer.
- * If real (complex), the result is also real,
+ * If real (complex), the result is also real, 
  * with microsecond precision (if available).
- * If string, it is assumed to be a format string,
+ * If string, it is assumed to be a format string, 
  * and it is passed to strftime to get a formatted time string.
  */
 void
@@ -1530,8 +1623,8 @@ f_time(union argument *arg)
 #endif
 
     (void) arg; /* Avoid compiler warnings */
-    pop(&val);
-
+    pop(&val); 
+    
     switch(val.type) {
 	case INTGR:
 	    push(Ginteger(&val, (int) time_now));
@@ -1601,11 +1694,11 @@ void
 f_system(union argument *arg)
 {
     struct value val, result;
-    struct udvt_entry *errno_var;
     char *output;
     int output_len, ierr;
 
     /* Retrieve parameters from top of stack */
+    (void) arg;
     pop(&val);
 
     /* Make sure parameters are of the correct type */
@@ -1615,10 +1708,7 @@ f_system(union argument *arg)
     FPRINTF((stderr," f_system input = \"%s\"\n", val.v.string_val));
 
     ierr = do_system_func(val.v.string_val, &output);
-    if ((errno_var = add_udv_by_name("ERRNO"))) {
-	errno_var->udv_undef = FALSE;
-	Ginteger(&errno_var->udv_value, ierr);
-    }
+    fill_gpval_integer("GPVAL_ERRNO", ierr);
     output_len = strlen(output);
 
     /* chomp result */
@@ -1642,7 +1732,7 @@ f_assign(union argument *arg)
     (void) arg;
     (void) pop(&b);	/* new value */
     (void) pop(&a);	/* name of variable */
-
+    
     if (a.type == STRING) {
 	struct udvt_entry *udv;
 	if (!strncmp(a.v.string_val,"GPVAL_",6) || !strncmp(a.v.string_val,"MOUSE_",6))

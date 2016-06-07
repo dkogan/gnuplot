@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: readline.c,v 1.58.2.1 2014/01/11 16:22:13 markisch Exp $"); }
+static char *RCSid() { return RCSid("$Id: readline.c,v 1.62 2014/05/09 22:14:12 broeker Exp $"); }
 #endif
 
 /* GNUPLOT - readline.c */
@@ -79,7 +79,7 @@ getc_wrapper(FILE* fp /* should be stdin, supplied by readline */)
     while (1) {
 #ifdef USE_MOUSE
 	if (term && term->waitforinput && interactive) {
-	    c = term->waitforinput();
+	    c = term->waitforinput(0);
 	}
 	else
 #endif
@@ -284,7 +284,7 @@ static char os2_getch __PROTO((void));
 
 /* initial size and increment of input line length */
 #define MAXBUF	1024
-#define BACKSPACE 0x08   /* ^H */
+#define BACKSPACE '\b'   /* ^H */
 #define SPACE	' '
 #define NEWLINE	'\n'
 
@@ -402,17 +402,14 @@ char_seqlen()
 {
     int i;
 
-    switch (encoding) {
-
-    case S_ENC_UTF8:
+    if (S_ENC_UTF8 == encoding) {
 	i = cur_pos;
 	do {i++;}
-	    while ((cur_line[i] & 0xc0) != 0xc0
-	        && (cur_line[i] & 0x80) != 0
-		&& i < max_pos);
+	while (((cur_line[i] & 0xc0) != 0xc0)
+	       && ((cur_line[i] & 0x80) != 0)
+	       && (i < max_pos));
 	return (i - cur_pos);
-
-    default:
+    } else {
 	return 1;
     }
 }
@@ -426,23 +423,24 @@ backspace()
 {
     int seqlen;
 
-    switch (encoding) {
-
-    case S_ENC_UTF8:
+    if (S_ENC_UTF8 == encoding) {
 	seqlen = 0;
-	do {cur_pos--; seqlen++;}
-	    while ((cur_line[cur_pos] & 0xc0) != 0xc0
-	        && (cur_line[cur_pos] & 0x80) != 0
-		&& cur_pos > 0);
+	do {
+	    cur_pos--;
+	    seqlen++;
+	} while (((cur_line[cur_pos] & 0xc0) != 0xc0)
+	         && ((cur_line[cur_pos] & 0x80) != 0)
+		 && (cur_pos > 0)
+	        );
 
-	if ((cur_line[cur_pos] & 0xc0) == 0xc0
-	||  isprint(cur_line[cur_pos]))
+	if (   ((cur_line[cur_pos] & 0xc0) == 0xc0)
+	    || isprint((unsigned char)cur_line[cur_pos])
+	   )
 	    user_putc(BACKSPACE);
 	if (isdoublewidth(cur_pos))
 	    user_putc(BACKSPACE);
 	return seqlen;
-
-    default:
+    } else {
 	cur_pos--;
 	user_putc(BACKSPACE);
 	return 1;
@@ -742,9 +740,9 @@ readline(const char *prompt)
 	 * and all leading 8bit characters.
 	 */
 	if ((isprint(cur_char)
-	      || (((cur_char & 0x80) != 0) && (cur_char != EOF)))
-	    && (cur_char != 0x09) /* TAB is a printable character in some locales */
-	    ) {
+	     || (((cur_char & 0x80) != 0) && (cur_char != EOF)))
+	    && (cur_char != '\t') /* TAB is a printable character in some locales */
+	   ) {
 	    size_t i;
 
 	    if (max_pos + 1 >= line_len) {
@@ -967,7 +965,6 @@ fix_line()
     i = cur_pos;
     for (cur_pos = max_pos; cur_pos > i; )
 	backspace();
-
 }
 
 /* redraw the entire line, putting the cursor where it belongs */
@@ -1089,7 +1086,7 @@ ansi_getc()
 
 #ifdef USE_MOUSE
     if (term && term->waitforinput && interactive)
-	c = term->waitforinput();
+	c = term->waitforinput(0);
     else
 #endif
     c = getc(stdin);
@@ -1137,7 +1134,7 @@ static char
 win_getch()
 {
     if (term && term->waitforinput)
-        return term->waitforinput();
+        return term->waitforinput(0);
     else
         return ConsoleGetch();
 }
@@ -1155,24 +1152,27 @@ msdos_getch()
 #elif defined (OS2)
     c = getc(stdin);
 #else /* not OS2, not DJGPP*/
-# if defined (_Windows) && defined (USE_MOUSE)
+# if defined (USE_MOUSE)
     if (term && term->waitforinput && interactive)
-	c = term->waitforinput();
+	c = term->waitforinput(0);
     else
-# endif /* not _Windows && not USE_MOUSE */
+# endif /* not USE_MOUSE */
     c = getch();
 #endif /* not DJGPP, not OS2 */
 
     if (c == 0) {
 #ifdef DJGPP
 	c = ch & 0xff;
-#else /* not DJGPP */
-# ifdef OS2
+#elif defined(OS2)
 	c = getc(stdin);
-# else				/* not OS2 */
+#else /* not OS2, not DJGPP */
+# if defined (USE_MOUSE)
+    if (term && term->waitforinput && interactive)
+	c = term->waitforinput(0);
+    else
+# endif /* not USE_MOUSE */
 	c = getch();		/* Get the extended code. */
-# endif				/* OS2 */
-#endif /* not DJGPP */
+#endif /* not DJGPP, not OS2 */
 
 	switch (c) {
 	case 75:		/* Left Arrow. */

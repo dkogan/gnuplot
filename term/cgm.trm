@@ -1,5 +1,5 @@
 /* Hey Emacs this is -*- C -*-
- * $Id: cgm.trm,v 1.97 2011/08/02 20:40:31 sfeam Exp $
+ * $Id: cgm.trm,v 1.99.2.1 2015/07/09 01:40:45 sfeam Exp $
  */
 
 /* GNUPLOT - cgm.trm */
@@ -347,7 +347,7 @@ CGM_options()
 
     /* Annoying hack to handle the case of 'set termoption' after */
     /* we have already initialized the terminal.                  */
-    if (c_token != 2)
+    if (!almost_equals(c_token-1, "termopt$ion"))
 	CGM_local_reset();
 
     while (!END_OF_COMMAND) {
@@ -430,6 +430,13 @@ CGM_options()
 	default:
 	    string = gp_input_line + token[c_token].start_index;
 
+	    /* Silently ignore these, as they are not yet implemented */
+	    if (equals(c_token, "dl") || almost_equals(c_token, "dashl$ength")) { 
+		c_token++;
+		(void) real_expression();
+		break;
+	    }
+
 	    if (string[0] == 'x') { /* set color */
 	        unsigned short red, green, blue;
 
@@ -450,12 +457,12 @@ CGM_options()
 		cgm_user_color_count++;
 		++c_token;
 	    } else {
+		char *s = NULL;
 		if (equals(c_token,"font"))
 		    c_token++;
-		if (isstringvalue(c_token)) {
+		if (isstringvalue(c_token) && (s = try_to_get_string())) {
 		    double relwidth;
 		    int font_index;
-		    char *s = try_to_get_string();
 		    char *comma = strchr(s,',');
 		    if (comma && (1 == sscanf(comma+1,"%d",&cgm_fontsize)))
 			   *comma = '\0';

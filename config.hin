@@ -1,10 +1,7 @@
 /* config.hin.  Generated from configure.in by autoheader.  */
 
-/* Define to allow use of deprecated syntax and terminal behaviour. */
+/* Define to allow use of certain deprecated syntax. */
 #undef BACKWARDS_COMPATIBLE
-
-/* Define if you want to use the CGI terminal under SCO. */
-#undef CGI
 
 /* Define if you want online help and subtopic tables sorted by column. */
 #undef COLUMN_HELP
@@ -20,6 +17,9 @@
 
 /* Define if this system uses a 32-bit DOS extender (djgpp/emx). */
 #undef DOS32
+
+/* Define to support boxed labels */
+#undef EAM_BOXED_TEXT
 
 /* Define to allow placement of rectangles and other objects */
 #undef EAM_OBJECTS
@@ -38,9 +38,6 @@
 
 /* Define if you want to use a gnuplot history file. */
 #undef GNUPLOT_HISTORY
-
-/* Define to allow command line macros. */
-#undef GP_MACROS
 
 /* Define if you want to use a newer version of libgrx under MSDOS/djgpp. */
 #undef GRX21
@@ -70,6 +67,12 @@
 /* Define to 1 if you have the <dirent.h> header file. */
 #undef HAVE_DIRENT_H
 
+/* Define to 1 if you have the <dlfcn.h> header file. */
+#undef HAVE_DLFCN_H
+
+/* Define to 1 if you have the <dl.h> header file. */
+#undef HAVE_DL_H
+
 /* Define to 1 if you have the `doprnt' function. */
 #undef HAVE_DOPRNT
 
@@ -85,6 +88,9 @@
 /* Define to 1 if you have the <errno.h> header file. */
 #undef HAVE_ERRNO_H
 
+/* Define if external function plugins are to be supported. */
+#undef HAVE_EXTERNAL_FUNCTIONS
+
 /* Define to 1 if you have the `fdopen' function. */
 #undef HAVE_FDOPEN
 
@@ -93,6 +99,12 @@
 
 /* Define to 1 if you have the `fork' function. */
 #undef HAVE_FORK
+
+/* Define to 1 if you're using the AquaTerm framework on Mac OS X */
+#undef HAVE_FRAMEWORK_AQUATERM
+
+/* Define to 1 if fseeko (and presumably ftello) exists and is declared. */
+#undef HAVE_FSEEKO
 
 /* Define to 1 if you have the `gamma' function. */
 #undef HAVE_GAMMA
@@ -121,11 +133,11 @@
 /* Define to 1 if you have the <ggi/xmi.h> header file. */
 #undef HAVE_GGI_XMI_H
 
+/* Define to include support for gpic terminal */
+#undef HAVE_GPIC
+
 /* Define to use gtk/gdk tweaks */
 #undef HAVE_GTK
-
-/* Define to use gtk+ functions to handle cairo */
-#undef HAVE_GTK28
 
 /* define if you have libiconv and iconv.h */
 #undef HAVE_ICONV
@@ -145,8 +157,11 @@
 /* Define to 1 if you have the `lgamma' function. */
 #undef HAVE_LGAMMA
 
-/* Define to 1 if you're using the aquaterm library on Mac OS X */
-#undef HAVE_LIBAQUATERM
+/* Define if you have the caca library. */
+#undef HAVE_LIBCACA
+
+/* define if you have libcerf */
+#undef HAVE_LIBCERF
 
 /* Define to 1 if you have the <libc.h> header file. */
 #undef HAVE_LIBC_H
@@ -163,7 +178,7 @@
 /* Define to 1 if you have the `pdf' library (-lpdf). */
 #undef HAVE_LIBPDF
 
-/* Define if your pdf library is too old to use PDF_begin_document. */
+/* Define if your PDFlib is too old to use PDF_begin_document. */
 #undef HAVE_LIBPDF_OPEN_FILE
 
 /* Define if you are using the GNU readline library. */
@@ -202,10 +217,16 @@
 /* Define to 1 if you have the `memset' function. */
 #undef HAVE_MEMSET
 
-/* Define if your pdf library doesn't support dash patterns. */
+/* Define to include support for mif terminal */
+#undef HAVE_MIF
+
+/* Define if your PDFlib doesn't support dash patterns. */
 #undef HAVE_NODASH_LIBPDF
 
-/* Define if your pdf library is too old to support patterns. */
+/* Define to 1 if the system has the type `off_t'. */
+#undef HAVE_OFF_T
+
+/* Define if your PDFlib is too old to support patterns. */
 #undef HAVE_OLD_LIBPDF
 
 /* Define to 1 if you have the `on_exit' function. */
@@ -415,6 +436,9 @@
 /* Define to 1 if malloc(0)==0 */
 #undef MALLOC_ZERO_RETURNS_ZERO
 
+/* Maximum number of parallel axes supported */
+#undef MAX_PARALLEL_AXES
+
 /* Define if your libreadline has no rl_ding */
 #undef MISSING_RL_DING
 
@@ -490,6 +514,10 @@
 /* Define if the 3dkit libray is present. */
 #undef THREEDKIT
 
+/* Define if your libcaca does not have caca_export_canvas_to_memory but the
+   old caca_export_memory */
+#undef USE_CACA_EXPORT_MEMORY
+
 /* Define if you want to read .gnuplot from current directory (SECURITY
    RISK!). */
 #undef USE_CWDRC
@@ -497,7 +525,7 @@
 /* Define if you want to use the experimental ggi driver. */
 #undef USE_GGI_DRIVER
 
-/* Define if you want to have mouse support in interactive terminals. */
+/* Define if you have interactive terminals that use mouse support. */
 #undef USE_MOUSE
 
 /* Define to add support for generating a statistical summary of data */
@@ -534,17 +562,31 @@
 /* Define if the vgagl libray is present. */
 #undef VGAGL
 
-/* Define to allow zooming or refresh of volatile data. */
-#undef VOLATILE_REFRESH
-
 /* Define if you want the wxwidgets terminal. */
 #undef WXWIDGETS
+
+/* wxWidgets >= 2.9 wants calling program to invoke XInit() */
+#undef WX_NEEDS_XINITTHREADS
 
 /* Define if you are using the X11 window system. */
 #undef X11
 
 /* Define to 1 if the X Window System is missing or not being used. */
 #undef X_DISPLAY_MISSING
+
+/* Enable large inode numbers on Mac OS X 10.5.  */
+#ifndef _DARWIN_USE_64_BIT_INODE
+# define _DARWIN_USE_64_BIT_INODE 1
+#endif
+
+/* Number of bits in a file offset, on hosts where this is settable. */
+#undef _FILE_OFFSET_BITS
+
+/* Define to 1 to make fseeko visible on some hosts (e.g. glibc 2.2). */
+#undef _LARGEFILE_SOURCE
+
+/* Define for large files, on AIX-style hosts. */
+#undef _LARGE_FILES
 
 /* Define to 1 if on MINIX. */
 #undef _MINIX
@@ -558,9 +600,6 @@
 
 /* Define to empty if `const' does not conform to ANSI C. */
 #undef const
-
-/* libgd versions < 1.8.4 need gdImageStringTTF rather than gdImageStringFT */
-#undef gdImageStringFT
 
 /* Define to `__inline__' or `__inline' if that's what the C compiler
    calls it, or to nothing if 'inline' is not supported under any name.  */

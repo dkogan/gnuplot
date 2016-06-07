@@ -1,12 +1,31 @@
 #
-# $Id: surface1.dem,v 1.11 2004/09/17 05:01:12 sfeam Exp $
+# $Id: surface1.dem,v 1.13 2013/10/18 18:22:11 sfeam Exp $
 #
+set title "3D surface from a grid (matrix) of Z values"
+set xrange [-0.5:4.5]
+set yrange [-0.5:4.5]
+
+set grid
+set hidden3d
+$grid << EOD
+5 4 3 1 0
+2 2 0 0 1
+0 0 0 1 0
+0 0 0 2 3
+0 1 2 4 3
+EOD
+splot '$grid' matrix with lines notitle
+
+pause -1 "Hit return to continue"
+unset hidden3d
+undefine $*
+
 set samples 21
 set isosample 11
 set xlabel "X axis" offset -3,-2
 set ylabel "Y axis" offset 3,-2
 set zlabel "Z axis" offset -5
-set title "3D gnuplot demo"
+set title "3D surface from a function"
 set label 1 "This is the surface boundary" at -10,-5,150 center
 set arrow 1 from -10,-5,120 to -10,0,0 nohead
 set arrow 2 from -10,-5,120 to 10,0,0 nohead
@@ -101,7 +120,7 @@ set label 2 "u=0" at 5,6.5,-1
 set arrow from 5,6,sinc(5,5) to 5,5,sinc(5,5) lt -1
 set label 3 "u=1" at 5,6.5,sinc(5,5)
 set parametric
-set hidden3d
+set hidden3d offset 0	# front/back coloring makes no sense for fenceplot #
 set isosamples 2,33
 xx=-5; dx=(4.99-(-4.99))/9
 x0=xx; xx=xx+dx
@@ -150,7 +169,7 @@ set arrow from 5,6,sinc(5,5) to 5,5,sinc(5,5) lt -1
 set label 4 "floor(u)%3=1" at 5,6.5,sinc(5,5)
 splot [u=.5:3*n-.5][v=-4.99:4.99] \
 	 xmin+floor(u/3)*dx, v, ((floor(u)%3)==0) ? zbase : \
-			 (((floor(u)%3)==1) ? sinc(xmin+u/3.*dx,v) : 1/0) notitle
+			 (((floor(u)%3)==1) ? sinc(xmin+u/3.*dx,v) : 1/0) lt 3 notitle
 pause -1 "Hit return to continue (17)"
 unset hidden3d; unset parametric; set isosamples 20,20
 set xrange [-1:1]; set yrange [-1:1]

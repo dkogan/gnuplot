@@ -1,6 +1,6 @@
 # Hey, Emacs, this is a -*- Makefile -*-
 #
-# $Id: makefile.cyg,v 1.35 2011/04/17 10:05:11 markisch Exp $
+# $Id: makefile.cyg,v 1.38 2014/08/15 19:25:12 sfeam Exp $
 #
 #
 # GNUPLOT Makefile for Cygwin on WinNT and Win95/98/2000
@@ -266,10 +266,10 @@ WINOBJS = winmain.$(O) wgnuplib.$(O) wgraph.$(O) wprinter.$(O) wtext.$(O) \
 
 WINDOWS = makefile.win makefile.nt README.win win/wcommon.h \
 	win/wgnuplib.c win/wgnuplib.h win/wgnuplib.rc \
-	win/wgnuplot.hpj win/wgnuplot.mnu win/wgraph.c \
+	win/wgnuplot.mnu win/wgraph.c \
 	win/winmain.c win/wmenu.c win/wpause.c win/wprinter.c \
 	win/wresourc.h win/wtext.c win/wtext.h win/geticon.c \
-	$(D)doc2rtf.c $(T)win.trm win/grpicon.ico win/texticon.ico
+	$(T)win.trm win/grpicon.ico win/texticon.ico
 
 
 # default rules
@@ -284,7 +284,7 @@ $(TARGET): $(OBJS) $(WINOBJS) wgplt_res.$(O) texticon.ico grpicon.ico
 		$(OBJS) $(WINOBJS) wgplt_res.$(O) $(LDLIBS) $(TERMLIBS)
 
 $(PGNUPLOT): win/pgnuplot.c version.$(O)
-	gcc -O2 -s -mno-cygwin -DHAVE_STDBOOL_H -o $@ \
+	gcc -O2 -s -mno-cygwin -DWINDOWS_NO_GUI -DHAVE_STDBOOL_H -o $@ \
 		win/pgnuplot.c version.$(O) -I. -luser32
 
 
@@ -337,28 +337,15 @@ grpicon.ico: geticon.exe win/wgnuplot.rc
 geticon.exe: win/geticon.c
 	$(LD) $(LDFLAGS) -o $@ win/geticon.c
 
-# convert gnuplot.doc to gnuplot.rtf
-$(HELPFILE): doc2rtf.exe $(D)gnuplot.doc win/wgnuplot.hpj
-	./doc2rtf $(D)gnuplot.doc win/gnuplot.rtf
-	$(HCW) /c /e win/wgnuplot.hpj
-
-doc2rtf.exe: $(D)doc2rtf.c $(D)termdoc.c $(D)xref.c
-	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI $(CFLAGS) -I. -I$(D) -I$(T) $^
-
 #make binary demo files
-$(M)bf_test.exe : bf_test.c dbinary.$(O) alloc.$(O)
-	$(LD) $(LDFLAGS) $(CFLAGS) -U_Windows -o $@ $^
+$(M)bf_test.exe : bf_test.c alloc.$(O)
+	$(LD) $(LDFLAGS) $(CFLAGS) -DWINDOWS_NO_GUI -o $@ $^
 	(cd ../demo ; ./bf_test.exe )
-
-# _Windows causes wtext.h to define fread() etc
-dbinary.$(O): binary.c
-	$(CC) -c $(CFLAGS) -U_Windows -o $@ $<
-
 
 #
 # Create config.h
 #
-$(OBJS) $(WINOBJS) dbinary.$(O): config.h
+$(OBJS) $(WINOBJS): config.h
 config.h: ../config/config.cyg
 	cp -p $< $@
 
@@ -419,7 +406,7 @@ gnuplot.pdf: gnuplot.tex $(D)titlepag.tex
 # clean up temporary files
 clean:
 	$(RM) config.h *.$(O) wgnuplot.map wgnuplot.res win/gnuplot.rtf
-	$(RM) doc2rtf.exe win/wgnuplib.res wgnuplib.map wgnuplot.lib
+	$(RM) win/wgnuplib.res wgnuplib.map wgnuplot.lib
 	$(RM) $(M)bf_test.exe *.ico geticon.exe allterm.h allterm.c
 	$(RM) gnuplot.tex gnuplot.dvi gnuplot.ps gnuplot.pdf
 
