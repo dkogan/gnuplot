@@ -1,3 +1,14 @@
+gnuplot (5.0.3+dfsg3-1) unstable; urgency=medium
+
+  * [9595f81] Update install-files for gnuplot v.5. (Closes: #812906)
+  * [874c1d8] Exclude lena* files. (Closes: #809813)
+  * [c4878f7] Imported Upstream version 5.0.3+dfsg3
+  * [92875fb] Update priorities in update-alternatives.
+  * [75f5c94] Apply cme fix dpkg.
+  * [4b40bb2] Update Provides for gnuplot-nox.
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 07 Jun 2016 22:32:13 +0200
+
 gnuplot (5.0.3+dfsg2-1) unstable; urgency=medium
 
   * [e835fa1] Update d/watch.
@@ -120,11 +131,6 @@ gnuplot5 (5.0.0~rc+dfsg-1) unstable; urgency=medium
   * Initial packaging. (Closes: #754506)
 
  -- Anton Gladky <gladk@debian.org>  Fri, 11 Jul 2014 23:36:40 +0200
-
-
-=====================================
-=====================================
-Old changelog, gnuplot4
 
 gnuplot (4.6.6-4) unstable; urgency=medium
 
