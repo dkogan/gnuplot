@@ -2,7 +2,9 @@
 
 set -e
 
-if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ]; then
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" != "upgrade"]; then
+    update-alternatives --remove gnuplot4 /usr/bin/gnuplot4-x11
+
     update-alternatives --install /usr/bin/gnuplot gnuplot /usr/bin/gnuplot-x11 90 \
       --slave /usr/share/man/man1/gnuplot.1.gz gnuplot.1.gz \
       /usr/share/man/man1/gnuplot-x11.1.gz \
@@ -12,10 +14,6 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ]; then
     update-alternatives --install /usr/bin/gnuplot gnuplot /usr/bin/gnuplot-x11 90 \
       --slave /usr/share/man/man1/gnuplot.1.gz gnuplot.1.gz \
       /usr/share/man/man1/gnuplot-x11.1.gz
-fi
-
-if [ "$1" != "upgrade" ]; then
-    update-alternatives --remove gnuplot4 /usr/bin/gnuplot4-x11
 fi
 
 #DEBHELPER#
