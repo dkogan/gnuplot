@@ -82,9 +82,9 @@ Depends: gnuplot-data (= ${source:Version}),
 Recommends: fonts-liberation,
             groff
 Suggests: gnuplot-doc
-Provides: gnuplot5-nox
 Conflicts: gnuplot-qt,
            gnuplot-x11
+Provides: gnuplot5-nox
 Replaces: gnuplot-qt,
           gnuplot-x11
 Description: Command-line driven interactive plotting program. No-X package
@@ -160,8 +160,10 @@ Architecture: all
 Section: doc
 Depends: aglfn,
          ${misc:Depends}
-Breaks: gnuplot5-data
-Replaces: gnuplot5-data
+Breaks: gnuplot5-data,
+        gnuplot-tex (<< 4.6.6-3)
+Replaces: gnuplot5-data,
+          gnuplot-tex (<< 4.6.6-3)
 Description: Command-line driven interactive plotting program. Data-files
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
