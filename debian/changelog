@@ -1,3 +1,9 @@
+gnuplot (5.0.3+dfsg3-2) unstable; urgency=medium
+
+  * [b82259c] Add Breaks/Replaces against gnuplot-tex. (Closes: #826701)
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 08 Jun 2016 08:54:18 +0200
+
 gnuplot (5.0.3+dfsg3-1) unstable; urgency=medium
 
   * [9595f81] Update install-files for gnuplot v.5. (Closes: #812906)
