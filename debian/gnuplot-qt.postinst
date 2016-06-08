@@ -14,4 +14,8 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ]; then
       /usr/share/man/man1/gnuplot-qt.1.gz
 fi
 
+if [ "$1" != "upgrade" ]; then
+    update-alternatives --remove gnuplot4 /usr/bin/gnuplot4-qt
+fi
+
 #DEBHELPER#
