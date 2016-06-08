@@ -65,8 +65,8 @@ override_dh_auto_install:
 	mv $(CURDIR)/debian/tmp/QT/usr/share/man/man1/gnuplot.1 $(CURDIR)/debian/tmp/QT/usr/share/man/man1/gnuplot-qt.1
 	mv $(CURDIR)/debian/tmp/QT/usr/share/gnuplot/gnuplot.gih $(CURDIR)/debian/tmp/QT/usr/share/gnuplot/gnuplot-qt.gih
 
-override_dh_installinfo:
-	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot5.info
+#override_dh_installinfo:
+#	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot5.info
 
 override_installchangelogs:
 	dh_installchangelogs -pgnuplot-doc ChangeLog
