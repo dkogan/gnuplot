@@ -50,6 +50,7 @@ override_dh_auto_build:
 	sed -i '/<ADDRESS>/,/<\/ADDRESS>/{//!d}' $(BUILDDIR_X11)/docs/htmldocs/index.html
 	sed -i '/<ADDRESS>/,/<\/ADDRESS>/{//!d}' $(BUILDDIR_X11)/docs/htmldocs/figures.html
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/internals.pl
+	rm -f $(BUILDDIR_X11)/docs/htmldocs/labels.pl
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/images.log
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/WARNINGS
 	rm -f $(BUILDDIR_X11)/docs/gpcard.ps
@@ -72,6 +73,8 @@ override_dh_auto_install:
 	mv $(CURDIR)/debian/tmp/QT/usr/share/gnuplot/gnuplot.gih $(CURDIR)/debian/tmp/QT/usr/share/gnuplot/gnuplot-qt.gih
 	rm -f $(CURDIR)/../demo/Makefile
 	rm -f $(CURDIR)/../demo/plugin/Makefile
+	rm -f $(BUILDDIR_X11)/demo/Makefil*
+	rm -f $(BUILDDIR_X11)/demo/plugin/Makefil*
 
 #override_dh_installinfo:
 #	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot5.info
