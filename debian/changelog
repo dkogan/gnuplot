@@ -1,3 +1,10 @@
+gnuplot (5.0.3+dfsg3-4) unstable; urgency=medium
+
+  * [2170a95] Update relationship number in Breaks/Replaces. (Closes: #826701)
+  * [0990e6a] Remove some not needed files from examples.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 09 Jun 2016 22:22:55 +0200
+
 gnuplot (5.0.3+dfsg3-3) unstable; urgency=medium
 
   * [4142d72] Do not install info-file, while gnuplot5 exists.
