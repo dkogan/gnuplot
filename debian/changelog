@@ -1,3 +1,10 @@
+gnuplot (5.0.3+dfsg3-5) unstable; urgency=medium
+
+  [ Sven Joachim ]
+  * [e3a51ae] Remove duplicated update-alternatives. (Closes: #826933)
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 10 Jun 2016 20:03:04 +0200
+
 gnuplot (5.0.3+dfsg3-4) unstable; urgency=medium
 
   * [2170a95] Update relationship number in Breaks/Replaces. (Closes: #826701)
