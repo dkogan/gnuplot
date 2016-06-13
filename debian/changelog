@@ -1,3 +1,10 @@
+gnuplot (5.0.3+dfsg3-6) unstable; urgency=medium
+
+  [ Alexis Bienvenüe ]
+  * [8487b29] Make the build reproducible. (Closes: #827197)
+
+ -- Anton Gladky <gladk@debian.org>  Mon, 13 Jun 2016 22:06:57 +0200
+
 gnuplot (5.0.3+dfsg3-5) unstable; urgency=medium
 
   [ Sven Joachim ]
