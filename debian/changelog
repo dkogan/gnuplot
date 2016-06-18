@@ -1,3 +1,9 @@
+gnuplot (5.0.3+dfsg3-7) unstable; urgency=medium
+
+  * [2a1377d] Fix the crash during resize of qt-window. (Closes: #827351)
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 18 Jun 2016 08:27:47 +0200
+
 gnuplot (5.0.3+dfsg3-6) unstable; urgency=medium
 
   [ Alexis Bienvenüe ]
