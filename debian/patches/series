@@ -8,4 +8,3 @@
 12_info.patch
 13_honour_SOURCE_DATE_EPOCH.patch
 14_strip_username_from_output.patch
-15_fix_resize_qt.patch
