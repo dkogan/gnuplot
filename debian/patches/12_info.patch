@@ -1,9 +1,8 @@
 Description: generate info-file
+Bug-Debian: https://bugs.debian.org/778757
 Author: Vincent Lefevre <vincent@vinc17.net>
-Reviewed-By: Anton Gladky <gladk@debian.org>
-Bug-Debian: http://bugs.debian.org/778757
+Reviewed-by: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-29
-
 Index: gnuplot-5.0.4/docs/Makefile.am
 ===================================================================
 --- gnuplot-5.0.4.orig/docs/Makefile.am

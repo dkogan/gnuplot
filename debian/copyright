@@ -1,4 +1,4 @@
-Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Source: http://gnuplot.sourceforge.net/
 Files-Excluded:
   FAQ.pdf
@@ -76,7 +76,7 @@ License: BSD-like-aglfn
  # non-infringement of any third party rights regarding the Adobe
  # materials.
  # ###################################################################################
- 
+
 Files: term/object.h
 Copyright: 1985 by Supoj Sutanthavibul,
            Parts Copyright (c) 1994 by Brian V. Smith,
@@ -95,7 +95,7 @@ License: BSD-like-X
  * the party supplying this software to the X Consortium.
 
 Files: term/fig.trm
-Copyright:  1990 - 1993, 1998, 2004 Micah Beck, David Kotz
+Copyright: 1990 - 1993, 1998, 2004 Micah Beck, David Kotz
 License: BSD-4-clause
 
 Files: pm3d/contrib/pm3dConvertToImage.awk
