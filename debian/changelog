@@ -1,3 +1,12 @@
+gnuplot (5.0.4+dfsg1-1) unstable; urgency=medium
+
+  * [e06b554] Update NEWS file. (Closes: #827918)
+  * [1ebeecc] Imported Upstream version 5.0.4+dfsg1
+  * [4176d8a] Refresh patches.
+  * [500191f] Apply cme fix dpkg.
+
+ -- Anton Gladky <gladk@debian.org>  Mon, 01 Aug 2016 23:36:00 +0200
+
 gnuplot (5.0.3+dfsg3-7) unstable; urgency=medium
 
   * [2a1377d] Fix the crash during resize of qt-window. (Closes: #827351)
