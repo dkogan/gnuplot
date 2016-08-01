@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.902.2.53 2016/02/13 05:24:38 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.902.2.58 2016/07/06 04:43:57 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -514,14 +514,13 @@ C
 ^</table>
 2 Comments
 ?comments
- Comments are supported as follows: a `#` may appear in most places in a line
- and `gnuplot` will ignore the rest of the line.  It will not have this effect
- inside quotes, inside numbers (including complex numbers), inside command
- substitutions, etc.  In short, it works anywhere it makes sense to work.
+ The comment character `#` may appear almost anywhere in a command line, and
+ `gnuplot` will ignore the rest of that line.  A `#` does not have this effect
+ inside a quoted string. Note that if a commented line ends in '\' then the
+ subsequent line is treated as part of that comment.
 
- See also `set datafile commentschars` for specifying comment characters in
- data files.  Note that if a comment line ends in '\' then the subsequent
- line is also treated as a comment.
+ See also `set datafile commentschars` for specifying a comment character for
+ data files.
 2 Coordinates
 ?coordinates
 =axes
@@ -9410,10 +9409,10 @@ Ffigure_missing
  z are all used as a 3D location mapped using the same mapping as the graph
  itself to form the required 2D screen position of the imaginary line.
 
- When using the TeX or other terminals where formatting information is embedded
- in the string, `gnuplot` can only estimate the correctly exact width of the
- string for key positioning.  If the key is to be positioned at the left, it may
- be convenient to use the combination  `set key left Left reverse`.
+ When using the TeX/LaTeX group of terminals or terminals in which formatting
+ information is embedded in the string, `gnuplot` can only estimate the width
+ of the string for key positioning.  If the key is to be positioned at the
+ left, it may be convenient to use the combination `set key left Left reverse`.
 
  If `splot` is being used to draw contours, by default the contour labels will
  be listed in the key.  You can adjust this display using `set cntrlabel format`.
@@ -9723,7 +9722,7 @@ Ffigure_missing
  sequence of lines used in gnuplot.  The recommended way to do this is to add
  to the run-time initialization file ~/.gnuplot a sequence of commands like
 
-       set linetype 1 lc rgb "dark-violet" lw 2 pt 0
+       set linetype 1 lc rgb "dark-violet" lw 2 pt 1
        set linetype 2 lc rgb "sea-green"   lw 2 pt 7
        set linetype 3 lc rgb "cyan"        lw 2 pt 6 pi -1
        set linetype 4 lc rgb "dark-red"    lw 2 pt 5 pi -1
@@ -13296,12 +13295,7 @@ Ffigure_missing
  The form `set xyplane relative <frac>` places the xy plane below the range in
  Z, where the distance from the xy plane to Zmin is given as a fraction of the
  total range in z.  The default value is 0.5.  Negative values are permitted,
- but tic labels on the three axes may overlap.  The older, deprecated, form
- `set ticslevel` is retained for backwards compatibility.
-
- To place the xy-plane at a position 'pos' on the z-axis, `ticslevel` may
- be set equal to  (pos - zmin) / (zmin - zmax).  However, this position will
- change if the z range is changed.
+ but tic labels on the three axes may overlap.
 
  The alternative form `set xyplane at <zvalue>` fixes the placement of the
  xy plane at a specific Z value regardless of the current z range. Thus to
