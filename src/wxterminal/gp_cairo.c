@@ -1,5 +1,5 @@
 /*
- * $Id: gp_cairo.c,v 1.87.2.6 2015/11/06 19:26:13 sfeam Exp $
+ * $Id: gp_cairo.c,v 1.87.2.9 2016/07/08 20:48:34 sfeam Exp $
  */
 
 /* GNUPLOT - gp_cairo.c */
@@ -345,13 +345,12 @@ void gp_cairo_set_linewidth(plot_struct *plot, double linewidth)
 	/* draw any open polygon set */
 	gp_cairo_end_polygon(plot);
 
-	if (linewidth < 0.25)	/* Admittedly arbitrary */
-	    linewidth = 0.25;
-	plot->linewidth = linewidth;
-
 	if (!strcmp(term->name,"pdfcairo"))
-		plot->linewidth *= 2;
+	    linewidth *= 2;
+	if (linewidth < 0.20)	/* Admittedly arbitrary */
+	    linewidth = 0.20;
 
+	plot->linewidth = linewidth;
 }
 
 
@@ -1721,8 +1720,8 @@ void gp_cairo_boxed_text(plot_struct *plot, int x, int y, int option)
 		gp_cairo_end_polygon(plot);
 
 		cairo_save(plot->cr);
-		dx = 0.5 * bounding_xmargin * (float)(plot->fontsize * plot->oversampling_scale);
-		dy = 0.5 * bounding_ymargin * (float)(plot->fontsize * plot->oversampling_scale);
+		dx = 0.25 * bounding_xmargin * (float)(plot->fontsize * plot->oversampling_scale);
+		dy = 0.25 * bounding_ymargin * (float)(plot->fontsize * plot->oversampling_scale);
 		if (option == TEXTBOX_GREY)
 		    dy = 0;
 		gp_cairo_move(plot,   bounding_box[0]-dx, bounding_box[1]-dy); 
@@ -1739,7 +1738,7 @@ void gp_cairo_boxed_text(plot_struct *plot, int x, int y, int option)
 		    cairo_set_source_rgba(plot->cr, 0.75, 0.75, 0.75, 0.50);
 		    cairo_fill(plot->cr);
 		} else {
-		    cairo_set_line_width(plot->cr, 1.0*plot->oversampling_scale);
+		    cairo_set_line_width(plot->cr, 0.5*plot->oversampling_scale);
 		    cairo_set_source_rgb(plot->cr,
 			plot->color.r, plot->color.g, plot->color.b);
 		    cairo_stroke(plot->cr);
