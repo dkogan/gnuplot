@@ -6,7 +6,7 @@ Testsuite: autopkgtest
 Priority: optional
 Build-Depends: autoconf,
                automake,
-               debhelper (>= 10),
+               debhelper (>= 9.20160403),
                dh-autoreconf,
                dh-lua,
                libcairo2-dev,
