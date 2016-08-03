@@ -15,6 +15,9 @@ export QT_SELECT=qt5
 # Qt insists on using -fPIC
 export DEB_CXXFLAGS_MAINT_APPEND = -fPIC
 
+# For reproducible builds
+export FORCE_SOURCE_DATE = 1
+
 BUILDDIR_NOX = $(CURDIR)/debian/build-nox
 BUILDDIR_X11 = $(CURDIR)/debian/build-x11
 BUILDDIR_QT = $(CURDIR)/debian/build-qt
