@@ -1,3 +1,9 @@
+gnuplot (5.0.4+dfsg1-3) unstable; urgency=medium
+
+  * [a5ccd06] Disable lua for mips* and powerpc to escape crashes.
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 03 Aug 2016 17:46:29 +0200
+
 gnuplot (5.0.4+dfsg1-2) unstable; urgency=medium
 
   * [081cf03] Fix debhelper version dependency.
