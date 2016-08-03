@@ -33,6 +33,10 @@ conf_opts += \
 	--without-linux-vga \
 	--with-readline=bsd
 
+ifneq (,$(filter $(DEB_HOST_ARCH), mips mips64el powerpc mipsel))
+	conf_opts += --without-lua
+endif
+
 override_dh_auto_configure:
 	mkdir -p $(BUILDDIR_NOX)
 	cd $(BUILDDIR_NOX); CONFIG_SHELL=/bin/sh ./../../configure $(conf_opts) --with-qt=no --without-x --disable-wxwidgets
