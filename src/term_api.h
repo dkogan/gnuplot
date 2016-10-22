@@ -1,5 +1,5 @@
 /*
- * $Id: term_api.h,v 1.134.2.9 2016/01/18 23:51:59 sfeam Exp $
+ * $Id: term_api.h,v 1.134.2.10 2016/07/21 19:00:31 sfeam Exp $
  */
 
 /* GNUPLOT - term_api.h */
