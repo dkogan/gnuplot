@@ -1,3 +1,10 @@
+gnuplot (5.0.5+dfsg1-2) unstable; urgency=medium
+
+  [ Ghislain Antony Vaillant ]
+  * [8e24e44] Make build reproducible.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 22 Oct 2016 16:15:51 +0200
+
 gnuplot (5.0.5+dfsg1-1) unstable; urgency=medium
 
   * [f282ca9] New upstream version 5.0.5+dfsg1
