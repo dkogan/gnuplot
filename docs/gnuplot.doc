@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.902.2.58 2016/07/06 04:43:57 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.902.2.71 2016/09/21 20:56:56 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -249,6 +249,12 @@ C
  * Shell invocation of gnuplot can pass parameters to a gnuplot script.
  gnuplot -c scriptfile.gp ARG1 ARG2 ARG3 ...
 
+ * New command `set minussign` causes routine gprintf() to use a typographic
+ character "minus sign" rather than a hyphen for negative numbers.  This affects
+ only axis tic labels and strings explicitly created with gprintf(). This 
+ command first appeared in version 5.0 patchlevel 5 and is considered EXPERIMENTAL
+ (implementation details may change).
+
 3 New commands
 #start
 # import f(x) from "plugin.so"             # load function from shared library
@@ -267,6 +273,7 @@ C
 # set style textbox                        # text elements can be enclosed in a box
 # set view map {scale}                     # allows resizing a 3D projection plot
 # set multiplot {next|previous}            # navigate within the auto-layout grid
+# set minussign                            # use typographic "minus sign", not hyphen
 #end
 
 2 Changes in version 5
@@ -340,6 +347,19 @@ C
        plot 'file' using 1:(f(column(2)))
        call 'script' 1.23 "ABC"
           (in script:  print ARG1, ARG2, "number of args = ", ARGC
+2 Demos and Online Examples
+?demos
+?online examples
+?examples
+ The `gnuplot` distribution contains a collection of examples in the `demo`
+ directory. You can browse on-line versions of these examples produced by the
+ png, svg, and canvas terminals at
+^ <a href="http://gnuplot.info/demos/">
+   http://gnuplot.info/demos
+^ </a>
+ The commands that produced each demo plot are shown next to the plot, and
+ the corresponding gnuplot script can be downloaded to serve as a model for
+ generating similar plots.
 
 2 Batch/Interactive Operation
 ?batch/interactive
@@ -602,7 +622,8 @@ C
 
    plot for [i=2:6] 'datafile' using i title "Results for ".columnhead(i)
 
- See `labels`, `using xticlabels`, `plot title`, `using`.
+ This use of column headings is automated by `set key autotitle columnhead`.
+ See `labels`, `using xticlabels`, `plot title`, `using`, `key autotitle`.
 2 Enhanced text mode
 ?enhanced text
 ?enhanced
@@ -1508,17 +1529,17 @@ C marker below is used to signal this to doc2html:
 ?column
 #column(x) & int or string & column $x$ during datafile manipulation. \\
 %column(x)@int or string@column $x$ during datafile manipulation.
- `column(x)` may be used only in expressions as part of `using` manipulations
- to fits or datafile plots.  It evaluates to the numerical value of the contents
- of column x. See `plot datafile using`.
+ `column(x)` may be used only as part of a plot, splot, or stats command.
+ It evaluates to the numerical value of the content of column x.
+ See `plot datafile using`.
 4 columnhead
 ?expressions functions columnhead
 ?columnhead
 #columnhead(x) & int & string containing first entry of column $x$ in datafile. \\
 %columnhead(x)@int@string containing first entry of column $x$ in datafile.
- `columnhead(x)` may only be used in expressions as part of `using` manipulations
- to fits or datafile plots.  It evaluates to a string containing the contents of
- column x in the first line of data. See `plot datafile using`.
+ `columnhead(x)` may only be used as part of a plot, splot, or stats command.
+ It evaluates to a string containing the content of column x in the first line
+ of a data file. See `plot datafile using`.
 4 exists
 ?expressions functions exists
 ?exists
@@ -2458,6 +2479,11 @@ Ffigure_newsyntax
  associated with each line, analogous to `linecolor` or `linewidth`.  It is not
  necessary to place the current terminal in a special mode just to draw dashed
  lines.  I.e. the command `set term <termname> {solid|dashed}` is now ignored.
+ If backwards compatibility with old scripts written for version 4 is required,
+ the following lines can be used instead:
+
+      if (GPVAL_VERSION >= 5.0) set for [i=1:9] linetype i dashtype i
+      if (GPVAL_VERSION < 5.0) set termoption dashed
 
  All lines have the property `dashtype solid` unless you specify otherwise.
  You can change the default for a particular linetype using the command
@@ -2684,11 +2710,23 @@ Ffigure_newsyntax
 2 Plotting
 ?plotting
  There are four `gnuplot` commands which actually create a plot: `plot`,
- `splot`, `replot`, and `refresh`.  `plot` generates 2D plots, `splot` generates
- 3D plots (actually 2D projections, of course), and `replot` appends its
- arguments to the previous `plot` or `splot` and executes the modified
- command.  `refresh` reexecutes the previous `plot` or `splot` command using
- previously stored data rather than rereading data from a file.
+ `splot`, `replot`, and `refresh`.  Other commands control the layout, style,
+ and content of the plot that will eventually be created.
+ `plot` generates 2D plots. `splot` generates 3D plots (actually 2D projections,
+ of course). `replot` reexecutes the previous `plot` or `splot` command.
+ `refresh` is similar to `replot` but it reuses any previously stored data
+ rather than rereading data from a file or input stream.
+
+=multiplot
+=inset
+=subfigures
+ Each time you issue one of these four commands it will redraw the screen or
+ generate a new page of output containing all of the currently defined axes,
+ labels, titles, and all of the various functions or data sources listed in the
+ original plot command. If instead you need to place several complete plots next
+ to each other on the same page, e.g. to make a panel of sub-figures or to inset
+ a small plot inside a larger plot, use the command `set multiplot` to suppress
+ generation of a new page for each plot command.
 
  Much of the general information about plotting can be found in the discussion
  of `plot`; information specific to 3D can be found in the `splot` section.
@@ -3819,7 +3857,8 @@ Ffigure_labels1
  The `labels` style reads coordinates and text from a data file and places
  the text string at the corresponding 2D or 3D position.  3 or 4 input columns
  of basic data are required.  Additional input columns may be used to provide
- information such as variable font size or text color (see `rgbcolor variable`).
+ properties that vary point by point such as text rotation angle (keywords
+ `rotate variable`) or color (see `textcolor variable`).
 
       3 columns:  x  y  string    # 2D version
       4 columns:  x  y  z  string # 3D version
@@ -3856,7 +3895,11 @@ Ffigure_labels2
    symbol(z) = "∙□+⊙♠♣♡♢"[int(z):int(z)]
    splot 'file' using 1:2:(symbol($3)) with labels
 
- See also `datastrings`, `set style data`.
+ This example shows use of labels with variable rotation angle in column 4 and
+ textcolor ("tc") in column 5.  Note that variable color is always taken from
+ the last column in the `using` specifier.
+
+   plot $Data using 1:2:3:4:5 with labels tc variable rotate variable
 2 lines
 ?plotting styles lines
 ?style lines
@@ -4289,8 +4332,8 @@ Ffigure_mapcontours
 ?commands clear
 ?clear
  The `clear` command erases the current screen or output device as specified
- by `set output`.  This usually generates a formfeed on hardcopy devices.  Use
- `set terminal` to set the device type.
+ by `set terminal` and `set output`.  This usually generates a formfeed on
+ hardcopy devices.
 
  For some terminals `clear` erases only the portion of the plotting surface
  defined by `set size`, so for these it can be used in conjunction with `set
@@ -5861,6 +5904,7 @@ Ffigure_mapcontours
 ?data-file smooth
 ?datafile smooth
 ?smooth
+?splines
  `gnuplot` includes a few general-purpose routines for interpolation and
  approximation of data; these are grouped under the `smooth` option.  More
  sophisticated data processing may be performed by preprocessing the data
@@ -6088,6 +6132,7 @@ Ffigure_mapcontours
 ?plot special-filenames
 ?datafile special-filenames
 ?special-filenames
+?++
  There are a few filenames that have a special meaning:  '', '-', '+' and '++'.
 
  The empty filename '' tells gnuplot to re-use the previous input file in the
@@ -6253,7 +6298,7 @@ Ffigure_mapcontours
  $1, $2, ... are shorthand for column(1), column(2) ...  The function `valid(N)`
  tests whether the value in the Nth column is a valid number.
 =column
-=columnhead
+=columnheader
  If each column of data in the input file contains a label in the first row
  rather than a data value, this label can be used to identify the column on
  input and/or in the plot legend. The column() function can be used to select
@@ -6269,8 +6314,7 @@ Ffigure_mapcontours
        plot 'datafile' using "Age":"Height", '' using "Age":"Weight"
 
  The full string must match. Comparison is case-sensitive.
- To use the column labels in the plot legend, use 
- `set key autotitle columnhead`.
+ To use column labels in the plot legend, use `set key autotitle columnhead`.
 
  In addition to the actual columns 1...N in the input data file, gnuplot
  presents data from several "pseudo-columns" that hold bookkeeping information.
@@ -6299,7 +6343,6 @@ Ffigure_mapcontours
  Note that the use of "\t", "\n", or "\f" requires use of double-quotes
  rather than single-quotes.
 5 using_examples
-?examples
 ?commands plot datafile using examples
 ?plot datafile using examples
 ?datafile using examples
@@ -6884,7 +6927,7 @@ Ffigure_mapcontours
  the index of the desired style.
 
  If gnuplot was built with `pm3d` support, the special keyword `palette` is
- allowed for smooth color change of lines, points and dots in `splots`. The
+ allowed for smooth color change of lines, points and dots in `splot`. The
  color is chosen from a smooth palette which was set previously with the
  command `set palette`. The color value corresponds to the z-value of the
  point coordinates or to the color coordinate if specified by the 4th parameter
@@ -7953,7 +7996,7 @@ Ffigure_mapcontours
 
        set colorbox
        set colorbox {
-                  { vertical | horizontal }
+                  { vertical | horizontal } {{no}invert}
                   { default | user }
                   { origin x, y }
                   { size x, y }
@@ -9373,21 +9416,6 @@ Ffigure_missing
  subtracted from the height of the key box.  This is useful mainly when you are
  putting a box around the key and want larger borders around the key entries.
 
- All plotted curves of `plot`s and `splot`s are titled according to the
- default option `autotitles`. The automatic generation of titles can be
- suppressed by `noautotitles`; then only those titles explicitly defined
- by `(s)plot ... title ...` will be drawn.
-
-=columnheader
- The command `set key autotitle columnheader` causes the first entry in each
- column of input data to be interpreted as a text string and used as a title for
- the corresponding plot. If the quantity being plotted is a function of data
- from several columns, gnuplot may be confused as to which column to draw the
- title from. In this case it is necessary to specify the column explicitly in
- the plot command, e.g.
-
-       plot "datafile" using (($2+$3)/$4) title columnhead(3) with lines
-
  An overall title can be put on the key (`title "<text>"`)---see also `syntax`
  for the distinction between text in single- or double-quotes. 
 
@@ -9435,6 +9463,31 @@ Ffigure_missing
  This places the key in the bottom left corner, left-justifies the text,
  gives it a title, and draws a box around it in linetype 3:
        set key left bottom Left title 'Legend' box 3
+4 key autotitle
+?commands set key autotitle
+?set key autotitle
+?key autotitle
+?autotitle
+ `set key autotitle` causes each plot to be identified in the key by the name
+ of the data file or function used in the plot command. This is the default.
+ `set key noautotitle` disables the automatic generation of plot titles.
+=columnnheader
+ The command `set key autotitle columnheader` causes the first entry in each
+ column of input data to be interpreted as a text string and used as a title for
+ the corresponding plot. If the quantity being plotted is a function of data
+ from several columns, gnuplot may be confused as to which column to draw the
+ title from. In this case it is necessary to specify the column explicitly in
+ the plot command, e.g.
+
+       plot "datafile" using (($2+$3)/$4) title columnhead(3) with lines
+
+ Note: The effect of `set key autotitle columnheader`, treatment of the first
+ line in a data file as column headers rather than data applies even if the
+ key is disabled by `unset key`.  It also applies to `stats` and `fit` commands
+ even though they generate no key.
+
+ In all cases an explicit `title` or `notitle` keyword in the plot command
+ itself will override the default from `set key autotitle`.
 4 key placement
 ?commands set key placement
 ?set key placement
@@ -9626,7 +9679,10 @@ Ffigure_missing
  See `set xdata` and `set timefmt`.
 
  The options available for `set label` are also available for the `labels` plot
- style. See `labels`.
+ style. See `labels`.  In this case the properties `textcolor`, `rotate`, and
+ `pointsize` may be followed by keyword `variable` rather than by a fixed value.
+ In this case the corresponding property of individual labels is determined by
+ additional columns in the `using` specifier. 
 
 4 examples
 ?label examples
@@ -9955,6 +10011,50 @@ Ffigure_missing
  labels will be included in either the margin calculation or the calculation
  of the positions of other text to be written in the margin.  This can lead
  to tic labels overwriting other text if the axis is very close to the border.
+3 minussign
+?commands set minussign
+?commands show minussign
+?commands unset minussign
+?set minussign
+?show minussign
+?unset minussign
+?minussign
+ Gnuplot uses the C language library routine sprintf() for most formatted input.
+ However it also has its own formatting routine `gprintf()` that is used to
+ generate axis tic labels. The C library routine always use a hyphen character
+ (ascii \055) to indicate a negative number, as in -7.  Many people prefer a
+ different typographic minus sign character (unicode U+2212) for this purpose,
+ as in −7.  The command
+
+      set minussign
+
+ causes gprintf() to use this minus sign character rather than a hyphen in
+ numeric output. In a utf-8 locale this is the multibyte sequence corresponding
+ to unicode U+2212.  In a Window codepage 1252 locale this is the 8-bit 
+ character ALT+150 ("en dash").  The `set minussign` command will affect axis
+ tic labels and any labels that are created by explicitly invoking gprintf.
+ It has no effect on other strings that contain a hyphen.  See `gprintf`.
+
+ Note that this command is ignored when you are using any of the LaTeX
+ terminals, as LaTeX has its own mechanism for handling minus signs.
+ It also is not necessary when using the postscript terminal because the 
+ postscript prologue output by gnuplot remaps the ascii hyphen code \055 to a
+ different glyph named `minus`.  If you want to use the postscript terminal
+ while `set minussign` is active,  you will probably need to select the option
+ `set term post adobeglyphnames`.
+
+ This command is EXPERIMENTAL. It has known limitations and implementation
+ details may change.
+
+ Example (assumes utf8 locale):
+
+      set minus
+      A = -5
+      print "A = ",A                 # printed string will contain a hyphen
+      print gprintf("A = %g",A)      # printed string will contain character U+2212
+      set label "V = -5"             # label will contain a hyphen
+      set label sprintf("V = %g",-5) # label will contain a hyphen
+      set label gprintf("V = %g",-5) # label will contain character U+2212
 3 monochrome
 ?commands set monochrome
 ?set monochrome
@@ -10134,7 +10234,7 @@ Ffigure_missing
 ?nomultiplot
 ?layout
  The command `set multiplot` places `gnuplot` in the multiplot mode, in which
- several plots are placed on the same page, window, or screen.
+ several plots are placed next to each other on the same page or screen window.
 
  Syntax:
        set multiplot
@@ -10153,8 +10253,10 @@ Ffigure_missing
  to its normal single-plot mode.  For other terminals, each separate `plot`
  command produces an updated display.
 
+=inset
  The `clear` command is used to erase the rectangular area of the page that will
- be used for the next plot.  This is typically needed for "inset" plots.
+ be used for the next plot.  This is typically needed to inset a small plot
+ inside a larger plot.
 
  Any labels or arrows that have been defined will be drawn for each plot
  according to the current size and origin (unless their coordinates are
@@ -11969,6 +12071,7 @@ Ffigure_missing
                               {{pointtype | pt} <point_type>}
                               {{pointsize | ps} <point_size>}
                               {{pointinterval | pi} <interval>}
+                              {{dashtype | dt} <dashtype>}
                               {palette}
        unset style line
        show style line
@@ -12279,7 +12382,6 @@ Ffigure_missing
       set termoption {no}enhanced
       set termoption font "<fontname>{,<fontsize>}"
       set termoption fontscale <scale>
-      set termoption {solid|dashed}
       set termoption {linewidth <lw>}{lw <lw>}
 
 3 tics
@@ -14123,13 +14225,17 @@ Ffigure_missing
  When `matrix` is specified, all matrix entries are included in the analysis.
  The matrix dimensions are saved in the variables STATS_size_x and STATS_size_y.
 
- It may be convenient to track the statistics from more than one file at the
- same time. The `name` option causes the default prefix "STATS" to be replaced
- by a user-specified string.  For example, the mean value of column 2 data from
- two different files could be compared by
+=columnheader
+ It may be convenient to track the statistics from more than one file or data
+ column in parallel. The `name` option causes the default prefix "STATS" to be
+ replaced by a user-specified string.  For example, the mean value of column 2
+ data from two different files could be compared by
       stats "file1.dat" using 2 name "A"
       stats "file2.dat" using 2 name "B"
       if (A_mean < B_mean) {...}
+ The keyword `columnheader` or function `columnheader(N)` can be used to
+ generate the prefix from the contents of the first row of a data file:
+      do for [COL=5:8] { stats 'datafile' using COL name columnheader }
 
  The index reported in STATS_index_xxx corresponds to the value of pseudo-column
  0 ($0) in plot commands.  I.e. the first point has index 0, the last point

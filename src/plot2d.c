@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.336.2.27 2016/06/18 05:59:25 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.336.2.32 2016/09/28 03:50:45 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot2d.c */
@@ -341,6 +341,8 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 		continue;
 	    }
 	}
+	if (this_plot->plot_style == BOXES || this_plot->plot_style == IMPULSES)
+	    impulse_range_fiddling(this_plot);
     }
 
     this_plot = first_plot;
@@ -524,9 +526,9 @@ get_data(struct curve_points *current_plot)
 
     case LABELPOINTS:
 	/* 3 column data: X Y Label */
-	/* 4th column allows rgb variable or pointsize variable */
+	/* extra columns allow variable pointsize and/or rotation */
 	min_cols = 3;
-	max_cols = 4;
+	max_cols = 5;
 	expect_string( 3 );
 	break;
 
@@ -1122,7 +1124,10 @@ get_data(struct curve_points *current_plot)
 		    tl = store_label(current_plot->labels, &(current_plot->points[i]), 
 			    i, df_tokens[2], 
 			    current_plot->varcolor ? current_plot->varcolor[i] : 0.0);
-		    tl->lp_properties.p_size = v[3];
+		    if (current_plot->labels->tag == VARIABLE_ROTATE_LABEL_TAG)
+			tl->rotate = (int)(v[3]);
+		    else
+			tl->lp_properties.p_size = v[3];
 		}
 		i++;
 		break;
@@ -1603,11 +1608,14 @@ box_range_fiddling(struct curve_points *plot)
     double xlow, xhigh;
     int i = plot->p_count - 1;
 
-    if (i == 0)
+    if (i <= 0)
 	return;
     if (axis_array[plot->x_axis].autoscale & AUTOSCALE_MIN) {
 	if (plot->points[0].type != UNDEFINED && plot->points[1].type != UNDEFINED) {
-	    xlow = plot->points[0].x - (plot->points[1].x - plot->points[0].x) / 2.;
+	    if (boxwidth_is_absolute)
+		xlow = plot->points[0].x - boxwidth;
+	    else
+		xlow = plot->points[0].x - (plot->points[1].x - plot->points[0].x) / 2.;
 	    xlow = AXIS_DE_LOG_VALUE(plot->x_axis, xlow);
 	    if (axis_array[plot->x_axis].min > xlow)
 		axis_array[plot->x_axis].min = xlow;
@@ -1615,7 +1623,10 @@ box_range_fiddling(struct curve_points *plot)
     }
     if (axis_array[plot->x_axis].autoscale & AUTOSCALE_MAX) {
 	if (plot->points[i].type != UNDEFINED && plot->points[i-1].type != UNDEFINED) {
-	    xhigh = plot->points[i].x + (plot->points[i].x - plot->points[i-1].x) / 2.;
+	    if (boxwidth_is_absolute)
+		xhigh = plot->points[i].x + boxwidth;
+	    else
+		xhigh = plot->points[i].x + (plot->points[i].x - plot->points[i-1].x) / 2.;
 	    xhigh = AXIS_DE_LOG_VALUE(plot->x_axis, xhigh);
 	    if (axis_array[plot->x_axis].max < xhigh)
 		axis_array[plot->x_axis].max = xhigh;
@@ -2066,10 +2077,12 @@ eval_plots()
 	    TBOOLEAN set_smooth = FALSE, set_axes = FALSE, set_title = FALSE;
 	    TBOOLEAN set_with = FALSE, set_lpstyle = FALSE;
 	    TBOOLEAN set_fillstyle = FALSE;
+	    TBOOLEAN set_fillcolor = FALSE;
 	    TBOOLEAN set_labelstyle = FALSE;
 #ifdef EAM_OBJECTS
 	    TBOOLEAN set_ellipseaxes_units = FALSE;
 #endif
+	    t_colorspec fillcolor = DEFAULT_COLORSPEC;
 	    int sample_range_token;	/* Only used by function plots */
 
 	    plot_num++;
@@ -2462,6 +2475,7 @@ eval_plots()
 
 		    new_lt = lp_parse(&lp, LP_ADHOC,
 				     this_plot->plot_style & PLOT_STYLE_HAS_POINT);
+
 		    if (stored_token != c_token) {
 			if (set_lpstyle) {
 			    duplication=TRUE;
@@ -2522,7 +2536,8 @@ eval_plots()
 			set_fillstyle = TRUE;
 		    }
 		    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
-			parse_colorspec(&this_plot->lp_properties.pm3d_color, TC_VARIABLE);
+			parse_colorspec(&fillcolor, TC_VARIABLE);
+			set_fillcolor = TRUE;
 		    }
 		    if (stored_token != c_token)
 			continue;
@@ -2564,7 +2579,7 @@ eval_plots()
 	    /* No line/point style given. As lp_parse also supplies
 	     * the defaults for linewidth and pointsize, call it now
 	     * to define them. */
-	    if (! set_lpstyle) {
+	    if (!set_lpstyle) {
 		this_plot->lp_properties.l_type = line_num;
 		this_plot->lp_properties.l_width = 1.0;
 		this_plot->lp_properties.p_type = line_num;
@@ -2582,7 +2597,13 @@ eval_plots()
 
 		lp_parse(&this_plot->lp_properties, LP_ADHOC,
 			 this_plot->plot_style & PLOT_STYLE_HAS_POINT);
+	    }
 
+	    /* If this plot style uses a fillstyle and we saw an explicit */
+	    /* fill color, apply it now.				  */
+	    if (this_plot->plot_style & PLOT_STYLE_HAS_FILL){
+		if (set_fillcolor)
+		    this_plot->lp_properties.pm3d_color = fillcolor;
 	    }
 
 	    /* Some low-level routines expect to find the pointflag attribute */
