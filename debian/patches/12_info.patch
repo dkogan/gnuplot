@@ -3,10 +3,10 @@ Bug-Debian: https://bugs.debian.org/778757
 Author: Vincent Lefevre <vincent@vinc17.net>
 Reviewed-by: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-29
-Index: gnuplot-5.0.4/docs/Makefile.am
+Index: gnuplot-5.0.5/docs/Makefile.am
 ===================================================================
---- gnuplot-5.0.4.orig/docs/Makefile.am
-+++ gnuplot-5.0.4/docs/Makefile.am
+--- gnuplot-5.0.5.orig/docs/Makefile.am
++++ gnuplot-5.0.5/docs/Makefile.am
 @@ -90,7 +90,7 @@ gpcard.log pdffigures.tex pdffigures.aux
  
  CLEANFILES = allterm.h gnuplot.dvi figures.tex nofigures.tex		\
@@ -45,10 +45,10 @@ Index: gnuplot-5.0.4/docs/Makefile.am
  	else : ; fi
  
  # this is how to make OS/2 ipfc documentation
-Index: gnuplot-5.0.4/docs/doc2texi.el
+Index: gnuplot-5.0.5/docs/doc2texi.el
 ===================================================================
---- gnuplot-5.0.4.orig/docs/doc2texi.el
-+++ gnuplot-5.0.4/docs/doc2texi.el
+--- gnuplot-5.0.5.orig/docs/doc2texi.el
++++ gnuplot-5.0.5/docs/doc2texi.el
 @@ -79,7 +79,7 @@
  ;;
  ;; Then you can do

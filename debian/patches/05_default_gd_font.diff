@@ -2,10 +2,10 @@ Description: change the default font
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.0.4/term/gd.trm
+Index: gnuplot-5.0.5/term/gd.trm
 ===================================================================
---- gnuplot-5.0.4.orig/term/gd.trm
-+++ gnuplot-5.0.4/term/gd.trm
+--- gnuplot-5.0.5.orig/term/gd.trm
++++ gnuplot-5.0.5/term/gd.trm
 @@ -990,7 +990,7 @@ PNG_options()
  	if (external_default)
  		png_state.ttffont = gp_strdup(external_default);

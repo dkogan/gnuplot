@@ -2,10 +2,10 @@ Description: remove beos-specific code
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.0.4/configure.in
+Index: gnuplot-5.0.5/configure.in
 ===================================================================
---- gnuplot-5.0.4.orig/configure.in
-+++ gnuplot-5.0.4/configure.in
+--- gnuplot-5.0.5.orig/configure.in
++++ gnuplot-5.0.5/configure.in
 @@ -1326,7 +1326,6 @@ AC_OUTPUT([Makefile
             share/Makefile
             share/LaTeX/Makefile
@@ -25,10 +25,10 @@ Index: gnuplot-5.0.4/configure.in
  if test "$is_next" = yes; then
    AC_MSG_RESULT([  next terminal: yes])
  fi
-Index: gnuplot-5.0.4/src/Makefile.am
+Index: gnuplot-5.0.5/src/Makefile.am
 ===================================================================
---- gnuplot-5.0.4.orig/src/Makefile.am
-+++ gnuplot-5.0.4/src/Makefile.am
+--- gnuplot-5.0.5.orig/src/Makefile.am
++++ gnuplot-5.0.5/src/Makefile.am
 @@ -73,11 +73,7 @@ endif
  bf_test_SOURCES = bf_test.c
  bf_test_LIBS = -lm
