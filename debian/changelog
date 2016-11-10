@@ -1,3 +1,10 @@
+gnuplot (5.0.5+dfsg1-3) unstable; urgency=medium
+
+  * [e2ad793] Untar files in examples and docs. (Closes: #842305)
+  * [c43ec2b] Resurect info-file. (CloseS: #833646)
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 10 Nov 2016 18:58:40 +0100
+
 gnuplot (5.0.5+dfsg1-2) unstable; urgency=medium
 
   [ Ghislain Antony Vaillant ]
