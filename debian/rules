@@ -101,3 +101,6 @@ override_dh_auto_clean:
 	rm -rf $(BUILDDIR_NOX)
 	rm -rf $(BUILDDIR_X11)
 	rm -rf $(BUILDDIR_QT)
+
+override_dh_compress-indep:
+	dh_compress -i -Xexamples -Xtutorial -Xhtmldocs -X.dvi -X.pdf -X.ps
