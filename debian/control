@@ -45,8 +45,8 @@ Depends: gnuplot-qt | gnuplot-x11 | gnuplot-nox,
          ${misc:Depends}
 Suggests: gnuplot-doc
 Provides: gnuplot5
-Breaks: gnuplot5 (<<5.0.3+dfsg1-2~)
-Replaces: gnuplot5 (<<5.0.3+dfsg1-2~)
+Breaks: gnuplot5 (<< 5.0.5+dfsg1-4~)
+Replaces: gnuplot5 (<< 5.0.5+dfsg1-4~)
 Description: Command-line driven interactive plotting program, version 5
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -91,8 +91,8 @@ Conflicts: gnuplot-qt,
 Provides: gnuplot5-nox
 Replaces: gnuplot-qt,
           gnuplot-x11,
-          gnuplot5-nox (<<5.0.3+dfsg1-2~)
-Breaks: gnuplot5-nox (<<5.0.3+dfsg1-2~)
+          gnuplot5-nox (<< 5.0.5+dfsg1-4~)
+Breaks: gnuplot5-nox (<< 5.0.5+dfsg1-4~)
 Description: Command-line driven interactive plotting program. No-X package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -117,8 +117,8 @@ Provides: gnuplot-nox,
           gnuplot5-qt
 Replaces: gnuplot-x11,
           gnuplot-nox,
-          gnuplot5-qt (<<5.0.3+dfsg1-2~)
-Breaks: gnuplot5-qt (<<5.0.3+dfsg1-2~)
+          gnuplot5-qt (<< 5.0.5+dfsg1-4~)
+Breaks: gnuplot5-qt (<< 5.0.5+dfsg1-4~)
 Description: Command-line driven interactive plotting program. QT-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -148,8 +148,8 @@ Provides: gnuplot-nox,
           gnuplot5-x11
 Replaces: gnuplot-qt,
           gnuplot-nox,
-          gnuplot5-x11 (<<5.0.3+dfsg1-2~)
-Breaks: gnuplot5-x11 (<<5.0.3+dfsg1-2~)
+          gnuplot5-x11 (<< 5.0.5+dfsg1-4~)
+Breaks: gnuplot5-x11 (<< 5.0.5+dfsg1-4~)
 Description: Command-line driven interactive plotting program. X-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
