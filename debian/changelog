@@ -1,3 +1,11 @@
+gnuplot (5.0.5+dfsg1-4) unstable; urgency=medium
+
+  * [3ff368e] Move info-file into gnuplot-doc. (Closes: #843987)
+  * [065d9e4] Provide transitional packages for Jessie->Stretch period.
+              (Closes: #833343)
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 13 Nov 2016 19:41:25 +0100
+
 gnuplot (5.0.5+dfsg1-3) unstable; urgency=medium
 
   * [e2ad793] Untar files in examples and docs. (Closes: #842305)
