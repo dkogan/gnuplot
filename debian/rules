@@ -84,7 +84,6 @@ override_dh_auto_install:
 	rm -f $(BUILDDIR_X11)/demo/plugin/Makefil*
 
 override_dh_installinfo:
-	mv $(BUILDDIR_X11)/docs/gnuplot5.info $(BUILDDIR_X11)/docs/gnuplot.info
 	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
 
 override_installchangelogs:
