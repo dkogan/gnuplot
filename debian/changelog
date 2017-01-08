@@ -1,3 +1,15 @@
+gnuplot (5.0.5+dfsg1-5) unstable; urgency=medium
+
+  [ Anton Gladky ]
+  * [82388b2] Remove outdated info-patch. (Closes: #844461)
+  * [76f823f] Remove outdated font-patch. (Closes: #837315)
+
+  [ Rob Browning ]
+  * [9a662e6] Change build dependency to "emacs25-nox | emacs25 | emacs24"
+              to support and prefer emacs25. (Closes: #846988)
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 08 Jan 2017 20:39:38 +0100
+
 gnuplot (5.0.5+dfsg1-4) unstable; urgency=medium
 
   * [3ff368e] Move info-file into gnuplot-doc. (Closes: #843987)
