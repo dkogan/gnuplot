@@ -1,5 +1,4 @@
 04_fix_libexecdir.diff
-05_default_gd_font.diff
 07_doc.patch
 08_disable_demo_plugin.patch
 09_remove_beos.patch
