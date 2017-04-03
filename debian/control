@@ -62,6 +62,7 @@ Description: Command-line driven interactive plotting program, version 5
 
 Package: gnuplot-doc
 Architecture: all
+Multi-Arch: foreign
 Section: doc
 Depends: ${misc:Depends}
 Breaks: gnuplot (<< 5.0.5+dfsg1-4~)
