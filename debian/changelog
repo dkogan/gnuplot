@@ -1,3 +1,12 @@
+gnuplot (5.0.5+dfsg1-6) unstable; urgency=medium
+
+  * Team upload.
+  * [0f55a7f] Mark gnuplot-doc as Multi-Arch:foreign.
+  * [9be6254] Do not forcefully disable PIE anymore as -pie changed meaning.
+    (Closes: #859370)
+
+ -- Mattia Rizzolo <mattia@debian.org>  Mon, 03 Apr 2017 22:58:59 +0200
+
 gnuplot (5.0.5+dfsg1-5) unstable; urgency=medium
 
   [ Anton Gladky ]
