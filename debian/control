@@ -170,39 +170,3 @@ Description: Command-line driven interactive plotting program. Data-files
  and can work with complex numbers.
  .
  This package contains data-files which are used by -nox, -x11 and -qt.
-
-Package: gnuplot5
-Depends: gnuplot, ${misc:Depends}
-Architecture: all
-Priority: extra
-Section: oldlibs
-Description: transitional package
- This is a transitional package for Jessie->Stretch period.
- It can safely be removed.
-
-Package: gnuplot5-nox
-Depends: gnuplot-nox, ${misc:Depends}
-Architecture: all
-Priority: extra
-Section: oldlibs
-Description: transitional package
- This is a transitional package for Jessie->Stretch period.
- It can safely be removed.
-
-Package: gnuplot5-x11
-Depends: gnuplot-x11, ${misc:Depends}
-Architecture: all
-Priority: extra
-Section: oldlibs
-Description: transitional package
- This is a transitional package for Jessie->Stretch period.
- It can safely be removed.
-
-Package: gnuplot5-qt
-Depends: gnuplot-qt, ${misc:Depends}
-Architecture: all
-Priority: extra
-Section: oldlibs
-Description: transitional package
- This is a transitional package for Jessie->Stretch period.
- It can safely be removed.
