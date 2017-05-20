@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.902.2.71 2016/09/21 20:56:56 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.902.2.77 2017/02/24 19:52:08 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -249,11 +249,14 @@ C
  * Shell invocation of gnuplot can pass parameters to a gnuplot script.
  gnuplot -c scriptfile.gp ARG1 ARG2 ARG3 ...
 
- * New command `set minussign` causes routine gprintf() to use a typographic
- character "minus sign" rather than a hyphen for negative numbers.  This affects
- only axis tic labels and strings explicitly created with gprintf(). This 
- command first appeared in version 5.0 patchlevel 5 and is considered EXPERIMENTAL
- (implementation details may change).
+ * New commands `set minussign` and `set micro` cause routine gprintf() to use a
+ typographic character "minus sign" rather than a hyphen for negative numbers, 
+ and "micro sign" rather than "u" for prefixing units in scientific notation.
+ This affects only axis tic labels and strings explicitly created with gprintf().
+ The specific byte sequence used to represent these characters depends on the 
+ current encoding.
+ The `set minus`  command first appeared in version 5.0 patchlevel 5 and is
+ considered EXPERIMENTAL (implementation details may change).
 
 3 New commands
 #start
@@ -274,6 +277,7 @@ C
 # set view map {scale}                     # allows resizing a 3D projection plot
 # set multiplot {next|previous}            # navigate within the auto-layout grid
 # set minussign                            # use typographic "minus sign", not hyphen
+# set micro                                # use typographic "micro sign", not "u"
 #end
 
 2 Changes in version 5
@@ -5516,6 +5520,7 @@ Ffigure_mapcontours
  array, matrix, or image to specific x/y/z positions.
 5 scan
 ?binary keywords scan
+?scan
  A great deal of confusion can arise concerning the relationship between how
  gnuplot scans a binary file and the dimensions seen on the plot.  To lessen
  the confusion, conceptually think of gnuplot _always_ scanning the binary file
@@ -5537,7 +5542,11 @@ Ffigure_mapcontours
  analogous to the x, y and z of Cartesian coordinates.
 5 transpose
 ?binary keywords transpose
- Shorthand notation for `scan=yx` or `scan=yxz`.
+?transpose
+ Shorthand notation for `scan=yx` or `scan=yxz`.  I.e. it affects the assignment
+ of pixels to scan lines during input.  To instead transpose an image when it is
+ displayed try
+      plot 'imagefile' binary filetype=auto flipx rotate=90deg with rgbimage
 5 dx, dy, dz
 ?binary keywords dx
 ?binary keywords dy
@@ -5556,11 +5565,15 @@ Ffigure_mapcontours
  they may also be used with matrix binary files.
 5 flipx, flipy, flipz
 ?binary keywords flipx
+?flipx
+?flipy
+?flipz
  Sometimes the scanning directions in a binary datafile are not consistent with
  that assumed by gnuplot.  These keywords can flip the scanning direction along
  dimensions x, y, z.
 5 origin 
 ?binary keywords origin
+?binary origin
  When gnuplot generates coordinates based upon transposition and flip, it
  attempts to always position the lower left point in the array at the origin,
  i.e., the data lies in the first quadrant of a Cartesian system after transpose
@@ -5575,12 +5588,14 @@ Ffigure_mapcontours
 5 center
 ?binary keywords center
 ?keywords center
+?center
  Similar to `origin`, this keyword will position the array such that its center
  lies at the point given by the tuple.  For example, `center=(0,0)`.  Center
  does not apply when the size of the array is `Inf`.
 5 rotate
 ?binary keywords rotate
 ?keywords rotate
+?rotate
  The transpose and flip commands provide some flexibility in generating and
  orienting coordinates.  However, for full degrees of freedom, it is possible to
  apply a rotational vector described by a rotational angle in two dimensions.
@@ -5597,6 +5612,7 @@ Ffigure_mapcontours
  `center`.
 5 perpendicular
 ?binary keywords perpendicular
+?perpendicular
  For `splot`, the concept of a rotational vector is implemented by a triple
  representing the vector to be oriented normal to the two-dimensional x-y plane.
  Naturally, the default is (0,0,1).  Thus specifying both rotate and
@@ -5915,15 +5931,16 @@ Ffigure_mapcontours
                       | csplines | acsplines | mcsplines | bezier | sbezier
                       | unwrap}
 
- `unique`, `frequency`, `cumulative` and `cnormal` plot the data after
- making them monotonic.  `unwrap` manipulates the data to avoid jumps
- of more than pi by adding or subtracting multiples of 2*pi.  Each of
- the other routines uses the data to determine the coefficients of a
- continuous curve between the endpoints of the data.  This curve is
- then plotted in the same manner as a function, that is, by finding
- its value at uniform intervals along the abscissa (see `set samples`)
- and connecting these points with straight line segments (if a line
- style is chosen).
+ `unique`, `frequency`, `cumulative` and `cnormal` plot the data after them
+ monotonic.  `unwrap` manipulates the data to avoid jumps of more than pi by
+ adding or subtracting multiples of 2*pi.  Each of the other routines uses the
+ data to determine the coefficients of a continuous curve between the endpoints
+ of the data.  This curve is then plotted in the same manner as a function,
+ that is, by finding its value at uniform intervals along the abscissa
+ (see `set samples`) and connecting these points with straight line segments.
+ If the data set is interrupted by blank lines or undefined values a separate
+ continuous curve is fit for each uninterrupted subset of the data.
+ Adjacent separately fit segments may be separated by a gap or discontinuity.
 
  If `autoscale` is in effect, the ranges will be computed such that the
  plotted curve lies within the borders of the graph.
@@ -7525,12 +7542,8 @@ Ffigure_mapcontours
  in autoscale mode.  If `set rrange` is used to limit the extent of the polar
  axis, then xrange and yrange will adjust to match this automatically.
  However, explicit xrange and yrange commands can later be used to make
- further adjustments.  See `set rrange`.  The trange may also be autoscaled.
- Note that if the trange is contained within one quadrant, autoscaling will
- produce a polar plot of only that single quadrant.
+ further adjustments.  See `set rrange`.
 
- Explicitly setting one or two ranges but not others may lead to unexpected
- results.
  See also
 ^ <a href="http://www.gnuplot.info/demo/poldat.html">
  polar demos.
@@ -8157,21 +8170,28 @@ Ffigure_mapcontours
 ?show datafile missing
 ?set missing
 ?missing
- The `set datafile missing` command tells `gnuplot` there is a special string
- used in input data files to denote a missing data entry.  There is no default
- character for `missing`, but in many cases any non-parseable string of
- characters found where a numerical value is expected will cause the line to be
- treated as missing data. There is a distinction between missing data and 
- invalid data (e.g. "NaN", 1/0.).  Invalid data causes a gap in the line drawn
- through the points; missing data does not.
-
  Syntax:
        set datafile missing "<string>"
+       set datafile missing NaN
        show datafile missing
        unset datafile
 
- `Note`: The treatment of certain cases has changed in this version of gnuplot.
- The example below shows the difference.
+ The `set datafile missing` command tells `gnuplot` there is a special string
+ used in input data files to denote a missing data entry.  There is no default
+ character for `missing`.  Gnuplot makes a distinction between missing data and
+ invalid data (e.g. "NaN", 1/0.).  For example invalid data causes a gap in a
+ line drawn through sequential data points; missing data does not.
+
+ Non-numeric characters found in a numeric field will usually be interpreted as
+ invalid rather than as a missing data point unless they happen to match the
+ `missing` string.
+
+ Conversely `set datafile missing NaN` causes all data or expressions evaluating
+ to not-a-number (NaN) to be treated as missing data.
+
+ Note: The treatment of missing or invalid data values in certain cases has
+ changed in this version of gnuplot.
+ The example below shows differences between gnuplot version 4 and version 5.
 Ffigure_missing
  Example:
        set style data linespoints
@@ -8205,9 +8225,10 @@ Ffigure_missing
           5 50
           e
 
- Plot (a) differs because the third line contains only one valid number.
- Old gnuplot versions switched to a single-datum-on-a-line convention that the
- line number is "x" and the datum is "y", erroneously placing the point at(2,3).
+ Plot (a) differs in gnuplot 4 and gnuplot 5 because the third line contains
+ only one valid number.  Version 4 switched to a single-datum-on-a-line
+ convention that the line number is "x" and the datum is "y", erroneously
+ placing the point at(2,3).
 
  Both the old and new gnuplot versions handle the same data correctly if the
  '?' character is designated as a marker for missing data (b).
@@ -8218,7 +8239,13 @@ Ffigure_missing
 ^ <a href="http://www.gnuplot.info/demo/mgr.html">
  imageNaN demo.
 ^ </a>
-
+ As of version 5.0.6 this is also true for the missing value flag.
+ Earlier versions failed to recognize the missing value flag if the plot
+ command specified `using ($N)` rather than `using N`.  Note, however, that
+ even in current gnuplot using a "missing" value for computation will result
+ in NaN. I.e. a `missing` string in either columns 1 or 2 will cause
+ `using ($1+$2)` to evaluate as NaN.  If you nevertheless want to treat this
+ as missing data, use the command `set datafile missing NaN`.
 4 set datafile separator
 ?set datafile separator
 ?show datafile separator
@@ -10011,6 +10038,23 @@ Ffigure_missing
  labels will be included in either the margin calculation or the calculation
  of the positions of other text to be written in the margin.  This can lead
  to tic labels overwriting other text if the axis is very close to the border.
+3 micro
+?commands set micro
+?commands show micro
+?commands unset micro
+?set micro
+?show micro
+?unset micro
+?micro
+ By default the "%c" format specifier for scientific notation used to generate
+ axis tick labels uses a lower case u as a prefix to indicate "micro" (10^-6).
+ The `set micro` command tells gnuplot to use a different typographic 
+ character (unicode U+00B5).  The byte sequence used to represent this character
+ depends on the current encoding.  See `format specifiers`, `encoding`.
+
+ This command is EXPERIMENTAL. It has known limitations and implementation
+ details may change.
+
 3 minussign
 ?commands set minussign
 ?commands show minussign
@@ -10039,9 +10083,7 @@ Ffigure_missing
  terminals, as LaTeX has its own mechanism for handling minus signs.
  It also is not necessary when using the postscript terminal because the 
  postscript prologue output by gnuplot remaps the ascii hyphen code \055 to a
- different glyph named `minus`.  If you want to use the postscript terminal
- while `set minussign` is active,  you will probably need to select the option
- `set term post adobeglyphnames`.
+ different glyph named `minus`.
 
  This command is EXPERIMENTAL. It has known limitations and implementation
  details may change.
@@ -13871,7 +13913,7 @@ Ffigure_missing
  the first column of input data contains the x coordinates.  For binary input
  data, the first element of the first row must contain the number of columns.
  This is the default for `binary matrix` input, but requires an additional
- keyword `nonuniform` for test input data.
+ keyword `nonuniform` for text input data.
  See `matrix nonuniform` for examples.
 
 5 uniform

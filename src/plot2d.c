@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.336.2.32 2016/09/28 03:50:45 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.336.2.39 2017/03/10 00:49:12 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot2d.c */
@@ -48,6 +48,7 @@ static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.336.2.32 2016/09/28 03:50
 #include "interpol.h"
 #include "misc.h"
 #include "parse.h"
+#include "pm3d.h"	/* for is_plot_with_palette */
 #include "setshow.h"
 #include "tables.h"
 #include "tabulate.h"
@@ -649,7 +650,13 @@ get_data(struct curve_points *current_plot)
 	 */
 	if (j == DF_UNDEFINED) {
 	    current_plot->points[i].type = UNDEFINED;
-	    j = df_no_use_specs;
+	    if (missing_val && !strcmp(missing_val, "NaN"))
+		j = DF_MISSING;
+	    else
+		j = df_no_use_specs;
+	} else {
+	    /* Assume range is OK; we will check later */
+	    current_plot->points[i].type = INRANGE;
 	}
 
 	if (j > 0) {
@@ -747,9 +754,8 @@ get_data(struct curve_points *current_plot)
 	/* I decided the only reasonable option is to handle it separately.	*/
 	if (current_plot->plot_style == PARALLELPLOT && j > 0) {
 	    int iaxis;
-	    /* FIXME: this apparently cannot trigger.  Good or bad? */
 	    if (j != current_plot->n_par_axes)
-		fprintf(stderr,"Expecting %d input columns, got %d\n",
+		int_error(NO_CARET, "Expecting %d input columns, got %d\n",
 			current_plot->n_par_axes, j);
 	    /* Primary coordinate structure holds only x range and 1st y value.	*/
 	    /* The x range brackets the parallel axes by 0.5 on either side.	*/
@@ -1300,7 +1306,9 @@ store2d_point(
     }
 #endif
 
-    dummy_type = cp->type = INRANGE;
+    /* FIXME this destroys any UNDEFINED flag assigned during input */
+    cp->type = INRANGE;
+    dummy_type = cp->type;
 
     if (polar) {
 	double newx, newy;
@@ -1641,6 +1649,9 @@ boxplot_range_fiddling(struct curve_points *plot)
     double extra_width;
     int N;
 
+    if (plot->p_count <= 0)
+	return;
+
     /* Create a tic label for each boxplot category */
     if (plot->boxplot_factors > 0) {
 	if (boxplot_opts.labels != BOXPLOT_FACTOR_LABELS_OFF)
@@ -1954,7 +1965,6 @@ eval_plots()
     char *xtitle = NULL;
     int begin_token = c_token;  /* so we can rewind for second pass */
     int start_token=0, end_token;
-    int highest_iteration = 0;	/* last index reached in iteration [i=start:*] */
     legend_key *key = &keyT;
     char orig_dummy_var[MAX_ID_LEN+1];
 
@@ -2367,19 +2377,6 @@ eval_plots()
 			    int_error(c_token, "'with table' requires a previous 'set table'");
 		    }
 
-		    /* Parallel plots require allocating additional storage.		*/
-		    /* NB: This will be one column more than needed if the final column	*/
-		    /*     contains variable color information. We will free it later.	*/
-		    if (this_plot->plot_style == PARALLELPLOT) {
-			int i;
-			if (df_no_use_specs < 2)
-			    int_error(NO_CARET, "not enough 'using' columns");
-			this_plot->n_par_axes = df_no_use_specs;
-			this_plot->z_n = gp_alloc((df_no_use_specs) * sizeof(double*), "z_n");
-			for (i = 0; i < this_plot->n_par_axes; i++)
-			    this_plot->z_n[i] = gp_alloc(this_plot->p_max * sizeof(double), "z_n[i]");
-		    }
-		
 		    set_with = TRUE;
 		    continue;
 		}
@@ -2751,6 +2748,20 @@ eval_plots()
 		    this_plot->plot_type = NODATA;
 		    goto SKIPPED_EMPTY_FILE;
 		}
+
+		/* Parallel plots require allocating additional storage.		*/
+		/* NB: This will be one column more than needed if the final column	*/
+		/*     contains variable color information. We will free it later.	*/
+		if (this_plot->plot_style == PARALLELPLOT) {
+		    int i;
+		    if (df_no_use_specs < 2)
+			int_error(NO_CARET, "not enough 'using' columns");
+		    this_plot->n_par_axes = df_no_use_specs;
+		    this_plot->z_n = gp_alloc((df_no_use_specs) * sizeof(double*), "z_n");
+		    for (i = 0; i < this_plot->n_par_axes; i++)
+			this_plot->z_n[i] = gp_alloc(this_plot->p_max * sizeof(double), "z_n[i]");
+		}
+		
 		/* Reset flags to auto-scale X axis to contents of data set */
 		if (!(uses_axis[x_axis] & USES_AXIS_FOR_DATA) && X_AXIS.autoscale) {
 		    struct axis *scaling_axis;
@@ -2909,12 +2920,12 @@ eval_plots()
 	if (empty_iteration(plot_iterator) && this_plot) {
 	    this_plot->plot_type = NODATA;
 	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == NODATA)) {
-	    highest_iteration = plot_iterator->iteration;
+	    FPRINTF((stderr,"Ending * iteration at %d\n",plot_iterator->iteration));
+	    ;
 	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == FUNC)) {
 	    int_error(NO_CARET,"unbounded iteration in function plot");
 	} else if (next_iteration(plot_iterator)) {
 	    c_token = start_token;
-	    highest_iteration = plot_iterator->iteration;
 	    continue;
 	}
 
@@ -3256,10 +3267,8 @@ eval_plots()
 
 	    /* Iterate-over-plot mechanism */
 	    if (next_iteration(plot_iterator)) {
-		if (plot_iterator->iteration <= highest_iteration) {
-		    c_token = start_token;
-		    continue;
-		}
+		c_token = start_token;
+		continue;
 	    }
 
 	    plot_iterator = cleanup_iteration(plot_iterator);
@@ -3360,11 +3369,14 @@ eval_plots()
 	    axis_array[FIRST_Y_AXIS].max = axis_array[SECOND_Y_AXIS].max;
     }
 
-    /* June 2014 - This call was in boundary(), called from do_plot()
-     * but it caused problems if do_plot() itself was called for a refresh
-     * rather than for plot/replot.  So we call it here instead.
+    /* June 2014 - set_cbminmax was called from do_plot() via boundary()
+     * but it caused logscaling problems if do_plot() itself was called
+     * for a refresh rather than for plot/replot.  So we moved it here.
+     * March 2017 - but skip the whole thing if there is no palette.
      */
-    set_cbminmax();
+    set_plot_with_palette(0, MODE_PLOT);
+    if (is_plot_with_palette())
+	set_cbminmax();
 
     /* the following ~5 lines were moved from the end of the
      * function to here, as do_plot calles term->text, which
