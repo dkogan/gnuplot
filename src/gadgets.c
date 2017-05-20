@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: gadgets.c,v 1.115.2.9 2017/02/25 05:20:32 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: gadgets.c,v 1.115.2.7 2016/08/27 20:50:12 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - gadgets.c */
@@ -133,9 +133,6 @@ double zero = ZERO;
 /* Status of 'set pointsize' and 'set pointintervalbox' commands */
 double pointsize = 1.0;
 double pointintervalbox = 1.0;
-
-/* used for filled points */
-t_colorspec background_fill = BACKGROUND_COLORSPEC;
 
 /* set border */
 int draw_border = 31;	/* The current settings */
@@ -656,9 +653,7 @@ reset_textcolor(const struct t_colorspec *tc, const struct termentry *t)
 void
 default_arrow_style(struct arrow_style_type *arrow)
 {
-    static const struct lp_style_type tmp_lp_style = 
-	{0, LT_DEFAULT, 0, DASHTYPE_SOLID, 0, 1.0, 0.0, 0,
-	DEFAULT_COLORSPEC, DEFAULT_DASHPATTERN};
+    static const struct lp_style_type tmp_lp_style = DEFAULT_LP_STYLE_TYPE;
 
     arrow->tag = -1;
     arrow->layer = LAYER_BACK;

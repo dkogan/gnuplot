@@ -1,5 +1,5 @@
 /*
- * $Id: wxt_gui.cpp,v 1.128.2.31 2017/03/04 08:20:41 markisch Exp $
+ * $Id: wxt_gui.cpp,v 1.128.2.27 2016/08/26 04:16:01 sfeam Exp $
  */
 
 /* GNUPLOT - wxt_gui.cpp */
@@ -134,6 +134,7 @@ extern "C" {
 static int wxt_cur_plotno = 0;
 static TBOOLEAN wxt_in_key_sample = FALSE;
 static TBOOLEAN wxt_in_plot = FALSE;
+static TBOOLEAN wxt_zoom_command = FALSE;
 #ifdef USE_MOUSE
 typedef struct {
 	unsigned int left;
@@ -163,8 +164,8 @@ wxtAnchorPoint wxt_display_anchor = {0,0,0};
 #define wxt_update_anchors(x,y,size)
 #endif
 
-#if defined(WXT_MONOTHREADED) && !defined(_WIN32)
-static int wxt_yield = 0;	/* used in wxt_waitforinput() */
+#if defined(WXT_MONOTHREADED) && !defined(_Windows)
+static int yield = 0;	/* used in wxt_waitforinput() */
 #endif
 
 char *wxt_enhanced_fontname = NULL;
@@ -728,7 +729,7 @@ void wxtFrame::OnClose( wxCloseEvent& event )
 		this->Destroy();
 	}
 
-#if defined(_WIN32) && !defined(WGP_CONSOLE)
+#if defined(_Windows) && !defined(WGP_CONSOLE)
 	/* Close text window if this was the last plot window. */
 	WinPersistTextClose();
 #endif
@@ -1378,7 +1379,6 @@ static void wxt_initialize_key_boxes(int i)
 		wxt_key_boxes[i].right = wxt_key_boxes[i].ytop = 0;
 	}
 }
-
 static void wxt_initialize_hidden(int i)
 {
 	for (; i<wxt_max_key_boxes; i++)
@@ -1554,7 +1554,7 @@ void wxtPanel::RaiseConsoleWindow()
 	}
 #endif /* USE_GTK */
 
-#ifdef _WIN32
+#ifdef WIN32
 	WinRaiseConsole();
 #endif
 
@@ -2034,6 +2034,12 @@ void wxt_graphics()
 	/* clear the command list, and free the allocated memory */
 	wxt_current_panel->ClearCommandlist();
 
+	/* Don't reset the hide_plot flags if this refresh is a zoom/unzoom */
+	if (wxt_zoom_command)
+		wxt_zoom_command = FALSE;
+	else
+		wxt_initialize_hidden(0);
+
 	/* Clear the count of hypertext anchor points */
 	wxt_n_anchors = 0;
 
@@ -2092,8 +2098,8 @@ void wxt_reset()
 	/* sent when gnuplot exits and when the terminal or the output change.*/
 	FPRINTF((stderr,"wxt_reset\n"));
 
-#if defined(WXT_MONOTHREADED) && !defined(_WIN32)
-	wxt_yield = 0;
+#if defined(WXT_MONOTHREADED) && !defined(_Windows)
+	yield = 0;
 #endif
 
 	if (wxt_status == STATUS_UNINITIALIZED)
@@ -2581,6 +2587,7 @@ void wxt_layer(t_termlayer layer)
 	/* operations in the plot itself.  These are buffered for later	*/
 	/* execution in sequential order.				*/
 	if (layer == TERM_LAYER_BEFORE_ZOOM) {
+		wxt_zoom_command = TRUE;
 		return;
 	}
 	if (layer == TERM_LAYER_RESET || layer == TERM_LAYER_RESET_PLOTNO) {
@@ -2799,9 +2806,6 @@ void wxt_modify_plots(unsigned int ops, int plotno)
 	}
 	wxt_MutexGuiEnter();
 	wxt_current_panel->wxt_cairo_refresh();
-	// Empirically, without this Update() the plots are toggled correctly but the 
-	// change may not show on the screen until a mouse or other event next arrives
-	wxt_current_panel->Update();
 	wxt_MutexGuiLeave();
 }
 
@@ -2895,9 +2899,7 @@ void wxtPanel::wxt_cairo_refresh()
 		wxt_cairo_draw_hypertext();
 
 #ifdef IMAGE_SURFACE
-	command_list_mutex.Lock();
 	wxt_cairo_create_bitmap();
-	command_list_mutex.Unlock();
 #endif /* !have_gtkcairo */
 
 	/* draw the pixmap to the screen */
@@ -3674,7 +3676,7 @@ bool wxt_exec_event(int type, int mx, int my, int par1, int par2, wxWindowID id)
 	event.par2 = par2;
 	event.winid = id;
 
-#if defined(_WIN32)
+#if defined(_Windows)
 	wxt_process_one_event(&event);
 	return true;
 #elif defined(WXT_MONOTHREADED)
@@ -3789,7 +3791,7 @@ int wxt_waitforinput(int options)
  * the terminal events are directly processed when they are received */
 int wxt_waitforinput(int options)
 {
-#ifdef _WIN32
+#ifdef _Windows
 	if (options == TERM_ONLY_CHECK_MOUSING) {
 		WinMessageLoop();
 		return NUL;
@@ -3810,10 +3812,10 @@ int wxt_waitforinput(int options)
 	} else
 		return getch();
 
-#else /* !_WIN32 */
+#else /* !_Windows */
 	/* Generic hybrid GUI & console message loop */
 	/* (used mainly on MacOSX - still single threaded) */
-	if (wxt_yield)
+	if (yield)
 		return '\0';
 
 	if (wxt_status == STATUS_UNINITIALIZED)
@@ -3823,7 +3825,7 @@ int wxt_waitforinput(int options)
 		// If we're just checking mouse status, yield to the app for a while
 		if (wxTheApp) {
 			wxTheApp->Yield();
-			wxt_yield = 0;
+			yield = 0;
 		}
 		return '\0'; // gets dropped on floor
 	}
@@ -3831,9 +3833,9 @@ int wxt_waitforinput(int options)
 	while (wxTheApp) {
 	  // Loop with timeout of 10ms until stdin is ready to read,
 	  // while also handling window events.
-	  wxt_yield = 1;
+	  yield = 1;
 	  wxTheApp->Yield();
-	  wxt_yield = 0;
+	  yield = 0;
 
 	  struct timeval tv;
 	  fd_set read_fd;
@@ -3888,9 +3890,8 @@ TBOOLEAN wxt_window_opened(void)
  * all the plot windows are closed. */
 void wxt_atexit()
 {
-#ifndef _WIN32
+	int i;
 	int openwindows = 0;
-#endif
 	int persist_setting;
 
 	if (wxt_status == STATUS_UNINITIALIZED)
@@ -3944,12 +3945,12 @@ void wxt_atexit()
 
 	FPRINTF((stderr,"wxt_atexit: handling \"persist\" setting\n"));
 
-#ifdef _WIN32
+#ifdef _Windows
 	if (!persist_cl) {
 		interactive = TRUE;
 		while (!com_line());
 	}
-#else /*_WIN32*/
+#else /*_Windows*/
 
 	/* process events directly */
 	wxt_handling_persist = true;
@@ -3965,7 +3966,6 @@ void wxt_atexit()
 	/* declare the iterator */
 	std::vector<wxt_window_t>::iterator wxt_iter;
 
-	int i;
 	for(wxt_iter = wxt_window_list.begin(), i=0;
 			wxt_iter != wxt_window_list.end(); wxt_iter++, i++)
 	{
@@ -4017,7 +4017,7 @@ void wxt_atexit()
 				  "has PID %d\n", pid));
 	}
 # endif /* HAVE_WORKING_FORK */
-#endif /* !_WIN32 */
+#endif /* !_Windows */
 
 	/* cleanup and quit */
 	wxt_cleanup();
