@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot.c,v 1.128.2.11 2012/05/06 22:52:55 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot.c,v 1.164.2.1 2014/12/31 04:32:09 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot.c */
@@ -72,12 +72,7 @@ static char *RCSid() { return RCSid("$Id: plot.c,v 1.128.2.11 2012/05/06 22:52:5
 # include "gpexecute.h"
 #endif
 
-/* Used nowhere else */
-#ifdef HAVE_SYS_UTSNAME_H
-# include <sys/utsname.h>
-#endif
-
-#if defined(MSDOS) || defined(__EMX__)
+#if defined(MSDOS) || defined(__EMX__) || (defined(WGP_CONSOLE) && defined(MSVC))
 # include <io.h>
 #endif
 
@@ -95,9 +90,6 @@ extern smg$create_key_table();
 
 #ifdef _Windows
 # include <windows.h>
-# ifndef SIGINT
-#  define SIGINT 2		/* for MSC */
-# endif
 # include "win/winmain.h"
 # include "win/wcommon.h"
 #endif /* _Windows */
@@ -135,7 +127,9 @@ static void wrapper_for_write_history __PROTO((void));
 #endif				/* GNUPLOT_HISTORY */
 
 TBOOLEAN interactive = TRUE;	/* FALSE if stdin not a terminal */
-TBOOLEAN noinputfiles = TRUE; /* FALSE if there are script files */
+TBOOLEAN noinputfiles = TRUE;	/* FALSE if there are script files */
+TBOOLEAN reading_from_dash=FALSE; /* True if processing "-" as an input file */
+TBOOLEAN skip_gnuplotrc = FALSE;/* skip system gnuplotrc and ~/.gnuplot */
 TBOOLEAN persist_cl = FALSE; /* TRUE if -persist is parsed in the command line */
 
 /* user home directory */
@@ -157,19 +151,16 @@ char HelpFile[MAXPATH];
 #endif /*   - DJL */
 
 /* a longjmp buffer to get back to the command line */
-/* FIXME HBB 20001103: should probably just use GPFAR, rather than
- * check for _Windows */
-#ifdef _Windows
-static JMP_BUF far command_line_env;
-#else
 static JMP_BUF command_line_env;
-#endif
 
 static void load_rcfile __PROTO((int where));
 static RETSIGTYPE inter __PROTO((int anint));
 static void init_memory __PROTO((void));
 
 static int exit_status = EXIT_SUCCESS;
+
+/* Flag for asynchronous handling of Ctrl-C. Used by fit.c and Windows */
+TBOOLEAN ctrlc_flag = FALSE;
 
 #ifdef OS2
 # include <process.h>
@@ -193,11 +184,22 @@ inter(int anint)
 	 */
     } else
 #endif
+#if defined(WGP_CONSOLE)
+	/* The Windows console Ctrl-C handler runs in another thread. So a
+	   longjmp() would result in crash. Instead, we handle these
+	   events asynchronously.
+	*/
+	ctrlc_flag = TRUE;
+	/* Interrupt ConsoleGetch. */
+	SendMessage(graphwin->hWndGraph, WM_NULL, 0, 0);
+	SendMessage(GetConsoleWindow(), WM_CHAR, 0x20, 0);
+#else
     {
     term_reset();
     (void) putc('\n', stderr);
     bail_to_command_line();	/* return to prompt */
     }
+#endif
 }
 
 #ifdef LINUXVGA
@@ -254,12 +256,13 @@ void
 bail_to_command_line()
 {
 #ifdef _Windows
-    call_kill_pending_Pause_dialog();
+    kill_pending_Pause_dialog();
+    ctrlc_flag = FALSE;
 #endif
     LONGJMP(command_line_env, TRUE);
 }
 
-#if defined(_Windows) || defined(_Macintosh)
+#if defined(_Windows)
 int
 gnu_main(int argc, char **argv)
 #else
@@ -328,7 +331,7 @@ main(int argc, char **argv)
 
 #if defined(HAVE_LIBREADLINE) || defined(HAVE_LIBEDITLINE)
     /* T.Walter 1999-06-24: 'rl_readline_name' must be this fix name.
-     * It is used to parse a 'gnuplot' specific section in '~/.inputrc' 
+     * It is used to parse a 'gnuplot' specific section in '~/.inputrc'
      * or gnuplot specific commands in '.editrc' (when using editline
      * instead of readline) */
     rl_readline_name = "Gnuplot";
@@ -353,13 +356,15 @@ main(int argc, char **argv)
 	    return 0;
 
 	} else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
-	    printf( "Usage: gnuplot [OPTION]... [FILE]\n"
+	    printf( "Usage: gnuplot [OPTION] ... [FILE]\n"
 #ifdef X11
 		    "for X11 options see 'help X11->command-line-options'\n"
 #endif
 		    "  -V, --version\n"
 		    "  -h, --help\n"
 		    "  -p  --persist\n"
+		    "  -d  --default-settings\n"
+		    "  -c  scriptfile ARG1 ARG2 ... \n"
 		    "  -e  \"command1; command2; ...\"\n"
 		    "gnuplot %s patchlevel %s\n",
 		    gnuplot_version, gnuplot_patchlevel);
@@ -375,8 +380,15 @@ main(int argc, char **argv)
 #endif
 	    return 0;
 
-	} else if (!strncmp(argv[i], "-persist", 2) || !strcmp(argv[i], "--persist")) {
+	} else if (!strncmp(argv[i], "-persist", 2) || !strcmp(argv[i], "--persist")
+#ifdef _Windows
+		|| !stricmp(argv[i], "-noend") || !stricmp(argv[i], "/noend")
+#endif
+		) {
 	    persist_cl = TRUE;
+	} else if (!strncmp(argv[i], "-d", 2) || !strcmp(argv[i], "--default-settings")) {
+	    /* Skip local customization read from ~/.gnuplot */
+	    skip_gnuplotrc = TRUE;
 	}
     }
 
@@ -392,40 +404,31 @@ main(int argc, char **argv)
     setbuf(stderr, (char *) NULL);
 
 #ifdef HAVE_SETVBUF
-    /* this was once setlinebuf(). Docs say this is
+    /* This was once setlinebuf(). Docs say this is
      * identical to setvbuf(,NULL,_IOLBF,0), but MS C
      * faults this (size out of range), so we try with
      * size of 1024 instead. [SAS/C does that, too. -lh]
-     * Failing this, I propose we just make the call and
-     * ignore the return : its probably not a big deal
      */
     if (setvbuf(stdout, (char *) NULL, _IOLBF, (size_t) 1024) != 0)
 	(void) fputs("Could not linebuffer stdout\n", stderr);
 
-#ifdef X11
-    /* This call used to be in x11.trm, with the following comment:
-     *   Multi-character inputs like escape sequences but also mouse-pasted
-     *   text got buffered and therefore didn't trigger the select() function
-     *   in X11_waitforinput(). Switching to unbuffered input solved this.
-     *   23 Jan 2002 (joze)
-     * But switching to unbuffered mode causes all characters in the input
+    /* Switching to unbuffered mode causes all characters in the input
      * buffer to be lost. So the only safe time to do it is on program entry.
-     * The #ifdef X11 is probably unnecessary, but makes the change minimal.
-     * Do any non-X platforms suffer from the same problem?
-     * EAM - Jan 2004.
+     * Do any non-X platforms suffer from this problem?
+     * EAM - Jan 2013 YES.
      */
     setvbuf(stdin, (char *) NULL, _IONBF, 0);
-#endif
 
 #endif
 
     gpoutfile = stdout;
 
     /* Initialize pre-loaded user variables */
-    (void) Gcomplex(&udv_pi.udv_value, M_PI, 0.0);
-    udv_NaN = add_udv_by_name("NaN");
-    (void) Gcomplex(&(udv_NaN->udv_value), not_a_number(), 0.0);
-    udv_NaN->udv_undef = FALSE;
+    /* "pi" is hard-wired as the first variable */
+    (void) add_udv_by_name("GNUTERM");
+    (void) add_udv_by_name("NaN");
+    init_constants();
+    udv_user_head = &(udv_NaN->next_udv);
 
     init_memory();
 
@@ -436,58 +439,32 @@ main(int argc, char **argv)
     /* reset the terminal when exiting */
     /* this is done through gp_atexit so that other terminal functions
      * can be registered to be executed before the terminal is reset. */
-    GP_ATEXIT(term_reset);
+    gp_atexit(term_reset);
 
-# if defined(_Windows) && ! defined(WGP_CONSOLE)
+# if defined(WIN32) && !defined(WGP_CONSOLE)
     interactive = TRUE;
 # else
     interactive = isatty(fileno(stdin));
 # endif
 
-    if (argc > 1)
-	interactive = noinputfiles = FALSE;
-    else
-	noinputfiles = TRUE;
-
-    /* Need this before show_version is called for the first time */
-
-#ifdef HAVE_SYS_UTSNAME_H
-    {
-	struct utsname uts;
-
-	/* something is fundamentally wrong if this fails ... */
-	if (uname(&uts) > -1) {
-# ifdef _AIX
-	    strcpy(os_name, uts.sysname);
-	    sprintf(os_name, "%s.%s", uts.version, uts.release);
-# elif defined(SCO)
-	    strcpy(os_name, "SCO");
-	    strcpy(os_rel, uts.release);
-# elif defined(DJGPP)
-	    if (!strncmp(uts.sysname, "??Un", 4)) /* don't print ??Unknow" */
-		strcpy(os_name, "Unknown");
-	    else {
-		strcpy(os_name, uts.sysname);
-		strcpy(os_rel, uts.release);
-	    }
-# else
-	    strcpy(os_name, uts.sysname);
-	    strcpy(os_rel, uts.machine);
-# ifdef OS2
-	    if (!strchr(os_rel,'.'))
-		/* write either "2.40" or "4.0", or empty -- don't print "OS/2 1" */
-		strcpy(os_rel, "");
+    /* Note: we want to know whether this is an interactive session so that we can
+     * decide whether or not to write status information to stderr.  The old test
+     * for this was to see if (argc > 1) but the addition of optional command line
+     * switches broke this.  What we really wanted to know was whether any of the
+     * command line arguments are file names or an explicit in-line "-e command".
+     */
+    for (i = 1; i < argc; i++) {
+# ifdef _Windows
+	if (!stricmp(argv[i], "/noend"))
+	    continue;
 # endif
-
-# endif
+	if ((argv[i][0] != '-') || (argv[i][1] == 'e') || (argv[i][1] == 'c') ) {
+	    interactive = FALSE;
+	    break;
 	}
     }
-#else /* ! HAVE_SYS_UTSNAME_H */
 
-    strcpy(os_name, OS);
-    strcpy(os_rel, "");
-
-#endif /* HAVE_SYS_UTSNAME_H */
+    /* Need this before show_version is called for the first time */
 
     if (interactive)
 	show_version(stderr);
@@ -500,7 +477,7 @@ main(int argc, char **argv)
 	fprintf(stderr,
 	    "\ngnuplot changed the codepage of this console from %i to %i to\n" \
 	    "match the graph window. Some characters might only display correctly\n" \
-	    "if you change the font to a non-raster type.\n", 
+	    "if you change the font to a non-raster type.\n",
 	    cp_input, GetConsoleCP());
     }
 #else
@@ -508,7 +485,7 @@ main(int argc, char **argv)
 	fprintf(stderr,
 	    "\nWarning: The codepage of the graph window (%i) and that of the\n" \
 	    "console (%i) differ. Use `set encoding` or `!chcp` if extended\n" \
-	    "characters don't display correctly.\n", 
+	    "characters don't display correctly.\n",
 	    GetACP(), GetConsoleCP());
     }
 #endif
@@ -527,53 +504,33 @@ main(int argc, char **argv)
     if (!SETJMP(command_line_env, 1)) {
 	/* first time */
 	interrupt_setup();
-	/* should move this stuff another initialisation routine,
+	/* should move this stuff to another initialisation routine,
 	 * something like init_set() maybe */
 	get_user_env();
 	init_loadpath();
 	init_locale();
-	/* HBB: make sure all variables start in the same mode 'reset'
-	 * would set them to. Since the axis variables aren't in
-	 * initialized arrays any more, this is now necessary... */
-	reset_command();
-	init_color();		/* Initialization of color  */
-	load_rcfile(0);		/* System-wide gnuplotrc if configured */
-	load_rcfile(1);		/* ./.gnuplot if configured */
+
+	memset(&sm_palette, 0, sizeof(sm_palette));
 	init_fit();		/* Initialization of fitting module */
-
-	/* After this point we allow pipes and system commands */
-	successful_initialization = TRUE;
-
-	load_rcfile(2);		/* ~/.gnuplot */
+	init_session();
 
 	if (interactive && term != 0) {		/* not unknown */
 #ifdef GNUPLOT_HISTORY
-	    FPRINTF((stderr, "Before read_history\n"));
 #if defined(HAVE_LIBREADLINE) || defined(HAVE_LIBEDITLINE)
 	    expanded_history_filename = tilde_expand(GNUPLOT_HISTORY_FILE);
 #else
 	    expanded_history_filename = gp_strdup(GNUPLOT_HISTORY_FILE);
 	    gp_expand_tilde(&expanded_history_filename);
 #endif
-	    FPRINTF((stderr, "expanded_history_filename = %s\n", expanded_history_filename));
 	    read_history(expanded_history_filename);
-	    {
-		/* BEGIN: Go local to get environment variable */
-		const char *temp_env = getenv ("GNUPLOT_HISTORY_SIZE");
-		if (temp_env)
-		    gnuplot_history_size = strtol (temp_env, (char **) NULL, 10);
-	    } /* END: Go local to get environment variable */
 
 	    /*
 	     * It is safe to ignore the return values of 'atexit()' and
 	     * 'on_exit()'. In the worst case, there is no history of your
 	     * currrent session and you have to type all again in your next
 	     * session.
-	     * This is the default behaviour (traditional reasons), too.
-	     * In case you don't have one of these functions, or you don't
-	     * want to use them, 'write_history()' is called directly.
 	     */
-	    GP_ATEXIT(wrapper_for_write_history);
+	    gp_atexit(wrapper_for_write_history);
 #endif /* GNUPLOT_HISTORY */
 
 	    fprintf(stderr, "\nTerminal type set to '%s'\n", term->name);
@@ -613,33 +570,47 @@ main(int argc, char **argv)
 	    gpoutfile = stdout;
 	}
 #endif /* VMS */
+
+	/* Why a goto?  Because we exited the loop below via int_error */
+	/* using LONGJMP.  The compiler was not expecting this, and    */
+	/* "optimized" the handling of argc and argv such that simply  */
+	/* entering the loop again from the top finds them messed up.  */
+	/* If we reenter the loop via a goto then there is some hope   */
+	/* that code reordering does not hurt us.                      */
+	/* NB: the test for interactive means that execution from a    */
+	/* pipe will not continue after an error. Do we want this?     */
+	if (reading_from_dash && interactive)
+	    goto RECOVER_FROM_ERROR_IN_DASH;
+	reading_from_dash = FALSE;
+
 	if (!interactive && !noinputfiles) {
 	    term_reset();
-	    exit(EXIT_FAILURE);	/* exit on non-interactive error */
+	    gp_exit(EXIT_FAILURE);	/* exit on non-interactive error */
 	}
     }
 
-    if (argc > 1) {
-#ifdef _Windows
-	TBOOLEAN noend = persist_cl;
-#endif
-
-	/* load filenames given as arguments */
-	while (--argc > 0) {
+    /* load filenames given as arguments */
+    while (--argc > 0) {
 	    ++argv;
 	    c_token = 0;
+	    if (!strncmp(*argv, "-persist", 2) || !strcmp(*argv, "--persist")
 #ifdef _Windows
-	    if (stricmp(*argv, "-noend") == 0 || stricmp(*argv, "/noend") == 0
-	       	|| stricmp(*argv, "-persist") == 0)
-		noend = TRUE;
-	    else
+		|| !stricmp(*argv, "-noend") || !stricmp(*argv, "/noend")
 #endif
-	    if (!strncmp(*argv, "-persist", 2) || !strcmp(*argv, "--persist")) {
+	    ) {
 		FPRINTF((stderr,"'persist' command line option recognized\n"));
-
 	    } else if (strcmp(*argv, "-") == 0) {
+#if defined(_Windows) && !defined(WGP_CONSOLE)
+		TextShow(&textwin);
 		interactive = TRUE;
+#else
+		interactive = isatty(fileno(stdin));
+#endif
+
+RECOVER_FROM_ERROR_IN_DASH:
+		reading_from_dash = TRUE;
 		while (!com_line());
+		reading_from_dash = FALSE;
 		interactive = FALSE;
 
 	    } else if (strcmp(*argv, "-e") == 0) {
@@ -648,22 +619,68 @@ main(int argc, char **argv)
 		    fprintf(stderr, "syntax:  gnuplot -e \"commands\"\n");
 		    return 0;
 		}
+		interactive = FALSE;
+		noinputfiles = FALSE;
 		do_string(*argv);
 
+	    } else if (!strncmp(*argv, "-d", 2) || !strcmp(*argv, "--default-settings")) {
+		/* Ignore this; it already had its effect */
+		FPRINTF((stderr, "ignoring -d\n"));
+
+	    } else if (strcmp(*argv, "-c") == 0) {
+		/* Pass command line arguments to the gnuplot script in the next
+		 * argument. This consumes the remainder of the command line
+		 */
+		interactive = FALSE;
+		noinputfiles = FALSE;
+		--argc; ++argv;
+		if (argc <= 0) {
+		    fprintf(stderr, "syntax:  gnuplot -c scriptname args\n");
+		    gp_exit(EXIT_FAILURE);
+		}
+		for (i=0; i<argc; i++)
+		    /* Need to stash argv[i] somewhere visible to load_file() */
+		    call_args[i] = gp_strdup(argv[i+1]);
+		call_argc = argc - 1;
+
+		load_file(loadpath_fopen(*argv, "r"), gp_strdup(*argv), 5);
+		gp_exit(EXIT_SUCCESS);
+
+	    } else if (*argv[0] == '-') {
+		fprintf(stderr, "unrecognized option %s\n", *argv);
 	    } else {
-		load_file(loadpath_fopen(*argv, "r"), gp_strdup(*argv), FALSE);
+		interactive = FALSE;
+		noinputfiles = FALSE;
+		load_file(loadpath_fopen(*argv, "r"), gp_strdup(*argv), 4);
+	    }
+    }
+
+    /* take commands from stdin */
+    if (noinputfiles)
+	while (!com_line())
+	    ctrlc_flag = FALSE; /* reset asynchronous Ctrl-C flag */
+
+#ifdef _Windows
+    /* On Windows, handle 'persist' by keeping the main input loop running (windows/wxt), */
+    /* but only if there are any windows open. Note that qt handles this properly. */
+    if (persist_cl) {
+	if (WinAnyWindowOpen()) {
+#ifdef WGP_CONSOLE
+	    if (!interactive) {
+		/* no further input from pipe */
+		while (WinAnyWindowOpen())
+		win_sleep(100);
+	    } else
+#endif
+	    {
+		interactive = TRUE;
+		while (!com_line())
+		    ctrlc_flag = FALSE; /* reset asynchronous Ctrl-C flag */
+		interactive = FALSE;
 	    }
 	}
-#ifdef _Windows
-	if (noend) {
-	    interactive = TRUE;
-	    while (!com_line());
-	}
-#endif
-    } else {
-	/* take commands from stdin */
-	while (!com_line());
     }
+#endif
 
 #if (defined(HAVE_LIBREADLINE) || defined(HAVE_LIBEDITLINE)) && defined(GNUPLOT_HISTORY)
 #if !defined(HAVE_ATEXIT) && !defined(HAVE_ON_EXIT)
@@ -678,6 +695,10 @@ main(int argc, char **argv)
 
     /* HBB 20040223: Not all compilers like exit() to end main() */
     /* exit(exit_status); */
+#if ! defined(_Windows)
+    /* Windows does the cleanup later */
+    gp_exit_cleanup();
+#endif
     return exit_status;
 }
 
@@ -686,15 +707,7 @@ main(int argc, char **argv)
 void
 interrupt_setup()
 {
-#if defined(WGP_CONSOLE)
-    /* FIXME. CTRC+C crashes console mode gnuplot for windows.
-       Failure of longjmp() is not easy to fix so that the signal
-       of SIGINT is just ignored at the moment.
-    */
-    (void) signal(SIGINT, SIG_IGN);
-#else
     (void) signal(SIGINT, (sigfunc) inter);
-#endif
 
 #ifdef SIGPIPE
     /* ignore pipe errors, this might happen with set output "|head" */
@@ -702,6 +715,47 @@ interrupt_setup()
 #endif /* SIGPIPE */
 }
 
+
+/*
+ * Initialize 'constants' stored as variables (user could mangle these)
+ */
+void
+init_constants()
+{
+    (void) Gcomplex(&udv_pi.udv_value, M_PI, 0.0);
+    udv_NaN = get_udv_by_name("NaN");
+    (void) Gcomplex(&(udv_NaN->udv_value), not_a_number(), 0.0);
+    udv_NaN->udv_undef = FALSE;
+}
+
+/*
+ * Initialize graphics context, color palette, local preferences.
+ * Called both at program startup and by "reset session".
+ */
+void
+init_session()
+{
+	/* Disable pipes and system commands during initialization */
+	successful_initialization = FALSE;
+
+	/* Undefine any previously-used variables */
+	del_udv_by_name("",TRUE);
+
+	/* Restore default colors before loadin local preferences */
+	set_colorsequence(1);
+
+	/* Make sure all variables start in the same state 'reset'
+	 * would set them to.
+	 */
+	reset_command();	/* FIXME: this does c_token++ */
+	load_rcfile(0);		/* System-wide gnuplotrc if configured */
+	load_rcfile(1);		/* ./.gnuplot if configured */
+
+	/* After this point we allow pipes and system commands */
+	successful_initialization = TRUE;
+
+	load_rcfile(2);		/* ~/.gnuplot */
+}
 
 /*
  * Read commands from an initialization file.
@@ -715,13 +769,16 @@ load_rcfile(int where)
     FILE *plotrc = NULL;
     char *rcfile = NULL;
 
+    if (skip_gnuplotrc)
+	return;
+
     if (where == 0) {
 #ifdef GNUPLOT_SHARE_DIR
 # if defined(_Windows)
 	/* retrieve path relative to gnuplot executable,
 	 * whose path is in szModuleName (winmain.c) */
-	rcfile = gp_alloc(strlen((char *)szPackageDir) + 1 +
-		strlen(GNUPLOT_SHARE_DIR) + 1 + strlen("gnuplotrc") + 1, "rcfile");
+	rcfile = gp_alloc(strlen((char *)szPackageDir) + 1
+	       + strlen(GNUPLOT_SHARE_DIR) + 1 + strlen("gnuplotrc") + 1, "rcfile");
 	strcpy(rcfile, (char *)szPackageDir);
 	PATH_CONCAT(rcfile, GNUPLOT_SHARE_DIR);
 # else
@@ -751,7 +808,7 @@ load_rcfile(int where)
 
     if (plotrc) {
 	char *rc = gp_strdup(rcfile ? rcfile : PLOTRC);
-	load_file(plotrc, rc, FALSE);
+	load_file(plotrc, rc, 3);
 	push_terminal(0); /* needed if terminal or its options were changed */
     }
 
@@ -821,8 +878,7 @@ init_memory()
 {
     extend_input_line();
     extend_token_table();
-    replot_line = gp_alloc(1, "string");
-    *replot_line = NUL;
+    replot_line = gp_strdup("");
 }
 
 

@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: svg.trm,v 1.128.2.7 2012/08/03 05:15:11 sfeam Exp $
+ * $Id: svg.trm,v 1.170.2.2 2016/08/04 23:01:12 sfeam Exp $
  */
 
 /*------------------------------------------------------------------------------------------------------------------------------------
@@ -46,9 +46,13 @@
  *   Background option
  *   Bitmap image support by creating and linking to external png files
  *   Mouse-tracking with coordinate readout.
+ *   Version 4.7 (April 2012) hypertext support
  *
  * Contributed by <plotter@piments.com>
  *   Javascript code to toggle plots on/off
+ *
+ * Revised font sizing Oct 2012
+ *   specify font-size without "pt" units.
  */
 
 /*
@@ -71,6 +75,7 @@ TERM_PUBLIC void SVG_init __PROTO ((void));
 TERM_PUBLIC void SVG_graphics __PROTO ((void));
 TERM_PUBLIC void SVG_text __PROTO ((void));
 TERM_PUBLIC void SVG_linetype __PROTO ((int linetype));
+TERM_PUBLIC void SVG_dashtype __PROTO ((int type, t_dashtype *custom_dash_type));
 TERM_PUBLIC void SVG_move __PROTO ((unsigned int x, unsigned int y));
 TERM_PUBLIC void SVG_vector __PROTO ((unsigned int x, unsigned int y));
 TERM_PUBLIC void SVG_put_text __PROTO ((unsigned int x, unsigned int y, const char *str));
@@ -94,12 +99,14 @@ TERM_PUBLIC void ENHsvg_put_text __PROTO((unsigned int, unsigned int, const char
 TERM_PUBLIC void ENHsvg_writec __PROTO((int));
 
 TERM_PUBLIC void SVG_path __PROTO((int p));
+TERM_PUBLIC void SVG_hypertext __PROTO((int, const char *));
 
 #ifdef WRITE_PNG_IMAGE
 TERM_PUBLIC void SVG_image __PROTO((unsigned m, unsigned n, coordval *image, gpiPoint *corner, t_imagecolor color_mode));
 #endif
 
-#define SVG_SCALE	10.
+#define SVG_SCALE	10.	/* Coordinates accuracy is 1/SVG_SCALE pixel */
+#define PREC		1	/* Decimal places needed for SVG_SCALEd values */
 #define Y(y) ((float)((int)term->ymax - (int)y) / SVG_SCALE)
 #define X(x) ((float)(x) / SVG_SCALE)
 
@@ -115,6 +122,7 @@ static t_sm_palette SVG_palette;
 static unsigned char SVG_red = 0;
 static unsigned char SVG_green = 0;
 static unsigned char SVG_blue = 0;
+static double SVG_alpha = 0.0;
 static unsigned char SVG_color_mode = TC_DEFAULT;
 static char *SVG_linecolor = NULL;
 static char *SVG_name = NULL;
@@ -123,6 +131,7 @@ static TBOOLEAN SVG_mouseable = FALSE;
 static TBOOLEAN SVG_standalone = FALSE;
 
 static TBOOLEAN SVG_groupFilledIsOpen = FALSE; /* open pm3d group flag*/
+static TBOOLEAN SVG_inTextBox = FALSE;
 
 struct SVG_PEN
 {
@@ -140,7 +149,8 @@ static unsigned int SVG_yLast = UINT_MAX;	/* current pen vertical position*/
 static int SVG_LineType = LT_NODRAW;	/* current line type*/
 static double SVG_LineWidth = 1.0; /* current line width*/
 static double SVG_linewidth_factor = 1.0; /* Multiplier for linewidths */
-static TBOOLEAN SVG_rounded = FALSE; /* linejoin and linecap */
+static double SVG_dashlength = 1.0; /* Multiplier for dash patterns */
+static t_linecap SVG_linecap = BUTT; /* linejoin and linecap */
 static int SVG_TextAngle = 0;	/* current text orientation*/
 static enum JUSTIFY SVG_TextJust = LEFT; /* current text justification*/
 
@@ -154,6 +164,7 @@ static char *SVG_fontNameCur = NULL;
 static char *SVG_fontStyleCur = NULL; /* current font style */
 static char *SVG_fontWeightCur = NULL; /* current font weight */
 static double SVG_fontSizeCur = 12;	/* current text size*/
+static double SVG_fontscale = 1.0;	/* multiplier for nominal font size */
 static TBOOLEAN SVG_groupIsOpen = FALSE; /* open group flag*/
 static TBOOLEAN SVG_pathIsOpen = FALSE; /* open path flag*/
 static unsigned int SVG_path_count = 0;	/* size of current path*/
@@ -167,15 +178,15 @@ static int SVG_plotno = 0;
 static TBOOLEAN SVG_gridline = FALSE;
 static TBOOLEAN SVG_hasgrid = FALSE;
 
-static int SVG_fontAscent = 0;	/* estimated current font ascent*/
-static int SVG_fontDescent = 0;	/* estimated current font descent*/
-static int SVG_fontLeading = 0;	/* estimated current font leading*/
-static int SVG_fontAvWidth = 0;	/* estimated current font char average width*/
+static double SVG_fontAscent  = 0;	/* estimated current font ascent*/
+static double SVG_fontDescent = 0;	/* estimated current font descent*/
+static double SVG_fontLeading = 0;	/* estimated current font leading*/
+static double SVG_fontAvWidth = 0;	/* estimated current font char average width*/
 
 static short SVG_Pen_RealID __PROTO ((int));
 static void SVG_PathOpen __PROTO ((void));
 static void SVG_PathClose __PROTO ((void));
-static void SVG_PathLimit __PROTO ((void));
+static void SVG_AddSpaceOrNewline __PROTO ((void));
 static void SVG_GroupOpen __PROTO ((void));
 static void SVG_GroupClose __PROTO ((void));
 static void SVG_SetFont __PROTO ((const char *name, double size));
@@ -198,10 +209,22 @@ static TBOOLEAN ENHsvg_preserve_spaces = FALSE;
 
 /* Support for dashed lines */
 #define SVG_dashtypes 5
-static TBOOLEAN SVG_dashed = FALSE;
-static char *SVG_dashpattern[SVG_dashtypes] = {
-    "", " 5,8", " 1,4", " 8,4,2,4", " 9,4,1,4,1,4"
-    };
+static char *SVG_defaultdashpattern[SVG_dashtypes] = {
+    "", " 5,8", " 2,4", " 8,4,2,4", " 9,4,1,4,1,4"
+};
+static char *SVG_axis_dashpattern = "2,4";
+static int SVG_dasharray[SVG_dashtypes][7] = {
+	{ 0,0,0,0,0,0,0},
+	{5,8, 0,0,0,0,0},
+	{2,4, 0,0,0,0,0},
+	{8,4,2,4, 0,0,0},
+	{9,4,1,4,1,4, 0}
+};
+static char *SVG_dashpattern = NULL;
+static char  SVG_custom_dash_pattern[64];
+
+/* Support for embedded hypertext */
+static char *SVG_hypertext_text = NULL;
 
 /*------------------------------------------------------------------------------------------------------------------------------------
 	SVG_Pen_RealID
@@ -227,7 +250,7 @@ SVG_GroupOpen ()
     SVG_GroupFilledClose();
     if (!SVG_groupIsOpen) {
 
-	fprintf (gpoutfile, "<g style=\"fill:none; color:%s; stroke:",
+	fprintf (gpoutfile, "<g fill=\"none\" color=\"%s\" stroke=\"",
 		 SVG_pens[SVG_Pen_RealID (SVG_LineType)].color);
 
 	if (SVG_color_mode == TC_RGB)
@@ -237,12 +260,13 @@ SVG_GroupOpen ()
 	else
 	    fprintf(gpoutfile, "currentColor");
 
-	fprintf (gpoutfile, "; stroke-width:%.2f; stroke-linecap:%s; stroke-linejoin:%s",
+	fprintf (gpoutfile, "\" ");
+	fprintf (gpoutfile, "stroke-width=\"%.2f\" stroke-linecap=\"%s\" stroke-linejoin=\"%s\"",
 		 SVG_pens[SVG_Pen_RealID (SVG_LineType)].width * SVG_linewidth_factor,
-		 SVG_rounded ? "round" : "butt",
-		 SVG_rounded ? "round" : "miter");
+		 SVG_linecap == ROUNDED ? "round" : SVG_linecap == SQUARE ? "square" : "butt",
+		 SVG_linecap == ROUNDED ? "round" : "miter");
 
-	fprintf (gpoutfile, "\">\n");
+	fprintf (gpoutfile, ">\n");
 
 	SVG_groupIsOpen = TRUE;
     }
@@ -279,11 +303,18 @@ SVG_PathOpen ()
 		    SVG_red, SVG_green, SVG_blue);
 	else if (SVG_color_mode == TC_LT)
 	    fprintf(gpoutfile, "stroke='%s' ", SVG_linecolor);
+
+	/* Axis is always dotted */
+	if (SVG_LineType == LT_AXIS)
+	    fprintf(gpoutfile, "stroke-dasharray='2,4' ");
+
+	/* Other patterns were selected by a previous call to SVG_dashtype */
+	else if (SVG_dashpattern)
+	    fprintf(gpoutfile, "stroke-dasharray='%s' ", SVG_dashpattern);
 	
-	/* Dash patterns */
-	if (SVG_dashed && SVG_LineType % SVG_dashtypes > 0)
-	    fprintf(gpoutfile, "stroke-dasharray='%s' ",
-	 	    SVG_dashpattern[SVG_LineType % SVG_dashtypes]);
+	/* RGBA */
+	if (SVG_alpha != 0.0)
+	    fprintf(gpoutfile, "opacity='%4.2f' ", 1.0 - SVG_alpha);
 
 	/* Mark grid lines so that we can toggle them on/off */
 	if (SVG_gridline)
@@ -303,21 +334,22 @@ SVG_PathClose ()
 {
     if (SVG_pathIsOpen) {
 	SVG_GroupFilledClose();
-	/* FIXME: HORRIBLE KLUDGE TO WORK AROUNG BUG IN FIREFOX V3.x */
-	fprintf(gpoutfile," h0.01'/>");
+	fprintf(gpoutfile," '/>");
 	SVG_path_count = 0;
 	SVG_pathIsOpen = FALSE;
     }
 }
 
 /*------------------------------------------------------------------------------------------------------------------------------------
-	SVG_PathLimit
+	SVG_AddSpaceOrNewline
 ------------------------------------------------------------------------------------------------------------------------------------*/
 static void
-SVG_PathLimit ()
+SVG_AddSpaceOrNewline ()
 {
     if (SVG_path_count % 8 == 0)	/* avoid excessive line length*/
 	fputs ("\n\t\t", gpoutfile);
+    else
+      fputs (" ", gpoutfile);
 }
 
 /*------------------------------------------------------------------------------------------------------------------------------------
@@ -338,10 +370,13 @@ SVG_SetFont (const char *name, double size)
  * 'font-size' (!), we have to to define font properties in a less
  * than optimal way */
 
-    SVG_fontAscent = (int) (SVG_fontSizeCur * 1.00 * SVG_SCALE); /* estimated current font ascent*/
-    SVG_fontDescent = (int) (SVG_fontSizeCur * 0.25 * SVG_SCALE); /* estimated current font descent*/
-    SVG_fontLeading = (int) (SVG_fontSizeCur * 0.25 * SVG_SCALE); /* estimated current font leading*/
-    SVG_fontAvWidth = (int) (SVG_fontSizeCur * 0.70 * SVG_SCALE); /* estimated current font char average width*/
+    SVG_fontAscent  = (SVG_fontSizeCur * 0.90 * SVG_SCALE);
+    SVG_fontDescent = (SVG_fontSizeCur * 0.25 * SVG_SCALE);
+    SVG_fontLeading = (SVG_fontSizeCur * 0.35 * SVG_SCALE);
+    SVG_fontAvWidth = (SVG_fontSizeCur * 0.70 * SVG_SCALE);
+
+    term->h_char = SVG_fontAvWidth;
+    term->v_char = (SVG_fontAscent + SVG_fontDescent + SVG_fontLeading);
 }
 
 static void
@@ -349,7 +384,7 @@ SVG_GroupFilledOpen()
 {
     if (!SVG_groupFilledIsOpen) {
 	SVG_PathClose();
-	fputs("\t<g style = 'stroke:none; shape-rendering:crispEdges'>\n",
+	fputs("\t<g stroke='none' shape-rendering='crispEdges'>\n",
 	      gpoutfile);
 	SVG_groupFilledIsOpen = TRUE;
     }
@@ -450,10 +485,10 @@ SVG_MoveForced(unsigned int x, unsigned int y)
 
     SVG_PathOpen ();
 
-    fprintf (gpoutfile, "M%.1f,%.1f ", X(x), Y(y));
+    fprintf (gpoutfile, "M%.*f,%.*f", PREC, X(x), PREC, Y(y));
     SVG_path_count++;
 
-    SVG_PathLimit ();
+    SVG_AddSpaceOrNewline ();
 
     SVG_xLast = x;
     SVG_yLast = y;
@@ -467,7 +502,7 @@ SVG_options ()
 {
     /* Annoying hack to handle the case of 'set termoption' after */
     /* we have already initialized the terminal settings.         */
-    if (c_token != 2)
+    if (!almost_equals(c_token-1, "termopt$ion"))
 	SVG_local_reset();
 
     while (!END_OF_COMMAND) {
@@ -604,15 +639,7 @@ SVG_options ()
 	    if (!fontfile_name)
 		int_error(c_token, "Font filename expected");
 	    gp_expand_tilde(&fontfile_name);
-#if defined(PIPES)
-	    if ( *fontfile_name == '<' ) {
-		SVG_embedded_font = fontfile_name;
-	    } else
-#endif
-		SVG_embedded_font = fontpath_fullname(fontfile_name);
-	    if (!SVG_embedded_font)
-		int_error(c_token, "Font file '%s' not found", fontfile_name);
-
+	    SVG_embedded_font = fontfile_name;
 	    continue;
 	}
 
@@ -624,27 +651,35 @@ SVG_options ()
 	    continue;
 	}
 									
-	if (almost_equals (c_token, "round$ed")) {
+	if (almost_equals(c_token, "dashl$ength") || equals(c_token, "dl")) {
 	    c_token++;
-	    SVG_rounded = TRUE;
+	    SVG_dashlength = real_expression();
+	    if (SVG_dashlength < 0.5)
+		SVG_dashlength = 1.0;
 	    continue;
 	}
 									
-	if (equals (c_token, "butt")) {
+	if (almost_equals (c_token, "round$ed")) {
 	    c_token++;
-	    SVG_rounded = FALSE;
+	    SVG_linecap = ROUNDED;
+	    continue;
+	}
+									
+	if (equals (c_token, "square")) {
+	    c_token++;
+	    SVG_linecap = SQUARE;
 	    continue;
 	}
 
-	if (equals(c_token, "solid")) {
+	if (equals (c_token, "butt")) {
 	    c_token++;
-	    SVG_dashed = FALSE;
+	    SVG_linecap = BUTT;
 	    continue;
 	}
-									
-	if (almost_equals(c_token, "dash$ed")) {
+
+	/* Not used in version 5 */
+	if (equals(c_token, "solid") || almost_equals(c_token, "dash$ed")) {
 	    c_token++;
-	    SVG_dashed = TRUE;
 	    continue;
 	}
 
@@ -688,10 +723,10 @@ SVG_options ()
     }
 
     sprintf(term_options + strlen(term_options),
-	SVG_rounded ? "rounded " : "butt ");
+	SVG_linecap == ROUNDED ? "rounded " : SVG_linecap == SQUARE ? "square " : "butt ");
 
     sprintf(term_options + strlen(term_options),
-	SVG_dashed ? "dashed " : "solid ");
+	    "dashlength %.1f ", SVG_dashlength);
 
     if (SVG_linewidth_factor != 1.0) {
 	sprintf(term_options + strlen(term_options),
@@ -725,6 +760,9 @@ SVG_local_reset()
     SVG_scriptdir = NULL;
     SVG_gridline = FALSE;
     SVG_hasgrid = FALSE;
+    /* Default to enhanced text */
+    term->put_text = ENHsvg_put_text;
+    term->flags |= TERM_ENHANCED_TEXT;
 }
 
 /*------------------------------------------------------------------------------------------------------------------------------------
@@ -784,14 +822,9 @@ SVG_init ()
     term->xmax = SVG_xSize;
     term->ymax = SVG_ySize;
 
-/* set current font*/
+/* set current font, including h_char and v_char */
 
     SVG_SetFont (SVG_fontNameCur, SVG_fontSizeCur);
-
-/* set h_char, v_char*/
-
-    term->h_char = SVG_fontAvWidth;
-    term->v_char = (SVG_fontAscent + SVG_fontDescent + SVG_fontLeading);
 
 /* set h_tic, v_tic*/
 
@@ -810,6 +843,7 @@ SVG_init ()
 	case S_ENC_CP950:	svg_encoding = "encoding=\"cp950\" "; break;
 	case S_ENC_CP1250:	svg_encoding = "encoding=\"windows-1250\" "; break;
 	case S_ENC_CP1251:	svg_encoding = "encoding=\"windows-1251\" "; break;
+	case S_ENC_CP1252:	svg_encoding = "encoding=\"windows-1252\" "; break;
 	case S_ENC_KOI8_R:	svg_encoding = "encoding=\"koi8-r\" "; break;
 	case S_ENC_KOI8_U:	svg_encoding = "encoding=\"koi8-u\" "; break;
 	case S_ENC_SJIS:	svg_encoding = "encoding=\"Shift_JIS\" "; break;
@@ -821,15 +855,15 @@ SVG_init ()
 
     fprintf (gpoutfile,
 	     "<?xml version=\"1.0\" %s standalone=\"no\"?>\n"
-	     "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \n"
+	     "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n"
 	     " \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n"
 	     "<svg ", svg_encoding);
 
     if (SVG_mouseable)
-	fprintf (gpoutfile, "onload=\"if (typeof(gnuplot_svg)!='undefined') gnuplot_svg.Init(evt)\" ");
+	fprintf (gpoutfile, " onload=\"if (typeof(gnuplot_svg)!='undefined') gnuplot_svg.Init(evt)\" ");
 
     if (SVG_fixed_size)
-	fprintf (gpoutfile, "\n width=\"%u\" height=\"%u\" ",
+	fprintf (gpoutfile, "\n width=\"%u\" height=\"%u\"",
 		 (unsigned int) (term->xmax / SVG_SCALE),
 		 (unsigned int) (term->ymax / SVG_SCALE));
 
@@ -941,7 +975,7 @@ SVG_init ()
 	fprintf(gpoutfile,"<g id=\"gnuplot_canvas\">\n\n");
 	fprintf(gpoutfile,"<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\"",
 		0, 0, (int)(term->xmax/SVG_SCALE), (int)(term->ymax/SVG_SCALE));
-	if (SVG_background > 0)
+	if (SVG_background >= 0)
 		fprintf(gpoutfile," fill=\"#%06x\"", SVG_background);
 	else
 		fprintf(gpoutfile," fill=\"none\"");
@@ -992,10 +1026,24 @@ SVG_init ()
 	     "\t<use xlink:href='#gpPt3' id='gpPt11' stroke='currentColor' transform='rotate(45)'/>\n"
 	     /* 12 diamond               filled */
 	     "\t<use xlink:href='#gpPt11' id='gpPt12' fill='currentColor' stroke='none'/>\n"
+	     /* 13 pentagon */
+	     "\t<path id='gpPt13' stroke-width='%.3f' stroke='currentColor' d='M0,1.330 L1.265,0.411 L0.782,-1.067 L-0.782,-1.076 L-1.265,0.411 z'/>\n"
+	     /* 14 pentagon              filled */
+	     "\t<use xlink:href='#gpPt13' id='gpPt14' fill='currentColor' stroke='none'/>\n"
 
 	     /* NOTE: Fill patterns must be defined after the stroke color has been
 	      * set to use the correct (current) stroke color. Therefore we can't
 	      * define fill patterns here. */
+#ifdef EAM_BOXED_TEXT
+	     "\t<filter id='textbox' filterUnits='objectBoundingBox' x='0' y='0' height='1' width='1'>\n"
+	     "\t  <feFlood flood-color='%s' flood-opacity='1' result='bgnd'/>\n"
+	     "\t  <feComposite in='SourceGraphic' in2='bgnd' operator='atop'/>\n"
+	     "\t</filter>\n"
+#endif
+	     "\t<filter id='greybox' filterUnits='objectBoundingBox' x='0' y='0' height='1' width='1'>\n"
+	     "\t  <feFlood flood-color='lightgrey' flood-opacity='1' result='grey'/>\n"
+	     "\t  <feComposite in='SourceGraphic' in2='grey' operator='atop'/>\n"
+	     "\t</filter>\n"
 
 	     "</defs>\n"
 	     , stroke_width
@@ -1005,6 +1053,10 @@ SVG_init ()
 	     , stroke_width
 	     , stroke_width
 	     , stroke_width
+	     , stroke_width
+#ifdef EAM_BOXED_TEXT
+	     , SVG_pens[0].color
+#endif
 	);
 }
 
@@ -1068,8 +1120,14 @@ SVG_text ()
 	    MOUSE_PARAM("GPVAL_X_MIN", "plot_axis_xmin");
 	    MOUSE_PARAM("GPVAL_X_MAX", "plot_axis_xmax");
 	}
-	MOUSE_PARAM("GPVAL_Y_MIN", "plot_axis_ymin");
-	MOUSE_PARAM("GPVAL_Y_MAX", "plot_axis_ymax");
+	/* FIXME: Should this inversion be done at a higher level? */
+	if (is_3d_plot && splot_map) {
+	    MOUSE_PARAM("GPVAL_Y_MAX", "plot_axis_ymin");
+	    MOUSE_PARAM("GPVAL_Y_MIN", "plot_axis_ymax");
+	} else {
+	    MOUSE_PARAM("GPVAL_Y_MIN", "plot_axis_ymin");
+	    MOUSE_PARAM("GPVAL_Y_MAX", "plot_axis_ymax");
+	}
 
 	fprintf(gpoutfile, "gnuplot_svg.polar_mode = %s;\n",
 		polar ? "true" : "false");
@@ -1115,9 +1173,15 @@ SVG_text ()
 		: (mouse_mode == 5) ? "Time"
 		: "DateTime"
 		);
-		
+	} else if (axis_array[FIRST_X_AXIS].datatype == DT_DMS) {
+	    fprintf(gpoutfile, "gnuplot_svg.plot_timeaxis_x = \"DMS\";\n");
 	} else
 	    fprintf(gpoutfile, "gnuplot_svg.plot_timeaxis_x = \"\";\n");
+
+	if (axis_array[FIRST_Y_AXIS].datatype == DT_DMS)
+	    fprintf(gpoutfile, "gnuplot_svg.plot_timeaxis_y = \"DMS\";\n");
+	else
+	    fprintf(gpoutfile, "gnuplot_svg.plot_timeaxis_y = \"\";\n");
 
 	fprintf(gpoutfile,"]]>\n</script>\n");
     } /* End of section writing out variables for mousing */
@@ -1129,6 +1193,16 @@ SVG_text ()
     /* It comes _after_ the plot group so that it floats on top.  */
     if (SVG_mouseable) {
 	fprintf(gpoutfile,"\n  <text id=\"coord_text\" text-anchor=\"start\" pointer-events=\"none\"\n");
+	fprintf(gpoutfile,"  font-size=\"12\" font-family=\"Arial\"\n");
+	fprintf(gpoutfile,"  visibility=\"hidden\"> </text>\n");
+    }
+
+    /* And a box and a text element to hold mouseover hypertext */
+    if (SVG_mouseable) {
+	fprintf(gpoutfile,"\n  <rect id=\"hypertextbox\" class=\"hypertextbox\" pointer-events=\"none\"\n");
+	fprintf(gpoutfile,"  fill=\"white\" stroke=\"black\" opacity=\"0.8\"\n");
+	fprintf(gpoutfile,"  height=\"16\" visibility=\"hidden\" />\n");
+	fprintf(gpoutfile,"\n  <text id=\"hypertext\" class=\"hypertext\" pointer-events=\"none\"\n");
 	fprintf(gpoutfile,"  font-size=\"12\" font-family=\"Arial\"\n");
 	fprintf(gpoutfile,"  visibility=\"hidden\"> </text>\n");
     }
@@ -1157,11 +1231,76 @@ TERM_PUBLIC void
 SVG_linetype (int linetype)
 {
     SVG_color_mode = TC_DEFAULT;
-    if (linetype != SVG_LineType) {
+    if (TRUE || linetype != SVG_LineType) {
 	SVG_PathClose ();
 	SVG_GroupClose ();
 	SVG_LineType = linetype;
 	SVG_GroupOpen ();
+    }
+    if (linetype == LT_AXIS)
+	SVG_dashpattern = SVG_axis_dashpattern;
+    if (linetype == LT_SOLID)
+	SVG_dashpattern = NULL;
+}
+
+/*------------------------------------------------------------------------------------------------------------------------------------
+	SVG_dashtype
+------------------------------------------------------------------------------------------------------------------------------------*/
+TERM_PUBLIC void
+SVG_dashtype (int type, t_dashtype *custom_dash_type)
+{
+    int d, j;
+    double empirical_scale = 0.50;
+    /* The dash pattern should depend on the `linewidth` and the terminal options `dashlength` and `linewidth`. */
+    double dash_scale = SVG_pens[SVG_Pen_RealID (SVG_LineType)].width * SVG_linewidth_factor * SVG_dashlength * empirical_scale;
+
+    SVG_dashpattern = NULL;	/* Assume solid line */
+
+    switch(type) {
+
+	case DASHTYPE_SOLID:
+	    break;
+
+	case DASHTYPE_AXIS:
+	    /* Currently handled elsewhere via LT_AXIS */
+	    break;
+
+	case DASHTYPE_CUSTOM:
+	    if (custom_dash_type) {
+		SVG_dashpattern = SVG_custom_dash_pattern;
+		*SVG_dashpattern = '\0';
+		for (j = 0; j < 8 && custom_dash_type->pattern[j] > 0; j++) {
+		    char *p = &SVG_dashpattern[strlen(SVG_dashpattern)];
+		    snprintf(p, 8, "%.1f", custom_dash_type->pattern[j] * dash_scale);
+		    if (j < 7 && custom_dash_type->pattern[j+1])
+			strcat(p,",");
+		}
+	    }
+	    break;
+
+	default:
+	    /* Fall back to whatever version 4 would have provided */
+	    d = type % SVG_dashtypes;
+	    if (d <= 0)
+		break;
+
+	    /* Default dash length and sequence */
+	    if (dash_scale == 1.0)
+		SVG_dashpattern = SVG_defaultdashpattern[d];
+
+	    /* Dash patterns scaled up by dashlength and linewidth */
+	    else {
+		SVG_dashpattern = SVG_custom_dash_pattern;
+		*SVG_dashpattern = '\0';
+		j = 0;
+		do {
+		    char *p = &SVG_dashpattern[strlen(SVG_dashpattern)];
+		    snprintf(p, 8, "%.1f", SVG_dasharray[d][j] * dash_scale);
+		    if (SVG_dasharray[d][++j])
+			strcat(p,",");
+		} while (SVG_dasharray[d][j] > 0);
+	    }
+	    break;
     }
 }
 
@@ -1223,10 +1362,10 @@ SVG_vector (unsigned int x, unsigned int y)
 	    SVG_MoveForced(SVG_xLast, SVG_yLast);
 	}
 
-	fprintf (gpoutfile, "L%.1f,%.1f ", X(x), Y(y));
+	fprintf (gpoutfile, "L%.*f,%.*f", PREC, X(x), PREC, Y(y));
 	SVG_path_count++;
 
-	SVG_PathLimit ();
+	SVG_AddSpaceOrNewline ();
 
 	SVG_xLast = x;
 	SVG_yLast = y;
@@ -1240,30 +1379,46 @@ TERM_PUBLIC void
 SVG_point (unsigned int x, unsigned int y, int number)
 {
     char color_spec[0x40];
-    if (SVG_color_mode == TC_RGB)
+    if (SVG_color_mode == TC_RGB) {
    	sprintf(color_spec, " color='rgb(%3d, %3d, %3d)'",
 		SVG_red, SVG_green, SVG_blue);
-    else if (SVG_color_mode == TC_LT)
+	if (SVG_alpha != 0.0)
+		sprintf(&color_spec[27], " opacity='%4.2f'", 1.0 - SVG_alpha);
+    } else if (SVG_color_mode == TC_LT)
 	sprintf(color_spec, " color='%s'", SVG_linecolor);
     else
 	*color_spec = '\0';
 
     SVG_PathClose ();
 
+    if (SVG_hypertext_text) {
+	fprintf(gpoutfile,"\
+\t<g onmousemove=\"gnuplot_svg.showHypertext(evt,'%s')\" \
+onmouseout=\"gnuplot_svg.hideHypertext()\"><title> </title>\n",
+		SVG_hypertext_text);
+    }
+
     if (number < 0) {		/* do dot */
 	fprintf (gpoutfile, "\
-\t<use xlink:href='#gpDot' x='%.1f' y='%.1f'%s/>\n",
-		 X(x), Y(y), color_spec);
+\t<use xlink:href='#gpDot' x='%.*f' y='%.*f'%s/>\n",
+		 PREC, X(x), PREC, Y(y), color_spec);
     } else {			/* draw a point symbol */
 	fprintf (gpoutfile, "\
-\t<use xlink:href='#gpPt%u' transform='translate(%.1f,%.1f) scale(%.2f)'%s/>\
-\n",
-		 number % 13, X(x), Y(y),
+\t<use xlink:href='#gpPt%u' transform='translate(%.*f,%.*f) scale(%.2f)'%s/>",
+		 number % 15, PREC, X(x), PREC, Y(y),
 		 term_pointsize * term->h_tic / (2 * SVG_SCALE),
 		 color_spec);
     }
     SVG_xLast = x;
     SVG_yLast = y;
+
+    if (SVG_hypertext_text) {
+	fprintf(gpoutfile,"</g>\n");
+	free(SVG_hypertext_text);
+	SVG_hypertext_text = NULL;
+    } else {
+	fprintf(gpoutfile,"\n");
+    }
 }
 
 /*------------------------------------------------------------------------------------------------------------------------------------
@@ -1294,6 +1449,7 @@ TERM_PUBLIC void
 SVG_put_text (unsigned int x, unsigned int y, const char *str)
 {
     char *alignment;
+    double vertical_offset;
     int h = x, v = y;
 
     SVG_PathClose ();
@@ -1314,21 +1470,16 @@ SVG_put_text (unsigned int x, unsigned int y, const char *str)
     }
 
 /* vertical justification*/
-
-    if (SVG_TextAngle % 180) {
-	/* vertical text */
-	h += (SVG_fontAscent - SVG_fontDescent) / 2;
-    } else {
-	/* horizontal text */
-	v -= (SVG_fontAscent - SVG_fontDescent) / 2;
-    }
+    vertical_offset = (SVG_fontAscent - SVG_fontDescent) / 2.;
+    h += vertical_offset * sin(SVG_TextAngle * DEG2RAD);
+    v -= vertical_offset * cos(SVG_TextAngle * DEG2RAD);
 
 /* define text position and attributes */
 
-    fprintf (gpoutfile, "\t<g transform=\"translate(%.1f,%.1f)", X(h), Y(v));
+    fprintf (gpoutfile, "\t<g transform=\"translate(%.*f,%.*f)", PREC, X(h), PREC, Y(v));
     if (SVG_TextAngle)
 	fprintf (gpoutfile, " rotate(%i)", -SVG_TextAngle);
-    fprintf (gpoutfile, "\" style=\"stroke:none; fill:");
+    fprintf (gpoutfile, "\" stroke=\"none\" fill=\"");
 
     if (SVG_color_mode == TC_RGB)
 	fprintf (gpoutfile, "rgb(%d,%d,%d)", SVG_red, SVG_green, SVG_blue);
@@ -1336,13 +1487,18 @@ SVG_put_text (unsigned int x, unsigned int y, const char *str)
 	fprintf (gpoutfile, "%s", SVG_linecolor);
     else
 	fprintf (gpoutfile, "%s", SVG_pens[SVG_Pen_RealID (SVG_LineType)].color);
-    fprintf (gpoutfile, "; font-family:%s; font-size:%.2fpt;",
-	     SVG_fontNameCur, SVG_fontSizeCur);
+    fprintf (gpoutfile, "\" font-family=\"%s\" font-size=\"%.2f\" ",
+	     SVG_fontNameCur, SVG_fontSizeCur * SVG_fontscale);
     if (SVG_fontWeightCur && strcmp(SVG_fontWeightCur,"normal"))
-	    fprintf(gpoutfile, " font-weight:%s;", SVG_fontWeightCur);
+	    fprintf(gpoutfile, " font-weight=\"%s\" ", SVG_fontWeightCur);
     if (SVG_fontStyleCur && strcmp(SVG_fontStyleCur,"normal"))
-	    fprintf(gpoutfile, " font-style:%s;", SVG_fontStyleCur);
-    fprintf(gpoutfile, " text-anchor:%s\">\n", alignment);
+	    fprintf(gpoutfile, " font-style=\"%s\" ", SVG_fontStyleCur);
+    fprintf(gpoutfile, " text-anchor=\"%s\"", alignment);
+#ifdef EAM_BOXED_TEXT
+    if (SVG_inTextBox)
+	fprintf(gpoutfile, " style='filter:url(#textbox)'");
+#endif
+    fprintf(gpoutfile, ">\n");
 
 /* output text (unless the enhanced_text processing is in action) */
 
@@ -1423,6 +1579,9 @@ SVG_set_font (const char *font)
 	    sscanf(font + sep + 1, "%lf", &SVG_fontSizeCur);
     }
 
+    /* Set other font properties */
+    SVG_SetFont(SVG_fontNameCur, SVG_fontSizeCur);
+
     return (TRUE);
 }
 
@@ -1457,6 +1616,7 @@ TERM_PUBLIC void
 SVG_set_color(t_colorspec *colorspec)
 {
     rgb255_color rgb255;
+    SVG_alpha = 0.0;
 
     if (colorspec->type == TC_LT) {
 	SVG_linecolor = SVG_pens[SVG_Pen_RealID (colorspec->lt)].color;
@@ -1468,6 +1628,7 @@ SVG_set_color(t_colorspec *colorspec)
 	rgb255.r = colorspec->lt >> 16 & 0xff;
 	rgb255.g = colorspec->lt >> 8 & 0xff;
 	rgb255.b = colorspec->lt & 0xff;
+	SVG_alpha = (double)(colorspec->lt >> 24 & 0xff) / 255.;
     } else
 	return;
 
@@ -1523,7 +1684,9 @@ SVG_filled_polygon(int points, gpiPoint* corners)
 	case FS_SOLID: /* solid fill */
 	case FS_TRANSPARENT_SOLID:
 	    SVG_StyleFillColor();
-	    if (fillpar >= 0 && fillpar < 100)
+	    if (SVG_alpha != 0.0)
+		fprintf(gpoutfile, " fill-opacity='%4.2f' ", 1.0 - SVG_alpha);
+	    else if (fillpar >= 0 && fillpar < 100)
 		fprintf(gpoutfile, " fill-opacity = '%f'", fillpar * 0.01);
 	    break;
 	case FS_PATTERN: /* pattern fill */
@@ -1538,8 +1701,8 @@ SVG_filled_polygon(int points, gpiPoint* corners)
 
     fputs(" points = '", gpoutfile);
     for (i = 0; i < points; i++)
-	fprintf(gpoutfile, "%.1f,%.1f%s",
-		X(corners[i].x), Y(corners[i].y),
+	fprintf(gpoutfile, "%.*f,%.*f%s",
+		PREC, X(corners[i].x), PREC, Y(corners[i].y),
 		i % 16 == 15 ? "\n" : " ");
     fputs("'/>\n", gpoutfile);
 }
@@ -1564,11 +1727,17 @@ SVG_layer(t_termlayer syncpoint)
 		SVG_GroupClose();
 		++SVG_plotno;
 		name = (SVG_name) ? SVG_name : "gnuplot";
-		if (multiplot && mp_layout.current_panel < 26)
-		    panel[0] = 'a' + mp_layout.current_panel;
+		if (multiplot && multiplot_current_panel() < 26)
+		    panel[0] = 'a' + multiplot_current_panel();
 
 		fprintf(gpoutfile, "\t<g id=\"%s_plot_%d%s\" ", name,SVG_plotno,panel);
-		fprintf(gpoutfile, "><title>%s_plot_%d%s</title>\n", name,SVG_plotno,panel);
+		if (SVG_hypertext_text && *SVG_hypertext_text) {
+		    fprintf(gpoutfile, "><title>%s</title>\n", SVG_hypertext_text);
+		    free(SVG_hypertext_text);
+		    SVG_hypertext_text = NULL;
+		} else {
+		    fprintf(gpoutfile, "><title>%s_plot_%d%s</title>\n", name,SVG_plotno,panel);
+		}
 		SVG_LineType = LT_UNDEFINED; /* Force a new group on next stroke */
 		break;
 
@@ -1593,10 +1762,11 @@ SVG_layer(t_termlayer syncpoint)
 		    SVG_PathClose();
 		    SVG_GroupFilledClose();
 		    name = (SVG_name) ? SVG_name : "gnuplot";
-		    if (multiplot && mp_layout.current_panel < 26)
-			panel[0] = 'a' + mp_layout.current_panel;
+		    if (multiplot && multiplot_current_panel() < 26)
+			panel[0] = 'a' + multiplot_current_panel();
 
-		    fprintf(gpoutfile, "\t<g visibility=\"visible\" ");
+		    fprintf(gpoutfile, "\t<g id=\"%s_plot_%d%s_keyentry\" visibility=\"visible\" ",
+			name,SVG_plotno,panel);
 		    fprintf(gpoutfile,
 			"onclick=\"gnuplot_svg.toggleVisibility(evt,'%s_plot_%d%s')\"",
 			name,SVG_plotno,panel);
@@ -1609,7 +1779,6 @@ SVG_layer(t_termlayer syncpoint)
 		    SVG_PathClose();
 		    SVG_GroupFilledClose();
 		    fprintf(gpoutfile, "\t</g>\n");
-		    SVG_LineType = LT_UNDEFINED;
 		}
 		break;
 
@@ -1636,9 +1805,9 @@ SVG_image (unsigned m, unsigned n, coordval *image, gpiPoint *corner, t_imagecol
     write_png_image (m, n, image, color_mode, image_file);
 
     /* Map it onto the terminals coordinate system. */
-    fprintf(gpoutfile, "<image x='%.1f' y='%.1f' width='%.1f' height='%.1f' preserveAspectRatio='none' ",
-	X(corner[0].x), Y(corner[0].y), 
-	X(corner[1].x) - X(corner[0].x), Y(corner[1].y) - Y(corner[0].y));
+    fprintf(gpoutfile, "<image x='%.*f' y='%.*f' width='%.*f' height='%.*f' preserveAspectRatio='none' ",
+	PREC, X(corner[0].x), PREC, Y(corner[0].y), 
+	PREC, X(corner[1].x) - X(corner[0].x), PREC, Y(corner[1].y) - Y(corner[0].y));
 
     fprintf(gpoutfile, "xlink:href='%s_image_%02d.png'/>;\n",
 	base_name, SVG_imageno);
@@ -1674,7 +1843,7 @@ ENHsvg_OPEN(
          *        they all get piled on top of one another.
 	 */
 	ENHsvg_FLUSH();
-	fprintf(gpoutfile, "<tspan dx=\"-%.1fem\" dy=\"%.1fpt\">", 
+	fprintf(gpoutfile, "<tspan dx=\"-%.1fem\" dy=\"%.1fpx\">", 
 		0.5 * ENHsvg_charcount, ENHsvg_base-base);
 	ENHsvg_base = base;
 	ENHsvg_x_offset = 0.0;
@@ -1701,25 +1870,47 @@ ENHsvg_OPEN(
 
 	/* Start a new textspan fragment */
 	fputs("<tspan", gpoutfile);
+#if (0)
 	if (strcmp(SVG_fontNameCur, fontname)) {
 	    free(SVG_fontNameCur);
 	    SVG_fontNameCur = gp_strdup(fontname);
-	    fprintf(gpoutfile, " style=\"font-family:%s\" ", SVG_fontNameCur);
-	}
-	if (SVG_fontSizeCur != fontsize) {
-	    SVG_fontSizeCur = fontsize;
-	    fprintf(gpoutfile, " font-size=\"%.1fpt\"", SVG_fontSizeCur);
+	    fprintf(gpoutfile, " font-family=\"%s\" ", SVG_fontNameCur);
 	}
 	if (SVG_fontWeightCur && strcmp(SVG_fontWeightCur,"normal"))
 	    fprintf(gpoutfile, " font-weight=\"%s\" ", SVG_fontWeightCur);
 	if (SVG_fontStyleCur && strcmp(SVG_fontStyleCur,"normal"))
 	    fprintf(gpoutfile, " font-style=\"%s\" ", SVG_fontStyleCur);
+#else
+	if (!fontname)
+	    fprintf(stderr,"ENHsvg_OPEN: null fontname\n");
+	else {
+	    char *family = strdup(fontname);
+	    char *sep = strchr(family, ':');
+	    if (sep)
+		*sep = '\0';
+	    if (strcmp(SVG_fontNameCur, family)) {
+		free(SVG_fontNameCur);
+		SVG_fontNameCur = family;
+	    } else {
+		free(family);
+	    }
+	    fprintf(gpoutfile, " font-family=\"%s\" ", SVG_fontNameCur);
+	    if (strstr(fontname,":Bold"))
+		fprintf(gpoutfile, " font-weight=\"bold\" ");
+	    if (strstr(fontname,":Italic"))
+		fprintf(gpoutfile, " font-style=\"italic\" ");
+	}
+#endif
+	if (SVG_fontSizeCur != fontsize) {
+	    SVG_fontSizeCur = fontsize;
+	    fprintf(gpoutfile, " font-size=\"%.1f\"", SVG_fontSizeCur * SVG_fontscale);
+	}
 	if (ENHsvg_x_offset != 0) {
 	    fprintf(gpoutfile, " dx=\"%.2fem\"", ENHsvg_x_offset);
 	    ENHsvg_x_offset = 0.0;
 	}
 	if (ENHsvg_base != base) {
-	    fprintf(gpoutfile, " dy=\"%.2fpt\"", ENHsvg_base-base);
+	    fprintf(gpoutfile, " dy=\"%.2fpx\"", ENHsvg_base-base);
 	    ENHsvg_base = base;
 	}
 	if (!showflag) {
@@ -1792,8 +1983,8 @@ ENHsvg_put_text(unsigned int x, unsigned int y, const char *str)
     SVG_fontNameCur = fontname;
     fontname = NULL;
     if (SVG_fontSizeCur != fontsize || ENHsvg_base != 0) {
-	fprintf(gpoutfile, "<tspan font-size=\"%.1fpt\" dy=\"%.2fpt\"></tspan>",
-		fontsize, ENHsvg_base);
+	fprintf(gpoutfile, "<tspan font-size=\"%.1f\" dy=\"%.2f\"></tspan>",
+		fontsize * SVG_fontscale, ENHsvg_base);
 	SVG_fontSizeCur = fontsize;
 	ENHsvg_base = 0;
     }
@@ -1825,6 +2016,10 @@ ENHsvg_writec(int c)
 		*enhanced_cur_text++ = 'm';
 		*enhanced_cur_text++ = 'p';
 		*enhanced_cur_text++ = ';';
+		break;
+    case '\n':
+		*enhanced_cur_text++ = '\\';
+		*enhanced_cur_text++ = 'n';
 		break;
     case '\376':
 		/* This is an illegal UTF-8 byte; we use it to escape the reserved '&' */
@@ -1915,21 +2110,63 @@ SVG_path(int p)
     }
 }
 
+TERM_PUBLIC void
+SVG_hypertext( int type, const char *text )
+{
+    if (type != TERM_HYPERTEXT_TOOLTIP && type != TERM_HYPERTEXT_TITLE)
+	return;
 
+    free(SVG_hypertext_text);
+    if (text) {
+	char *buffer = gp_alloc(5*strlen(text),"escape");
+	enhanced_cur_text = buffer;
+	do { ENHsvg_writec(*text); }
+	    while (*text++);
+	SVG_hypertext_text = gp_strdup(buffer);
+	enhanced_cur_text = NULL;
+	free(buffer);
+    } else {
+	SVG_hypertext_text = NULL;
+    }
+}
+
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void
+SVG_boxed_text(unsigned int x, unsigned int y, int option)
+{
+    switch (option) {
+    case TEXTBOX_INIT:
+	/* Mark group containing next text item */
+	SVG_inTextBox = TRUE;
+	break;
+    case TEXTBOX_OUTLINE:
+	/* Stroke the outline of the bounding box (FIXME: how???) */
+    case TEXTBOX_BACKGROUNDFILL:
+	/* Close the group, which will trigger application of the filter */
+	SVG_inTextBox = FALSE;
+	break;
+    case TEXTBOX_MARGINS:
+	/* Adjust the size of the bounding box */
+	break;
+    }
+}
+#endif
+	
 #undef Y
 #undef X
+#undef PREC
 
 #endif /* TERM_BODY */
 
 #ifdef TERM_TABLE
 TERM_TABLE_START (svg_driver)
-    "svg", "W3C Scalable Vector Graphics driver",
+    "svg", "W3C Scalable Vector Graphics",
     0 /* xmax */ , 0 /* ymax */ , 0 /* vchar */ , 0 /* hchar */ ,
     0 /* vtic */ , 0 /* htic */ ,
     SVG_options, SVG_init, SVG_reset, SVG_text, null_scale, SVG_graphics,
     SVG_move, SVG_vector, SVG_linetype, SVG_put_text, SVG_text_angle,
     SVG_justify_text, SVG_point, do_arrow, SVG_set_font, do_pointsize,
-    TERM_CAN_MULTIPLOT | TERM_BINARY | TERM_CAN_DASH | TERM_ALPHA_CHANNEL|TERM_LINEWIDTH,
+    TERM_CAN_MULTIPLOT | TERM_CAN_DASH | TERM_ALPHA_CHANNEL|TERM_LINEWIDTH,
     0 /* suspend */, 0 /* resume */ , SVG_fillbox, SVG_linewidth
 #ifdef USE_MOUSE
    , 0, 0, 0, 0, 0 /* no mouse support for svg */
@@ -1947,6 +2184,12 @@ TERM_TABLE_START (svg_driver)
    , SVG_layer	/* layer */
    , SVG_path 	/* path */
    , SVG_SCALE	/* pixel oversampling scale */
+   , SVG_hypertext	/* hypertext support */
+#ifdef EAM_BOXED_TEXT
+   , SVG_boxed_text	/* boxed text labels */
+#endif
+   , NULL		/* modify_plots */
+   , SVG_dashtype	/* Version 5 dashtype support */
 TERM_TABLE_END (svg_driver)
 
 #undef LAST_TERM
@@ -1974,7 +2217,7 @@ START_HELP(svg)
 "                        {name <plotname>}",
 "                        {font \"<fontname>{,<fontsize>}\"}",
 "                        {fontfile <filename>}",
-"                        {rounded|butt} {solid|dashed} {linewidth <lw>}",
+"                        {rounded|butt|square} {solid|dashed} {linewidth <lw>}",
 "                        {background <rgb_color>}",
 "",
 " where <x> and <y> are the size of the SVG plot to generate,",
@@ -2002,6 +2245,12 @@ START_HELP(svg)
 " appropriate if you are embedding the svg into a web page.",
 " Alternatively, the `standalone` option embeds the mousing code in the",
 " svg document itself rather than linking to an external resource.",
+"",
+" When an SVG file will be used in conjunction with external files,",
+" e.g. if it embeds a PNG image or is referenced by javascript code",
+" in a web page or embedding document, then a unique name is required",
+" to avoid potential conflicting references to other SVG plots.",
+" Use the `name` option to ensure uniqueness.",
 "",
 " SVG allows you to embed fonts directly into an SVG document, or to",
 " provide a hypertext link to the desired font. The `fontfile` option",

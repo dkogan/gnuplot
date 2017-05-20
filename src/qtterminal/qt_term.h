@@ -61,6 +61,7 @@ void qt_graphics(void);
 void qt_move(unsigned int x, unsigned int y);
 void qt_vector(unsigned int x, unsigned int y);
 void qt_linetype(int linetype);
+void qt_dashtype (int type, t_dashtype *custom_dash_type);
 void qt_put_text(unsigned int x, unsigned int y, const char *str);
 int  qt_text_angle(int ang);
 int  qt_justify_text(enum JUSTIFY mode);
@@ -71,7 +72,7 @@ void qt_text(void);
 void qt_fillbox(int style, unsigned int x1, unsigned int y1, unsigned int width, unsigned int height);
 void qt_linewidth(double linewidth);
 # ifdef USE_MOUSE
-int  qt_waitforinput(void);
+int  qt_waitforinput(int);
 void qt_put_tmptext(int, const char str[]);
 void qt_set_ruler(int x, int y);
 void qt_set_cursor(int, int, int);
@@ -85,6 +86,11 @@ void qt_enhanced_open(char* fontname, double fontsize, double base, TBOOLEAN wid
 void qt_enhanced_flush();
 void qt_enhanced_writec(int c);
 void qt_layer(t_termlayer layer);
+void qt_hypertext(int type, const char *text);
+#ifdef EAM_BOXED_TEXT
+void qt_boxed_text(unsigned int x, unsigned int y, int option);
+#endif
+void qt_modify_plots(unsigned int ops, int plotno);
 
 #ifdef __cplusplus
 }

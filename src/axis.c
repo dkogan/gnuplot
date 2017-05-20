@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: axis.c,v 1.97.2.2 2012/09/26 23:05:56 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: axis.c,v 1.135.2.10 2016/04/14 20:13:52 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - axis.c */
@@ -42,21 +42,20 @@ static char *RCSid() { return RCSid("$Id: axis.c,v 1.97.2.2 2012/09/26 23:05:56 
 #include "command.h"
 #include "gadgets.h"
 #include "gp_time.h"
-#include "graphics.h"	/* For label_width() */
-/*  #include "setshow.h" */
 #include "term_api.h"
 #include "variable.h"
 
-/* HBB 20000416: this is the start of my try to centralize everything
- * related to axes, once and for all. It'll probably end up as a
- * global array of OO-style 'axis' objects, when it's done */
-
 /* HBB 20000725: gather all per-axis variables into a struct, and set
  * up a single large array of such structs. Next step might be to use
- * isolated AXIS structs, instead of an array. At least for *some* of
- * the axes... */
-AXIS axis_array[AXIS_ARRAY_SIZE]
-    = AXIS_ARRAY_INITIALIZER(DEFAULT_AXIS_STRUCT);
+ * isolated AXIS structs, instead of an array.
+ * EAM 2013: tried that.  The problem is that all the routines and macros
+ * that manipulate axis data take an index, not a pointer.  We'd have to
+ * rewrite all of them and it just didn't seem worth it.
+ * Instead I've added additional non-standard entries on the end, used for
+ * parallel axis plots if nothing else.
+ * Note: This array is now initialized in reset_command().
+ */
+AXIS axis_array[AXIS_ARRAY_SIZE];
 
 /* Keep defaults varying by axis in their own array, to ease initialization
  * of the main array */
@@ -72,6 +71,7 @@ const AXIS_DEFAULTS axis_defaults[AXIS_ARRAY_SIZE] = {
     { - 5,  5, "t" , NO_TICS,                      },
     { - 5,  5, "u" , NO_TICS,                      },
     { - 5,  5, "v" , NO_TICS,                      },
+    {   0,  1, "p" , NO_TICS,                      }, /* shared by all parallel axes */
 };
 
 
@@ -129,6 +129,12 @@ volatile double vol_previous_tic;
 
 const struct ticdef default_axis_ticdef = DEFAULT_AXIS_TICDEF;
 
+/* Tic scale for tics with level > 1.  0 means 'inherit minitics scale'  */
+double ticscale[MAX_TICLEVEL] = {1,0.5,1,1,1};
+
+/* global default time format */
+char *timefmt = NULL;
+
 /* axis labels */
 const text_label default_axis_label = EMPTY_LABELSTRUCT;
 
@@ -137,11 +143,12 @@ const lp_style_type default_axis_zeroaxis = DEFAULT_AXIS_ZEROAXIS;
 
 /* grid drawing */
 /* int grid_selection = GRID_OFF; */
-#define DEFAULT_GRID_LP {0, LT_AXIS, 0, 0, 1.0, 0.0, FALSE, DEFAULT_COLORSPEC}
+#define DEFAULT_GRID_LP {0, LT_AXIS, 0, DASHTYPE_AXIS, 0, 0.5, 0.0, 0, {TC_LT, LT_AXIS, 0.0}, DEFAULT_DASHPATTERN}
 const struct lp_style_type default_grid_lp = DEFAULT_GRID_LP;
 struct lp_style_type grid_lp   = DEFAULT_GRID_LP;
 struct lp_style_type mgrid_lp  = DEFAULT_GRID_LP;
-int grid_layer = -1;
+int grid_layer = LAYER_BEHIND;
+TBOOLEAN grid_tics_in_front = FALSE;
 double polar_grid_angle = 0;	/* nonzero means a polar grid */
 TBOOLEAN raxis = TRUE;
 
@@ -165,6 +172,7 @@ static double quantize_time_tics __PROTO((AXIS_INDEX, double, double, int));
 static double time_tic_just __PROTO((t_timelevel, double));
 static double round_outward __PROTO((AXIS_INDEX, TBOOLEAN, double));
 static TBOOLEAN axis_position_zeroaxis __PROTO((AXIS_INDEX));
+static void load_one_range __PROTO((AXIS_INDEX axis, double *a, t_autoscale *autoscale, t_autoscale which ));
 static double quantize_duodecimal_tics __PROTO((double, int));
 static void get_position_type __PROTO((enum position_type * type, int *axes));
 
@@ -187,7 +195,7 @@ axis_unlog_interval(AXIS_INDEX axis, double *min, double *max, TBOOLEAN checkran
 	if (checkrange && (*min<= 0.0 || *max <= 0.0))
 	    int_error(NO_CARET,
 		      "%s range must be greater than 0 for log scale",
-		      axis_defaults[axis].name);
+		      axis_name(axis));
 	*min = (*min<=0) ? -VERYLARGE : AXIS_DO_LOG(axis,*min);
 	*max = (*max<=0) ? -VERYLARGE : AXIS_DO_LOG(axis,*max);
     }
@@ -195,16 +203,26 @@ axis_unlog_interval(AXIS_INDEX axis, double *min, double *max, TBOOLEAN checkran
 
 /* }}} */
 
+/* {{{ axis_revert_range() */
+
+void
+axis_revert_range(AXIS_INDEX axis)
+{
+  if (((axis_array[axis].range_flags & RANGE_IS_REVERSED))
+  &&  (axis_array[axis].autoscale != 0)
+  &&  (axis_array[axis].max > axis_array[axis].min) ) {
+    double temp = axis_array[axis].min;
+    axis_array[axis].min = axis_array[axis].max;
+    axis_array[axis].max = temp;
+  }
+}
+
 /* {{{ axis_revert_and_unlog_range() */
 
 void
 axis_revert_and_unlog_range(AXIS_INDEX axis)
 {
-  if (axis_array[axis].range_is_reverted) {
-    double temp = axis_array[axis].min;
-    axis_array[axis].min = axis_array[axis].max;
-    axis_array[axis].max = temp;
-  }
+  axis_revert_range( axis );
   axis_unlog_interval(axis, &axis_array[axis].min, &axis_array[axis].max, 1);
 }
 
@@ -217,7 +235,7 @@ axis_log_value_checked(AXIS_INDEX axis, double coord, const char *what)
     if (axis_array[axis].log) {
 	if (coord <= 0.0) {
 	    graph_error("%s has %s coord of %g; must be above 0 for log scale!",
-			what, axis_defaults[axis].name, coord);
+			what, axis_name(axis), coord);
 	} else
 	    return (AXIS_DO_LOG(axis,coord));
     }
@@ -225,6 +243,19 @@ axis_log_value_checked(AXIS_INDEX axis, double coord, const char *what)
 }
 
 /* }}} */
+
+#if (defined MAX_PARALLEL_AXES) && (MAX_PARALLEL_AXES > 0)
+char *
+axis_name(AXIS_INDEX axis)
+{
+    static char name[] = "paxis 00 ";
+    if (axis >= PARALLEL_AXES) {
+	sprintf(name, "paxis %d ", axis-PARALLEL_AXES+1);
+	return name;
+    }
+    return (char *)axis_defaults[axis].name;
+}
+#endif
 
 /* {{{ axis_checked_extend_empty_range() */
 /*
@@ -324,7 +355,7 @@ axis_checked_extend_empty_range(AXIS_INDEX axis, const char *mesg)
 		: FIXUP_RANGE__WIDEN_NONZERO_REL * fabs(dmax);
 	    if (!(axis == FIRST_Z_AXIS && !mesg)) /* set view map */
 		fprintf(stderr, "Warning: empty %s range [%g:%g], ",
-		    axis_defaults[axis].name, dmin, dmax);
+		    axis_name(axis), dmin, dmax);
 	    /* HBB 20010525: correctly handle single-ended
 	     * autoscaling, too: */
 	    if (axis_array[axis].autoscale & AUTOSCALE_MIN)
@@ -338,7 +369,7 @@ axis_checked_extend_empty_range(AXIS_INDEX axis, const char *mesg)
 	    /* user has explicitly set the range (to something empty)
                ==> we're in trouble */
 	    int_error(NO_CARET, "Can't plot with an empty %s range!",
-		      axis_defaults[axis].name);
+		      axis_name(axis));
 	}
     }
 }
@@ -443,28 +474,46 @@ make_auto_time_minitics(t_timelevel tlevel, double incr)
 /* }}} */
 
 /* {{{ copy_or_invent_formatstring() */
+/* Rarely called helper function looks_like_numeric() */
+int
+looks_like_numeric(char *format)
+{
+    if (!(format = strchr(format, '%')))
+	return 0;
+
+    while (++format && (*format == ' '
+			|| *format == '-'
+			|| *format == '+'
+			|| *format == '#'))
+	;			/* do nothing */
+
+    while (isdigit((unsigned char) *format) || *format == '.')
+	++format;
+
+    return (*format == 'e' || *format == 'f' || *format == 'g' || *format == 'h');
+}
+
+
 /* Either copies the axis formatstring over to the ticfmt[] array, or
  * in case that's not applicable because the format hasn't been
  * specified correctly, invents a time/date output format by looking
  * at the range of values.  Considers time/date fields that don't
  * change across the range to be unimportant */
-/* HBB 20010803: removed two arguments, and renamed function */
 char *
 copy_or_invent_formatstring(AXIS_INDEX axis)
 {
     struct tm t_min, t_max;
 
-    /* HBB 20010803: moved this here ... was done whenever this was called,
-     * anyway */
-    if ( axis_array[axis].datatype != DT_TIMEDATE
-	|| !axis_array[axis].format_is_numeric) {
+    if (axis_array[axis].tictype != DT_TIMEDATE
+    ||  !looks_like_numeric(axis_array[axis].formatstring)) {
 	/* The simple case: formatstring is usable, so use it! */
-	strcpy(ticfmt[axis], axis_array[axis].formatstring);
+	strncpy(ticfmt[axis], axis_array[axis].formatstring, MAX_ID_LEN);
 	/* Ensure enough precision to distinguish tics */
-	if (!strcmp(ticfmt[axis],"% g")) {
+	if (!strcmp(ticfmt[axis], DEF_FORMAT)) {
 	    double axmin = AXIS_DE_LOG_VALUE(axis,axis_array[axis].min);
 	    double axmax = AXIS_DE_LOG_VALUE(axis,axis_array[axis].max);
-	    int precision = (ceil(-log10(fabs(axmax-axmin))));
+	    int precision = ceil(-log10(GPMIN(fabs(axmax-axmin),fabs(axmin))));
+
 	    if ((axmin*axmax > 0) && precision > 4)
 		sprintf(ticfmt[axis],"%%.%df", (precision>14) ? 14 : precision);
 	}
@@ -496,8 +545,8 @@ copy_or_invent_formatstring(AXIS_INDEX axis)
 	if (t_max.tm_year != t_min.tm_year) {
 	    /* different years, include year in ticlabel */
 	    /* check convention, day/month or month/day */
-	    if (strchr(axis_array[axis].timefmt, 'm')
-		< strchr(axis_array[axis].timefmt, 'd')) {
+	    if (strchr(timefmt, 'm')
+		< strchr(timefmt, 'd')) {
 		strcpy(ticfmt[axis], "%m/%d/%");
 	    } else {
 		strcpy(ticfmt[axis], "%d/%m/%");
@@ -510,8 +559,8 @@ copy_or_invent_formatstring(AXIS_INDEX axis)
 
 	} else {
 	    /* Copy day/month order over from input format */
-	    if (strchr(axis_array[axis].timefmt, 'm')
-		< strchr(axis_array[axis].timefmt, 'd')) {
+	    if (strchr(timefmt, 'm')
+		< strchr(timefmt, 'd')) {
 		strcpy(ticfmt[axis], "%m/%d");
 	    } else {
 		strcpy(ticfmt[axis], "%d/%m");
@@ -552,7 +601,7 @@ quantize_normal_tics(double arg, int guide)
     /* with guide=20, we expect 2 <= posns <= 20 */
     double tics;
 
-    /* FIXME HBB 20020220: Looking at these, I would normally expect
+    /* HBB 20020220: Looking at these, I would normally expect
      * to see posns*tics to be always about the same size. But we
      * rather suddenly drop from 2.0 to 1.0 at tic step 0.5. Why? */
     /* JRV 20021117: fixed this by changing next to last threshold
@@ -598,15 +647,15 @@ make_tics(AXIS_INDEX axis, int guide)
     if (xr == 0)
 	return 1;	/* Anything will do, since we'll never use it */
     if (xr >= VERYLARGE)
-	int_error(NO_CARET,"%s axis range undefined or overflow",
-		axis_defaults[axis].name);
+	int_warn(NO_CARET,"%s axis range undefined or overflow",
+		axis_name(axis));
     tic = quantize_normal_tics(xr, guide);
     /* FIXME HBB 20010831: disabling this might allow short log axis
      * to receive better ticking... */
     if (axis_array[axis].log && tic < 1.0)
 	  tic = 1.0;
 
-    if (axis_array[axis].datatype == DT_TIMEDATE)
+    if (axis_array[axis].tictype == DT_TIMEDATE)
 	return quantize_time_tics(axis, tic, xr, guide);
     else
 	return tic;
@@ -733,7 +782,7 @@ round_outward(
 			   ? ceil(input / tic)
 			   : floor(input / tic));
 
-    if (axis_array[axis].datatype == DT_TIMEDATE) {
+    if (axis_array[axis].tictype == DT_TIMEDATE) {
 	double ontime = time_tic_just(timelevel[axis], result);
 
 	/* FIXME: how certain is it that we don't want to *always*
@@ -808,7 +857,7 @@ setup_tics(AXIS_INDEX axis, int max)
      * leading to strange misbehaviours of minor tics on time axes.
      * We used to call quantize_time_tics, but that also caused strangeness.
      */
-    if (this->datatype == DT_TIMEDATE && ticdef->type == TIC_SERIES) {
+    if (this->tictype == DT_TIMEDATE && ticdef->type == TIC_SERIES) {
 	if      (tic >= 365*24*60*60.) timelevel[axis] = TIMELEVEL_YEARS;
 	else if (tic >=  28*24*60*60.) timelevel[axis] = TIMELEVEL_MONTHS;
 	else if (tic >=   7*24*60*60.) timelevel[axis] = TIMELEVEL_WEEKS;
@@ -816,6 +865,14 @@ setup_tics(AXIS_INDEX axis, int max)
 	else if (tic >=        60*60.) timelevel[axis] = TIMELEVEL_HOURS;
 	else if (tic >=           60.) timelevel[axis] = TIMELEVEL_MINUTES;
 	else                           timelevel[axis] = TIMELEVEL_SECONDS;
+    }
+
+    /* Note: setup_tics is always called on the primary axis first, so we can
+     * clone that rather than trying to reproduce it for the secondary axis.
+     */
+    if (this->linked_to_primary) {
+	clone_linked_axes(axis, axis - SECOND_AXES);
+	autoextend_min = autoextend_max = FALSE;
     }
 
     if (autoextend_min) {
@@ -830,7 +887,6 @@ setup_tics(AXIS_INDEX axis, int max)
 	    this->max = this->max_ub;
     }
 
-
     /* Set up ticfmt[axis] correctly. If necessary (time axis, but not
      * time/date output format), make up a formatstring that suits the
      * range of data */
@@ -840,7 +896,7 @@ setup_tics(AXIS_INDEX axis, int max)
 /* }}} */
 
 /* {{{  gen_tics */
-/* uses global arrays ticstep[], ticfmt[], axis_array[], 
+/* uses global arrays ticstep[], ticfmt[], axis_array[],
  * we use any of GRID_X/Y/X2/Y2 and  _MX/_MX2/etc - caller is expected
  * to clear the irrelevent fields from global grid bitmask
  * note this is also called from graph3d, so we need GRID_Z too
@@ -848,31 +904,39 @@ setup_tics(AXIS_INDEX axis, int max)
 void
 gen_tics(AXIS_INDEX axis, tic_callback callback)
 {
-    struct ticdef *def = &axis_array[axis].ticdef;
-    int minitics = axis_array[axis].minitics; /* off/default/auto/explicit */
-    double minifreq = axis_array[axis].mtic_freq; /* minitic frequency */
+    AXIS *this = axis_array + axis;
+    struct ticdef *def = & this->ticdef;
+    t_minitics_status minitics = this->minitics; /* off/default/auto/explicit */
 
     struct lp_style_type lgrd = grid_lp;
     struct lp_style_type mgrd = mgrid_lp;
 
-    if (! axis_array[axis].gridmajor)
+    if (! this->gridmajor)
 	lgrd.l_type = LT_NODRAW;
-    if (! axis_array[axis].gridminor)
+    if (! this->gridminor)
 	mgrd.l_type = LT_NODRAW;
 
+    /* EAM FIXME - This really shouldn't happen, but it triggers for instance */
+    /* if x2tics or y2tics are autoscaled but there is no corresponding data. */
+    if (this->min >= VERYLARGE || this->max <= -VERYLARGE)
+	return;
 
     if (def->def.user) {	/* user-defined tic entries */
 	struct ticmark *mark = def->def.user;
-	double uncertain = (axis_array[axis].max - axis_array[axis].min) / 10;
-	double internal_min = axis_array[axis].min - SIGNIF * uncertain;
-	double internal_max = axis_array[axis].max + SIGNIF * uncertain;
-	double log10_base = axis_array[axis].log ? log10(axis_array[axis].base) : 1.0;
+	double uncertain = (this->max - this->min) / 10;
+	double internal_min = this->min - SIGNIF * uncertain;
+	double internal_max = this->max + SIGNIF * uncertain;
+#if 0
+	double log10_base = this->log ? log10(this->base) : 1.0;
+#else	/* This allows gprintf formats %L %l to work even when log scaling is off */
+	double log10_base = this->base > 0.0 ? log10(this->base) : 1.0;
+#endif
 	double polar_shift = 0;
 
 	/* polar labels always +ve, and if rmin has been set, they are
 	 * relative to rmin.
 	 */
-	if (polar) {
+	if (polar && axis == POLAR_AXIS) {
 	    if (!(R_AXIS.autoscale & AUTOSCALE_MIN))
 		polar_shift = R_AXIS.min;
 	    internal_min = X_AXIS.min - SIGNIF * uncertain;
@@ -880,7 +944,8 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 	}
 
 	for (mark = def->def.user; mark; mark = mark->next) {
-	    char label[MAX_ID_LEN];
+	    char label[MAX_ID_LEN];	/* Scratch space to construct a label */
+	    char *ticlabel;		/* Points either to ^^ or to some existing text */
 	    double internal;
 
 	    /* This condition is only possible if we are in polar mode */
@@ -893,16 +958,34 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 	    if (!inrange(internal, internal_min, internal_max))
 		continue;
 
-	    if (mark->level < 0) /* label read from data file */
-		strncpy(label, mark->label, sizeof(label));
-	    else if (axis_array[axis].datatype == DT_TIMEDATE)
+	    if (mark->level < 0) {
+		/* label read from data file */
+		ticlabel = mark->label;
+	    } else if (mark->label && !strchr(mark->label, '%')) {
+		/* string constant that contains no format keys */
+		ticlabel = mark->label;
+	    } else if (axis >= PARALLEL_AXES) {
+		/* FIXME: needed because ticfmt array is not maintained for parallel axes */
+		gprintf(label, sizeof(label),
+			mark->label ? mark->label : this->formatstring,
+			log10_base, mark->position);
+		ticlabel = label;
+	    } else if (this->tictype == DT_TIMEDATE) {
 		gstrftime(label, MAX_ID_LEN-1, mark->label ? mark->label : ticfmt[axis], mark->position);
-	    else
+		ticlabel = label;
+	    } else if (this->tictype == DT_DMS) {
+		gstrdms(label, mark->label ? mark->label : ticfmt[axis], mark->position);
+		ticlabel = label;
+	    } else {
 		gprintf(label, sizeof(label), mark->label ? mark->label : ticfmt[axis], log10_base, mark->position);
+		ticlabel = label;
+	    }
 
-	    /* use NULL instead of label for minitic */
+	    /* use NULL instead of label for minor tics with level 1,
+	     * however, allow labels for minor tics with levels > 1 */
 	    (*callback) (axis, internal,
-	    		(mark->level>0)?NULL:label,
+	    		(mark->level==1)?NULL:ticlabel,
+	    		mark->level,
 	    		(mark->level>0)?mgrd:lgrd, NULL);
 
 	    /* Polar axis tics are mirrored across the origin */
@@ -910,7 +993,8 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 		int save_gridline = lgrd.l_type;
 		lgrd.l_type = LT_NODRAW;
 		(*callback) (axis, -internal,
-			(mark->level>0)?NULL:label,
+			(mark->level==1)?NULL:ticlabel,
+			mark->level,
 	    		(mark->level>0)?mgrd:lgrd, NULL);
 		lgrd.l_type = save_gridline;
 	    }
@@ -937,13 +1021,17 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 	double internal;	/* in internal co-ords */
 	double user;		/* in user co-ords */
 	double start, step, end;
-	double lmin = axis_array[axis].min, lmax = axis_array[axis].max;
+	int    nsteps;
+	double lmin = this->min, lmax = this->max;
 	double internal_min, internal_max;	/* to allow for rounding errors */
 	double ministart = 0, ministep = 1, miniend = 1;	/* internal or user - depends on step */
 
 	/* gprintf uses log10() of base - log_base_array is log() */
-	double log10_base = axis_array[axis].log ? log10(axis_array[axis].base) : 1.0;
-
+#if 0
+	double log10_base = this->log ? log10(this->base) : 1.0;
+#else	/* This allows gprintf formats %L %l to work even when log scaling is off */
+	double log10_base = this->base > 0.0 ? log10(this->base) : 1.0;
+#endif
 	if (lmax < lmin) {
 	    /* hmm - they have set reversed range for some reason */
 	    double temp = lmin;
@@ -953,7 +1041,7 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 	/* {{{  choose start, step and end */
 	switch (def->type) {
 	case TIC_SERIES:
-	    if (axis_array[axis].log && axis != POLAR_AXIS) {
+	    if (this->log && axis != POLAR_AXIS) {
 		/* we can tolerate start <= 0 if step and end > 0 */
 		if (def->def.series.end <= 0 || def->def.series.incr <= 0)
 		    return;	/* just quietly ignore */
@@ -1012,24 +1100,29 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 	step = fabs(step);
 	/* }}} */
 
-	if (minitics && axis_array[axis].miniticscale != 0) {
+	if ((minitics != MINI_OFF) && (this->miniticscale != 0)) {
+	    FPRINTF((stderr,"axis.c: %d  start = %g end = %g step = %g\n", 
+			__LINE__, start, end, step));
 	    /* {{{  figure out ministart, ministep, miniend */
 	    if (minitics == MINI_USER) {
 		/* they have said what they want */
-		if (minifreq <= 0)
-		    minitics = 0;	/* not much else we can do */
- 		else if (axis_array[axis].log) {
- 		    ministart = ministep = step / minifreq * axis_array[axis].base;
- 		    miniend = step * axis_array[axis].base;
+		if (this->mtic_freq <= 0)
+		    minitics = MINI_OFF;
+ 		else if (this->log) {
+ 		    ministart = ministep = step / this->mtic_freq * this->base;
+ 		    miniend = step * this->base;
+		    /* Suppress minitics that would lie on top of major tic */
+		    while (ministart <= 1)
+			ministart += ministep;
  		} else {
-		    ministart = ministep = step / minifreq;
+		    ministart = ministep = step / this->mtic_freq;
 		    miniend = step;
  		}
-	    } else if (axis_array[axis].log) {
+	    } else if (this->log) {
 		if (step > 1.5) {	/* beware rounding errors */
 		    /* {{{  10,100,1000 case */
 		    /* no more than five minitics */
-		    if (step < 65535) /* should be MAXINT */
+		    if (step < 65535) /* could be INT_MAX but 54K is already ridiculous */
 			ministart = ministep = (int)(0.2 * step);
 		    else
 			ministart = ministep = 0.2 * step;
@@ -1039,9 +1132,9 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 		    /* }}} */
 		} else {
 		    /* {{{  2,5,8 case */
-		    miniend = axis_array[axis].base;
+		    miniend = this->base;
 		    if (end - start >= 10)
-			minitics = 0;	/* none */
+			minitics = MINI_OFF;
 		    else if (end - start >= 5) {
 			ministart = 2;
 			ministep = 3;
@@ -1051,7 +1144,7 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 		    }
 		    /* }}} */
 		}
-	    } else if (axis_array[axis].datatype == DT_TIMEDATE) {
+	    } else if (this->tictype == DT_TIMEDATE) {
 		ministart = ministep =
 		    make_auto_time_minitics(timelevel[axis], step);
 		miniend = step * 0.9;
@@ -1062,10 +1155,10 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 		ministart = ministep = (k==2 ? 0.5 : 0.2) * step;
 		miniend = step;
 	    } else
-		minitics = 0;
+		minitics = MINI_OFF;
 
 	    if (ministep <= 0)
-		minitics = 0;	/* dont get stuck in infinite loop */
+		minitics = MINI_OFF;	/* dont get stuck in infinite loop */
 	    /* }}} */
 	}
 
@@ -1094,31 +1187,32 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 	    return;
 	}
 
-	/* This protects against infinite loops if the separation between   */
-	/* two ticks is less than the precision of the control variables.   */
-	/* The for(...) loop here must be identical to the true loop below. */
-	/* Furthermore, compiler optimization can muck up this test, so we  */
-	/* tell the compiler that the control variables are volatile.       */
-	if (1) /* (some-test-for-range-and-or-step-size) */ {
-	    vol_previous_tic = start-step;
-	    for (vol_this_tic = start; vol_this_tic <= end; vol_this_tic += step) {
-		if (fabs(vol_this_tic - vol_previous_tic) < (step/4.)) {
-		    step = end - start;
-		    int_warn(NO_CARET, "tick interval too small for machine precision");
-		    break;
-		}
-		vol_previous_tic = vol_this_tic;
+	/* This protects against infinite loops if the separation between 	*/
+	/* two ticks is less than the precision of the control variables. 	*/
+	/* The for(...) loop here must exactly describe the true loop below. 	*/
+	/* Furthermore, compiler optimization can muck up this test, so we	*/
+	/* tell the compiler that the control variables are volatile.     	*/
+	nsteps = 0;
+	vol_previous_tic = start-step;
+	for (vol_this_tic = start; vol_this_tic <= end; vol_this_tic += step) {
+	    if (fabs(vol_this_tic - vol_previous_tic) < (step/4.)) {
+		step = end - start;
+		nsteps = 2;
+		int_warn(NO_CARET, "tick interval too small for machine precision");
+		break;
 	    }
+	    vol_previous_tic = vol_this_tic;
+	    nsteps++;
 	}
 
-	for (tic = start; tic <= end; tic += step) {
+	for (tic = start; nsteps > 0; tic += step, nsteps--) {
 
 	    /* {{{  calc internal and user co-ords */
 	    if (axis == POLAR_AXIS) {
 		/* Defer translation until after limit check */
 		internal = tic;
-	    } else if (!axis_array[axis].log) {
-		internal = (axis_array[axis].datatype == DT_TIMEDATE)
+	    } else if (!this->log) {
+		internal = (this->tictype == DT_TIMEDATE)
 		    ? time_tic_just(timelevel[axis], tic)
 		    : tic;
 		user = CheckZero(internal, step);
@@ -1137,7 +1231,7 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 			int d = (long) floor(user + 0.5) % 7;
 			if (d < 0)
 			    d += 7;
-			(*callback) (axis, internal, abbrev_day_names[d], lgrd,
+			(*callback) (axis, internal, abbrev_day_names[d], 0, lgrd,
 					def->def.user);
 			break;
 		    }
@@ -1145,66 +1239,77 @@ gen_tics(AXIS_INDEX axis, tic_callback callback)
 			int m = (long) floor(user - 1) % 12;
 			if (m < 0)
 			    m += 12;
-			(*callback) (axis, internal, abbrev_month_names[m], lgrd,
+			(*callback) (axis, internal, abbrev_month_names[m], 0, lgrd,
 					def->def.user);
 			break;
 		    }
 		default:{	/* comp or series */
 			char label[MAX_ID_LEN]; /* Leave room for enhanced text markup */
-			if (axis_array[axis].datatype == DT_TIMEDATE) {
+			if (this->tictype == DT_TIMEDATE) {
 			    /* If they are doing polar time plot, good luck to them */
 			    gstrftime(label, MAX_ID_LEN-1, ticfmt[axis], (double) user);
-			} else if (polar) {
+			} else if (this->tictype == DT_DMS) {
+			    gstrdms(label, ticfmt[axis], (double)user);
+			} else if (polar && axis == POLAR_AXIS) {
 			    double min = (R_AXIS.autoscale & AUTOSCALE_MIN) ? 0 : R_AXIS.min;
 			    double r = fabs(user) + min;
 			    /* POLAR_AXIS is the only sane axis, where the actual value */
 			    /* is stored and we shift its position just before plotting.*/
-			    if (axis == POLAR_AXIS) {
-				internal = AXIS_LOG_VALUE(axis, tic)
-					 - AXIS_LOG_VALUE(axis, R_AXIS.min);
-				r = tic;
-			    }
-
+			    internal = AXIS_LOG_VALUE(axis, tic)
+				     - AXIS_LOG_VALUE(axis, R_AXIS.min);
+			    r = tic;
 			    gprintf(label, sizeof(label), ticfmt[axis], log10_base, r);
+			} else if (axis >= PARALLEL_AXES) {
+			    /* FIXME: needed because ticfmt array is not maintained for parallel axes */
+			    gprintf(label, sizeof(label), this->formatstring,
+				    log10_base, user);
 			} else {
 			    gprintf(label, sizeof(label), ticfmt[axis], log10_base, user);
 			}
 
 			/* Range-limited tic placement */
 			if (def->rangelimited
-			&&  !inrange(internal,axis_array[axis].data_min,axis_array[axis].data_max))
+			&&  !inrange(internal, this->data_min, this->data_max))
 			    continue;
 
-			(*callback) (axis, internal, label, lgrd, def->def.user);
+			(*callback) (axis, internal, label, 0, lgrd, def->def.user);
 
 	 		/* Polar axis tics are mirrored across the origin */
 			if (axis == POLAR_AXIS && (R_AXIS.ticmode & TICS_MIRROR)) {
 			    int save_gridline = lgrd.l_type;
 			    lgrd.l_type = LT_NODRAW;
-			    (*callback) (axis, -internal, label, lgrd, def->def.user);
+			    (*callback) (axis, -internal, label, 0, lgrd, def->def.user);
 			    lgrd.l_type = save_gridline;
 			}
-	    		
 		    }
 		}
 		/* }}} */
 
 	    }
-	    if (minitics && axis_array[axis].miniticscale != 0) {
+	    if ((minitics != MINI_OFF) && (this->miniticscale != 0)) {
 		/* {{{  process minitics */
-		double mplace, mtic;
+		double mplace, mtic, temptic;
 		for (mplace = ministart; mplace < miniend; mplace += ministep) {
-		    if (axis_array[axis].datatype == DT_TIMEDATE)
+		    if (this->tictype == DT_TIMEDATE)
 			mtic = time_tic_just(timelevel[axis] - 1,
 					     internal + mplace);
 		    else
 			mtic = internal
-			    + (axis_array[axis].log && step <= 1.5
+			    + (this->log && step <= 1.5
 			       ? AXIS_DO_LOG(axis,mplace)
 			       : mplace);
-		    if (inrange(mtic, internal_min, internal_max)
-			&& inrange(mtic, start - step * SIGNIF, end + step * SIGNIF))
-			(*callback) (axis, mtic, NULL, mgrd, NULL);
+		    temptic = mtic;
+		    if (polar && axis == POLAR_AXIS)
+			temptic += R_AXIS.min;
+
+		    /* Range-limited tic placement */
+		    if (def->rangelimited
+		    &&  !inrange(temptic, this->data_min, this->data_max))
+			continue;
+
+		    if (inrange(temptic, internal_min, internal_max)
+			&& inrange(temptic, start - step * SIGNIF, end + step * SIGNIF))
+			(*callback) (axis, mtic, NULL, 1, mgrd, NULL);
 		}
 		/* }}} */
 	    }
@@ -1281,6 +1386,7 @@ axis_output_tics(
     TBOOLEAN axis_is_second = ((axis / SECOND_AXES) == 1);
     int axis_position;		/* 'non-running' coordinate */
     int mirror_position;	/* 'non-running' coordinate, 'other' side */
+    double axis_coord = 0.0;	/* coordinate of this axis along non-running axis */
 
     if (zeroaxis_basis / SECOND_AXES) {
 	axis_position = axis_array[zeroaxis_basis].term_upper;
@@ -1289,6 +1395,9 @@ axis_output_tics(
 	axis_position = axis_array[zeroaxis_basis].term_lower;
 	mirror_position = axis_array[zeroaxis_basis].term_upper;
     }
+
+    if (axis >= PARALLEL_AXES)
+	axis_coord = axis - PARALLEL_AXES + 1;
 
     if (axis_array[axis].ticmode) {
 	/* set the globals needed by the _callback() function */
@@ -1343,10 +1452,10 @@ axis_output_tics(
 
 	if ((axis_array[axis].ticmode & TICS_ON_AXIS)
 	    && !axis_array[zeroaxis_basis].log
-	    && inrange(0.0, axis_array[zeroaxis_basis].min,
+	    && inrange(axis_coord, axis_array[zeroaxis_basis].min,
 		       axis_array[zeroaxis_basis].max)
 	    ) {
-	    tic_start = AXIS_MAP(zeroaxis_basis, 0.0);
+	    tic_start = AXIS_MAP(zeroaxis_basis, axis_coord);
 	    tic_direction = axis_is_second ? 1 : -1;
 	    if (axis_array[axis].ticmode & TICS_MIRROR)
 		tic_mirror = tic_start;
@@ -1386,7 +1495,7 @@ axis_output_tics(
 }
 
 /* }}} */
-		 
+
 /* {{{ axis_set_graphical_range() */
 
 void
@@ -1405,8 +1514,8 @@ axis_position_zeroaxis(AXIS_INDEX axis)
     TBOOLEAN is_inside = FALSE;
     AXIS *this = axis_array + axis;
 
-    /* HBB 20020215: correctly treat reversed axes, too! */
-    /* EAM Sep 2005: Nothing wrong with 0 at extreme of the range */
+    /* NB: This is the only place that axis->term_zero is set. */
+    /*     So it is important to reach here before plotting.   */
     if ((this->min > 0.0 && this->max > 0.0)
 	|| this->log) {
 	this->term_zero = (this->max < this->min)
@@ -1430,9 +1539,8 @@ axis_draw_2d_zeroaxis(AXIS_INDEX axis, AXIS_INDEX crossaxis)
 {
     AXIS *this = axis_array + axis;
 
-    if (axis_position_zeroaxis(crossaxis)
-	    && (this->zeroaxis.l_type > LT_NODRAW)) {
-	term_apply_lp_properties(&this->zeroaxis);
+    if (axis_position_zeroaxis(crossaxis) && this->zeroaxis) {
+	term_apply_lp_properties(this->zeroaxis);
 	if ((axis % SECOND_AXES) == FIRST_X_AXIS) {
 	    (*term->move) (this->term_lower, axis_array[crossaxis].term_zero);
 	    (*term->vector) (this->term_upper, axis_array[crossaxis].term_zero);
@@ -1444,10 +1552,11 @@ axis_draw_2d_zeroaxis(AXIS_INDEX axis, AXIS_INDEX crossaxis)
 }
 /* }}} */
 
-void load_one_range(AXIS_INDEX axis, double *a, t_autoscale *autoscale, t_autoscale which )
+static void
+load_one_range(AXIS_INDEX axis, double *a, t_autoscale *autoscale, t_autoscale which )
 {
     double number;
-    
+
     assert( which==AUTOSCALE_MIN || which==AUTOSCALE_MAX );
 
     if (equals(c_token, "*")) {
@@ -1492,11 +1601,11 @@ void load_one_range(AXIS_INDEX axis, double *a, t_autoscale *autoscale, t_autosc
 		}
 		c_token++;
 	    } else {
-		int_error(c_token, "malformed range with constarint");
+		int_error(c_token, "malformed range with constraint");
             }
         } else if (equals(c_token, ">")) {
 	    int_error(c_token, "malformed range with constraint (use '<' only)");
-	} else { 
+	} else {
 	    /*  no autoscaling-with-lower-bound but simple fixed value only  */
 	    *autoscale &= ~which;
 	    if (which==AUTOSCALE_MIN) {
@@ -1509,7 +1618,7 @@ void load_one_range(AXIS_INDEX axis, double *a, t_autoscale *autoscale, t_autosc
 	    *a = number;
         }
     }
-    
+
     if (*autoscale & which) {
 	/*  check for upper bound only if autoscaling is on  */
 	if (END_OF_COMMAND)  int_error(c_token, "unfinished range");
@@ -1592,16 +1701,11 @@ load_range(AXIS_INDEX axis, double *a, double *b, t_autoscale autoscale)
 	load_one_range(axis, b, &autoscale, AUTOSCALE_MAX );
     }
 
-    /* HBB 20030127: If range input backwards, automatically turn on
-       the "reverse" option, too. */
-    if ((autoscale & AUTOSCALE_BOTH) == AUTOSCALE_NONE) {
-      if (*b < *a) {
-	double temp = *a;
-
-	*a = *b; *b = temp;
-	axis_array[axis].range_flags |= RANGE_REVERSE;
-      }
-    }
+    /* Not all the code can deal nicely with +/- infinity */
+    if (*a < -VERYLARGE)
+	*a = -VERYLARGE;
+    if (*b > VERYLARGE)
+	*b = VERYLARGE;
 
     return (autoscale);
 }
@@ -1615,13 +1719,19 @@ load_range(AXIS_INDEX axis, double *a, double *b, t_autoscale autoscale)
 
 void
 widest_tic_callback(AXIS_INDEX axis, double place, char *text,
+    int ticlevel,
     struct lp_style_type grid,
     struct ticmark *userlabels)
 {
     (void) axis;		/* avoid "unused parameter" warnings */
     (void) place;
     (void) grid;
-    if (text) {			/* minitics have no text at all */
+    (void) userlabels;
+
+    /* historically, minitics used to have no text,
+     * but now they can, except at ticlevel 1
+     * (and this restriction is there only for compatibility reasons) */
+    if (ticlevel != 1) {
 	int len = label_width(text, NULL);
 	if (len > widest_tic_strlen)
 	    widest_tic_strlen = len;
@@ -1681,13 +1791,9 @@ check_axis_reversed( AXIS_INDEX axis )
 {
     AXIS *this = axis_array + axis;
     if (((this->autoscale & AUTOSCALE_BOTH) == AUTOSCALE_NONE)
-    &&  (this->max < this->min)) {
-	double temp = this->min;
-	this->min = this->max;
-	this->max = temp;
-	this->range_is_reverted = 1;
-    } else {
-	this->range_is_reverted = (this->range_flags & RANGE_REVERSE);
+    &&  (this->set_max < this->set_min)) {
+	this->min = this->set_min;
+	this->max = this->set_max;
     }
 }
 
@@ -1702,34 +1808,28 @@ some_grid_selected()
 }
 
 /*
-   Check and set the cb-range for use by pm3d or other palette using styles.
-   Return 0 on wrong range, otherwise 1.
+ * Range checks for the color axis.
  */
-int
+void
 set_cbminmax()
 {
     if (CB_AXIS.set_autoscale & AUTOSCALE_MIN) {
-	/* -VERYLARGE according to AXIS_INI3D */
 	if (CB_AXIS.min >= VERYLARGE)
 	    CB_AXIS.min = AXIS_DE_LOG_VALUE(FIRST_Z_AXIS,Z_AXIS.min);
     }
     CB_AXIS.min = axis_log_value_checked(COLOR_AXIS, CB_AXIS.min, "color axis");
 
     if (CB_AXIS.set_autoscale & AUTOSCALE_MAX) {
-	/* -VERYLARGE according to AXIS_INI3D */
 	if (CB_AXIS.max <= -VERYLARGE)
 	    CB_AXIS.max = AXIS_DE_LOG_VALUE(FIRST_Z_AXIS,Z_AXIS.max);
     }
     CB_AXIS.max = axis_log_value_checked(COLOR_AXIS, CB_AXIS.max, "color axis");
 
     if (CB_AXIS.min > CB_AXIS.max) {
-	/* exchange min and max values */
 	double tmp = CB_AXIS.max;
 	CB_AXIS.max = CB_AXIS.min;
 	CB_AXIS.min = tmp;
     }
-
-    return 1;
 }
 
 static void
@@ -1772,7 +1872,7 @@ get_position(struct position *pos)
     get_position_default(pos,first_axes);
 }
 
-/* get_position() - reads a position for label,arrow,key,... 
+/* get_position() - reads a position for label,arrow,key,...
  * with given default coordinate system
  */
 void
@@ -1846,7 +1946,6 @@ add_tic_user(AXIS_INDEX axis, char *label, double position, int level)
 	/* Make a new ticmark */
 	newtic = (struct ticmark *) gp_alloc(sizeof(struct ticmark), (char *) NULL);
 	newtic->position = position;
-	newtic->level = level;
 	/* Insert it in the list */
 	newtic->next = tic->next;
 	tic->next = newtic;
@@ -1856,6 +1955,12 @@ add_tic_user(AXIS_INDEX axis, char *label, double position, int level)
 	    int_warn(NO_CARET,"add_tic_user: list sort error");
 	newtic = tic->next;
 	/* Don't over-write a major tic with a minor tic */
+	if (level == 1)
+	    return;
+	/* User-specified tics are preferred to autogenerated tics. */
+	if (level == 0 && newtic->level > 1)
+	    return;
+	/* FIXME: But are they preferred to data-generated tics?    */
 	if (newtic->level < level)
 	    return;
 	if (newtic->label) {
@@ -1863,6 +1968,7 @@ add_tic_user(AXIS_INDEX axis, char *label, double position, int level)
 	    newtic->label = NULL;
 	}
     }
+    newtic->level = level;
 
     if (label)
 	newtic->label = gp_strdup(label);
@@ -1874,53 +1980,141 @@ add_tic_user(AXIS_INDEX axis, char *label, double position, int level)
 }
 
 /*
- * EAM Oct 2011
- * These routines used to be macros PARSE_RANGE, PARSE_NAMED_RANGE
- * Since they take only normal parameters, it saves code/space to make
- * them subroutines instead.
+ * Degrees/minutes/seconds geographic coordinate format
+ * ------------------------------------------------------------
+ *  %D 			= integer degrees, truncate toward zero
+ *  %<width.precision>d	= floating point degrees
+ *  %M 			= integer minutes, truncate toward zero
+ *  %<width.precision>m	= floating point minutes
+ *  %S 			= integer seconds, truncate toward zero
+ *  %<width.precision>s	= floating point seconds
+ *  %E                  = E/W instead of +/-
+ *  %N                  = N/S instead of +/-
+ */
+void
+gstrdms (char *label, char *format, double value)
+{
+double Degrees, Minutes, Seconds;
+double degrees, minutes, seconds;
+int dtype = 0, mtype = 0, stype = 0;
+TBOOLEAN EWflag = FALSE;
+TBOOLEAN NSflag = FALSE;
+char compass = ' ';
+char *c, *cfmt;
+
+    /* Limit the range to +/- 180 degrees */
+    if (value > 180.)
+	value -= 360.;
+    if (value < -180.)
+	value += 360.;
+
+    degrees = fabs(value);
+    Degrees = floor(degrees);
+    minutes = (degrees - (double)Degrees) * 60.;
+    Minutes = floor(minutes);
+    seconds = (degrees - (double)Degrees) * 3600. -  (double)Minutes*60.;
+    Seconds = floor(seconds);
+
+    for (c = cfmt = gp_strdup(format); *c; ) {
+	if (*c++ == '%') {
+	    while (*c && !strchr("DdMmSsEN%",*c))
+		c++;
+	    switch (*c) {
+	    case 'D':	*c = 'g'; dtype = 1; degrees = Degrees; break;
+	    case 'd':	*c = 'f'; dtype = 2; break;
+	    case 'M':	*c = 'g'; mtype = 1; minutes = Minutes; break;
+	    case 'm':	*c = 'f'; mtype = 2; break;
+	    case 'S':	*c = 'g'; stype = 1; seconds = Seconds; break;
+	    case 's':	*c = 'f'; stype = 2; break;
+	    case 'E':	*c = 'c'; EWflag = TRUE; break;
+	    case 'N':	*c = 'c'; NSflag = TRUE; break;
+	    case '%':	int_error(NO_CARET,"unrecognized format: \"%s\"",format);
+	    }
+	}
+    }
+
+    /* By convention the minus sign goes only in front of the degrees */
+    /* Watch out for round-off errors! */
+    if (value < 0 && !EWflag && !NSflag) {
+	if (dtype > 0)  degrees = -fabs(degrees);
+	else if (mtype > 0)  minutes = -fabs(minutes);
+	else if (stype > 0)  seconds = -fabs(seconds);
+    }
+    if (EWflag)
+	compass = (value == 0) ? ' ' : (value < 0) ? 'W' : 'E';
+    if (NSflag)
+	compass = (value == 0) ? ' ' : (value < 0) ? 'S' : 'N';
+
+    /* This is tricky because we have to deal with the possibility that
+     * the user may not have specified all the possible format components
+     */
+    if (dtype == 0) {	/* No degrees */
+	if (mtype == 0) {
+	    if (stype == 0) /* Must be some non-DMS format */
+		snprintf(label, MAX_ID_LEN, cfmt, value);
+	    else
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    seconds, compass);
+	} else {
+	    if (stype == 0)
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    minutes, compass);
+	    else
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    minutes, seconds, compass);
+	}
+    } else {	/* Some form of degrees in first field */
+	if (mtype == 0) {
+	    if (stype == 0)
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    degrees, compass);
+	    else
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    degrees, seconds, compass);
+	} else {
+	    if (stype == 0)
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    degrees, minutes, compass);
+	    else
+		snprintf(label, MAX_ID_LEN, cfmt,
+		    degrees, minutes, seconds, compass);
+	}
+    }
+
+    free(cfmt);
+}
+
+/*
+ * EAM Nov 2012
+ * This routine used to be macros PARSE_RANGE, PARSE_NAMED_RANGE
  */
 
-/* get optional [min:max] */
-void
+/* Accepts a range of the form [MIN:MAX] or [var=MIN:MAX]
+ * Returns
+ *	 0 = no range spec present
+ *	-1 = range spec with no attached variable name
+ *	>0 = token indexing the attached variable name
+ */
+int
 parse_range(AXIS_INDEX axis)
 {
     if (equals(c_token, "[")) {
+	int dummy_token = -1;
 	c_token++;
-	axis_array[axis].autoscale =
-	    load_range(axis, &axis_array[axis].min, &axis_array[axis].max,
-		       axis_array[axis].autoscale);
-	if (!equals(c_token, "]"))
-	    int_error(c_token, "']' expected");
-	c_token++;
-    }
-}
-
-/* like parse_range, but for named ranges as in 'plot [phi=3.5:7] sin(phi)' */
-int
-parse_named_range(AXIS_INDEX axis, int dummy)
-{
-    int dummy_token = dummy;
-
-    if (equals(c_token, "[")) {
-	c_token++;
-	if (isletter(c_token)) {
-	    if (equals(c_token + 1, "=")) {
+	/* If the range starts with "[var=" return the token of the named variable. */
+	if (isletter(c_token) && equals(c_token + 1, "=")) {
 		dummy_token = c_token;
 		c_token += 2;
-	    }
-		/* oops; probably an expression with a variable: act
-		 * as if no variable name had been seen, by
-		 * fallthrough */
 	}
-	axis_array[axis].autoscale = load_range(axis, &axis_array[axis].min,
-				      &axis_array[axis].max,
-				      axis_array[axis].autoscale);
+	axis_array[axis].autoscale =
+		load_range(axis, &axis_array[axis].min, &axis_array[axis].max,
+			   axis_array[axis].autoscale);
 	if (!equals(c_token, "]"))
 	    int_error(c_token, "']' expected");
 	c_token++;
-    }				/* first '[' */
-
-    return dummy_token;
+	return dummy_token;
+    } else
+	return 0;
 }
 
 /* Called if an in-line range is encountered while inside a zoom command */
@@ -1933,3 +2127,79 @@ parse_skip_range()
     return;
 }
 
+/*
+ * When a secondary axis is linked to the corresponding primary axis,
+ * this routine copies the relevant range/scale data
+ */
+void
+clone_linked_axes(AXIS_INDEX axis2, AXIS_INDEX axis1)
+{
+    double testmin, testmax;
+    TBOOLEAN suspect = FALSE;
+
+    memcpy(&axis_array[axis2], &axis_array[axis1], AXIS_CLONE_SIZE);
+    if (axis_array[axis2].link_udf == NULL || axis_array[axis2].link_udf->at == NULL)
+	return;
+
+    /* Transform the min/max limits of linked secondary axis */
+	axis_array[axis2].set_min = eval_link_function(axis2, axis_array[axis1].set_min);
+	axis_array[axis2].set_max = eval_link_function(axis2, axis_array[axis1].set_max);
+	axis_array[axis2].min = eval_link_function(axis2, axis_array[axis1].min);
+	axis_array[axis2].max = eval_link_function(axis2, axis_array[axis1].max);
+
+	if (isnan(axis_array[axis2].min) || isnan(axis_array[axis2].set_min)
+	||  isnan(axis_array[axis2].max) || isnan(axis_array[axis2].set_max))
+	    int_warn(NO_CARET, "axis mapping function must return a real value");
+
+    /* Confirm that the inverse mapping actually works, at least at the endpoints */
+    /* FIXME:  Should we test values in between the endpoints also? */
+	testmin = eval_link_function(axis1, axis_array[axis2].set_min);
+	testmax = eval_link_function(axis1, axis_array[axis2].set_max);
+	if (fabs(testmin - axis_array[axis1].set_min) != 0
+	&&  fabs((testmin - axis_array[axis1].set_min) / testmin) > 1.e-6)
+	    suspect = TRUE;
+	if (fabs(testmax - axis_array[axis1].set_max) != 0
+	&&  fabs((testmax - axis_array[axis1].set_max) / testmax) > 1.e-6)
+	    suspect = TRUE;
+
+	if (suspect) {
+	    int_warn(NO_CARET, "could not confirm linked axis inverse mapping function");
+	    fprintf(stderr,"\tmin: %g inv(via(min)): %g", axis_array[axis1].set_min, testmin);
+	    fprintf(stderr,"  max: %g inv(via(max)): %g\n", axis_array[axis1].set_max, testmax);
+	}
+}
+
+/*
+ * Check for linked-axis coordinate transformation given by command
+ *     set {x|y}2r link via <expr1> inverse <expr2>
+ * If we are plotting on the secondary axis in this case, apply the inverse
+ * transform to get back to the primary coordinate system before mapping.
+ */
+
+int
+map_x(double value)
+{
+    if ((x_axis == SECOND_X_AXIS) 
+    &&  axis_array[SECOND_X_AXIS].linked_to_primary
+    &&  axis_array[SECOND_X_AXIS].link_udf->at != NULL) {
+	if (axis_array[FIRST_X_AXIS].link_udf->at == NULL)
+	    int_error(NO_CARET, "No inverse mapping function available for x2 data");
+	value = eval_link_function(FIRST_X_AXIS, value);
+	return AXIS_MAP(FIRST_X_AXIS, value);
+    }
+    return AXIS_MAP(x_axis, value);
+}
+
+int
+map_y(double value)
+{
+    if ((y_axis == SECOND_Y_AXIS)
+    &&  axis_array[SECOND_Y_AXIS].linked_to_primary
+    &&  axis_array[SECOND_Y_AXIS].link_udf->at != NULL) {
+	if (axis_array[FIRST_Y_AXIS].link_udf->at == NULL)
+	    int_error(NO_CARET, "No inverse mapping function available for y2 data");
+	value = eval_link_function(FIRST_Y_AXIS, value);
+	return AXIS_MAP(FIRST_Y_AXIS, value);
+    }
+    return AXIS_MAP(y_axis, value);
+}

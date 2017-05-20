@@ -42,6 +42,11 @@
 ]*/
 
 #include "QtGnuplotEvent.h"
+#include "QtGnuplotWidget.h"
+
+extern "C" {
+#include "../mousecmn.h"
+}
 
 #include <QtNetwork>
 
@@ -120,7 +125,7 @@ void QtGnuplotEventHandler::readEvent()
 			// FIXME EAM - At this point the program cannot recover and
 			// if we try to continue it will eventually become a zombie.
 			// Better to just exit explicitly right now.
-				qDebug() << "############### WRONG readEvent " << type << m_socket->bytesAvailable();
+				qDebug() << "qt_gnuplot exiting on read error";
 				exit(0);
 				// return;
 			}
@@ -130,20 +135,27 @@ void QtGnuplotEventHandler::readEvent()
 	}
 }
 
-bool QtGnuplotEventHandler::postTermEvent(int type, int mx, int my, int par1, int par2, int winid)
+bool QtGnuplotEventHandler::postTermEvent(int type, int mx, int my, int par1, int par2, QtGnuplotWidget* widget)
 {
-	/// @todo catch events if not the active window
-
 	if ((m_socket == 0) || (m_socket->state() != QLocalSocket::ConnectedState))
 		return false;
-
+		
+	if (widget && !widget->isActive()) {
+		if (type == GE_buttonrelease) {
+			// qDebug() << "Rescued buttonrelease event with widget inactive";
+		} else {
+			// qDebug() << "Event lost because widget is not active";
+			return false;
+		}
+	}
+		
 	gp_event_t event;
 	event.type = type;
 	event.mx = mx;
 	event.my = my;
 	event.par1 = par1;
 	event.par2 = par2;
-	event.winid = winid;
+	event.winid = 0; // We don't forward any window id to gnuplot
 	m_socket->write((char*) &event, sizeof(gp_event_t));
 
 	return true;
@@ -152,6 +164,7 @@ bool QtGnuplotEventHandler::postTermEvent(int type, int mx, int my, int par1, in
 // Catch events for which the receiver is not active
 void QtGnuplotEventReceiver::swallowEvent(QtGnuplotEventType type, QDataStream& in)
 {
+	QPoint point;
 	QString string;
 	int i;
 	bool b;
@@ -169,5 +182,6 @@ void QtGnuplotEventReceiver::swallowEvent(QtGnuplotEventType type, QDataStream& 
 	else if (type == GEZoomStop)         in >> string;   // 1023
 	else if (type == GERaise)            ;               // 1034
 	else if (type == GEDesactivate)      ;               // 1038
+	else if (type == GESetPosition)      in >> point;
 	else qDebug() << "Event not swallowed !" << type;
 }

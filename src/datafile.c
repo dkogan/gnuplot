@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.11 2012/09/26 23:03:15 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: datafile.c,v 1.290.2.27 2016/09/03 23:18:57 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - datafile.c */
@@ -143,10 +143,10 @@ static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.11 2012/09/26 23:
  */
 
 #include "datafile.h"
+#include "datablock.h"
 
 #include "alloc.h"
 #include "axis.h"
-#include "binary.h"
 #include "command.h"
 #include "eval.h"
 #include "gp_time.h"
@@ -165,25 +165,30 @@ static char *RCSid() { return RCSid("$Id: datafile.c,v 1.212.2.11 2012/09/26 23:
 /* is it a comment line? */
 #define is_comment(c) ((c) && (strchr(df_commentschars, (c)) != NULL))
 
+/* Used to skip whitespace but not cross a field boundary */
+#define NOTSEP (!df_separators || !strchr(df_separators,*s))
+
 /*{{{  static fns */
 static int check_missing __PROTO((char *s));
 
 static void expand_df_column __PROTO((int));
+static void clear_df_column_headers __PROTO((void));
 static char *df_gets __PROTO((void));
 static int df_tokenise __PROTO((char *s));
 static float *df_read_matrix __PROTO((int *rows, int *columns));
 
 static void plot_option_every __PROTO((void));
 static void plot_option_index __PROTO((void));
-static void plot_option_thru __PROTO((void));
 static void plot_option_using __PROTO((int));
 static TBOOLEAN valid_format __PROTO((const char *));
 static void plot_ticlabel_using __PROTO((int));
-/*static char * df_parse_string_field __PROTO((char *));*/
 static void add_key_entry __PROTO((char *temp_string, int df_datum));
 static char * df_generate_pseudodata __PROTO((void));
-static int df_skip_bytes __PROTO((int nbytes));
+static int df_skip_bytes __PROTO((off_t nbytes));
 
+#ifdef BACKWARDS_COMPATIBLE
+static void plot_option_thru __PROTO((void));
+#endif
 /*}}} */
 
 /*{{{  variables */
@@ -197,20 +202,22 @@ enum COLUMN_TYPE { CT_DEFAULT, CT_STRING, CT_KEYLABEL,
 int df_no_use_specs;            /* how many using columns were specified */
 int df_line_number;
 int df_datum;                   /* suggested x value if none given */
+int df_last_col = 0;		/* visible to user via STATS_columns */
 AXIS_INDEX df_axis[MAXDATACOLS];
 TBOOLEAN df_matrix = FALSE;     /* indicates if data originated from a 2D or 3D format */
 
 void *df_pixeldata;		/* pixel data from an external library (e.g. libgd) */
 
+#ifdef BACKWARDS_COMPATIBLE
 /* jev -- the 'thru' function --- NULL means no dummy vars active */
-/* HBB 990829: moved this here, from command.c */
 struct udft_entry ydata_func;
+#endif
 
 /* string representing missing values in ascii datafiles */
 char *missing_val = NULL;
 
-/* input field separator, NUL if whitespace is the separator */
-char df_separator = '\0';
+/* input field separators, NULL if whitespace is the separator */
+char *df_separators = NULL;
 
 /* comments chars */
 char *df_commentschars = 0;
@@ -228,16 +235,19 @@ TBOOLEAN df_nofpe_trap = FALSE;
 
 /* private variables */
 
-/* in order to allow arbitrary data line length, we need to use the heap
- * might consider free-ing it in df_close, especially for small systems
+/* Bookkeeping for df_fgets() and df_gets().
+ * Must be initialized before any callers to either function.
  */
-static char *line = NULL;
+static char *df_line = NULL;
 static size_t max_line_len = 0;
 #define DATA_LINE_BUFSIZ 160
 
 static FILE *data_fp = NULL;
 #if defined(PIPES)
 static TBOOLEAN df_pipe_open = FALSE;
+#endif
+#if defined(HAVE_FDOPEN)
+static int data_fd = -2;	/* only used for file redirection */
 #endif
 static TBOOLEAN mixed_data_fp = FALSE; /* inline data */
 char *df_filename = NULL;      /* name of data file */
@@ -246,11 +256,7 @@ static int df_eof = 0;
 static int df_no_tic_specs;     /* ticlabel columns not counted in df_no_use_specs */
 
 #ifndef MAXINT                  /* should there be one already defined ? */
-# ifdef INT_MAX                 /* in limits.h ? */
-#  define MAXINT INT_MAX
-# else
-#  define MAXINT ((~0)>>1)
-# endif
+#  define MAXINT INT_MAX	/* from <limits.h> */
 #endif
 
 /* stuff for implementing index */
@@ -263,8 +269,10 @@ static int df_current_index;    /* current mesh */
 /* stuff for named index support */
 static char *indexname = NULL;
 static TBOOLEAN index_found = FALSE;
+static int df_longest_columnhead = 0;
 
 /* stuff for every point:line */
+static TBOOLEAN set_every = FALSE;
 static int everypoint = 1;
 static int firstpoint = 0;
 static int lastpoint = MAXINT;
@@ -274,17 +282,31 @@ static int lastline = MAXINT;
 static int point_count = -1;    /* point counter - preincrement and test 0 */
 static int line_count = 0;      /* line counter */
 
+/* for ascii file "skip" lines at head of file */
+static int df_skip_at_front = 0;
+
 /* for pseudo-data (1 if filename = '+'; 2 if filename = '++') */
 static int df_pseudodata = 0;
 static int df_pseudorecord = 0;
 static int df_pseudospan = 0;
+static double df_pseudovalue_0 = 0;
+static double df_pseudovalue_1 = 0;
+
+/* for datablocks */
+static TBOOLEAN df_datablock = FALSE;
+static char **df_datablock_line = NULL;
+
+/* track dimensions of input matrix/array/image */
+static unsigned int df_xpixels;
+static unsigned int df_ypixels;
+static TBOOLEAN df_transpose;
 
 /* parsing stuff */
 struct use_spec_s use_spec[MAXDATACOLS];
 static char *df_format = NULL;
 static char *df_binary_format = NULL;
-static int current_using_spec;
 TBOOLEAN evaluate_inside_using = FALSE;
+TBOOLEAN df_warn_on_missing_columnheader = FALSE;
 
 /* rather than three arrays which all grow dynamically, make one
  * dynamic array of this structure
@@ -292,9 +314,7 @@ TBOOLEAN evaluate_inside_using = FALSE;
 
 typedef struct df_column_struct {
     double datum;
-    enum {
-	DF_BAD, DF_GOOD
-    } good;
+    enum DF_STATUS good;
     char *position;	/* points to start of this field in current line */
     char *header;	/* points to copy of the header for this column */
 } df_column_struct;
@@ -304,8 +324,8 @@ static int df_max_cols = 0;     /* space allocated */
 static int df_no_cols;          /* cols read */
 static int fast_columns;        /* corey@cac optimization */
 
-char *df_tokens[MAXDATACOLS];           /* filled in by df_tokenise */
-static char *df_stringexpression[MAXDATACOLS] = {NULL,NULL,NULL,NULL,NULL,NULL,NULL};
+char *df_tokens[MAXDATACOLS];			/* filled in by df_tokenise */
+static char *df_stringexpression[MAXDATACOLS];	/* filled in after evaluate_at() */
 static struct curve_points *df_current_plot;	/* used to process histogram labels + key entries */
 
 /* These control the handling of fields in the first row of a data file.
@@ -314,7 +334,7 @@ static struct curve_points *df_current_plot;	/* used to process histogram labels
 #define NO_COLUMN_HEADER (-99)  /* some value that can never be a real column */
 static int column_for_key_title = NO_COLUMN_HEADER;
 static TBOOLEAN df_already_got_headers = FALSE;
-static char *df_key_title = NULL;     /* filled in from column header if requested */
+char *df_key_title = NULL;     /* filled in from column header if requested */
 
 
 /* Binary *read* variables used by df_readbinary().
@@ -329,9 +349,12 @@ static char *df_key_title = NULL;     /* filled in from column header if request
  *
  * EAM May 2011 - Add a keyword "nonuniform matrix" to indicate ascii matrix data
  * in the same format as "binary matrix", i.e. with explicit x and y coordinates.
+ * EAM Jul 2014 - Add keywords "columnheaders" and "rowheaders" to indicate ascii
+ * matrix data in the uniform grid format containing labels in row 1 and column 1.
  */
 TBOOLEAN df_read_binary;
 TBOOLEAN df_nonuniform_matrix;
+TBOOLEAN df_matrix_columnheaders, df_matrix_rowheaders;
 int df_plot_mode;
 
 static int df_readascii __PROTO((double [], int));
@@ -431,8 +454,7 @@ df_binary_file_record_struct df_bin_record_reset = {
     {0, 0, 0},
     DF_TRANSLATE_DEFAULT,
     {0, 0, 0},
-
-    NULL
+    NULL           /* data_memory */
 };
 
 int df_max_num_bin_records = 0, df_num_bin_records, df_bin_record_count;
@@ -446,7 +468,7 @@ static void raw_filetype_function __PROTO((void));
 static void avs_filetype_function __PROTO((void));
 
 static void (*binary_input_function)(void);	/* Will point to one of the above */
-static void auto_filetype_function(void){};	/* Just a placeholder for auto    */
+static void auto_filetype_function(void){}	/* Just a placeholder for auto    */
 
 struct gen_ftable df_bin_filetype_table[] = {
     {"avs", avs_filetype_function},
@@ -553,7 +575,9 @@ df_binary_details_struct df_binary_details[] = {
     {lo_names,sizeof(lo_names)/sizeof(lo_names[0]),{DF_LONG,sizeof(long)}},
     {ul_names,sizeof(ul_names)/sizeof(ul_names[0]),{DF_ULONG,sizeof(unsigned long)}},
     {fl_names,sizeof(fl_names)/sizeof(fl_names[0]),{DF_FLOAT,sizeof(float)}},
-    {db_names,sizeof(db_names)/sizeof(db_names[0]),{DF_DOUBLE,sizeof(double)}}
+    {db_names,sizeof(db_names)/sizeof(db_names[0]),{DF_DOUBLE,sizeof(double)}},
+    {NULL,0,                                       {DF_LONGLONG,sizeof(long long)}},
+    {NULL,0,                                       {DF_ULONGLONG,sizeof(unsigned long long)}}
 };
 
 df_binary_details_struct df_binary_details_independent[] = {
@@ -594,12 +618,13 @@ static const char *matrix_general_binary_conflict_msg
 static char *
 df_gets()
 {
-    int len = 0;
+    /* Initialization must happen in all paths */
+    if (max_line_len < DATA_LINE_BUFSIZ) {
+	max_line_len = DATA_LINE_BUFSIZ;
+	df_line = gp_alloc(max_line_len, "datafile line buffer");
+    }
 
     /* HBB 20000526: prompt user for inline data, if in interactive mode */
-    /* EAM 08mar2008: we'd like to call readline(), but this only works
-     * if isatty(stdin). Do all platforms have an equivalent to isatty()?
-     */
     if (mixed_data_fp && interactive)
 	fputs("input data ('e' ends) > ", stderr);
 
@@ -607,33 +632,51 @@ df_gets()
     if (df_pseudodata)
 	return df_generate_pseudodata();
 
-    if (!fgets(line, max_line_len, data_fp))
+    if (df_datablock)
+	return *(df_datablock_line++);
+
+    return df_fgets(data_fp);
+}
+
+/*}}} */
+
+/*{{{  char *df_gets() */
+/* 
+ * This one is shared by df_gets() and by datablock.c:datablock_command
+ */
+char *
+df_fgets( FILE *fin )
+{
+    int len = 0;
+
+    /* Initialization must happen in all paths */
+    if (max_line_len < DATA_LINE_BUFSIZ) {
+	max_line_len = DATA_LINE_BUFSIZ;
+	df_line = gp_alloc(max_line_len, "datafile line buffer");
+    }
+
+    if (!fgets(df_line, max_line_len, fin))
 	return NULL;
 
     if (mixed_data_fp)
 	++inline_num;
 
     for (;;) {
-	len += strlen(line + len);
+	len += strlen(df_line + len);
 
-	if (len > 0 && line[len - 1] == '\n') {
+	if (len > 0 && df_line[len - 1] == '\n') {
 	    /* we have read an entire text-file line.
 	     * Strip the trailing linefeed and return
 	     */
-	    line[len - 1] = 0;
-	    return line;
+	    df_line[len - 1] = 0;
+	    return df_line;
 	}
-	/* buffer we provided may not be full - dont grab extra
-	 * memory un-necessarily. This may trap a problem with last
-	 * line in file not being properly terminated - each time
-	 * through a replot loop, it was doubling buffer size
-	 */
 
 	if ((max_line_len - len) < 32)
-	    line = gp_realloc(line, max_line_len *= 2, "datafile line buffer");
+	    df_line = gp_realloc(df_line, max_line_len *= 2, "datafile line buffer");
 
-	if (!fgets(line + len, max_line_len - len, data_fp))
-	    return line;        /* unexpected end of file, but we have something to do */
+	if (!fgets(df_line + len, max_line_len - len, fin))
+	    return df_line;        /* unexpected end of file, but we have something to do */
     }
 
     /* NOTREACHED */
@@ -652,16 +695,19 @@ df_tokenise(char *s)
     TBOOLEAN in_string;
     int i;
 
+    /* "here data" lines may end in \n rather than \0. */
+    /* DOS/Windows lines may end in \r rather than \0. */
+    if (s[strlen(s)-1] == '\n' || s[strlen(s)-1] == '\r')
+	s[strlen(s)-1] = '\0';
+
     for (i = 0; i<MAXDATACOLS; i++)
 	df_tokens[i] = NULL;
-
-#define NOTSEP (*s != df_separator)
 
     df_no_cols = 0;
 
     while (*s) {
-	/* check store - double max cols or add 20, whichever is greater */
-	if (df_max_cols <= df_no_cols)
+	/* We may poke at 2 new fields before coming back here - make sure there is room */
+	if (df_max_cols <= df_no_cols + 2)
 	    expand_df_column((df_max_cols < 20) ? df_max_cols+20 : 2*df_max_cols);
 
 	/* have always skipped spaces at this point */
@@ -680,7 +726,7 @@ df_tokenise(char *s)
 
 	/* CSV files must accept numbers inside quotes also,
 	 * so we step past the quote */
-	if (*s == '"' && df_separator != '\0') {
+	if (*s == '"' && df_separators != NULL) {
 	    in_string = TRUE;
 	    df_column[df_no_cols].position = ++s;
 	}
@@ -688,19 +734,18 @@ df_tokenise(char *s)
 	if (*s == '"') {
 	    /* treat contents of a quoted string as single column */
 	    in_string = !in_string;
-	    df_column[df_no_cols].good = DF_MISSING;
-	    /* Allow timedata input to be contained in quotes */
-	    if (axis_array[df_axis[df_no_cols]].timefmt)
-		df_column[df_no_cols].good = DF_STRINGDATA;
+	    df_column[df_no_cols].good = DF_STRINGDATA;
 	} else if (check_missing(s)) {
 	    df_column[df_no_cols].good = DF_MISSING;
 	    df_column[df_no_cols].datum = not_a_number();
+	    df_column[df_no_cols].position = NULL;
 	} else {
 	    int used;
 	    int count;
 	    int dfncp1 = df_no_cols + 1;
 
 	    /* optimizations by Corey Satten, corey@cac.washington.edu */
+	    /* only scanf the field if it is mentioned in one of the using specs */
 	    if ((fast_columns == 0)
 		|| (df_no_use_specs == 0)
 		|| ((df_no_use_specs > 0)
@@ -712,8 +757,7 @@ df_tokenise(char *s)
 				|| (df_no_use_specs > 3
 				    && (use_spec[3].column == dfncp1
 				        || (df_no_use_specs > 4
-				            && (use_spec[4].column
-				                == dfncp1
+				            && (use_spec[4].column == dfncp1
 				                || df_no_use_specs > 5)
 				            )
 				        )
@@ -738,20 +782,18 @@ df_tokenise(char *s)
 		 *  - atof() does not return a count or new position
 		 */
 		 char *next;
-		 df_column[df_no_cols].datum = gp_strtod(s, &next);
+		 df_column[df_no_cols].datum = strtod(s, &next);
 		 used = next - s;
 		 count = (used) ? 1 : 0;
 
 	    } else {
 		/* skip any space at start of column */
-		/* HBB tells me that the cast must be to
-		 * unsigned char instead of int. */
 		while (isspace((unsigned char) *s) && NOTSEP)
 		    ++s;
 		count = (*s && NOTSEP) ? 1 : 0;
 		/* skip chars to end of column */
 		used = 0;
-		if (df_separator != '\0' && in_string) {
+		if (df_separators != NULL && in_string) {
 		    do
 			++s;
 		    while (*s && *s != '"');
@@ -777,15 +819,17 @@ df_tokenise(char *s)
 		/* might be fortran double */
 		s[used] = 'e';
 		/* and try again */
-		df_column[df_no_cols].datum = gp_strtod(s, &endptr);
+		df_column[df_no_cols].datum = strtod(s, &endptr);
 		count = (endptr == s) ? 0 : 1;
 		s[used] = save_char;
 	    }
 
 	    df_column[df_no_cols].good = count == 1 ? DF_GOOD : DF_BAD;
 
-	    if (isnan(df_column[df_no_cols].datum))
-		df_column[df_no_cols].good = DF_BAD;
+	    if (isnan(df_column[df_no_cols].datum)) {
+		df_column[df_no_cols].good = DF_UNDEFINED;
+		FPRINTF((stderr,"NaN in column %d\n", df_no_cols));
+	    }
 	}
 
 	++df_no_cols;
@@ -797,27 +841,36 @@ df_tokenise(char *s)
 	    while (*s && (unsigned char) *s != '"');
 	}
 
-	/* skip to 1st character past next separator */
-	if (df_separator != '\0') {
-	    while (*s && NOTSEP)
+	/* skip to 1st character in the next field */
+	if (df_separators != NULL) {
+	    /* skip to next separator or end of line */
+	    while ((*s != '\0') && (*s != '\n') && NOTSEP)
 		++s;
-	    if (*s == df_separator)
-		/* skip leading whitespace in next field */
-		do
-		    ++s;
-		while (*s && isspace((unsigned char) *s) && NOTSEP);
+	    if ((*s == '\0') || (*s == '\n'))	/* End of line; we're done */
+		break;
+	    /* step over field separator */
+		++s;
+	    /* skip whitespace at start of next field */
+	    while ((*s == ' ' || *s == '\t') && NOTSEP)
+		++s;
+	    if ((*s == '\0') || (*s == '\n'))	{ /* Last field is empty */
+		df_column[df_no_cols].good = DF_MISSING;
+		df_column[df_no_cols].datum = not_a_number();
+		++df_no_cols;
+		break;
+	    }
 	} else {
-	    /* skip chars to end of column */
-	    while ((!isspace((unsigned char) *s)) && (*s != '\0'))
+	    /* skip trash chars remaining in this column */
+	    while ((*s != '\0') && (*s != '\n') && !isspace((unsigned char) *s))
 		++s;
-	    /* skip spaces to start of next column */
-	    while (isspace((unsigned char) *s))
+	    /* skip whitespace to start of next column */
+	    while (isspace((unsigned char) *s) && *s != '\n')
 		++s;
 	}
+
     }
 
     return df_no_cols;
-#undef NOTSEP
 }
 
 /*}}} */
@@ -850,15 +903,25 @@ df_read_matrix(int *rows, int *cols)
 	    return linearized_matrix;   
 	}
 
-	while (isspace((unsigned char) *s))
+	/* skip leading spaces */
+	while (isspace((unsigned char) *s) && NOTSEP)
 	    ++s;
 
+	/* skip blank lines and comments */
 	if (!*s || is_comment(*s)) {
+	    /* except that some comments hide an index name */
+	    if (indexname) {
+		while (is_comment(*s) || isspace((unsigned char)*s))
+		    ++s;
+		if (*s && !strncmp(s, indexname, strlen(indexname)))
+		    index_found = TRUE;
+	    }
 	    if (linearized_matrix)
 		return linearized_matrix;
 	    else
 		continue;
 	}
+
 	if (mixed_data_fp && is_EOF(*s)) {
 	    df_eof = 1;
 	    return linearized_matrix;
@@ -868,8 +931,32 @@ df_read_matrix(int *rows, int *cols)
 	if (!c)
 	    return linearized_matrix;
 
+	/* If the first row of matrix data contains column headers */
+	if (!df_already_got_headers && df_matrix_columnheaders && *rows == 0) {
+	    int i;
+	    char *temp_string;
+	    df_already_got_headers = TRUE;
+
+	    for (i = (df_matrix_rowheaders ? 1 :0); i < c; i++) {
+		double xpos = df_matrix_rowheaders ? (i-1) : i;
+		if (use_spec[0].at) {
+		    struct value a;
+		    df_column[0].datum = xpos;
+		    df_column[0].good = DF_GOOD;
+		    evaluate_inside_using = TRUE;
+		    evaluate_at(use_spec[0].at, &a);
+		    evaluate_inside_using = FALSE;
+		    xpos = real(&a);
+		}
+		temp_string = df_parse_string_field(df_column[i].position);
+		add_tic_user(FIRST_X_AXIS, temp_string, xpos, -1);
+		free(temp_string);
+	    }
+	    continue;
+	}
+
 	if (*cols && c != *cols) {
-	    /* its not regular */
+	    /* it's not regular */
 	    if (linearized_matrix)
 		free(linearized_matrix);
 	    int_error(NO_CARET, "Matrix does not represent a grid");
@@ -889,6 +976,28 @@ df_read_matrix(int *rows, int *cols)
 	    int i;
 	    
 	    for (i = 0; i < c; ++i) {
+
+		/* First column in "matrix rowheaders" is a ytic label */
+		if (df_matrix_rowheaders && i == 0) {
+		    char *temp_string;
+		    double ypos = *rows - 1;
+		    if (use_spec[1].at) {
+			/* The save/restore is to make sure 1:(f($2)):3 works */
+			struct value a;
+			double save = df_column[1].datum;
+			df_column[1].datum = ypos;
+			evaluate_inside_using = TRUE;
+			evaluate_at(use_spec[1].at, &a);
+			evaluate_inside_using = FALSE;
+			ypos = real(&a);
+			df_column[1].datum = save;
+		    }
+		    temp_string = df_parse_string_field(df_column[0].position);
+		    add_tic_user(FIRST_Y_AXIS, temp_string, ypos, -1);
+		    free(temp_string);
+		    continue;
+		}
+
 		if (i < firstpoint && df_column[i].good != DF_GOOD) {
 		    /* It's going to be skipped anyhow, so... */
 		    linearized_matrix[index++] = 0;
@@ -934,7 +1043,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 {
     int name_token = c_token - 1;
     TBOOLEAN duplication = FALSE;
-    TBOOLEAN set_index = FALSE, set_every = FALSE, set_thru = FALSE;
+    TBOOLEAN set_index = FALSE, set_skip = FALSE;
     TBOOLEAN set_using = FALSE;
     TBOOLEAN set_matrix = FALSE;
 
@@ -946,7 +1055,6 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	data_fp = NULL;
     }
 
-    /*{{{  initialise static variables */
     free(df_format);
     df_format = NULL;         /* no format string */
 
@@ -955,6 +1063,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     df_key_title = NULL;
 
     initialize_use_spec();
+    clear_df_column_headers();
 
     df_datum = -1;              /* it will be preincremented before use */
     df_line_number = 0;         /* ditto */
@@ -969,6 +1078,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     blank_count = 2;
     /* by initialising blank_count, leading blanks will be ignored */
 
+    set_every = FALSE;
     everypoint = everyline = 1; /* unless there is an every spec */
     firstpoint = firstline = 0;
     lastpoint = lastline = MAXINT;
@@ -978,18 +1088,33 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     df_num_bin_records = 0;
     df_matrix = FALSE;
     df_nonuniform_matrix = FALSE;
+    df_matrix_columnheaders = FALSE;
+    df_matrix_rowheaders = FALSE;
+    df_skip_at_front = 0;
+
+    df_xpixels = 0;
+    df_ypixels = 0;
+    df_transpose = FALSE;
 
     df_eof = 0;
 
     /* Save for use by df_readline(). */
     /* Perhaps it should be a parameter to df_readline? */
     df_current_plot = plot;
-    column_for_key_title = NO_COLUMN_HEADER;
-    parse_1st_row_as_headers = FALSE;
-    df_already_got_headers = FALSE;
-    /*}}} */
 
-    assert(max_using <= MAXDATACOLS);
+    /* If 'set key autotitle columnhead' is in effect we always treat the
+     * first data row as non-data (df_readline() will return DF_COLUMNHEADERS
+     * rather than the column count).  This is true even if the key is off
+     * or the data is read from 'stats' or from 'fit' rather than plot.
+     * FIXME:  This should probably be controlled by an option to 
+     *         'set datafile' rather than 'set key'.  Or maybe both?
+     */
+    column_for_key_title = NO_COLUMN_HEADER;
+    df_already_got_headers = FALSE;
+    if ((&keyT)->auto_titles == COLUMNHEAD_KEYTITLES)
+	parse_1st_row_as_headers = TRUE;
+    else
+	parse_1st_row_as_headers = FALSE;
 
     if (!cmd_filename)
 	int_error(c_token, "missing filename");
@@ -1003,17 +1128,20 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 
     /* defer opening until we have parsed the modifiers... */
 
-    if (ydata_func.at) /* something for thru (?) */
-	free_at(ydata_func.at);
+#ifdef BACKWARDS_COMPATIBLE
+    free_at(ydata_func.at);
     ydata_func.at = NULL;
+#endif
 
     /* pm 25.11.2001 allow any order of options */
     while (!END_OF_COMMAND) {
 
 	/* look for binary / matrix */
 	if (almost_equals(c_token, "bin$ary")) {
+	    if (df_filename[0] == '$')
+		int_error(c_token, "data blocks cannot be binary");
 	    c_token++;
-	    if (df_binary_file) {
+	    if (df_binary_file || set_skip) {
 		duplication=TRUE;
 		break;
 	    }
@@ -1053,6 +1181,30 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	    df_matrix_file = TRUE;
 	    df_nonuniform_matrix = TRUE;
 	    fast_columns = 0;
+	    if (df_matrix_rowheaders || df_matrix_columnheaders)
+		duplication = TRUE;
+	    continue;
+	}
+
+	/* Jul 2014 - "matrix columnheaders" indicates an ascii data file
+	 * in uniform grid format but with column labels in row 1 */
+	if (almost_equals(c_token, "columnhead$ers")) {
+	    c_token++;
+	    df_matrix_file = TRUE;
+	    df_matrix_columnheaders = TRUE;
+	    if (df_nonuniform_matrix || !set_matrix)
+		duplication = TRUE;
+	    continue;
+	}
+
+	/* Jul 2014 - "matrix rowheaders" indicates an ascii data file
+	 * in uniform grid format but with row labels in column 1 */
+	if (almost_equals(c_token, "rowhead$ers")) {
+	    c_token++;
+	    df_matrix_file = TRUE;
+	    df_matrix_rowheaders = TRUE;
+	    if (df_nonuniform_matrix || !set_matrix)
+		duplication = TRUE;
 	    continue;
 	}
 
@@ -1072,14 +1224,25 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	    continue;
 	}
 
+	/* deal with skip */
+	if (equals(c_token, "skip")) {
+	    if (set_skip || df_binary_file) { duplication=TRUE; break; }
+	    set_skip = TRUE;
+	    c_token++;
+	    df_skip_at_front = int_expression();
+	    if (df_skip_at_front < 0)
+		df_skip_at_front = 0;
+	    continue;
+	}
+
+#ifdef BACKWARDS_COMPATIBLE
 	/* deal with thru */
 	/* jev -- support for passing data from file thru user function */
 	if (almost_equals(c_token, "thru$")) {
-	    if (set_thru) { duplication=TRUE; break; }
 	    plot_option_thru();
-	    set_thru = TRUE;
 	    continue;
 	}
+#endif
 
 	/* deal with using */
 	if (almost_equals(c_token, "u$sing")) {
@@ -1128,15 +1291,56 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     df_pseudodata = 0;
     df_pseudorecord = 0;
     df_pseudospan = 0;
+    df_datablock = FALSE;
+    df_datablock_line = NULL;
 
-    /* here so it's not done for every line in df_readline */
-    if (max_line_len < DATA_LINE_BUFSIZ) {
-	max_line_len = DATA_LINE_BUFSIZ;
-	line = gp_alloc(max_line_len, "datafile line buffer");
+    if (plot) {
+	/* Save the matrix/array/image dimensions for binary image plot styles	*/
+	plot->image_properties.ncols = df_xpixels;
+	plot->image_properties.nrows = df_ypixels;
+	FPRINTF((stderr,"datafile.c:%d (ncols,nrows) set to (%d,%d)\n", __LINE__,
+		df_xpixels, df_ypixels));
+
+	if (set_every && df_xpixels && df_ypixels) {
+	    plot->image_properties.ncols = 1 + 
+		    ((int)(GPMIN(lastpoint,df_xpixels-1)) - firstpoint) / everypoint;
+	    plot->image_properties.nrows = 1 +
+		    ((int)(GPMIN(lastline,df_ypixels-1)) - firstline) / everyline;
+	    FPRINTF((stderr,"datafile.c:%d  adjusting to (%d, %d)\n", __LINE__,
+		    plot->image_properties.ncols, plot->image_properties.nrows));
+	}
+	if (df_transpose) {
+	    unsigned int temp = plot->image_properties.ncols;
+	    plot->image_properties.ncols = plot->image_properties.nrows;
+	    plot->image_properties.nrows = temp;
+	    FPRINTF((stderr,"datafile.c:%d  adjusting to (%d, %d)\n", __LINE__,
+		    plot->image_properties.ncols, plot->image_properties.nrows));
+	}
     }
+
     /*}}} */
 
     /*{{{  open file */
+#if defined(HAVE_FDOPEN)
+    if (*df_filename == '<' && strlen(df_filename) > 1 && df_filename[1] == '&') {
+	char *substr;
+	/* read from an already open file descriptor */
+	data_fd = strtol(df_filename + 2, &substr, 10);
+	if (*substr != '\0' || data_fd < 0 || substr == df_filename+2)
+	    int_error(name_token, "invalid file descriptor integer");
+	else if (data_fd == fileno(stdin)
+	     ||  data_fd == fileno(stdout)
+	     ||  data_fd == fileno(stderr))
+	    int_error(name_token, "cannot plot from stdin/stdout/stderr");
+	else if ((data_fp = fdopen(data_fd, "r")) == (FILE *) NULL)
+	    int_error(name_token, "cannot open file descriptor for reading data");
+
+	/* if this stream isn't seekable, set it to volatile */
+        if (fseek(data_fp, 0, SEEK_CUR) < 0)
+	    volatile_data = TRUE;
+
+    } else
+#endif /* HAVE_FDOPEN */
 #if defined(PIPES)
     if (*df_filename == '<') {
 	restrict_popen();
@@ -1146,7 +1350,8 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	    df_pipe_open = TRUE;
     } else
 #endif /* PIPES */
-	/* I don't want to call strcmp(). Does it make a difference? */
+
+    /* Special filenames '-' '+' '++' '$DATABLOCK' */
     if (*df_filename == '-' && strlen(df_filename) == 1) {
 	plotted_data_from_stdin = TRUE;
 	volatile_data = TRUE;
@@ -1154,12 +1359,15 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	if (!data_fp)
 	    data_fp = stdin;
 	mixed_data_fp = TRUE;   /* don't close command file */
-    } else if (df_filename[0] == '+') {
-	if (strlen(df_filename) == 1)
+    } else if (!strcmp(df_filename,"+")) {
 	    df_pseudodata = 1;
-	else if (df_filename[1] == '+' && strlen(df_filename) == 2)
+    } else if (!strcmp(df_filename,"++")) {
 	    df_pseudodata = 2;
+    } else if (df_filename[0] == '$') {
+	df_datablock = TRUE;
+	df_datablock_line = get_datablock(df_filename);
     } else {
+
 	/* filename cannot be static array! */
 	gp_expand_tilde(&df_filename);
 #ifdef HAVE_SYS_STAT_H
@@ -1174,7 +1382,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 #endif /* HAVE_SYS_STAT_H */
 
 	if ((data_fp = loadpath_fopen(df_filename, df_binary_file ? "rb" : "r")) == NULL) {
-	    int_warn(NO_CARET, "Skipping unreadable file \"%s\"", df_filename);
+	    int_warn(NO_CARET, "Cannot find or open file \"%s\"", df_filename);
 	    df_eof = 1;
 	    return DF_EOF;
 	}
@@ -1187,8 +1395,18 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
      * ASCII matrix form, read in all the data to memory in preparation
      * for using df_readbinary() routine.
      */
-    if (df_matrix_file)
+    if (df_matrix_file) {
 	df_determine_matrix_info(data_fp);
+
+	/* Image size bookkeeping for ascii uniform matrices */
+	/* NB: If we're inside a 'stats' command there is no plot */
+	if (!df_binary_file && plot) {
+	    plot->image_properties.ncols = df_xpixels;
+	    plot->image_properties.nrows = df_ypixels;
+	    FPRINTF((stderr,"datafile.c:%d  ascii uniform matrix dimensions %d x %d \n",
+		    __LINE__, df_xpixels, df_ypixels));
+	}
+    }    
 
     /* General binary, matrix binary and ASCII matrix all use the
      * df_readbinary() routine.
@@ -1220,13 +1438,13 @@ df_close()
     /* paranoid - mark $n and column(n) as invalid */
     df_no_cols = 0;
 
-    if (!data_fp)
+    if (!data_fp && !df_datablock)
 	return;
 
-    if (ydata_func.at) {
-	free_at(ydata_func.at);
-	ydata_func.at = NULL;
-    }
+#ifdef BACKWARDS_COMPATIBLE
+    free_at(ydata_func.at);
+    ydata_func.at = NULL;
+#endif
 
     /* free any use expression storage */
     for (i = 0; i < MAXDATACOLS; ++i)
@@ -1243,7 +1461,17 @@ df_close()
 	}
     }
 
-    if (!mixed_data_fp) {
+    if (!mixed_data_fp && !df_datablock) {
+#if defined(HAVE_FDOPEN)
+	if (data_fd == fileno(data_fp)) {
+	    /* This will allow replotting if this stream is backed by a file,
+	     * and hopefully is harmless if it connects to a pipe.
+	     * Leave it open in either case.
+	     */
+	    rewind(data_fp);
+	    fprintf(stderr,"Rewinding fd %d\n", data_fd);
+	} else
+#endif
 #if defined(PIPES)
 	if (df_pipe_open) {
 	    (void) pclose(data_fp);
@@ -1264,10 +1492,10 @@ df_close()
 void
 df_showdata()
 {
-  if (data_fp && df_filename && line) {
+  if (data_fp && df_filename && df_line) {
     /* display no more than 77 characters */
-    fprintf(stderr, "%.77s%s\n%s:%d:", line,
-	    (strlen(line) > 77) ? "..." : "",
+    fprintf(stderr, "%.77s%s\n%s:%d:", df_line,
+	    (strlen(df_line) > 77) ? "..." : "",
 	    df_filename, df_line_number);
   }
 }
@@ -1284,7 +1512,8 @@ plot_option_every()
 
     if (!equals(++c_token, ":")) {
 	everypoint = int_expression();
-	if (everypoint < 1)
+	if (everypoint < 0) everypoint = 1;
+	else if (everypoint < 1)
 	    int_error(c_token, "Expected positive integer");
     }
     /* if it fails on first test, no more tests will succeed. If it
@@ -1292,28 +1521,29 @@ plot_option_every()
      * c_token */
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	everyline = int_expression();
-	if (everyline < 1)
+	if (everyline < 0) everyline = 1;
+	else if (everyline < 1)
 	    int_error(c_token, "Expected positive integer");
     }
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	firstpoint = int_expression();
-	if (firstpoint < 0)
-	    int_error(c_token, "Expected non-negative integer");
+	if (firstpoint < 0) firstpoint = 0;
     }
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	firstline = int_expression();
-	if (firstline < 0)
-	    int_error(c_token, "Expected non-negative integer");
+	if (firstline < 0) firstline = 0;
     }
     if (equals(c_token, ":") && !equals(++c_token, ":")) {
 	lastpoint = int_expression();
-	if (lastpoint < firstpoint)
+	if (lastpoint < 0) lastpoint = MAXINT;
+	else if (lastpoint < firstpoint)
 	    int_error(c_token, "Last point must not be before first point");
     }
     if (equals(c_token, ":")) {
 	++c_token;
 	lastline = int_expression();
-	if (lastline < firstline)
+	if (lastline < 0) lastline = MAXINT;
+	else if (lastline < firstline)
 	    int_error(c_token, "Last line must not be before first line");
     }
 }
@@ -1334,6 +1564,8 @@ plot_option_index()
 
     /* Numerical index list */
     df_lower_index = int_expression();
+    if (df_lower_index < 0)
+	int_error(c_token,"index must be non-negative");
     if (equals(c_token, ":")) {
 	++c_token;
 	if (equals(c_token, ":")) {
@@ -1353,7 +1585,7 @@ plot_option_index()
 	df_upper_index = df_lower_index;
 }
 
-
+#ifdef BACKWARDS_COMPATIBLE
 static void
 plot_option_thru()
 {
@@ -1370,6 +1602,7 @@ plot_option_thru()
     ydata_func.at = perm_at();
     dummy_func = NULL;
 }
+#endif
 
 
 static void
@@ -1396,6 +1629,9 @@ plot_option_using(int max_using)
 
     if (!END_OF_COMMAND) {
 	do {                    /* must be at least one */
+	    if (df_no_use_specs >= MAXDATACOLS)
+		int_error(c_token, "at most %d columns allowed in using spec", MAXDATACOLS);
+
 	    if (df_no_use_specs >= max_using)
 		int_error(c_token, "Too many columns in using specification");
 
@@ -1449,9 +1685,12 @@ plot_option_using(int max_using)
 
 	    } else {
 		int col = int_expression();
-		
-		if (col < -2)
+
+		if (col == -3)	/* pseudocolumn -3 means "last column" */	
+		    fast_columns = 0;
+		else if (col < -2)
 		    int_error(c_token, "Column must be >= -2");
+
 		use_spec[df_no_use_specs++].column = col;
 
 		/* Supposedly only happens for binary files, but don't bet on it */
@@ -1469,15 +1708,26 @@ plot_option_using(int max_using)
 	df_extend_binary_columns(no_cols);
     }
 
+    /* Allow a format specifier after the enumeration of columns. */
+    /* Note: This was left out by mistake in versions 4.6.0 + 4.6.1 */
+    if (!END_OF_COMMAND && isstring(c_token)) {
+	df_format = try_to_get_string();
+	if (!valid_format(df_format))
+	    int_error(c_token, "format must have 1-7 conversions of type double (%%lf)");
+    }
+
 }
 
 
-static
-void plot_ticlabel_using(int axis)
+static void
+plot_ticlabel_using(int axis)
 {
     int col = 0;
     
-    c_token += 2;
+    c_token ++;
+    if (!equals(c_token,"("))
+	int_error(c_token, "missing '('");
+    c_token++;
 
     /* FIXME: What we really want is a test for a constant expression as  */
     /* opposed to a dummy expression. This is similar to the problem with */
@@ -1493,6 +1743,8 @@ void plot_ticlabel_using(int axis)
 
     if (col < 1)
 	int_error(c_token, "ticlabels must come from a real column");
+    if (!equals(c_token,")"))
+	int_error(c_token, "missing ')'");
     c_token++;
     use_spec[df_no_use_specs+df_no_tic_specs].expected_type = axis;
     use_spec[df_no_use_specs+df_no_tic_specs].column = col;
@@ -1504,7 +1756,7 @@ void plot_ticlabel_using(int axis)
 int
 df_readline(double v[], int max)
 {
-    if (!data_fp && !df_pseudodata)
+    if (!data_fp && !df_pseudodata && !df_datablock)
 	return DF_EOF;
 
     if (df_read_binary)
@@ -1528,9 +1780,14 @@ int
 df_readascii(double v[], int max)
 {
     char *s;
+    /* Version 5:
+     * We used to return DF_MISSING or DF_UNDEFINED immediately if any column
+     * could not be parsed.  Now we note this failure in return_value but
+     * continue to process any additional requested columns before returning.
+     * This is a CHANGE.
+     */
+    int return_value = DF_GOOD;
 
-    assert(data_fp != NULL || df_pseudodata);
-    assert(max_line_len);       /* alloc-ed in df_open() */
     assert(max <= MAXDATACOLS);
 
     /* catch attempt to read past EOF on mixed-input */
@@ -1541,20 +1798,27 @@ df_readascii(double v[], int max)
     while ((s = df_gets()) != NULL) {
 	int line_okay = 1;
 	int output = 0;         /* how many numbers written to v[] */
+	return_value = DF_GOOD;
+
+	/* "skip" option */
+	if (df_skip_at_front > 0) {
+	    df_skip_at_front--;
+	    continue;
+	}
 
 	++df_line_number;
 	df_no_cols = 0;
 
 	/*{{{  check for blank lines, and reject by index/every */
 	/*{{{  skip leading spaces */
-	while (isspace((unsigned char) *s))
+	while (isspace((unsigned char) *s) && NOTSEP)
 	    ++s;                /* will skip the \n too, to point at \0  */
 	/*}}} */
 
 	/*{{{  skip comments */
 	if (is_comment(*s)) {
 	    if (indexname) { /* Look for index name in comment */
-		while (is_comment(*s) || isspace((int)*s))
+		while (is_comment(*s) || isspace((unsigned char)*s))
 		    ++s;
 		if (*s && !strncmp(s, indexname, strlen(indexname)))
 		    index_found = TRUE;
@@ -1672,13 +1936,11 @@ df_readascii(double v[], int max)
 	    /*{{{  do a sscanf */
 	    int i;
 
-	    assert(MAXDATACOLS == 7);
-
 	    /* check we have room for at least 7 columns */
 	    if (df_max_cols < 7)
 		expand_df_column(7);
 
-	    df_no_cols = sscanf(line, df_format,
+	    df_no_cols = sscanf(s, df_format,
 				&df_column[0].datum,
 				&df_column[1].datum,
 				&df_column[2].datum,
@@ -1699,6 +1961,15 @@ df_readascii(double v[], int max)
 	} else
 	    df_tokenise(s);
 
+	/* df_tokenise already processed everything, but in the case of pseudodata
+	 * '+' or '++' the value itself was passed as an ascii string formatted by
+	 * "%g".  We can do better than this by substituting in the binary value.
+	 */
+	if (df_pseudodata > 0)
+	    df_column[0].datum = df_pseudovalue_0;
+	if (df_pseudodata > 1)
+	    df_column[1].datum = df_pseudovalue_1;
+
 	/* Always save the contents of the first row in case it is needed for
 	 * later access via column("header").  However, unless we know for certain that
 	 * it contains headers only, e.g. via parse_1st_row_as_headers or 
@@ -1709,9 +1980,20 @@ df_readascii(double v[], int max)
 	    for (j=0; j<df_no_cols; j++) {
 		free(df_column[j].header);
 		df_column[j].header = df_parse_string_field(df_column[j].position);
-		FPRINTF((stderr,"Col %d: \"%s\"\n",j,df_column[j].header));
+		if (df_column[j].header) {
+		    if (df_longest_columnhead < strlen(df_column[j].header))
+			df_longest_columnhead = strlen(df_column[j].header);
+		    FPRINTF((stderr,"Col %d: \"%s\"\n",j,df_column[j].header));
+		}
 	    }
 	    df_already_got_headers = TRUE;
+
+	    /* Restrict the column number to possible values */
+	    if (column_for_key_title > df_no_cols)
+		column_for_key_title = df_no_cols;
+	    if (column_for_key_title == -3)	/* last column in file */ 
+		column_for_key_title = df_no_cols;
+
 	    if (column_for_key_title > 0) {
 		df_key_title = gp_strdup(df_column[column_for_key_title-1].header);
 		if (!df_key_title) {
@@ -1730,6 +2012,10 @@ df_readascii(double v[], int max)
 	    }
 	}
 
+	/* Used by stats to set STATS_columns */
+	if (df_datum == 0)
+		df_last_col = df_no_cols;
+
 	/*{{{  copy column[] to v[] via use[] */
 	{
 	    int limit = (df_no_use_specs
@@ -1740,16 +2026,17 @@ df_readascii(double v[], int max)
 		limit = max + df_no_tic_specs;
 
 	    for (output = 0; output < limit; ++output) {
-		/* if there was no using spec, column is output+1 and
-		 * at=NULL */
+		/* if there was no using spec, column is output+1 and at=NULL */
 		int column = use_spec[output].column;
-		current_using_spec = output;
+
+		if (column == -3) /* pseudocolumn -3 means "last column" */
+		    column = use_spec[output].column = df_no_cols;
 
 		/* Handle cases where column holds a meta-data string */
 		/* Axis labels, plot titles, etc.                     */
 		if (use_spec[output].expected_type >= CT_XTICLABEL) {
 		    int axis, axcol;
-		    float xpos;
+		    double xpos;
 		   
 		    /* EAM FIXME - skip columnstacked histograms also */
 		    if (df_current_plot) {
@@ -1808,8 +2095,14 @@ df_readascii(double v[], int max)
 			if (a.type == STRING) {
 			    add_tic_user(axis, a.v.string_val, xpos, -1);
 			    gpfree_string(&a);
-			} else
-			    fprintf(stderr,"Tic label does not evaluate as string!\n");
+			} else {
+			    /* Version 5: In this case do not generate a tic at all. */
+			    /* E.g. plot $FOO using 1:2:(filter(3) ? strcol(3) : NaN) */
+			    /*
+			    add_tic_user(axis, "", xpos, -1);
+			    int_warn(NO_CARET,"Tic label does not evaluate as string!\n");
+			     */
+			}
 		    } else {
 			char *temp_string = df_parse_string_field(df_tokens[output]);
 			add_tic_user(axis, temp_string, xpos, -1);
@@ -1831,15 +2124,18 @@ df_readascii(double v[], int max)
 		    evaluate_inside_using = TRUE;
 		    evaluate_at(use_spec[output].at, &a);
 		    evaluate_inside_using = FALSE;
-		    if (undefined)
-			return DF_UNDEFINED;    /* store undefined point in plot */
+		    if (undefined) {
+			return_value = DF_UNDEFINED;
+			v[output] = not_a_number();
+			continue;
+		    }
 
 		    if ((df_axis[output] != NO_AXIS)
 			   && axis_array[df_axis[output]].datatype == DT_TIMEDATE)
 			timefield = TRUE;
 
 		    if (timefield && (a.type != STRING)
-		    && !strcmp(axis_array[df_axis[output]].timefmt,"%s")) {
+		    && !strcmp(timefmt,"%s")) {
 			/* Handle the case of timefmt "%s" which expects a string */
 			/* containing a number. If evaluate_at() above returned a */
 			/* bare number then we must convert it to a sting before  */
@@ -1852,6 +2148,8 @@ df_readascii(double v[], int max)
 		    }
 
 		    if (a.type == STRING) {
+			v[output] = not_a_number();	/* found a string, not a number */
+
 			/* This string value will get parsed as if it were a data column */
 			/* so put it in quotes to allow embedded whitespace.             */
 			if (use_spec[output].expected_type == CT_STRING) {
@@ -1867,17 +2165,19 @@ df_readascii(double v[], int max)
 			if (timefield) {
 			    struct tm tm;
 			    double usec = 0.0;
-			    if (gstrptime(a.v.string_val,
-					  axis_array[df_axis[output]].timefmt, &tm, &usec))
+			    if (gstrptime(a.v.string_val, timefmt, &tm, &usec))
 				v[output] = (double) gtimegm(&tm) + usec;
-			    else /* FIXME - Is this correct? Is it needed? */
-				line_okay = 0;
+			    else
+				return_value = DF_BAD;
 			}
 			gpfree_string(&a);
 		    }
 
-		    else
+		    else {
 			v[output] = real(&a);
+			if (isnan(v[output]))
+			    return_value = DF_UNDEFINED;
+		    }
 
 		} else if (column == -2) {
 		    v[output] = df_current_index;
@@ -1894,8 +2194,7 @@ df_readascii(double v[], int max)
 		    if (column > df_no_cols ||
 			df_column[column - 1].good == DF_MISSING ||
 			!df_column[column - 1].position ||
-			!gstrptime(df_column[column - 1].position,
-				   axis_array[df_axis[output]].timefmt, &tm, &usec)
+			!gstrptime(df_column[column - 1].position, timefmt, &tm, &usec)
 			) {
 			/* line bad only if user explicitly asked for this column */
 			if (df_no_use_specs)
@@ -1913,20 +2212,23 @@ df_readascii(double v[], int max)
 		} else {
 		    /* column > 0 */
 		    if ((column <= df_no_cols)
-			&& df_column[column - 1].good == DF_GOOD)
+			&& df_column[column - 1].good == DF_GOOD) {
 			v[output] = df_column[column - 1].datum;
-		    /* EAM - Oct 2002 Distinguish between
-		     * DF_MISSING and DF_BAD.  Previous versions
-		     * would never notify caller of either case.
-		     * Now missing data will be noted. Bad data
-		     * should arguably be noted also, but that
-		     * would change existing default behavior.  */
-		    else if ((column <= df_no_cols)
-			     && (df_column[column - 1].good == DF_MISSING))
-			return DF_MISSING;
-		    else {
-			/* line bad only if user explicitly asked
-			 * for this column */
+
+		    /* Version 5:
+		     * Do not return immediately on DF_MISSING or DF_UNDEFINED.
+		     * THIS IS A CHANGE.
+		     */
+		    } else if ((column <= df_no_cols)
+			     && (df_column[column - 1].good == DF_MISSING)) {
+			v[output] = not_a_number();
+			return_value = DF_MISSING;
+		    } else if ((column <= df_no_cols)
+			     && (df_column[column - 1].good == DF_UNDEFINED)) {
+			v[output] = df_column[column - 1].datum;
+			return_value = DF_UNDEFINED;
+		    } else {
+			/* line bad only if user explicitly asked for this column */
 			if (df_no_use_specs)
 			    line_okay = 0;
 			break;      /* return or ignore depending on line_okay */
@@ -1946,7 +2248,7 @@ df_readascii(double v[], int max)
 	}
 	/*}}} */
 
-	if (!line_okay)
+	if (!line_okay) /* Ignore this line (pretend we never read it) */
 	    continue;
 
 	/* output == df_no_use_specs if using was specified -
@@ -1960,7 +2262,31 @@ df_readascii(double v[], int max)
 	       || output == df_no_use_specs
 	       || output == max);
 
-	return output;
+	/*
+	 * EAM Apr 2012 - If there is no using spec, then whatever we found on
+	 * the first line becomes the expectation for the rest of the input file.
+	 * THIS IS A CHANGE!
+	 */
+	 if (df_no_use_specs == 0)
+		df_no_use_specs = output;
+
+	/* Version 5:
+	 * If all requested values were OK, return number of columns read.
+	 * If a requested column was bad, return an error but nevertheless
+	 * return the other requested columns. The number of columns is
+	 * available to the caller in df_no_use_specs.
+	 * THIS IS A CHANGE!
+	 */
+	switch (return_value) {
+	case DF_MISSING:
+	case DF_UNDEFINED:
+	case DF_BAD:
+			return return_value;
+			break;
+	default:
+			return output;
+			break;
+	}
 
     }
     /*}}} */
@@ -2000,8 +2326,8 @@ df_determine_matrix_info(FILE *fin)
 
 	/* Binary matrix format. */
 	float fdummy;
-	int nc, nr;
-	long flength;
+	off_t nc, nr;	/* off_t because they contribute to fseek offset */
+	off_t flength;
 
 	/* Read first value for number of columns. */
 	fdummy = df_read_a_float(fin);
@@ -2060,6 +2386,16 @@ df_determine_matrix_info(FILE *fin)
 	initialize_binary_vars();
 	clear_binary_records(DF_CURRENT_RECORDS);
 
+	/* If the user has set an explicit locale for numeric input, apply it */
+	/* here so that it affects data fields read from the input file.      */
+	set_numeric_locale();
+
+	/* "skip" option to skip lines at start of ascii file */
+	while (df_skip_at_front > 0) {
+	    df_gets();
+	    df_skip_at_front--;
+	}
+
 	/* Keep reading matrices until file is empty. */
 	while (1) {
 	    if ((matrix = df_read_matrix(&nr, &nc)) != NULL) {
@@ -2070,10 +2406,10 @@ df_determine_matrix_info(FILE *fin)
 		    nc--;
 		    nr--;
 		}
+		/* First column contains row labels, not data */
+		if (df_matrix_rowheaders)
+		    nc--;
 
-		/* *** Careful!  Could error out in next step.  "matrix" should
-		 * be static and test next time. ***
-		 */
 		df_add_binary_records(1, DF_CURRENT_RECORDS);
 		df_bin_record[index].memory_data = (char *) matrix;
 		matrix = NULL;
@@ -2081,9 +2417,35 @@ df_determine_matrix_info(FILE *fin)
 		df_bin_record[index].scan_dim[1] = nr;
 		df_bin_record[index].scan_dim[2] = 0;
 		df_bin_file_endianess = THIS_COMPILER_ENDIAN;
+
+		/* Save matrix dimensions in case it contains an image */
+		df_xpixels = nc;
+		df_ypixels = nr;
+
+		if (set_every) {
+		    df_xpixels = 1 + ((int)(GPMIN(lastpoint,df_xpixels-1)) - firstpoint) / everypoint;
+		    df_ypixels = 1 + ((int)(GPMIN(lastline,df_ypixels-1)) - firstline) / everyline;
+		    FPRINTF((stderr,"datafile.c:%d filtering (%d,%d) to (%d,%d)\n",
+				 __LINE__, nc, nr, df_xpixels, df_ypixels));
+		}
+
+		/* This matrix is the one (and only) requested by name.	*/
+		/* Dummy up index range and skip rest of file.		*/
+		if (indexname) {
+		    if (index_found) {
+			df_lower_index = df_upper_index = index;
+			break;
+			}
+		    else
+			df_lower_index = index+1;
+		}
+
 	    } else
 		break;
 	}
+
+	/* We are finished reading user input; return to C locale for internal use */
+	reset_numeric_locale();
 
 	/* Data from file is now in memory.  Make the rest of gnuplot think
 	 * that the data stream has not yet reached the end of file.
@@ -2103,17 +2465,21 @@ df_determine_matrix_info(FILE *fin)
 void
 f_dollars(union argument *x)
 {
-    int column = x->v_arg.v.int_val - 1;
-    /* we checked it was an integer >= 0 at compile time */
+    int column = x->v_arg.v.int_val;
     struct value a;
 
-    if (column == -1) {
+    if (column == -3)	/* pseudocolumn -3 means "last column" */
+	column = df_no_cols;
+
+    if (column == 0) {
 	push(Gcomplex(&a, (double) df_datum, 0.0));     /* $0 */
-    } else if (column >= df_no_cols || df_column[column].good != DF_GOOD) {
+    } else if (column > df_no_cols || df_column[column-1].good != DF_GOOD) {
 	undefined = TRUE;
-	push(&(x->v_arg));      /* this okay ? */
+	/* Nov 2014: This is needed in case the value is referenced */
+	/* in an expression inside a 'using' clause.		    */
+	push(Gcomplex(&a, not_a_number(), 0.0));
     } else
-	push(Gcomplex(&a, df_column[column].datum, 0.0));
+	push(Gcomplex(&a, df_column[column-1].datum, 0.0));
 }
 
 /*}}} */
@@ -2140,15 +2506,26 @@ f_column(union argument *arg)
 		int offset = (*df_column[j].header == '"') ? 1 : 0;
 		if (streq(name, df_column[j].header + offset)) {
 		    column = j+1;
-		    if (!df_key_title) /* EAM DEBUG - on the off chance we want it */
+		    if (!df_key_title)
 			df_key_title = gp_strdup(df_column[j].header);
 		    break;
 		}
 	    }
 	}
-	if (column == DF_COLUMN_HEADERS)
-	    int_error(NO_CARET,"could not find column with header \"%s\"\n",
-			a.v.string_val);
+	/* This warning should only trigger once per problematic input file */
+	if (column == DF_COLUMN_HEADERS && (*name)
+	&&  df_warn_on_missing_columnheader) {
+	    df_warn_on_missing_columnheader = FALSE;
+	    int_warn(NO_CARET,"no column with header \"%s\"", a.v.string_val);
+	    for (j=0; j<df_no_cols; j++) {
+		if (df_column[j].header) {
+		    int offset = (*df_column[j].header == '"') ? 1 : 0;
+		    if (!strncmp(name, df_column[j].header + offset,strlen(name)))
+			int_warn(NO_CARET, "partial match against column %d header \"%s\"",
+				j+1, df_column[j].header);
+		}
+	    }
+	}
 	gpfree_string(&a);
     } else
 	column = (int) real(&a);
@@ -2159,12 +2536,16 @@ f_column(union argument *arg)
 	push(Ginteger(&a, line_count));
     else if (column == 0)       /* $0 = df_datum */
 	push(Gcomplex(&a, (double) df_datum, 0.0));
+    else if (column == -3)	/* pseudocolumn -3 means "last column" */
+	push(Gcomplex(&a, df_column[df_no_cols - 1].datum, 0.0));
     else if (column < 1
 	     || column > df_no_cols
 	     || df_column[column - 1].good != DF_GOOD
 	     ) {
 	undefined = TRUE;
-	push(&a);               /* any objection to this ? */
+	/* Nov 2014: This is needed in case the value is referenced */
+	/* in an expression inside a 'using' clause.		    */
+	push(Gcomplex(&a, not_a_number(), 0.0));
     } else
 	push(Gcomplex(&a, df_column[column - 1].datum, 0.0));
 }
@@ -2198,18 +2579,32 @@ f_stringcolumn(union argument *arg)
 		int offset = (*df_column[j].header == '"') ? 1 : 0;
 		if (streq(name, df_column[j].header + offset)) {
 		    column = j+1;
-		    if (!df_key_title) /* EAM DEBUG - on the off chance we want it */
+		    if (!df_key_title)
 			df_key_title = gp_strdup(df_column[j].header);
 		    break;
 		}
 	    }
 	}
-	if (column == DF_COLUMN_HEADERS)
-	    int_error(NO_CARET,"could not find column with header \"%s\"\n",
-			a.v.string_val);
+	/* This warning should only trigger once per problematic input file */
+	if (column == DF_COLUMN_HEADERS && (*name)
+	&&  df_warn_on_missing_columnheader) {
+	    df_warn_on_missing_columnheader = FALSE;
+	    int_warn(NO_CARET,"no column with header \"%s\"", a.v.string_val);
+	    for (j=0; j<df_no_cols; j++) {
+		if (df_column[j].header) {
+		    int offset = (*df_column[j].header == '"') ? 1 : 0;
+		    if (!strncmp(name, df_column[j].header + offset,strlen(name)))
+			int_warn(NO_CARET, "partial match against column %d header \"%s\"",
+				j+1, df_column[j].header);
+		}
+	    }
+	}
 	gpfree_string(&a);
     } else
 	column = (int) real(&a);
+
+    if (column == -3)	/* pseudocolumn -3 means "last column" */
+	column = df_no_cols;
 
     if (column == -2) {
 	char temp_string[32];
@@ -2228,7 +2623,7 @@ f_stringcolumn(union argument *arg)
 	push(&a);               /* any objection to this ? */
     } else {
 	char *temp_string = df_parse_string_field(df_column[column-1].position);
-	push(Gstring(&a, temp_string ));
+	push(Gstring(&a, temp_string ? temp_string : ""));
 	free(temp_string);
     }
 }
@@ -2237,6 +2632,7 @@ f_stringcolumn(union argument *arg)
 void
 f_columnhead(union argument *arg)
 {
+    static char placeholder[] = "@COLUMNHEAD0000@";
     struct value a;
 
     if (!evaluate_inside_using)
@@ -2245,7 +2641,10 @@ f_columnhead(union argument *arg)
     (void) arg;                 /* avoid -Wunused warning */
     (void) pop(&a);
     column_for_key_title = (int) real(&a);
-    push(Gstring(&a, "@COLUMNHEAD@"));
+    if (column_for_key_title < 0 || column_for_key_title > 9999)
+	column_for_key_title = 0;
+    snprintf(placeholder+11, 6, "%4d@", column_for_key_title);
+    push(Gstring(&a, placeholder));
 }
 
 
@@ -2268,68 +2667,56 @@ f_valid(union argument *arg)
 /*}}} */
 
 /*{{{  void f_timecolumn() */
-/* HBB NOTE 20050505: this job is excessively tricky.  We have one
- * timefmt string per axis.  Back then, that was essentially the only
- * possibility, but it now poses a severe limitation.  For simple
- * using specs, the time parsing format should be a function of the
- * column number in the datafile, not of the axis the data will be
- * used for.  For extended using specs, the value to go on a given
- * axis could conceivably be built from multiple time/date entries in
- * the datafile, each with its own format. */
-/* HBB FIXME 20050505: this really should take two arguments, at
- * least.  First, the datafile column number.  Second either a timefmt
- * string (variable), or an axis index.  For now, we have to try to
- * guess the right axis index */
-/* JP 20110823: Each using spec has an axis (thus the correct timefmt)
- * associated with it, in df_axis[]. Furthermore, this function can 
- * only be called while evaluating an using spec, we just didn't know
- * which one it was called from - hence the need for guessing.
- * This information is now stored in the new global variable 
- * current_using_spec. */
+/* Version 5 - replace the old and very broken timecolumn(N) with 
+ * a 2-parameter version that requires an explicit time format
+ * timecolumn(N, "format").
+ */
 void
 f_timecolumn(union argument *arg)
 {
     struct value a;
-    int column;
-    AXIS_INDEX whichaxis;
+    struct value b;
     struct tm tm;
+    int num_param;
+    int column;
     double usec = 0.0;
-#if 0
-    int spec;
-    int limit = (df_no_use_specs ? df_no_use_specs : MAXDATACOLS);
-#endif
 
     (void) arg;                 /* avoid -Wunused warning */
-    (void) pop(&a);
-    column = (int) magnitude(&a); /* HBB 20050505: removed - 1*/
+    (void) pop(&b);		/* this is the number of parameters */
+    num_param = b.v.int_val;
+    (void) pop(&b);		/* this is the time format string */
+
+    switch (num_param) {
+    case 2:
+	column = (int) magnitude(pop(&a));
+	break;
+    case 1:
+	/* No format parameter passed (v4-style call) */
+	/* Only needed for backward compatibility */
+	column = magnitude(&b);
+	b.v.string_val = gp_strdup(timefmt);
+	b.type = STRING;
+	break;
+    default:
+	int_error(NO_CARET,"wrong number of parameters to timecolumn");
+    }
 
     if (!evaluate_inside_using)
 	int_error(c_token-1, "timecolumn() called from invalid context");
-
-#if 0
-    /* try to match datafile column with spec field number */
-    whichaxis = FIRST_X_AXIS;
-    for (spec = 0; spec<limit; spec++)
-	if(use_spec[spec].column == column) {
-	    /* Found a 'using' specifier whose (default) column number
-	     * is the same as the column being referred to here.  So
-	     * assume this spec's output axis is the one that we want
-	     * to use the timefmt of. */
-	    whichaxis = df_axis[spec];
-	    break;
-	}
-#endif
-    whichaxis = df_axis[current_using_spec];
+    if (b.type != STRING)
+	int_error(NO_CARET, "non-string passed as a format to timecolumn");
 
     if (column < 1
 	|| column > df_no_cols
 	|| !df_column[column - 1].position
-	|| !gstrptime(df_column[column - 1].position,
-		      axis_array[whichaxis].timefmt, &tm, &usec)) {
+	|| !gstrptime(df_column[column - 1].position, b.v.string_val, &tm, &usec)) {
 	undefined = TRUE;
-	push(&a);               /* any objection to this ? */
-    } else
+	push(&a);
+    } else {
 	push(Gcomplex(&a, gtimegm(&tm) + usec, 0.0));
+    }
+
+    gpfree_string(&b);
 }
 
 /*}}} */
@@ -2339,12 +2726,22 @@ f_timecolumn(union argument *arg)
 static int
 check_missing(char *s)
 {
+    /* Match the string specified by 'set datafile missing' */
     if (missing_val != NULL) {
 	size_t len = strlen(missing_val);
-	if (strncmp(s, missing_val, len) == 0 &&
-	    (isspace((unsigned char) s[len]) || !s[len]))
-	    return 1;   /* store undefined point in plot */
+	if (strncmp(s, missing_val, len) == 0) {
+	    s += len;
+	    if (!(*s))
+		return 1;
+	    if (!df_separators && isspace((unsigned char) *s))
+		return 1;
+	    /* s now points to the character after the "missing" sequence */
+	}
     }
+    /* April 2013 - Treat an empty csv field as "missing" */
+    if (df_separators && strchr(df_separators,*s))
+	return 1;
+
     return (0);
 }
 
@@ -2436,15 +2833,25 @@ df_set_key_title(struct curve_points *plot)
 
     /* What if there was already a title specified? */
     if (plot->title && !plot->title_is_filename) {
-	char *placeholder = strstr(plot->title, "@COLUMNHEAD@");
-	char *newtitle = NULL;
-	if (!placeholder)
-	    return;
-	newtitle = gp_alloc(strlen(plot->title) + strlen(df_key_title),"plot title");
-	*placeholder = '\0';
-	sprintf(newtitle, "%s%s%s", plot->title, df_key_title, placeholder+12);
-	free(df_key_title);
-	df_key_title = newtitle;
+	int columnhead;
+	char *placeholder = strstr(plot->title, "@COLUMNHEAD");
+
+	while (placeholder) {
+	    char *newtitle = gp_alloc(strlen(plot->title) + df_longest_columnhead, "plot title");
+	    char *trailer = NULL;
+	    columnhead = strtol(placeholder+11, &trailer, 0);
+	    *placeholder = '\0';
+	    if (trailer && *trailer == '@')
+		trailer++;
+	    sprintf(newtitle, "%s%s%s", plot->title,
+		    (columnhead <= 0) ? df_key_title :
+		    (columnhead <= df_no_cols) ? df_column[columnhead-1].header : "",
+		    trailer ? trailer : "");
+	    free(plot->title);
+	    plot->title = newtitle;
+	    placeholder = strstr(newtitle, "@COLUMNHEAD");
+	}
+	return;
     }
     if (plot->title_is_suppressed)
 	return;
@@ -2471,7 +2878,9 @@ df_set_key_title_columnhead(struct curve_points *plot)
     } else if (!END_OF_COMMAND && isanumber(c_token)) {
 	column_for_key_title = int_expression();
     } else {
-	if (df_no_use_specs == 1)
+	if (!plot) /* stats "name" option rather than plot title */
+	    column_for_key_title = use_spec[0].column;
+	else if (df_no_use_specs == 1)
 	    column_for_key_title = use_spec[0].column;
 	else if (plot->plot_type == DATA3D)
 	    column_for_key_title = use_spec[2].column;
@@ -2480,28 +2889,41 @@ df_set_key_title_columnhead(struct curve_points *plot)
     }
     /* This results from  plot 'foo' using (column("name")) title columnhead */
     if (column_for_key_title == NO_COLUMN_HEADER)
-	plot->title = gp_strdup("@COLUMNHEAD@");
+	plot->title = gp_strdup("@COLUMNHEAD-1@");
 }
 
 char *
 df_parse_string_field(char *field)
 {
     char *temp_string;
+    int length;
 
     if (!field) {
 	return NULL;
     } else if (*field == '"') {
-	temp_string = gp_strdup(&field[1]);
-	temp_string[strcspn(temp_string,"\"")] = '\0';
-    } else if (df_separator != '\0') {
-	char eor[3];
-	eor[0] = df_separator; eor[1] = '"'; eor[2] = '\0';
-	temp_string = gp_strdup(field);
-	temp_string[strcspn(temp_string,eor)] = '\0';
+	field++;
+	length = strcspn(field, "\"");
+    } else if (df_separators != NULL) {
+	length = strcspn(field, df_separators);
+	if (length > strcspn(field, "\""))	/* Why? */
+	    length = strcspn(field, "\"");
     } else {
-	temp_string = gp_strdup(field);
-	temp_string[strcspn(temp_string,"\t ")] = '\0';
+	length = strcspn(field,"\t ");
     }
+
+    /* If we are fed a file with unrecognized line termination then */
+    /* memory use can become excessive. Truncate and report error.  */
+    if (length > MAX_LINE_LEN) {
+	length = MAX_LINE_LEN;
+	int_warn(NO_CARET, "input file contains very long line with no separators, truncating");
+	if (strcspn(field, "\r") < MAX_LINE_LEN)
+	    int_error(NO_CARET, "      line contains embedded <CR>, wrong file format?");
+    }
+
+    temp_string = malloc(length+1);
+    strncpy(temp_string, field, length);
+    temp_string[length] = '\0';
+
     parse_esc(temp_string);
 
     return temp_string;
@@ -2818,6 +3240,7 @@ df_bin_default_columns default_style_cols[] = {
     , {CIRCLES, 2, 1}
     , {ELLIPSES, 2, 3}
 #endif
+    , {TABLESTYLE, 0, 0}
 };
 
 
@@ -3063,12 +3486,17 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 			    binary_input_function = df_bin_filetype_table[i].value;
 		}
 		if (binary_input_function == auto_filetype_function)
-		    int_error(NO_CARET, "Unrecognized filetype; try \"show datafile binary filetypes\"");
+		    int_error(NO_CARET, "Unrecognized filename extension; try \"show datafile binary filetypes\"");
 	    }
 
 	    /* Unless only querying settings, call the routine to prep binary data parameters. */
-	    if (df_plot_mode != MODE_QUERY)
+	    if (df_plot_mode != MODE_QUERY) {
 		(*binary_input_function)();
+		df_xpixels = df_bin_record[0].scan_dim[0];
+		df_ypixels = df_bin_record[0].scan_dim[1];
+		FPRINTF((stderr,"datafile.c:%d  image dimensions %d x %d\n", __LINE__,
+			df_xpixels, df_ypixels));
+	    }
 
 	    /* Now, at this point anything that was filled in for "scan" should
 	     * override the "cart" variables.
@@ -3107,11 +3535,16 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 	    df_matrix_file = FALSE;
 	    plot_option_array();
 	    set_record = TRUE;
+	    df_xpixels = df_bin_record[df_num_bin_records - 1].cart_dim[1];
+	    df_ypixels = df_bin_record[df_num_bin_records - 1].cart_dim[0];
+	    FPRINTF((stderr,"datafile.c:%d  record dimensions %d x %d\n", __LINE__,
+		df_xpixels, df_ypixels));
 	    continue;
 	}
 
 	/* look for array */
 	if (almost_equals(c_token, "arr$ay")) {
+	    int i;
 	    if (set_array) { duplication=TRUE; break; }
 	    c_token++;
 	    /* Above keyword not part of pre-existing binary definition.  So use general binary. */
@@ -3119,11 +3552,15 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 		int_error(c_token, matrix_general_binary_conflict_msg);
 	    df_matrix_file = FALSE;
 	    plot_option_array();
-	    {int i;
-	    for (i = 0; i < df_num_bin_records; i++)
-		df_bin_record[i].scan_generate_coord = TRUE;  /* Indicate that coordinate info should be generated by gnuplot code. */
+	    for (i = 0; i < df_num_bin_records; i++) {
+		/* Indicate that coordinate info should be generated internally */
+		df_bin_record[i].scan_generate_coord = TRUE;
 	    }
 	    set_array = TRUE;
+	    df_xpixels = df_bin_record[df_num_bin_records - 1].cart_dim[0];
+	    df_ypixels = df_bin_record[df_num_bin_records - 1].cart_dim[1];
+	    FPRINTF((stderr,"datafile.c:%d  array dimensions %d x %d\n", __LINE__,
+		df_xpixels, df_ypixels));
 	    continue;
 	}
 
@@ -3245,6 +3682,8 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 	if (equals(c_token, "scan")) {
 	    if (set_scan) { duplication=TRUE; break; }
 	    c_token++;
+	    if (almost_equals(c_token+1, "yx$z"))
+		df_transpose = TRUE;
 	    plot_option_multivalued(DF_SCAN, 0);
 	    set_scan = TRUE;
 	    continue;
@@ -3258,6 +3697,7 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 	    for (i=0; i < df_num_bin_records; i++)
 		memcpy(df_bin_record[i].cart_scan, df_bin_scan_table_2D[TRANSPOSE_INDEX].scan, sizeof(df_bin_record[0].cart_scan));
 	    set_scan = TRUE;
+	    df_transpose = TRUE;
 	    continue;
 	}
 
@@ -3472,7 +3912,12 @@ plot_option_array(void)
     if (!equals(c_token, "="))
 	int_error(c_token, equal_symbol_msg);
 
+#if (0)
+    /* Removing this call reduces the order-dependence of binary options.	*/
+    /* However, it may also introduce some option persistance across plots.	*/
+    /* See Bug #3408082 */
     clear_binary_records(DF_CURRENT_RECORDS);
+#endif
 
     do {
 	c_token++;
@@ -3790,6 +4235,7 @@ void
 df_set_read_type(int col, df_data_type type)
 {
     assert(col > 0);
+    assert(type < DF_BAD_TYPE);
     /* Check if we have room at least col columns */
     if (col > df_max_bininfo_cols) {
 	df_column_bininfo = gp_realloc(df_column_bininfo,
@@ -3877,7 +4323,7 @@ plot_option_binary_format(char *format_string)
 		substr++;
 
 	    /* Check for field repeat number. */
-	    field_repeat = isdigit(*substr) ? strtol(substr, &substr, 10) : 1;
+	    field_repeat = isdigit((unsigned char)*substr) ? strtol(substr, &substr, 10) : 1;
 
 	    /* Try finding the word among the valid type names. */
 	    for (j = 0, breakout = 0;
@@ -4054,12 +4500,14 @@ df_show_binary(FILE *fp)
 		    break;
 		}
 	    }
-	    fprintf(fp, "\n\t    Skip bytes: %d before record",
-		    bin_record[i].scan_skip[0]);
+	    fprintf(fp, "\n\t    Skip bytes: %lld before record",
+		    (long long)bin_record[i].scan_skip[0]);
 	    if (dimension > 1)
-		fprintf(fp, ", %d before line", bin_record[i].scan_skip[1]);
+		fprintf(fp, ", %lld before line",
+		    (long long)bin_record[i].scan_skip[1]);
 	    if (dimension > 2)
-		fprintf(fp, ", %d before plane", bin_record[i].scan_skip[2]);
+		fprintf(fp, ", %lld before plane",
+		    (long long) bin_record[i].scan_skip[2]);
 	}
 	fprintf(fp, "\n");
     }
@@ -4153,7 +4601,7 @@ df_swap_bytes_by_endianess(char *data, int read_order, int read_size)
 
 
 static int
-df_skip_bytes(int nbytes)
+df_skip_bytes(off_t nbytes)
 {
 #if defined(PIPES)
     char cval;
@@ -4200,9 +4648,9 @@ df_readbinary(double v[], int max)
     static double P[3][3];       /* 3D rotation matrix (perpendicular) */
     static double R[2][2];       /* 2D rotation matrix (rotate) */
     static int read_order;
-    static int record_skip;
-    static int end_of_scan_line;
-    static int end_of_block;
+    static off_t record_skip;
+    static TBOOLEAN end_of_scan_line;
+    static TBOOLEAN end_of_block;
     static TBOOLEAN translation_required;
     static char *memory_data;
 
@@ -4212,7 +4660,6 @@ df_readbinary(double v[], int max)
     static int first_matrix_row_col_count;
     TBOOLEAN saved_first_matrix_column = FALSE;
 
-    assert(data_fp != NULL);
     assert(max <= MAXDATACOLS);
     assert(df_max_bininfo_cols > df_no_bin_cols);
     assert(df_no_bin_cols);
@@ -4245,6 +4692,11 @@ df_readbinary(double v[], int max)
 	    /* Dimensions */
 	    scan_size[0] = this_record->scan_dim[0];
 	    scan_size[1] = this_record->scan_dim[1];
+
+	    FPRINTF((stderr,"datafile.c:%d matrix dimensions %d x %d\n",
+			__LINE__, scan_size[1], scan_size[0]));
+	    df_xpixels = scan_size[1];
+	    df_ypixels = scan_size[0];
 
 	    if (scan_size[0] == 0)
 		int_error(NO_CARET, "Scan size of matrix is zero");
@@ -4289,6 +4741,8 @@ df_readbinary(double v[], int max)
 
 	    first_matrix_row_col_count = 0;
 	} else { /* general binary */
+
+	  
 	    for (i = 0; i < 3; i++) {
 		int map;
 		
@@ -4349,7 +4803,7 @@ df_readbinary(double v[], int max)
 	/* byte read order */
 	read_order = byte_read_order(df_bin_file_endianess);
 
-	/* amount to skip before record */
+	/* amount to skip before first record */
 	record_skip = this_record->scan_skip[0];
 
 	end_of_scan_line = FALSE;
@@ -4357,6 +4811,53 @@ df_readbinary(double v[], int max)
 	point_count = -1;
 	line_count = 0;
 	df_current_index = df_bin_record_count;
+
+	/* Craig DeForest Feb 2013 - Fast version of uniform binary matrix.
+	 * Don't apply this to ascii input or special filetypes.
+	 * Slurp all data from file or pipe in one shot to minimize fread calls.
+	 */
+	if (!memory_data && !(df_bin_filetype > 0)
+	&&  df_binary_file &&  df_matrix && !df_nonuniform_matrix) {
+	    int i;
+	    unsigned long int bytes_per_point = 0;
+	    unsigned long int bytes_per_line = 0;
+	    unsigned long int bytes_per_plane = 0;
+	    unsigned long int bytes_total = 0;
+	    size_t fread_ret;
+
+	    /* Accumulate total number of bytes in this tuple */
+	    for (i=0; i<df_no_bin_cols; i++)
+		bytes_per_point +=  
+		  df_column_bininfo[i].skip_bytes +
+		  df_column_bininfo[i].column.read_size;
+	    bytes_per_point += df_column_bininfo[df_no_bin_cols].skip_bytes;
+	  
+	    bytes_per_line  = bytes_per_point
+			    * (  (scan_size[0] > 0) ? scan_size[0] : 1 );
+	    bytes_per_plane = bytes_per_line
+			    * ( (scan_size[1] > 0) ? scan_size[1] : 1 );
+	    bytes_total     = bytes_per_plane
+			    * ( (scan_size[2]>0) ? scan_size[2] : 1);
+	    bytes_total    += record_skip;
+
+	    /* Allocate a chunk of memory and stuff it */
+	    /* EAM FIXME: Is this a leak if the plot errors out? */
+	    memory_data = gp_alloc(bytes_total, "df_readbinary slurper");
+	    this_record->memory_data = memory_data; 
+	 
+	    FPRINTF((stderr,"Fast matrix code:\n"));
+	    FPRINTF((stderr,"\t\t skip %d bytes, read %ld bytes as %d x %d array\n",
+		    record_skip, bytes_total, scan_size[0], scan_size[1]));
+ 
+	    /* Do the actual slurping */
+	    fread_ret = fread(memory_data, 1, bytes_total, data_fp);
+	    if (fread_ret != bytes_total) {
+		int_warn(NO_CARET, "Couldn't slurp %ld bytes (return was %zd)\n",
+			bytes_total, fread_ret);
+		df_eof = 1;
+		return DF_EOF;
+	    }
+	}
     }
 
     while (!df_eof) {
@@ -4411,7 +4912,7 @@ df_readbinary(double v[], int max)
 	 * If less than than the appropriate number of bytes have been
 	 * read, issue an error stating not enough columns were found.  */
 	for (i = 0; ; i++) {
-	    int skip_bytes = df_column_bininfo[i].skip_bytes;
+	    off_t skip_bytes = df_column_bininfo[i].skip_bytes;
 
 	    if (skip_bytes) {
 		if (memory_data)
@@ -4444,7 +4945,8 @@ df_readbinary(double v[], int max)
 		}
 	    }
 
-	    df_swap_bytes_by_endianess(&io_val.ch, read_order,
+	    if (read_order != 0)
+		df_swap_bytes_by_endianess(&io_val.ch, read_order,
 				       df_column_bininfo[i].column.read_size);
 
 	    switch (df_column_bininfo[i].column.read_type) {
@@ -4702,10 +5204,14 @@ df_readbinary(double v[], int max)
 			line_okay = 0;
 		    break;  /* return or ignore depending on line_okay */
 		}
+
 		if (isnan(v[output])) {
-		    if (!df_matrix)
-			return DF_UNDEFINED;
+			/* EAM April 2012 - return, continue, or ignore??? */
+			FPRINTF((stderr,"NaN input value"));
+			if (!df_matrix)
+				return DF_UNDEFINED;
 		}
+
 	    }
 
 	    /* Linear translation. */
@@ -4816,34 +5322,75 @@ df_generate_pseudodata()
 	if (df_pseudorecord >= samples_1)
 	    return NULL;
 	if (df_pseudorecord == 0) {
-	    if (parametric || polar)
-		int_error(NO_CARET,"Pseudodata not yet implemented for polar or parametric graphs");
-	    if (axis_array[FIRST_X_AXIS].max == -VERYLARGE)
-		axis_array[FIRST_X_AXIS].max = 10;
-	    if (axis_array[FIRST_X_AXIS].min == VERYLARGE)
-		axis_array[FIRST_X_AXIS].min = -10;
-	    t_min = X_AXIS.min;
-	    t_max = X_AXIS.max;
-	    axis_unlog_interval(x_axis, &t_min, &t_max, 1);
+	    if ((axis_array[SAMPLE_AXIS].range_flags & RANGE_SAMPLED)) {
+		t_min = axis_array[SAMPLE_AXIS].min;
+		t_max = axis_array[SAMPLE_AXIS].max;
+		/* FIXME:  Do we need to handle log-scaled SAMPLE_AXIS? */
+	    } else if (parametric || polar) {
+		t_min = axis_array[T_AXIS].min;
+		t_max = axis_array[T_AXIS].max;
+	    } else {
+		if (axis_array[FIRST_X_AXIS].max == -VERYLARGE)
+		    axis_array[FIRST_X_AXIS].max = 10;
+		if (axis_array[FIRST_X_AXIS].min == VERYLARGE)
+		    axis_array[FIRST_X_AXIS].min = -10;
+		t_min = X_AXIS.min;
+		t_max = X_AXIS.max;
+		axis_unlog_interval(x_axis, &t_min, &t_max, 1);
+	    }
 	    t_step = (t_max - t_min) / (samples_1 - 1);
 	}
 	t = t_min + df_pseudorecord * t_step;
-	t = AXIS_DE_LOG_VALUE(x_axis, t);
-	sprintf(line,"%g",t);
+	/* FIXME:  Is it safe to assume SAMPLE_AXIS and x_axis are distinct? */
+	if (!parametric && !(axis_array[SAMPLE_AXIS].range_flags & RANGE_SAMPLED))
+	    t = AXIS_DE_LOG_VALUE(x_axis, t);
+	if (df_current_plot && df_current_plot->sample_var)
+	    Gcomplex(&(df_current_plot->sample_var->udv_value), t, 0.0);
+	df_pseudovalue_0 = t;
+	sprintf(df_line,"%g",t);
 	++df_pseudorecord;
     }
 
     /* Pseudofile '++' returns a (samples X isosamples) grid of x,y coordinates */
     /* This code copied from that in second pass through eval_3dplots */
     if (df_pseudodata == 2) {
-	static double u_min, u_max, u_step, v_min, v_max, v_step;
-	static double u_isostep, v_isostep;
+	static double u_min, u_max, u_step, v_min, v_max, v_isostep;
 	static int nusteps, nvsteps;
 	double u, v;
 	AXIS_INDEX u_axis = FIRST_X_AXIS;
 	AXIS_INDEX v_axis = FIRST_Y_AXIS;
 
-	if ((df_pseudorecord >= nusteps) && (df_pseudorecord > 0)) {
+	/* Fill in the static variables only once per plot */
+	if (df_pseudospan == 0 && df_pseudorecord == 0) {
+	    if (samples_1 < 2 || samples_2 < 2 || iso_samples_1 < 2 || iso_samples_2 < 2)
+		int_error(NO_CARET, "samples or iso_samples < 2. Must be at least 2.");
+	    if (parametric) {
+		u_min = axis_array[U_AXIS].min;
+		u_max = axis_array[U_AXIS].max;
+		v_min = axis_array[V_AXIS].min;
+		v_max = axis_array[V_AXIS].max;
+	    } else {
+		axis_checked_extend_empty_range(FIRST_X_AXIS, "x range is invalid");
+		axis_checked_extend_empty_range(FIRST_Y_AXIS, "y range is invalid");
+		u_min = axis_log_value_checked(u_axis, axis_array[u_axis].min, "x range");
+		u_max = axis_log_value_checked(u_axis, axis_array[u_axis].max, "x range");
+		v_min = axis_log_value_checked(v_axis, axis_array[v_axis].min, "y range");
+		v_max = axis_log_value_checked(v_axis, axis_array[v_axis].max, "y range");
+	    }
+
+	    if (hidden3d) {
+		 u_step = (u_max - u_min) / (iso_samples_1 - 1);
+		 nusteps = iso_samples_1;
+	    } else {
+		 u_step = (u_max - u_min) / (samples_1 - 1);
+		 nusteps = samples_1;
+	    }
+	    v_isostep = (v_max - v_min) / (iso_samples_2 - 1);
+	    nvsteps = iso_samples_2;
+	}
+
+	/* wrap at end of each line */
+	if (df_pseudorecord >= nusteps) {
 	    df_pseudorecord = 0;
 	    if (++df_pseudospan >= nvsteps)
 		return NULL;
@@ -4851,38 +5398,28 @@ df_generate_pseudodata()
 		return ""; /* blank record for end of scan line */
 	}
 
-	if (df_pseudospan == 0) {
-	    if (samples_1 < 2 || samples_2 < 2 || iso_samples_1 < 2 || iso_samples_2 < 2)
-		int_error(NO_CARET, "samples or iso_samples < 2. Must be at least 2.");
-	    axis_checked_extend_empty_range(FIRST_X_AXIS, "x range is invalid");
-	    axis_checked_extend_empty_range(FIRST_Y_AXIS, "y range is invalid");
-	    u_min = axis_log_value_checked(u_axis, axis_array[u_axis].min, "x range");
-	    u_max = axis_log_value_checked(u_axis, axis_array[u_axis].max, "x range");
-	    v_min = axis_log_value_checked(v_axis, axis_array[v_axis].min, "y range");
-	    v_max = axis_log_value_checked(v_axis, axis_array[v_axis].max, "y range");
-
-	    if (hidden3d) {
-		 u_step = (u_max - u_min) / (iso_samples_1 - 1);
-		 v_step = (v_max - v_min) / (iso_samples_2 - 1);
-		 nusteps = iso_samples_1;
-	    } else {
-		 u_step = (u_max - u_min) / (samples_1 - 1);
-		 v_step = (v_max - v_min) / (samples_2 - 1);
-		 nusteps = samples_1;
-	    }
-	    u_isostep = (u_max - u_min) / (iso_samples_1 - 1);
-	    v_isostep = (v_max - v_min) / (iso_samples_2 - 1);
-	    nvsteps = iso_samples_2;
-	}
-
 	/* Duplicate algorithm from calculate_set_of_isolines() */
 	u = u_min + df_pseudorecord * u_step;
 	v = v_max - df_pseudospan * v_isostep;
-	sprintf(line,"%g %g", AXIS_DE_LOG_VALUE(u_axis,u), AXIS_DE_LOG_VALUE(v_axis,v));
+
+	/* Round-off error is most visible at the border */
+	if (df_pseudorecord == nusteps-1)
+	    u = u_max;
+	if (df_pseudospan == nvsteps-1)
+	    v = v_min;
+
+	if (parametric) {
+	    df_pseudovalue_0 = u;
+	    df_pseudovalue_1 = v;
+	} else {
+	    df_pseudovalue_0 = AXIS_DE_LOG_VALUE(u_axis,u);
+	    df_pseudovalue_1 = AXIS_DE_LOG_VALUE(v_axis,v);
+	}
+	sprintf(df_line,"%g %g", df_pseudovalue_0, df_pseudovalue_1);
 	++df_pseudorecord;
     }
 
-    return line;
+    return df_line;
 }
 
 /* Allocate space for more data columns as needed */
@@ -4895,5 +5432,18 @@ expand_df_column(int new_max)
     for (; df_max_cols < new_max; df_max_cols++) {
 	df_column[df_max_cols].datum = 0;
 	df_column[df_max_cols].header = NULL;
+	df_column[df_max_cols].position = NULL;
     }
+}
+
+/* Clear column headers stored for previous plot */
+void
+clear_df_column_headers()
+{
+    int i;
+    for (i=0; i<df_max_cols; i++) {
+	free(df_column[i].header);
+	df_column[i].header = NULL;
+    }
+    df_longest_columnhead = 0;
 }

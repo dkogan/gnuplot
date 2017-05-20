@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: command.c,v 1.230.2.4 2012/05/06 22:21:49 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: command.c,v 1.292.2.13 2016/08/19 16:14:08 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - command.c */
@@ -74,9 +74,9 @@ static char *RCSid() { return RCSid("$Id: command.c,v 1.230.2.4 2012/05/06 22:21
 #include "axis.h"
 
 #include "alloc.h"
+#include "datablock.h"
 #include "eval.h"
 #include "fit.h"
-#include "binary.h"
 #include "datafile.h"
 #include "getcolor.h"
 #include "gp_hist.h"
@@ -94,6 +94,8 @@ static char *RCSid() { return RCSid("$Id: command.c,v 1.230.2.4 2012/05/06 22:21
 #include "tables.h"
 #include "term_api.h"
 #include "util.h"
+#include "variable.h"
+#include "external.h"
 
 #ifdef USE_MOUSE
 # include "mouse.h"
@@ -130,13 +132,8 @@ static int winsystem __PROTO((const char *));
 #  include <direct.h>          /* getcwd() */
 # else
 #  include <alloc.h>
-#  ifndef __WATCOMC__
-#   include <dir.h>		/* setdisk() */
-#  endif
 # endif				/* !MSC */
-# ifdef WITH_HTML_HELP
-#   include <htmlhelp.h>
-# endif
+# include <htmlhelp.h>
 # include "win/winmain.h"
 #endif /* _Windows */
 
@@ -154,12 +151,9 @@ static char* gp_get_string __PROTO((char *, size_t, const char *));
 static int read_line __PROTO((const char *prompt, int start));
 static void do_system __PROTO((const char *));
 static void test_palette_subcommand __PROTO((void));
-static void test_time_subcommand __PROTO((void));
 static int find_clause __PROTO((int *, int *));
 
-#ifdef GP_MACROS
-TBOOLEAN expand_macros = FALSE;
-#endif
+static int expand_1level_macros __PROTO((void));
 
 struct lexical_unit *token;
 int token_table_size;
@@ -181,6 +175,7 @@ TBOOLEAN replot_disabled = FALSE;
 
 /* output file for the print command */
 FILE *print_out = NULL;
+struct udvt_entry *print_out_var = NULL;
 char *print_out_name = NULL;
 
 /* input data, parsing variables */
@@ -337,19 +332,21 @@ do_line()
     /* Line continuation has already been handled by read_line() */
     char *inlptr;
 
-#ifdef GP_MACROS
-    /* Expand any string variables in the current input line.
-     * Allow up to 3 levels of recursion */
-    if (expand_macros)
-    if (string_expand_macros() && string_expand_macros() 
-    &&  string_expand_macros() && string_expand_macros())
-	int_error(NO_CARET, "Too many levels of nested macros");
-#endif
+    /* Expand any string variables in the current input line */
+    string_expand_macros();
 
     /* Skip leading whitespace */
     inlptr = gp_input_line;
     while (isspace((unsigned char) *inlptr))
 	inlptr++;
+
+    /* Leading '!' indicates a shell command that bypasses normal gnuplot
+     * tokenization and parsing.  This doesn't work inside a bracketed clause.
+     */
+    if (is_system(*inlptr)) {
+	do_system(inlptr + 1);
+	return (0);
+    }
 
     /* Strip off trailing comment */
     FPRINTF((stderr,"doline( \"%s\" )\n", gp_input_line));
@@ -369,34 +366,31 @@ do_line()
     }
     FPRINTF((stderr, "  echo: \"%s\"\n", gp_input_line));
 
-    /* EAM May 2011 - This will not work in a bracketed clause. Should it? */
-    if (is_system(gp_input_line[0])) {
-	do_system(gp_input_line + 1);
-	return (0);
-    }
-
-#if 0
-    /* EAM May 2011 */
-    /* Resetting here prevents handling "else" on a separate line */
-    if_condition = TRUE;
-#endif
     if_depth = 0;
     num_tokens = scanner(&gp_input_line, &gp_input_line_len);
 
-    /* 
+    /*
      * Expand line if necessary to contain a complete bracketed clause {...}
      * Insert a ';' after current line and append the next input line.
      * NB: This may leave an "else" condition on the next line.
      */
     if (curly_brace_count < 0)
 	int_error(NO_CARET,"Unexpected }");
+
     while (curly_brace_count > 0) {
-	if (interactive || noinputfiles) {
+	if (lf_head && lf_head->depth > 0) {
+	    /* This catches the case that we are inside a "load foo" operation
+	     * and therefore requesting interactive input is not an option.
+	     * FIXME: or is it?
+	     */
+	    int_error(NO_CARET, "Syntax error: missing block terminator }");
+	}
+	else if (interactive || noinputfiles) {
 	    /* If we are really in interactive mode and there are unterminated blocks,
 	     * then we want to display a "more>" prompt to get the rest of the block.
 	     * However, there are two more cases that must be dealt here:
 	     * One is when commands are piped to gnuplot - on the command line,
-	     * the other is when commands are piped to gnuplot which is opened 
+	     * the other is when commands are piped to gnuplot which is opened
 	     * as a slave process. The test for noinputfiles is for the latter case.
 	     * If we didn't have that test here, unterminated blocks sent via a pipe
 	     * would trigger the error message in the else branch below. */
@@ -405,13 +399,16 @@ do_line()
 	    retval = read_line("more> ", strlen(gp_input_line));
 	    if (retval)
 	 	int_error(NO_CARET, "Syntax error: missing block terminator }");
+	    /* Expand any string variables in the current input line */
+	    string_expand_macros();
+
 	    num_tokens = scanner(&gp_input_line, &gp_input_line_len);
 	    if (gp_input_line[token[num_tokens].start_index] == '#')
 		gp_input_line[token[num_tokens].start_index] = NUL;
 	}
 	else {
 	    /* Non-interactive mode here means that we got a string from -e.
-	     * Having curly_brace_count > 0 means that there are at least one 
+	     * Having curly_brace_count > 0 means that there are at least one
 	     * unterminated blocks in the string.
 	     * Likely user error, so we die with an error message. */
 	    int_error(NO_CARET, "Syntax error: missing block terminator }");
@@ -433,9 +430,12 @@ do_line()
 	    } else if (equals(c_token, "}")) {
 		end_clause();
 	    } else
-		int_error(c_token, "';' expected");
+		int_error(c_token, "unexpected or unrecognized token");
 	}
     }
+
+    /* This check allows event handling inside load/eval/while statements */
+    check_for_mouse_events();
     return (0);
 }
 
@@ -446,7 +446,7 @@ do_string(const char *s)
     char *cmdline = gp_strdup(s);
     do_string_and_free(cmdline);
 }
- 
+
 void
 do_string_and_free(char *cmdline)
 {
@@ -460,7 +460,7 @@ do_string_and_free(char *cmdline)
 	extend_input_line();
     strcpy(gp_input_line, cmdline);
     screen_ok = FALSE;
-    do_line();
+    command_exit_status = do_line();
 
     /* We don't know if screen_ok is appropriate so leave it FALSE. */
     lf_pop();
@@ -488,19 +488,16 @@ do_string_replot(const char *s)
 {
     do_string(s);
 
-#ifdef VOLATILE_REFRESH
-    if (volatile_data && refresh_ok) {
+    if (volatile_data && (E_REFRESH_NOT_OK != refresh_ok)) {
 	if (display_ipc_commands())
 	    fprintf(stderr, "refresh\n");
 	refresh_request();
-    } else
-#endif
 
-    if (!replot_disabled)
+    } else if (!replot_disabled)
 	replotrequest();
+
     else
 	int_warn(NO_CARET, "refresh not possible and replot is disabled");
-
 }
 
 void
@@ -534,6 +531,7 @@ define()
 	/* function ! */
 	int dummy_num = 0;
 	struct at_type *at_tmp;
+	char *tmpnam;
 	char save_dummy[MAX_NUM_VAR][MAX_ID_LEN+1];
 	memcpy(save_dummy, c_dummy_var, sizeof(save_dummy));
 	start_token = c_token;
@@ -558,13 +556,12 @@ define()
 	dummy_func = NULL;	/* dont let anyone else use our workspace */
 
 	/* Save function definition in a user-accessible variable */
-	if (1) {
-	    char *tmpnam = gp_alloc(8+strlen(udf->udf_name), "varname");
-	    strcpy(tmpnam, "GPFUN_");
-	    strcat(tmpnam, udf->udf_name);
-	    fill_gpval_string(tmpnam, udf->definition);
-	    free(tmpnam);
-	}
+	tmpnam = gp_alloc(8+strlen(udf->udf_name), "varname");
+	strcpy(tmpnam, "GPFUN_");
+	strcat(tmpnam, udf->udf_name);
+	fill_gpval_string(tmpnam, udf->definition);
+	free(tmpnam);
+
     } else {
 	/* variable ! */
 	char *varname = gp_input_line + token[c_token].start_index;
@@ -595,11 +592,15 @@ undefine_command()
         /* copy next var name into key */
         copy_str(key, c_token, MAX_ID_LEN);
 
-	/* Peek ahead - must do this, because a '*' is returned as a 
+	/* Peek ahead - must do this, because a '*' is returned as a
 	   separate token, not as part of the 'key' */
 	wildcard = equals(c_token+1,"*");
 	if (wildcard)
 	    c_token++;
+
+	/* The '$' starting a data block name is a separate token */
+	else if (*key == '$')
+	    copy_str(&key[1], ++c_token, MAX_ID_LEN-1);
 
         /* ignore internal variables */
 	if (strncmp(key, "GPVAL_", 6) && strncmp(key, "MOUSE_", 6))
@@ -723,83 +724,55 @@ lower_command(void)
 
 #ifdef USE_MOUSE
 
-#define WHITE_AFTER_TOKEN(x) \
-(' ' == gp_input_line[token[x].start_index + token[x].length] \
-|| '\t' == gp_input_line[token[x].start_index + token[x].length] \
-|| '\0' == gp_input_line[token[x].start_index + token[x].length])
-
 /* process the 'bind' command */
+/* EAM - rewritten 2015 */
 void
 bind_command()
 {
-    char* lhs = (char*) 0;
-    char* rhs = (char*) 0;
+    char* lhs = NULL;
+    char* rhs = NULL;
     TBOOLEAN allwindows = FALSE;
     ++c_token;
 
-    if (!END_OF_COMMAND && equals(c_token,"!")) {
-	bind_remove_all();
-	++c_token;
-	return;
-    }
-
-    if (!END_OF_COMMAND && almost_equals(c_token,"all$windows")) {
+    if (almost_equals(c_token,"all$windows")) {
 	allwindows = TRUE;
 	c_token++;
     }
 
-    /* get left hand side: the key or key sequence */
-    if (!END_OF_COMMAND) {
-	char* first = gp_input_line + token[c_token].start_index;
-	int size = (int) (strchr(first, ' ') - first);
-	if (size < 0) {
-	    size = (int) (strchr(first, '\0') - first);
-	}
-	if (size < 0) {
-	    fprintf(stderr, "(bind_command) %s:%d\n", __FILE__, __LINE__);
-	    return;
-	}
-	lhs = (char*) gp_alloc(size + 1, "bind_command->lhs");
-	if (isstring(c_token)) {
-	    quote_str(lhs, c_token, token_len(c_token));
-	} else {
-	    char* ptr = lhs;
-	    while (!END_OF_COMMAND) {
-		copy_str(ptr, c_token, token_len(c_token) + 1);
-		ptr += token_len(c_token);
-		if (WHITE_AFTER_TOKEN(c_token)) {
-		    break;
-		}
-		++c_token;
-	    }
-	}
-	++c_token;
-    }
-
-    /* get right hand side: the command. allocating the size
-     * of gp_input_line is too big, but shouldn't hurt too much. */
-    if (!END_OF_COMMAND) {
-	rhs = (char*) gp_alloc(strlen(gp_input_line) + 1, "bind_command->rhs");
-	if (isstring(c_token)) {
-	    /* bind <lhs> "..." */
-	    quote_str(rhs, c_token, token_len(c_token));
+    /* get left hand side: the key or key sequence
+     * either (1) entire sequence is in quotes 
+     * or (2) sequence goes until the first whitespace
+     */
+    if (END_OF_COMMAND) {
+	; /* Fall through */
+    } else if (isstringvalue(c_token) && (lhs = try_to_get_string())) {
+	FPRINTF((stderr,"Got bind quoted lhs = \"%s\"\n",lhs));
+    } else {
+	char *first = gp_input_line + token[c_token].start_index;
+	int size = strcspn(first, " \";");
+	lhs = gp_alloc(size + 1, "bind_command->lhs");
+	strncpy(lhs, first, size);
+	lhs[size] = '\0';
+	FPRINTF((stderr,"Got bind unquoted lhs = \"%s\"\n",lhs));
+	while (gp_input_line + token[c_token].start_index < first+size)
 	    c_token++;
-	} else {
-	    char* ptr = rhs;
-	    while (!END_OF_COMMAND) {
-		/* bind <lhs> ... ... ... */
-		copy_str(ptr, c_token, token_len(c_token) + 1);
-		ptr += token_len(c_token);
-		if (WHITE_AFTER_TOKEN(c_token)) {
-		    *ptr++ = ' ';
-		    *ptr = '\0';
-		}
-		c_token++;
-	    }
-	}
     }
 
-    FPRINTF((stderr, "(bind_command) |%s| |%s|\n", lhs, rhs));
+    /* get right hand side: the command to bind
+     * either (1) quoted command
+     * or (2) the rest of the line
+     */
+    if (END_OF_COMMAND) {
+	; /* Fall through */
+    } else if (isstringvalue(c_token) && (rhs = try_to_get_string())) {
+        FPRINTF((stderr,"Got bind quoted rhs = \"%s\"\n",rhs));
+    } else {
+	int save_token = c_token;
+	while (!END_OF_COMMAND)
+	    c_token++;
+	m_capture( &rhs, save_token, c_token-1 );
+        FPRINTF((stderr,"Got bind unquoted rhs = \"%s\"\n",rhs));
+    }
 
     /* bind_process() will eventually free lhs / rhs ! */
     bind_process(lhs, rhs, allwindows);
@@ -826,7 +799,7 @@ call_command()
     gp_expand_tilde(&save_file);
 
     /* Argument list follows filename */
-    load_file(loadpath_fopen(save_file, "r"), save_file, TRUE);
+    load_file(loadpath_fopen(save_file, "r"), save_file, 2);
 }
 
 
@@ -890,7 +863,13 @@ exit_command()
 {
     /* If the command is "exit gnuplot" then do so */
     if (equals(c_token+1,"gnuplot"))
-	exit(0);
+	gp_exit(EXIT_SUCCESS);
+
+    /* exit error 'error message'  returns to the top command line */
+    if (equals(c_token+1,"error")) {
+	c_token += 2;
+	int_error(NO_CARET, try_to_get_string());
+    }
 
     /* else graphics will be tidied up in main */
     command_exit_status = 1;
@@ -922,25 +901,41 @@ history_command()
 	c_token++;
 
     } else if (!END_OF_COMMAND && equals(c_token,"!")) {
-	char *search_str = NULL;  /* string from command line to search for */
-	const char *line_to_do = NULL;  /* command to execute at end if necessary */
+	const char *line_to_do = NULL;  /* command returned by search	*/
 
 	c_token++;
-	m_capture(&search_str, c_token, c_token);
-	line_to_do = history_find(search_str);
-	free(search_str);
+	if (isanumber(c_token)) {
+	    int i = int_expression();
+	    line_to_do = history_find_by_number(i);
+	} else {
+	    char *search_str = NULL;  /* string from command line to search for */
+	    m_capture(&search_str, c_token, c_token);
+	    line_to_do = history_find(search_str);
+	    free(search_str);
+	}
 	if (line_to_do == NULL)
 	    int_error(c_token, "not in history");
+
+	/* Replace current entry "history !..." in history list	*/
+	/* with the command we found by searching.		*/
+#if defined(HAVE_LIBREADLINE)
+	free(replace_history_entry(history_length-1, line_to_do, NULL)->line);
+#elif defined(READLINE)
+	free(history->line);
+	history->line = (char *) line_to_do;
+#endif
+
 	printf("  Executing:\n\t%s\n", line_to_do);
 	do_string(line_to_do);
 	c_token++;
 
     } else {
 	int n = 0;		   /* print only <last> entries */
+	char *tmp;
 	TBOOLEAN append = FALSE;   /* rewrite output file or append it */
 	static char *name = NULL;  /* name of the output file; NULL for stdout */
 
-	TBOOLEAN quiet = FALSE;
+	TBOOLEAN quiet = history_quiet;
 	if (!END_OF_COMMAND && almost_equals(c_token,"q$uiet")) {
 	    /* option quiet to suppress history entry numbers */
 	    quiet = TRUE;
@@ -950,8 +945,9 @@ history_command()
 	if (!END_OF_COMMAND && isanumber(c_token)) {
 	    n = int_expression();
 	}
-	free(name);
-	if ((name = try_to_get_string())) {
+	if ((tmp = try_to_get_string())) {
+	    free(name);
+	    name = tmp;
 	    if (!END_OF_COMMAND && almost_equals(c_token, "ap$pend")) {
 		append = TRUE;
 		c_token++;
@@ -962,7 +958,7 @@ history_command()
 
 #else
     c_token++;
-    int_warn(NO_CARET, "You have to compile gnuplot with builtin readline or GNU readline or BSD editline to enable history support.");
+    int_warn(NO_CARET, "This copy of gnuplot was built without support for command history.");
 #endif /* defined(READLINE) || defined(HAVE_LIBREADLINE) || defined(HAVE_LIBEDITLINE) */
 }
 
@@ -1197,6 +1193,65 @@ while_command()
     c_token = end_token;
 }
 
+/*
+ * set link [x2|y2] {via <expression1> {inverse <expression2>}}
+ * unset link [x2|y2]
+ */
+void
+link_command()
+{
+    AXIS_INDEX primary_axis, secondary_axis;
+    TBOOLEAN linked = TRUE;
+
+    if (equals(c_token - 1,"unset"))
+	linked = FALSE;
+
+    /* Flag the axes as being linked, and copy the range settings */
+    /* from the primary axis into the linked secondary axis       */
+    c_token++;
+    if (almost_equals(c_token,"x$2")) {
+	primary_axis = FIRST_X_AXIS;
+	secondary_axis = SECOND_X_AXIS;
+    } else if (almost_equals(c_token,"y$2")) {
+	primary_axis = FIRST_Y_AXIS;
+	secondary_axis = SECOND_Y_AXIS;
+    } else {
+	int_error(c_token,"expecting x2 or y2");
+    }
+    axis_array[secondary_axis].linked_to_primary = linked;
+    c_token++;
+
+    /* Initialize the action tables for the mapping function[s] */
+    if (!axis_array[primary_axis].link_udf) {
+	axis_array[primary_axis].link_udf = gp_alloc(sizeof(udft_entry),"link_at");
+	memset(axis_array[primary_axis].link_udf, 0, sizeof(udft_entry));
+    }
+    if (!axis_array[secondary_axis].link_udf) {
+	axis_array[secondary_axis].link_udf = gp_alloc(sizeof(udft_entry),"link_at");
+	memset(axis_array[secondary_axis].link_udf, 0, sizeof(udft_entry));
+    }
+
+    if (equals(c_token,"via")) {
+	parse_link_via(axis_array[secondary_axis].link_udf);
+	if (almost_equals(c_token,"inv$erse")) {
+	    parse_link_via(axis_array[primary_axis].link_udf);
+	} else {
+	    int_warn(c_token,"inverse mapping function required");
+	    linked = FALSE;
+	}
+    }
+
+    if (linked) {
+	/* Clone the range information */
+	clone_linked_axes(secondary_axis, primary_axis);
+    } else {
+	free_at(axis_array[secondary_axis].link_udf->at);
+	axis_array[secondary_axis].link_udf->at = NULL;
+	free_at(axis_array[primary_axis].link_udf->at);
+	axis_array[primary_axis].link_udf->at = NULL;
+    }
+}
+
 /* process the 'load' command */
 void
 load_command()
@@ -1211,7 +1266,7 @@ load_command()
     gp_expand_tilde(&save_file);
 
     fp = strcmp(save_file, "-") ? loadpath_fopen(save_file, "r") : stdout;
-    load_file(fp, save_file, FALSE);
+    load_file(fp, save_file, 1);
 }
 
 
@@ -1283,8 +1338,89 @@ clause_reset_after_error()
     clause_depth = 0;
 }
 
+/* helper routine to multiplex mouse event handling with a timed pause command */
+void
+timed_pause(double sleep_time)
+{
+#if defined(HAVE_USLEEP) && defined(USE_MOUSE)
+    if (term->waitforinput)		/* If the terminal supports it */
+	while (sleep_time > 0.05) {	/* we poll 20 times a second */
+	    usleep(50000);		/* Sleep for 50 msec */
+	    check_for_mouse_events();
+	    sleep_time -= 0.05;
+	}
+    usleep((useconds_t)(sleep_time * 1e6));
+    check_for_mouse_events();
+#else
+    GP_SLEEP(sleep_time);
+#endif
+}
 
 /* process the 'pause' command */
+#define EAT_INPUT_WITH(slurp) do {int junk=0; do {junk=slurp;} while (junk != EOF && junk != '\n');} while (0)
+
+#ifdef WIN32
+unsigned int
+enctocodepage(enum set_encoding_id enc)
+{
+    switch (enc) {
+    case S_ENC_CP437:  return 437;
+    case S_ENC_CP850:  return 850;
+    case S_ENC_CP852:  return 852;
+    case S_ENC_SJIS:   return 932;
+    case S_ENC_CP950:  return 950;
+    case S_ENC_CP1250: return 1250;
+    case S_ENC_CP1251: return 1251;
+    case S_ENC_CP1252: return 1252;
+    case S_ENC_CP1254: return 1254;
+    case S_ENC_KOI8_R: return 20866;
+    case S_ENC_KOI8_U: return 21866;
+    case S_ENC_ISO8859_1:  return 28591;
+    case S_ENC_ISO8859_2:  return 28592;
+    case S_ENC_ISO8859_9:  return 28599;
+    case S_ENC_ISO8859_15: return 28605;
+    case S_ENC_UTF8: return 65001;
+    default: return 0;
+    }
+}
+
+/* mode == 0: => enc -> current locale (for output)
+ * mode == !0: => current locale -> enc (for input)
+ */
+char *
+translate_string_encoding(char *str, int mode, enum set_encoding_id enc)
+{
+    char *lenc, *nstr, *locale;
+    unsigned loccp, enccp, fromcp, tocp;
+    int length;
+    LPWSTR textw;
+
+    if (enc == S_ENC_DEFAULT) return gp_strdup(str);
+#ifdef WGP_CONSOLE
+    if (mode == 0) loccp = GetConsoleOutputCP(); /* output codepage */
+    else loccp = GetConsoleCP(); /* input code page */
+#else
+	locale = setlocale(LC_CTYPE, "");
+    if (!(lenc = strchr(locale, '.')) || !sscanf(++lenc, "%i", &loccp)) 
+      return gp_strdup(str);
+#endif
+    enccp = enctocodepage(enc);
+    if (enccp == loccp) return gp_strdup(str);
+    if (mode == 0) { fromcp = enccp; tocp = loccp; }
+    else { fromcp = loccp; tocp = enccp; }
+
+    length = MultiByteToWideChar(fromcp, 0, str, -1, NULL, 0);
+    textw = (LPWSTR) malloc(sizeof(WCHAR) * length);
+    MultiByteToWideChar(fromcp, 0, str, -1, textw, length);
+    length = WideCharToMultiByte(tocp, 0, textw, -1, NULL, 0, NULL, NULL);
+    nstr = (char *) malloc(length);
+    WideCharToMultiByte(tocp, 0, textw, -1, nstr, length, NULL, NULL);
+    free(textw);
+    return nstr;
+}
+#endif
+
+
 void
 pause_command()
 {
@@ -1296,7 +1432,7 @@ pause_command()
 
 #ifdef USE_MOUSE
     paused_for_mouse = 0;
-    if (equals(c_token,"mouse")) {
+    if (equals(c_token, "mouse")) {
 	sleep_time = -1;
 	c_token++;
 
@@ -1308,24 +1444,24 @@ pause_command()
 	    int end_condition = 0;
 
 	    while (!(END_OF_COMMAND)) {
-		if (almost_equals(c_token,"key$press")) {
+		if (almost_equals(c_token, "key$press")) {
 		    end_condition |= PAUSE_KEYSTROKE;
 		    c_token++;
-		} else if (equals(c_token,",")) {
+		} else if (equals(c_token, ",")) {
 		    c_token++;
-		} else if (equals(c_token,"any")) {
+		} else if (equals(c_token, "any")) {
 		    end_condition |= PAUSE_ANY;
 		    c_token++;
-		} else if (equals(c_token,"button1")) {
+		} else if (equals(c_token, "button1")) {
 		    end_condition |= PAUSE_BUTTON1;
 		    c_token++;
-		} else if (equals(c_token,"button2")) {
+		} else if (equals(c_token, "button2")) {
 		    end_condition |= PAUSE_BUTTON2;
 		    c_token++;
-		} else if (equals(c_token,"button3")) {
+		} else if (equals(c_token, "button3")) {
 		    end_condition |= PAUSE_BUTTON3;
 		    c_token++;
-		} else if (equals(c_token,"close")) {
+		} else if (equals(c_token, "close")) {
 		    end_condition |= PAUSE_WINCLOSE;
 		    c_token++;
 		} else
@@ -1359,60 +1495,40 @@ pause_command()
 	if (!buf)
 	    int_error(c_token, "expecting string");
 	else {
-#ifdef _Windows
+#ifdef WIN32
+		char * nbuf = translate_string_encoding(buf, 0, encoding);
+		free(buf);
+		buf = nbuf;
 	    if (sleep_time >= 0)
 #elif defined(OS2)
-		if (strcmp(term->name, "pm") != 0 || sleep_time >= 0)
-#endif /* _Windows */
-			fputs(buf, stderr);
+	    if (strcmp(term->name, "pm") != 0 || sleep_time >= 0)
+#endif /* WIN32 */
+		fputs(buf, stderr);
 	    text = 1;
 	}
     }
 
     if (sleep_time < 0) {
-#if defined(_Windows)
-# ifdef WXWIDGETS
-	if (!strcmp(term->name, "wxt")) {
-	    /* copy of the code below:  !(_Windows || OS2 || _Macintosh) */
-	    if (term && term->waitforinput && paused_for_mouse){
-		fprintf(stderr,"%s\n", buf);
-		term->waitforinput();
-	    } else {
-#  if defined(WGP_CONSOLE)
-		fprintf(stderr,"%s\n", buf);
-		if (term && term->waitforinput)
-		  while (term->waitforinput() != (int)'\r') {}; /* waiting for Enter*/
-#  else /* !WGP_CONSOLE */
-		if (!Pause(buf)) 
-		bail_to_command_line();
-#  endif
+#if defined(WIN32)
+	ctrlc_flag = FALSE;
+# if defined(WGP_CONSOLE) && defined(USE_MOUSE)
+	if (!paused_for_mouse || !MousableWindowOpened()) {
+	    int junk = 0;
+	    if (buf) {
+		/* Use of fprintf() triggers a bug in MinGW + SJIS encoding */
+		fputs(buf,stderr); fputs("\n",stderr);
 	    }
-	} else
-# endif /* _Windows && WXWIDGETS */
+	    /* cannot use EAT_INPUT_WITH here */
+	    do {
+		junk = getch();
+		if (ctrlc_flag)
+		    bail_to_command_line();
+	    } while (junk != EOF && junk != '\n' && junk != '\r');
+	} else /* paused_for_mouse */
+# endif /* !WGP_CONSOLE */
 	{
-	    if (paused_for_mouse && !GraphHasWindow(graphwin)) {
-		if (interactive) { /* cannot wait for Enter in a non-interactive session without the graph window */
-		    if (buf) fprintf(stderr,"%s\n", buf);
-		    fgets(buf, sizeof(buf), stdin); /* graphical window not yet initialized, wait for any key here */
-		}
-	    } else { /* pausing via graphical windows */
-		int tmp = paused_for_mouse;
-		if (buf && paused_for_mouse) fprintf(stderr,"%s\n", buf);
-		if (!tmp) {
-#  if defined(WGP_CONSOLE)
-		    fprintf(stderr,"%s\n", buf);
-			if (term && term->waitforinput)
-		      while (term->waitforinput() != (int)'\r') {}; /* waiting for Enter*/
-#  else
-		    if (!Pause(buf)) 
-		       bail_to_command_line();
-#  endif
-		} else {
-		    if (!Pause(buf)) 
-		      if (!GraphHasWindow(graphwin)) 
-		        bail_to_command_line();
-		}
-	    }
+	    if (!Pause(buf)) /* returns false if Ctrl-C or Cancel was pressed */
+		bail_to_command_line();
 	}
 #elif defined(OS2)
 	if (strcmp(term->name, "pm") == 0 && sleep_time < 0) {
@@ -1426,26 +1542,22 @@ pause_command()
 	    } else if (rc == 2) {
 		fputs(buf, stderr);
 		text = 1;
-		(void) fgets(buf, strlen(buf), stdin);
+		EAT_INPUT_WITH(fgetc(stdin));
 	    }
 	}
-#elif defined(_Macintosh)
-	if (strcmp(term->name, "macintosh") == 0 && sleep_time < 0)
-	    Pause( (int)sleep_time );
-#else /* !(_Windows || OS2 || _Macintosh) */
+#else /* !(WIN32 || OS2) */
 #ifdef USE_MOUSE
 	if (term && term->waitforinput) {
-	    /* term->waitforinput() will return,
-	     * if CR was hit */
-	    term->waitforinput();
+	    /* It does _not_ work to do EAT_INPUT_WITH(term->waitforinput()) */
+	    term->waitforinput(0);
 	} else
 #endif /* USE_MOUSE */
-	(void) fgets(buf, sizeof(buf), stdin);
+	    EAT_INPUT_WITH(fgetc(stdin));
 
-#endif /* !(_Windows || OS2 || _Macintosh) */
+#endif /* !(WIN32 || OS2) */
     }
     if (sleep_time > 0)
-	GP_SLEEP(sleep_time);
+	timed_pause(sleep_time);
 
     if (text != 0 && sleep_time >= 0)
 	fputc('\n', stderr);
@@ -1460,6 +1572,7 @@ plot_command()
 {
     plot_token = c_token++;
     plotted_data_from_stdin = FALSE;
+    refresh_nplots = 0;
     SET_CURSOR_WAIT;
 #ifdef USE_MOUSE
     plot_mode(MODE_PLOT);
@@ -1478,7 +1591,7 @@ plot_command()
 
 
 void
-print_set_output(char *name, TBOOLEAN append_p)
+print_set_output(char *name, TBOOLEAN datablock, TBOOLEAN append_p)
 {
     if (print_out && print_out != stderr && print_out != stdout) {
 #ifdef PIPES
@@ -1491,23 +1604,22 @@ print_set_output(char *name, TBOOLEAN append_p)
 		perror(print_out_name);
     }
 
-    if (print_out_name)
-	free(print_out_name);
-
+    free(print_out_name);
     print_out_name = NULL;
 
     if (! name) {
 	print_out = stderr;
+	print_out_var = NULL;
 	return;
     }
 
-    if (! strcmp(name, "-")) {
+    if (strcmp(name, "-") == 0) {
 	print_out = stdout;
 	return;
     }
 
 #ifdef PIPES
-    if (name[0]=='|') {
+    if (name[0] == '|') {
 	restrict_popen();
 	print_out = popen(name + 1, "w");
 	if (!print_out)
@@ -1518,10 +1630,29 @@ print_set_output(char *name, TBOOLEAN append_p)
     }
 #endif
 
-    print_out = fopen(name, append_p ? "a" : "w");
-    if (!print_out) {
-	perror(name);
-	return;
+    if (!datablock) {
+	print_out = fopen(name, append_p ? "a" : "w");
+	if (!print_out) {
+	    perror(name);
+	    return;
+	}
+    } else {
+	print_out_var = add_udv_by_name(name);
+	if (print_out_var == NULL) {
+	    fprintf(stderr, "Error allocating datablock \"%s\"\n", name);
+	    return;
+	}
+	if (!print_out_var->udv_undef) {
+	    gpfree_string(&print_out_var->udv_value);
+	    if (!append_p)
+		gpfree_datablock(&print_out_var->udv_value);
+	    if (print_out_var->udv_value.type != DATABLOCK)
+	        print_out_var->udv_value.v.data_array = NULL;
+	} else {
+	    print_out_var->udv_value.v.data_array = NULL;
+	}
+	print_out_var->udv_value.type = DATABLOCK;
+	print_out_var->udv_undef = FALSE;
     }
 
     print_out_name = name;
@@ -1530,11 +1661,24 @@ print_set_output(char *name, TBOOLEAN append_p)
 char *
 print_show_output()
 {
-    if (print_out==stdout)
+    if (print_out_name)
+	return print_out_name;
+    if (print_out == stdout)
 	return "<stdout>";
-    if (!print_out || print_out==stderr || !print_out_name)
+    if (!print_out || print_out == stderr || !print_out_name)
 	return "<stderr>";
     return print_out_name;
+}
+
+/* 'printerr' is the same as 'print' except that output is always to stderr */
+void
+printerr_command()
+{
+    FILE *save_print_out = print_out;
+
+    print_out = stderr;
+    print_command();
+    print_out = save_print_out;
 }
 
 /* process the 'print' command */
@@ -1543,29 +1687,68 @@ print_command()
 {
     struct value a;
     /* space printed between two expressions only */
-    int need_space = 0;
+    TBOOLEAN need_space = FALSE;
+    char *dataline = NULL;
+    size_t size = 256;
+    size_t len = 0;
 
-    if (!print_out) {
+    if (!print_out)
 	print_out = stderr;
+    if (print_out_var != NULL) { /* print to datablock */
+	dataline = (char *) gp_alloc(size, "dataline");
+	*dataline = NUL;
     }
     screen_ok = FALSE;
     do {
 	++c_token;
+	if (equals(c_token, "$") && isletter(c_token+1)) {
+	    char **line = get_datablock(parse_datablock_name());
+	    while (line && *line) {
+		if (print_out_var != NULL)
+		    append_to_datablock(&print_out_var->udv_value, strdup(*line));
+		else
+		    fprintf(print_out, "%s\n", *line);
+		line++;
+	    }
+	    continue;
+	}
 	const_express(&a);
 	if (a.type == STRING) {
-	    fputs(a.v.string_val, print_out);
+	    if (dataline != NULL)
+		len = strappend(&dataline, &size, len, a.v.string_val);
+	    else
+#ifdef WIN32
+		if (print_out == stderr) {
+			char *nbuf = translate_string_encoding(a.v.string_val, 0, encoding);
+			gpfree_string(&a);
+			fputs(nbuf, print_out);
+			free(nbuf);
+		} else
+#endif
+		fputs(a.v.string_val, print_out);
 	    gpfree_string(&a);
-	    need_space = 0;
+	    need_space = FALSE;
 	} else {
-	    if (need_space)
-		putc(' ', print_out);
-	    disp_value(print_out, &a, FALSE);
-	    need_space = 1;
+	    if (need_space) {
+		if (dataline != NULL)
+		    len = strappend(&dataline, &size, len, " ");
+		else
+		    putc(' ', print_out);
+	    }
+	    if (dataline != NULL)
+		len = strappend(&dataline, &size, len, value_to_str(&a, FALSE));
+	    else
+		disp_value(print_out, &a, FALSE);
+	    need_space = TRUE;
 	}
     } while (!END_OF_COMMAND && equals(c_token, ","));
 
-    (void) putc('\n', print_out);
-    fflush(print_out);
+    if (dataline != NULL) {
+	append_to_datablock(&print_out_var->udv_value, dataline);
+    } else {
+	(void) putc('\n', print_out);
+	fflush(print_out);
+    }
 }
 
 
@@ -1585,7 +1768,6 @@ pwd_command()
 }
 
 
-#ifdef VOLATILE_REFRESH
 /* EAM April 2007
  * The "refresh" command replots the previous graph without going back to read
  * the original data. This allows zooming or other operations on data that was
@@ -1603,11 +1785,13 @@ refresh_request()
 {
     FPRINTF((stderr,"refresh_request\n"));
 
-    if ((first_plot == NULL && refresh_ok == 2)
-    ||  (first_3dplot == NULL && refresh_ok == 3))
+    if (   ((first_plot == NULL) && (refresh_ok == E_REFRESH_OK_2D))
+        || ((first_3dplot == NULL) && (refresh_ok == E_REFRESH_OK_3D))
+	|| (!*replot_line && (refresh_ok == E_REFRESH_NOT_OK))
+       )
 	int_error(NO_CARET, "no active plot; cannot refresh");
 
-    if (refresh_ok == 0) {
+    if (refresh_ok == E_REFRESH_NOT_OK) {
 	int_warn(NO_CARET, "cannot refresh from this state. trying full replot");
 	replotrequest();
 	return;
@@ -1627,47 +1811,33 @@ refresh_request()
     AXIS_UPDATE2D_REFRESH(FIRST_Z_AXIS);
     AXIS_UPDATE2D_REFRESH(COLOR_AXIS);
 
-    if (refresh_ok == 2)
-	refresh_bounds(first_plot, refresh_nplots);
-    else if (refresh_ok == 3)
-	refresh_3dbounds(first_3dplot, refresh_nplots);
-
-/* FIXME EAM
- * The existing mechanism defined in axis.h does not work here for some reason.
- * The following defined check works empirically.  Most of the time.  Maybe.
- */
-#undef CHECK_REVERSE
-#define CHECK_REVERSE(axis) do {		\
-    AXIS *ax = axis_array + axis;		\
-    if ((ax->range_flags & RANGE_REVERSE)) {	\
-	double temp = ax->max;			\
-	ax->max = ax->min; ax->min = temp;	\
-    } } while (0)
-
-
-    CHECK_REVERSE(FIRST_X_AXIS);
-    CHECK_REVERSE(FIRST_Y_AXIS);
-    CHECK_REVERSE(SECOND_X_AXIS);
-    CHECK_REVERSE(SECOND_Y_AXIS);
-#undef CHECK_REVERSE
-
-    if (refresh_ok == 2)
+    if (refresh_ok == E_REFRESH_OK_2D) {
+	refresh_bounds(first_plot, refresh_nplots); 
 	do_plot(first_plot, refresh_nplots);
-    else if (refresh_ok == 3)
+	update_gpval_variables(1);
+    } else if (refresh_ok == E_REFRESH_OK_3D) {
+	refresh_3dbounds(first_3dplot, refresh_nplots);
 	do_3dplot(first_3dplot, refresh_nplots, 0);
-    else
+	update_gpval_variables(1);
+    } else
 	int_error(NO_CARET, "Internal error - refresh of unknown plot type");
 
 }
 
-
-#endif
 /* process the 'replot' command */
 void
 replot_command()
 {
     if (!*replot_line)
 	int_error(c_token, "no previous plot");
+
+    if (volatile_data && (refresh_ok != E_REFRESH_NOT_OK) && !replot_disabled) {
+	FPRINTF((stderr,"volatile_data %d refresh_ok %d plotted_data_from_stdin %d\n",
+		volatile_data, refresh_ok, plotted_data_from_stdin));
+	refresh_command();
+	return;
+    }
+
     /* Disable replot for some reason; currently used by the mouse/hotkey
        capable terminals to avoid replotting when some data come from stdin,
        i.e. when  plotted_data_from_stdin==1  after plot "-".
@@ -1795,6 +1965,7 @@ splot_command()
 {
     plot_token = c_token++;
     plotted_data_from_stdin = FALSE;
+    refresh_nplots = 0;
     SET_CURSOR_WAIT;
 #ifdef USE_MOUSE
     plot_mode(MODE_SPLOT);
@@ -1831,40 +2002,43 @@ system_command()
 }
 
 
-/* process the 'test palette' command
- *
- * note 1: it works on terminals supporting as well as not supporting pm3d
- * note 2: due to the call to load_file(), the rest of the current command
- *	   line after 'test palette ;' is discarded
+/*
+ * process the 'test palette' command
+ * 1) Write a sequence of plot commands + set commands into a temp file
+ * 2) Create a datablock with palette values
+ * 3) Load the temp file to plot from the datablock
+ *    The set commands then act to restore the initial state
  */
 static void
 test_palette_subcommand()
 {
     enum {test_palette_colors = 256};
-
-    double gray, z[test_palette_colors];
-    rgb_color rgb1[test_palette_colors];
-    int i, k;
-    static const char pre1[] = "\
-reset;set multi;\
-uns border;uns key;set tic in;uns xtics;uns ytics;\
-se cbtic 0,0.1,1 mirr format '';\
-se xr[0:1];se yr[0:1];se zr[0:1];se cbr[0:1];\
-se pm3d map;set colorbox hor user orig 0.05,0.02 size 0.925,0.12;";
-    static const char pre2[] = "splot 1/0;\n\n\n";
-	/* note: those \n's are because of x11 terminal problems with blocking pipe */
-    static const char pre3[] = "\
-uns pm3d;\
-se lmarg scre 0.05;se rmarg scre 0.975; se bmarg scre 0.22; se tmarg scre 0.86;\
-se grid;se tics scale 0; se xtics 0,0.1;se ytics 0,0.1;\
-se key top right at scre 0.975,0.975 horizontal \
-title 'R,G,B profiles of the current color palette';";
-    static const char post[] = "\
-\n\n\nuns multi;\n"; /* no final 'reset' in favour of mousing */
-    int can_pm3d = (term->make_palette && term->set_color);
-    char *order = "rgb";
+    struct udvt_entry *datablock;
     char *save_replot_line;
     TBOOLEAN save_is_3d_plot;
+    int i;
+
+    static const char pre1[] = "\
+reset;\
+uns border; se tics scale 0;\
+se cbtic 0,0.1,1 mirr format '' scale 1;\
+se xr[0:1];se yr[0:1];se zr[0:1];se cbr[0:1];\
+set colorbox hor user orig 0.05,0.02 size 0.925,0.12;";
+
+    static const char pre2[] = "\
+se lmarg scre 0.05;se rmarg scre 0.975; se bmarg scre 0.22; se tmarg scre 0.86;\
+se grid; se xtics 0,0.1;se ytics 0,0.1;\
+se key top right at scre 0.975,0.975 horizontal \
+title 'R,G,B profiles of the current color palette';";
+
+    static const char pre3[] = "\
+p NaN lc palette notit,\
+$PALETTE u 1:2 t 'red' w l lt 1 lc rgb 'red',\
+'' u 1:3 t 'green' w l lt 1 lc rgb 'green',\
+'' u 1:4 t 'blue' w l lt 1 lc rgb 'blue',\
+'' u 1:5 t 'NTSC' w l lt 1 lc rgb 'black'\
+\n";
+
     FILE *f = tmpfile();
 
 #if defined(_MSC_VER) || defined(__MINGW32__)
@@ -1877,167 +2051,88 @@ title 'R,G,B profiles of the current color palette';";
     }
 #endif
 
-    c_token++;
-    /* parse optional option */
-    if (!END_OF_COMMAND) {
-	int err = (token[c_token].length != 3);
-
-	order = gp_input_line + token[c_token].start_index;
-	if (!err) {
-	    err += (memchr(order, 'r', 3) == NULL);
-	    err += (memchr(order, 'g', 3) == NULL);
-	    err += (memchr(order, 'b', 3) == NULL);
-	}
-	if (err)
-	    int_error(c_token, "combination rgb or gbr or brg etc. expected");
+    while (!END_OF_COMMAND)
 	c_token++;
-    }
     if (!f)
 	int_error(NO_CARET, "cannot write temporary file");
 
-    /* generate r,g,b curves */
+    /* Store R/G/B/Int curves in a datablock */
+    datablock = add_udv_by_name("$PALETTE");
+    if (!datablock->udv_undef)
+	gpfree_datablock(&datablock->udv_value);
+    datablock->udv_value.type = DATABLOCK;
+    datablock->udv_value.v.data_array = NULL;
+    datablock->udv_undef = FALSE;
+
+    /* Part of the purpose for writing these values into a datablock */
+    /* is so that the user can read them back if desired.  But data  */
+    /* will be read back using the current numeric locale, so for    */
+    /* consistency we must also use the locale when creating it.     */
+    set_numeric_locale();
     for (i = 0; i < test_palette_colors; i++) {
-	/* colours equidistantly from [0,1] */
-	z[i] = (double)i / (test_palette_colors - 1);
-	gray = (sm_palette.positive == SMPAL_NEGATIVE) ? 1-z[i] : z[i];
-	rgb1_from_gray(gray, &rgb1[i]);
+	char dataline[64];
+	rgb_color rgb;
+	double ntsc;
+	double z = (double)i / (test_palette_colors - 1);
+	double gray = (sm_palette.positive == SMPAL_NEGATIVE) ? 1. - z : z;
+	rgb1_from_gray(gray, &rgb);
+	ntsc = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+	sprintf(dataline, "%0.4f %0.4f %0.4f %0.4f %0.4f %c",
+		z, rgb.r, rgb.g, rgb.b, ntsc, '\0');
+	append_to_datablock(&datablock->udv_value, strdup(dataline));
     }
+    reset_numeric_locale();
 
     /* commands to setup the test palette plot */
     enable_reset_palette = 0;
     save_replot_line = gp_strdup(replot_line);
     save_is_3d_plot = is_3d_plot;
     fputs(pre1, f);
-    if (can_pm3d)
-	fputs(pre2, f);
+    fputs(pre2, f);
     fputs(pre3, f);
-    /* put inline data of the r,g,b curves */
-    fputs("p", f);
-    for (i=0; i<strlen(order); i++) {
-	if (i > 0)
-	    fputs(",", f);
-	fputs("'-'tit'", f);
-	switch (order[i]) {
-	case 'r':
-	    fputs("red'w l lt 1 lc rgb 'red'", f);
-	    break;
-	case 'g':
-	    fputs("green'w l lt 2 lc rgb 'green'", f);
-	    break;
-	case 'b':
-	    fputs("blue'w l lt 3 lc rgb 'blue'", f);
-	    break;
-	} /* switch(order[i]) */
-    } /* for (i) */
-    fputs(", '-' w l title 'NTSC' lt -1", f);
-    fputs("\n", f);
-    for (i = 0; i < 3; i++) {
-	int c = order[i];
 
-	for (k = 0; k < test_palette_colors; k++) {
-	    double rgb = (c=='r')
-		? rgb1[k].r :
-		((c=='g') ? rgb1[k].g : rgb1[k].b);
-
-	    fprintf(f, "%0.4f\t%0.4f\n", z[k], rgb);
-	}
-	fputs("e\n", f);
-    }
-    for (k = 0; k < test_palette_colors; k++) {
-	double ntsc = 0.299 * rgb1[k].r
-		    + 0.587 * rgb1[k].g
-		    + 0.114 * rgb1[k].b;
-	fprintf(f, "%0.4f\t%0.4f\n", z[k], ntsc);
-    }
-    fputs("e\n", f);
-    fputs(post, f);
-
-    /* save current gnuplot 'set' status because of the tricky sets 
+    /* save current gnuplot 'set' status because of the tricky sets
      * for our temporary testing plot.
      */
     save_set(f);
 
     /* execute all commands from the temporary file */
     rewind(f);
-    load_file(f, NULL, FALSE); /* note: it does fclose(f) */
+    load_file(f, NULL, 1); /* note: it does fclose(f) */
 
     /* enable reset_palette() and restore replot line */
     enable_reset_palette = 1;
     free(replot_line);
     replot_line = save_replot_line;
     is_3d_plot = save_is_3d_plot;
-
-    /* further, gp_input_line[] and token[] now destroyed! */
-    c_token = num_tokens = 0;
 }
-
-
-/* process the undocumented 'test time' command
- *	test time 'format' 'string'
- * to assist testing of time routines
- */
-static void
-test_time_subcommand()
-{
-    char *format = NULL;
-    char *string = NULL;
-    struct tm tm;
-    double secs;
-    double usec;
-
-    /* given a format and a time string, exercise the time code */
-
-    if (isstring(++c_token)) {
-	m_quote_capture(&format, c_token, c_token);
-	if (isstring(++c_token)) {
-	    m_quote_capture(&string, c_token, c_token);
-	    memset(&tm, 0, sizeof(tm));
-	    gstrptime(string, format, &tm, &usec);
-	    secs = gtimegm(&tm);
-	    fprintf(stderr, "internal = %f - %d/%d/%d::%d:%d:%d , wday=%d, yday=%d\n",
-		    secs, tm.tm_mday, tm.tm_mon + 1, tm.tm_year % 100,
-		    tm.tm_hour, tm.tm_min, tm.tm_sec, tm.tm_wday,
-		    tm.tm_yday);
-	    memset(&tm, 0, sizeof(tm));
-	    ggmtime(&tm, secs);
-	    gstrftime(string, strlen(string), format, secs);
-	    fprintf(stderr, "convert back \"%s\" - %d/%d/%d::%d:%d:%d , wday=%d, yday=%d\n",
-		    string, tm.tm_mday, tm.tm_mon + 1, tm.tm_year % 100,
-		    tm.tm_hour, tm.tm_min, tm.tm_sec, tm.tm_wday,
-		    tm.tm_yday);
-	    free(string);
-	    ++c_token;
-	} /* else: expecting time string */
-	free(format);
-    } /* else: expecting format string */
-}
-
 
 /* process the 'test' command */
 void
 test_command()
 {
     int what;
-    c_token++;
+    int save_token = c_token++;
+
     if (!term) /* unknown terminal */
 	int_error(c_token, "use 'set term' to set terminal type first");
-    if (END_OF_COMMAND) {
-	test_term();
-	return;
-    }
 
     what = lookup_table(&test_tbl[0], c_token);
     switch (what) {
+	default:
+	    if (!END_OF_COMMAND)
+		int_error(c_token, "unrecognized test option");
+	    /* otherwise fall through to test_term */
 	case TEST_TERMINAL: test_term(); break;
 	case TEST_PALETTE: test_palette_subcommand(); break;
-	case TEST_TIME: test_time_subcommand(); break;
-	default:
-	    int_error(c_token, "only keywords are 'terminal' and 'palette'");
+    }
+
+    /* prevent annoying error messages if there was no previous plot */
+    /* and the "test" window is resized. */
+    if (!replot_line || !(*replot_line)) {
+	m_capture( &replot_line, save_token, c_token );
     }
 }
-
-
-/* unset_command is in unset.c */
 
 
 /* process the 'update' command */
@@ -2060,13 +2155,64 @@ update_command()
     free(opfname);
 }
 
+/* the "import" command is only implemented if support is configured for */
+/* using functions from external shared objects as plugins. */
+void
+import_command()
+{
+    int start_token = c_token;
+
+#ifdef HAVE_EXTERNAL_FUNCTIONS
+    struct udft_entry *udf;
+
+    int dummy_num = 0;
+    char save_dummy[MAX_NUM_VAR][MAX_ID_LEN+1];
+
+    if (!equals(++c_token + 1, "("))
+	int_error(c_token, "Expecting function template");
+
+    memcpy(save_dummy, c_dummy_var, sizeof(save_dummy));
+    do {
+	c_token += 2;	/* skip to the next dummy */
+	copy_str(c_dummy_var[dummy_num++], c_token, MAX_ID_LEN);
+    } while (equals(c_token + 1, ",") && (dummy_num < MAX_NUM_VAR));
+    if (equals(++c_token, ","))
+	int_error(c_token + 1, "function contains too many parameters");
+    if (!equals(c_token++, ")"))
+	int_error(c_token, "missing ')'");
+
+    if (!equals(c_token, "from"))
+	int_error(c_token, "Expecting 'from <sharedobj>'");
+    c_token++;
+
+    udf = dummy_func = add_udf(start_token+1);
+    udf->dummy_num = dummy_num;
+    free_at(udf->at);	/* In case there was a previous function by this name */
+
+    udf->at = external_at(udf->udf_name);
+    memcpy(c_dummy_var, save_dummy, sizeof(save_dummy));
+    dummy_func = NULL;	/* dont let anyone else use our workspace */
+
+    if (!udf->at)
+	int_error(NO_CARET, "failed to load external function");
+
+    /* Don't copy the definition until we know it worked */
+    m_capture(&(udf->definition), start_token, c_token - 1);
+
+#else
+    while (!END_OF_COMMAND)
+	c_token++;
+    int_error(start_token, "This copy of gnuplot does not support plugins");
+#endif
+}
 
 /* process invalid commands and, on OS/2, REXX commands */
 void
 invalid_command()
 {
+    int save_token = c_token;
 #ifdef OS2
-   if (token[c_token].is_token) {
+    if (token[c_token].is_token) {
       int rc;
       rc = ExecuteMacro(gp_input_line + token[c_token].start_index,
 	      token[c_token].length);
@@ -2076,7 +2222,11 @@ invalid_command()
       }
     }
 #endif
-    int_error(c_token, "invalid command");
+    /* Skip the rest of the command; otherwise we're left pointing to */
+    /* the middle of a command we already know is not valid.          */
+    while (!END_OF_COMMAND)
+	c_token++;
+    int_error(save_token, "invalid command");
 }
 
 
@@ -2091,14 +2241,12 @@ changedir(char *path)
 #if defined(MSDOS)
     /* first deal with drive letter */
 
-    if (isalpha(path[0]) && (path[1] == ':')) {
-	int driveno = toupper(path[0]) - 'A';	/* 0=A, 1=B, ... */
+    if (isalpha((unsigned char)path[0]) && (path[1] == ':')) {
+	int driveno = toupper((unsigned char)path[0]) - 'A';	/* 0=A, 1=B, ... */
 
-# if (defined(MSDOS) && defined(__EMX__)) || defined(__MSC__)
+# if defined(__EMX__)
 	(void) _chdrive(driveno + 1);
-# endif
-
-# ifdef DJGPP
+# elif defined(__DJGPP__) 
 	(void) setdisk(driveno);
 # endif
 	path += 2;		/* move past drive letter */
@@ -2123,10 +2271,7 @@ changedir(char *path)
 void
 replotrequest()
 {
-    if (equals(c_token, "["))
-	int_error(c_token, "cannot set range with replot");
-
-    /* do not store directly into the replot_line string, until the
+    /* do not store directly into the replot_line string until the
      * new plot line has been successfully plotted. This way,
      * if user makes a typo in a replot line, they do not have
      * to start from scratch. The replot_line will be committed
@@ -2154,8 +2299,8 @@ replotrequest()
 	int last_token = num_tokens - 1;
 
 	/* length = length of old part + length of new part + ", " + \0 */
-	size_t newlen = strlen(replot_line) + token[last_token].start_index +
-	token[last_token].length - token[c_token].start_index + 3;
+	size_t newlen = strlen(replot_line) + token[last_token].start_index
+		      + token[last_token].length - token[c_token].start_index + 3;
 
 	m_capture(&replot_args, c_token, last_token);	/* might be empty */
 	while (gp_input_line_len < newlen)
@@ -2166,13 +2311,16 @@ replotrequest()
 	free(replot_args);
     }
     plot_token = 0;		/* whole line to be saved as replot line */
-    refresh_ok = 0;		/* start of replot will destory existing data */
+    SET_REFRESH_OK(E_REFRESH_NOT_OK, 0);		/* start of replot will destory existing data */
 
     screen_ok = FALSE;
     num_tokens = scanner(&gp_input_line, &gp_input_line_len);
-    c_token = 1;		/* skip the 'plot' part */
+    c_token = 1;	/* Skip the "plot" token */
 
-    if (is_3d_plot)
+    if (almost_equals(0,"test")) {
+    	c_token = 0;
+	test_command();
+    } else if (almost_equals(0,"s$plot"))
 	plot3drequest();
     else
 	plotrequest();
@@ -2199,6 +2347,7 @@ static float splot_map_surface_scale;
 void
 splot_map_activate()
 {
+    double temp;
     if (splot_map_active)
 	return;
     splot_map_active = 1;
@@ -2209,20 +2358,22 @@ splot_map_activate()
     /* set new values */
     surface_rot_x = 180;
     surface_rot_z = 0;
-    surface_scale = 1.3;
-    axis_array[FIRST_Y_AXIS].range_flags  ^= RANGE_REVERSE;
-    axis_array[SECOND_Y_AXIS].range_flags ^= RANGE_REVERSE;
-	/* note: ^ is xor */
+    /* version 4 had constant value surface_scale = 1.3 */
+    surface_scale = 1.425 * mapview_scale;
+    /* The Y axis runs backwards from a normal 2D plot */
+    temp = axis_array[FIRST_Y_AXIS].min;
+    axis_array[FIRST_Y_AXIS].min = axis_array[FIRST_Y_AXIS].max;
+    axis_array[FIRST_Y_AXIS].max = temp;
 }
 
 
-/* This routine is called when the current 'set view map' is no more needed,
- * i.e., when calling "plot" --- the reversed y-axis et al must still be
- * available for mousing.
+/* This routine is called at the end of 3D plot evaluation to undo the
+ * changes needed for 'set view map'.
  */
 void
 splot_map_deactivate()
 {
+    double temp;
     if (!splot_map_active)
 	return;
     splot_map_active = 0;
@@ -2230,9 +2381,10 @@ splot_map_deactivate()
     surface_rot_x = splot_map_surface_rot_x;
     surface_rot_z = splot_map_surface_rot_z;
     surface_scale = splot_map_surface_scale;
-    axis_array[FIRST_Y_AXIS].range_flags  ^= RANGE_REVERSE;
-    axis_array[SECOND_Y_AXIS].range_flags ^= RANGE_REVERSE;
-	/* note: ^ is xor */
+    /* The Y axis runs backwards from a normal 2D plot */
+    temp = axis_array[FIRST_Y_AXIS].min;
+    axis_array[FIRST_Y_AXIS].min = axis_array[FIRST_Y_AXIS].max;
+    axis_array[FIRST_Y_AXIS].max = temp;
 }
 
 
@@ -2272,12 +2424,10 @@ void
 done(int status)
 {
     term_reset();
-    exit(status);
+    gp_exit(status);
 }
 
-/* please note that the vms version of read_line doesn't support variable line
-   length (yet) */
-
+/* VMS-only version of read_line */
 static int
 read_line(const char *prompt, int start)
 {
@@ -2289,7 +2439,7 @@ read_line(const char *prompt, int start)
     prompt_desc.dsc$w_length = strlen(prompt);
     prompt_desc.dsc$a_pointer = (char *) prompt;
     strcpy(expand_prompt, "_");
-    strncat(expand_prompt, prompt, 38);
+    strncat(expand_prompt, prompt, sizeof(expand_prompt) - 2);
     do {
 	line_desc.dsc$w_length = MAX_LINE_LEN - start;
 	line_desc.dsc$a_pointer = &gp_input_line[start];
@@ -2391,7 +2541,7 @@ help_command()
 
     c_token++;
     parent = GetDesktopWindow();
-#ifdef WITH_HTML_HELP
+
     /* open help file if necessary */
     help_window = HtmlHelp(parent, winhelpname, HH_GET_WIN_HANDLE, (DWORD_PTR)NULL);
     if (help_window == NULL) {
@@ -2414,28 +2564,17 @@ help_command()
         capture(buf, start, c_token - 1, 128);
         link.cbStruct =     sizeof(HH_AKLINK) ;
         link.fReserved =    FALSE;
-        link.pszKeywords =  buf; 
-        link.pszUrl =       NULL; 
-        link.pszMsgText =   NULL; 
-        link.pszMsgTitle =  NULL; 
+        link.pszKeywords =  buf;
+        link.pszUrl =       NULL;
+        link.pszMsgText =   NULL;
+        link.pszMsgTitle =  NULL;
         link.pszWindow =    NULL;
         link.fIndexOnFail = TRUE;
         HtmlHelp(parent, winhelpname, HH_KEYWORD_LOOKUP, (DWORD_PTR)&link);
     }
-#else
-    if (END_OF_COMMAND)
-	WinHelp(parent, (LPSTR) winhelpname, HELP_INDEX, (DWORD) NULL);
-    else {
-	char buf[128];
-	int start = c_token;
-	while (!(END_OF_COMMAND))
-	    c_token++;
-	capture(buf, start, c_token - 1, 128);
-	WinHelp(parent, (LPSTR) winhelpname, HELP_PARTIALKEY, (DWORD) buf);
-    }
-#endif
 }
 #else  /* !_Windows */
+#ifndef VMS
 void
 help_command()
 {
@@ -2443,6 +2582,7 @@ help_command()
 	c_token++;
     fputs("This gnuplot was not built with inline help\n", stderr);
 }
+#endif /* VMS */
 #endif /* _Windows */
 #endif /* NO_GIH */
 
@@ -2560,7 +2700,7 @@ help_command()
     if (len > 0)
 	helpbuf[len++] = ' ';	/* add a space */
     capture(helpbuf + len, start, c_token - 1, MAX_LINE_LEN - len);
-    squash_spaces(helpbuf + base);	/* only bother with new stuff */
+    squash_spaces(helpbuf + base, 1);	/* only bother with new stuff */
     len = strlen(helpbuf);
 
     /* now, a lone ? will print subtopics only */
@@ -2631,7 +2771,7 @@ do_system(const char *cmd)
 	return;
     restrict_popen();
     winsystem(cmd);
-# else /* _Windows) */
+# else /* _Windows */
 /* (am, 19980929)
  * OS/2 related note: cmd.exe returns 255 if called w/o argument.
  * i.e. calling a shell by "!" will always end with an error message.
@@ -2676,29 +2816,29 @@ rlgets(char *s, size_t n, const char *prompt)
 	    /* search in the history for entries containing line.
 	     * They may have other tokens before and after line, hence
 	     * the check on strcmp below. */
-	    found = history_search(line, -1);
-	    if (found != -1 && !strcmp(current_history()->line,line)) {
-		/* this line is already in the history, remove the earlier entry */
-		HIST_ENTRY *removed = remove_history(where_history());
-		/* according to history docs we are supposed to free the stuff */
-		if (removed) {
-		    free(removed->line);
-		    free(removed->data);
-		    free(removed);
+	    if (!history_full) {
+		found = history_search(line, -1);
+		if (found != -1 && !strcmp(current_history()->line,line)) {
+		    /* this line is already in the history, remove the earlier entry */
+		    HIST_ENTRY *removed = remove_history(where_history());
+		    /* according to history docs we are supposed to free the stuff */
+		    if (removed) {
+			free(removed->line);
+			free(removed->data);
+			free(removed);
+		    }
 		}
 	    }
 	    add_history(line);
 #  elif defined(HAVE_LIBEDITLINE)
-	    /* deleting history entries does not work, so suppress adjacent 
-	    duplicates only */
-      
-	    int found;
+	    /* deleting history entries does not work, so suppress adjacent duplicates only */
+	    int found = 0;
 	    using_history();
 
-	    found = history_search(line, -1);
-	    if (found <= 0) {
+	    if (!history_full)
+		found = history_search(line, -1);
+	    if (found <= 0)
                add_history(line);
-            }
 #  else /* builtin readline */
 	    add_history(line);
 #  endif
@@ -2830,12 +2970,12 @@ fgets_ipc(
 #ifdef USE_MOUSE
     if (term && term->waitforinput) {
 	/* This a mouseable terminal --- must expect input from it */
-	int c;			/* char got from waitforinput() */
+	int c;			/* char gotten from waitforinput() */
 	size_t i=0;		/* position inside dest */
 
 	dest[0] = '\0';
 	for (i=0; i < len-1; i++) {
-	    c = term->waitforinput();
+	    c = term->waitforinput(0);
 	    if ('\n' == c) {
 		dest[i] = '\n';
 		i++;
@@ -2878,7 +3018,17 @@ read_line(const char *prompt, int start)
     TBOOLEAN more = FALSE;
     int last = 0;
 
-    current_prompt = prompt;	/* HBB NEW 20040727 */
+    current_prompt = prompt;
+
+    /* Once we start to read a new line, the tokens pointing into the old */
+    /* line are no longer valid.  We used to _not_ clear things here, but */
+    /* that lead to errors when a mouse-triggered replot request came in  */
+    /* while a new line was being read.   Bug 3602388 Feb 2013.           */
+    /* FIXME: If this causes problems, push it down into fgets_ipc().     */
+    if (start == 0) {
+	c_token = num_tokens = 0;
+	gp_input_line[0] = '\0';
+    }
 
     do {
 	/* grab some input */
@@ -2977,24 +3127,26 @@ winsystem(const char *s)
 }
 # endif /* USE_OWN_WINSYSTEM_FUNCTION */
 
-void
-call_kill_pending_Pause_dialog()
-{
-    kill_pending_Pause_dialog();
-}
 #endif /* _Windows */
 
-#ifdef GP_MACROS
 /*
  * Walk through the input line looking for string variables preceded by @.
  * Replace the characters @<varname> with the contents of the string.
  * Anything inside quotes is not expanded.
+ * Allow up to 3 levels of nested macros.
  */
+void
+string_expand_macros()
+{
+	if (expand_1level_macros() && expand_1level_macros()
+	&&  expand_1level_macros() && expand_1level_macros())
+	    int_error(NO_CARET, "Macros nested too deeply");
+}
 
 #define COPY_CHAR gp_input_line[o++] = *c; \
                   after_backslash = FALSE;
 int
-string_expand_macros()
+expand_1level_macros()
 {
     TBOOLEAN in_squote = FALSE;
     TBOOLEAN in_dquote = FALSE;
@@ -3022,14 +3174,14 @@ string_expand_macros()
     for (c=temp_string; len && c && *c; c++, len--) {
 	switch (*c) {
 	case '@':	/* The only tricky bit */
-		if (!in_squote && !in_dquote && !in_comment && isalpha(c[1])) {
+		if (!in_squote && !in_dquote && !in_comment && isalpha((unsigned char)c[1])) {
 		    /* Isolate the udv key as a null-terminated substring */
 		    m = ++c;
-		    while (isalnum(*c) || (*c=='_')) c++;
+		    while (isalnum((unsigned char )*c) || (*c=='_')) c++;
 		    temp_char = *c; *c = '\0';
 		    /* Look up the key and restore the original following char */
-		    udv = add_udv_by_name(m);
-		    if (udv && udv->udv_value.type == STRING) {
+		    udv = get_udv_by_name(m);
+		    if (udv && !udv->udv_undef && udv->udv_value.type == STRING) {
 			nfound++;
 			m = udv->udv_value.v.string_val;
 			FPRINTF((stderr,"Replacing @%s with \"%s\"\n",udv->udv_name,m));
@@ -3045,11 +3197,11 @@ string_expand_macros()
 		    COPY_CHAR;
 		break;
 
-	case '"':	
+	case '"':
                 if (!after_backslash)
 		    in_dquote = !in_dquote;
 		COPY_CHAR; break;
-	case '\'':	
+	case '\'':
 		in_squote = !in_squote;
 		COPY_CHAR; break;
         case '\\':
@@ -3059,7 +3211,7 @@ string_expand_macros()
 	case '#':
 		if (!in_squote && !in_dquote)
 		    in_comment = TRUE;
-	default :	
+	default :
 	        COPY_CHAR; break;
 	}
     }
@@ -3073,7 +3225,6 @@ string_expand_macros()
 
     return(nfound);
 }
-#endif
 
 /* much more than what can be useful */
 #define MAX_TOTAL_LINE_LEN (1024 * MAX_LINE_LEN)
@@ -3085,7 +3236,6 @@ do_system_func(const char *cmd, char **output)
 #if defined(VMS) || defined(PIPES)
     int c;
     FILE *f;
-    size_t cmd_len;
     int result_allocated, result_pos;
     char* result;
     int ierr = 0;
@@ -3095,12 +3245,10 @@ do_system_func(const char *cmd, char **output)
     static $DESCRIPTOR(lognamedsc, "PLOT$MAILBOX");
 # endif /* VMS */
 
-    cmd_len = strlen(cmd);
-
     /* open stream */
 # ifdef VMS
     pgmdsc.dsc$a_pointer = cmd;
-    pgmdsc.dsc$w_length = cmd_len;
+    pgmdsc.dsc$w_length = strlen(cmd);
     if (!((vaxc$errno = sys$crembx(0, &chan, 0, 0, 0, 0, &lognamedsc)) & 1))
 	os_error(NO_CARET, "sys$crembx failed");
 
@@ -3149,7 +3297,7 @@ do_system_func(const char *cmd, char **output)
 
 #else /* VMS || PIPES */
 
-    int_warn(NO_CARET, "system evaluation not supported by %s", OS);
+    int_warn(NO_CARET, "system() requires support for pipes");
     *output = gp_strdup("");
     return 0;
 

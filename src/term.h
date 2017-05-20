@@ -1,5 +1,5 @@
 /*
- * $Id: term.h,v 1.54 2011/11/06 09:31:00 markisch Exp $
+ * $Id: term.h,v 1.66.2.2 2016/05/06 23:08:32 broeker Exp $
  */
 
 /* GNUPLOT - term.h */
@@ -97,13 +97,6 @@
 /* Platform dependent part                                                  */
 /****************************************************************************/
 
-
-/* Apple Macintosh */
-#ifdef _Macintosh
-# include "mac.trm"
-#endif
-
-
 /* BeOS */
 #ifdef __BEOS__
 # include "be.trm"
@@ -158,7 +151,7 @@
 */
 
 /* Apple Mac OS X */
-#ifdef HAVE_LIBAQUATERM
+#ifdef HAVE_FRAMEWORK_AQUATERM
 /* support for AquaTerm.app */
 # include "aquaterm.trm"
 #endif
@@ -188,11 +181,6 @@
 # endif
 #endif /* LINUXVGA */
 
-/* SCO CGI drivers */
-#ifdef SCO
-# include "cgi.trm"
-#endif
-
 /* SunView */
 #ifdef SUN
 # include "sun.trm"
@@ -204,23 +192,19 @@
 # include "vws.trm"
 #endif
 
-/* AT&T Unix-PC */
-#ifdef UNIXPC
-# include "unixpc.trm"
-#endif
-
 /****************************************************************************/
 /* Terminals not relevant for MSDOS, MS-Windows */
 #if !(defined(MSDOS) || defined(_Windows))
 
-/* AED 512 and AED 767 graphics terminals */
-/* # include "aed.trm" */
-
 /* gpic for groff */
+#ifdef HAVE_GPIC
 # include "gpic.trm"
+#endif
 
 /* REGIS graphics language */
+#ifdef VMS
 # include "regis.trm"
+#endif
 
 /* Tektronix 4106, 4107, 4109 and 420x terminals */
 # include "t410x.trm"
@@ -231,6 +215,10 @@
 
 #endif /* !MSDOS && !_Windows */
 /****************************************************************************/
+
+#ifdef GP_ENH_EST
+#include "estimate.trm"
+#endif
 
 
 /****************************************************************************/
@@ -265,6 +253,11 @@
 /* dumb terminal */
 #include "dumb.trm"
 
+/* caca: color ascii art terminal using libcaca */
+#ifdef HAVE_LIBCACA
+# include "caca.trm"
+#endif
+
 /* DXF format for use with AutoCad (Release 10.x) */
 #include "dxf.trm"
 
@@ -282,11 +275,11 @@
 /* geographical info system */
 /* #include "grass.trm" */
 
-/* HP2623A and probably others */
-#include "hp26.trm"
+/* HP2623A "ET head" 1980 era graphics terminal */
+/* #include "hp26.trm" */
 
 /* HP2647 and 2648 */
-#include "hp2648.trm"
+/* #include "hp2648.trm" */
 
 /* HP7475, HP7220 plotters, and (hopefully) lots of others */
 #include "hpgl.trm"
@@ -304,13 +297,15 @@
 #endif /* NO_BITMAP_SUPPORT */
 
 /* Imagen laser printers */
-#include "imagen.trm"
+/* #include "imagen.trm" */
 
 /* Kyocera Prescribe printer */
 /* #include "kyo.trm" */
 
 /* Frame Maker MIF 3.00 format driver */
+#ifdef HAVE_MIF
 #include "mif.trm"
+#endif
 
 /* Adobe Portable Document Format (PDF) */
 /* NOTE THAT PDF REQUIRES A SEPARATE LIBRARY : see term/pdf.trm */
@@ -338,9 +333,6 @@
 
 /* tcl/tk with perl extensions */
 #include "tkcanvas.trm"
-
-/* Vectrix 384 printer, also Tandy colour */
-/* #include "v384.trm" */
 
 #ifndef NO_BITMAP_SUPPORT
 
@@ -407,10 +399,6 @@
 
 #ifdef USE_GGI_DRIVER
 # include "ggi.trm"
-#endif
-
-#ifdef GP_ENH_EST
-#include "estimate.trm"
 #endif
 
 /* WXWIDGETS */

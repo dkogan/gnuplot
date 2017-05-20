@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.4 2012/05/05 04:24:18 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: set.c,v 1.459.2.32 2016/09/15 19:21:15 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - set.c */
@@ -47,17 +47,17 @@ static char *RCSid() { return RCSid("$Id: set.c,v 1.354.2.4 2012/05/05 04:24:18 
 #include "command.h"
 #include "contour.h"
 #include "datafile.h"
+#include "datablock.h"
 #include "fit.h"
-#include "gadgets.h"
 #include "gp_hist.h"
 #include "gp_time.h"
 #include "hidden3d.h"
 #include "misc.h"
-/* #include "parse.h" */
 #include "plot.h"
 #include "plot2d.h"
 #include "plot3d.h"
 #include "tables.h"
+#include "tabulate.h"
 #include "term_api.h"
 #include "util.h"
 #include "variable.h"
@@ -84,36 +84,33 @@ static void set_boxwidth __PROTO((void));
 static void set_clabel __PROTO((void));
 static void set_clip __PROTO((void));
 static void set_cntrparam __PROTO((void));
+static void set_cntrlabel __PROTO((void));
 static void set_contour __PROTO((void));
+static void set_dashtype __PROTO((void));
 static void set_dgrid3d __PROTO((void));
 static void set_decimalsign __PROTO((void));
 static void set_degreesign __PROTO((char *));
 static void set_dummy __PROTO((void));
 static void set_encoding __PROTO((void));
 static void set_fit __PROTO((void));
-static void set_format __PROTO((void));
 static void set_grid __PROTO((void));
 static void set_hidden3d __PROTO((void));
-#ifdef GNUPLOT_HISTORY
-static void set_historysize __PROTO((void));
-#endif
+static void set_history __PROTO((void));
 static void set_isosamples __PROTO((void));
 static void set_key __PROTO((void));
-static void set_keytitle __PROTO((void));
 static void set_label __PROTO((void));
 static int assign_label_tag __PROTO((void));
 static void set_loadpath __PROTO((void));
 static void set_fontpath __PROTO((void));
 static void set_locale __PROTO((void));
 static void set_logscale __PROTO((void));
-#ifdef GP_MACROS
-static void set_macros __PROTO((void));
-#endif
 static void set_mapping __PROTO((void));
 static void set_margin __PROTO((t_position *));
+static void set_minus_sign __PROTO((void));
 static void set_missing __PROTO((void));
 static void set_separator __PROTO((void));
 static void set_datafile_commentschars __PROTO((void));
+static void set_monochrome __PROTO((void));
 #ifdef USE_MOUSE
 static void set_mouse __PROTO((void));
 #endif
@@ -148,6 +145,7 @@ static void set_view __PROTO((void));
 static void set_zero __PROTO((void));
 static void set_timedata __PROTO((AXIS_INDEX));
 static void set_range __PROTO((AXIS_INDEX));
+static void set_paxis __PROTO((void));
 static void set_raxis __PROTO((void));
 static void set_xyplane __PROTO((void));
 static void set_ticslevel __PROTO((void));
@@ -162,26 +160,28 @@ static void load_tics __PROTO((AXIS_INDEX axis));
 static void load_tic_user __PROTO((AXIS_INDEX axis));
 static void load_tic_series __PROTO((AXIS_INDEX axis));
 
-static void set_linestyle __PROTO((struct linestyle_def **head));
+static void set_linestyle __PROTO((struct linestyle_def **head, lp_class destination_class));
 static void set_arrowstyle __PROTO((void));
 static int assign_arrowstyle_tag __PROTO((void));
-static int looks_like_numeric __PROTO((char *));
 static int set_tic_prop __PROTO((AXIS_INDEX));
-static char *fill_numbers_into_string __PROTO((char *pattern));
 
 static void check_palette_grayscale __PROTO((void));
 static int set_palette_defined __PROTO((void));
 static void set_palette_file __PROTO((void));
 static void set_palette_function __PROTO((void));
-static void parse_histogramstyle __PROTO((histogram_style *hs, 
+static void parse_histogramstyle __PROTO((histogram_style *hs,
 		t_histogram_type def_type, int def_gap));
+static void set_style_parallel __PROTO((void));
 
-static struct position default_position
+static const char *encoding_minus __PROTO((void));
+
+static const struct position default_position
 	= {first_axes, first_axes, first_axes, 0., 0., 0.};
+static const struct position default_offset
+	= {character, character, character, 0., 0., 0.};
 
-#ifdef BACKWARDS_COMPATIBLE
-static void set_nolinestyle __PROTO((void));
-#endif
+static lp_style_type default_hypertext_point_style
+	= {1, LT_BLACK, 4, DASHTYPE_SOLID, 0, 1.0, PTSZ_DEFAULT, 0, {TC_RGB, 0x000000, 0.0}, DEFAULT_DASHPATTERN};
 
 /******** The 'set' command ********/
 void
@@ -189,53 +189,8 @@ set_command()
 {
     c_token++;
 
-#ifdef BACKWARDS_COMPATIBLE
-
-    /* retain backwards compatibility to the old syntax for now
-     * Oh, such ugliness ...
-     */
-
-    if (almost_equals(c_token,"da$ta")) {
-	if (interactive)
-	    int_warn(c_token, "deprecated syntax, use \"set style data\"");
-	if (!almost_equals(++c_token,"s$tyle"))
-	    int_error(c_token,"expecting keyword 'style'");
-	else
-	    data_style = get_style();
-    } else if (almost_equals(c_token,"fu$nction")) {
-	if (interactive)
-	    int_warn(c_token, "deprecated syntax, use \"set style function\"");
-	if (!almost_equals(++c_token,"s$tyle"))
-	    int_error(c_token,"expecting keyword 'style'");
-	else {
-	    enum PLOT_STYLE temp_style = get_style();
-
-	    if (temp_style & PLOT_STYLE_HAS_ERRORBAR)
-		int_error(c_token, "style not usable for function plots, left unchanged");
-	    else if (temp_style == HISTOGRAMS)
-		int_error(c_token, "style not usable for function plots, left unchanged");
-	    else
-		func_style = temp_style;
-	}
-    } else if (almost_equals(c_token,"noli$nestyle") || equals(c_token, "nols" )) {
-	c_token++;
-	set_nolinestyle();
-    } else if (gp_input_line[token[c_token].start_index] == 'n' &&
-	       gp_input_line[token[c_token].start_index+1] == 'o') {
-	if (interactive)
-	    int_warn(c_token, "deprecated syntax, use \"unset\"");
-	token[c_token].start_index += 2;
-	token[c_token].length -= 2;
-	c_token--;
-	unset_command();
-    } else if (almost_equals(c_token,"miss$ing")) {
-	if (interactive)
-	    int_warn(c_token, "deprecated syntax, use \"set datafile missing\"");
-	set_missing();
-    } else {
-
-#else	/* Milder form of backwards compatibility */
-	/* Allow "set no{foo}" rather than "unset foo" */ 
+    /* Mild form of backwards compatibility */
+	/* Allow "set no{foo}" rather than "unset foo" */
     if (gp_input_line[token[c_token].start_index] == 'n' &&
 	       gp_input_line[token[c_token].start_index+1] == 'o') {
 	if (interactive)
@@ -246,15 +201,17 @@ set_command()
 	unset_command();
     } else {
 
-#endif /* BACKWARDS_COMPATIBLE */
-
-	int save_token;
+	int save_token = c_token;
 	set_iterator = check_for_iteration();
 	if (empty_iteration(set_iterator)) {
 	    /* Skip iteration [i=start:end] where start > end */
 	    while (!END_OF_COMMAND) c_token++;
-	    cleanup_iteration(set_iterator);
+	    set_iterator = cleanup_iteration(set_iterator);
 	    return;
+	}
+	if (forever_iteration(set_iterator)) {
+	    set_iterator = cleanup_iteration(set_iterator);
+	    int_error(save_token, "unbounded iteration");
 	}
 	save_token = c_token;
 	ITERATE:
@@ -284,11 +241,24 @@ set_command()
 	case S_CLIP:
 	    set_clip();
 	    break;
+	case S_COLOR:
+	    unset_monochrome();
+	    c_token++;
+	    break;
+	case S_COLORSEQUENCE:
+	    set_colorsequence(0);
+	    break;
 	case S_CNTRPARAM:
 	    set_cntrparam();
 	    break;
+	case S_CNTRLABEL:
+	    set_cntrlabel();
+	    break;
 	case S_CONTOUR:
 	    set_contour();
+	    break;
+	case S_DASHTYPE:
+	    set_dashtype();
 	    break;
 	case S_DGRID3D:
 	    set_dgrid3d();
@@ -317,12 +287,9 @@ set_command()
 	case S_HIDDEN3D:
 	    set_hidden3d();
 	    break;
-	case S_HISTORYSIZE:
-#ifdef GNUPLOT_HISTORY
-	    set_historysize();
-#else
-	    int_error(c_token, "Command 'set historysize' requires history support.");
-#endif
+	case S_HISTORYSIZE:	/* Deprecated in favor of "set history size" */
+	case S_HISTORY:
+	    set_history();
 	    break;
 	case S_ISOSAMPLES:
 	    set_isosamples();
@@ -330,21 +297,21 @@ set_command()
 	case S_KEY:
 	    set_key();
 	    break;
-	case S_KEYTITLE:
-	    set_keytitle();
-	    break;
 	case S_LINESTYLE:
-	    set_linestyle(&first_linestyle);
+	    set_linestyle(&first_linestyle, LP_STYLE);
 	    break;
 	case S_LINETYPE:
 	    if (equals(c_token+1,"cycle")) {
 		c_token += 2;
 		linetype_recycle_count = int_expression();
 	    } else
-		set_linestyle(&first_perm_linestyle);
+		set_linestyle(&first_perm_linestyle, LP_TYPE);
 	    break;
 	case S_LABEL:
 	    set_label();
+	    break;
+	case S_LINK:
+	    link_command();
 	    break;
 	case S_LOADPATH:
 	    set_loadpath();
@@ -355,13 +322,25 @@ set_command()
 	case S_LOGSCALE:
 	    set_logscale();
 	    break;
-#ifdef GP_MACROS
 	case S_MACROS:
-	    set_macros();
+	    /* Aug 2013 - macros are always enabled */
+	    c_token++;
 	    break;
-#endif
 	case S_MAPPING:
 	    set_mapping();
+	    break;
+	case S_MARGIN:
+	    /* Jan 2015: CHANGE to order <left>,<right>,<bottom>,<top> */
+	    set_margin(&lmargin);
+	    if (!equals(c_token,","))
+		break;
+	    set_margin(&rmargin);
+	    if (!equals(c_token,","))
+		break;
+	    set_margin(&bmargin);
+	    if (!equals(c_token,","))
+		break;
+	    set_margin(&tmargin);
 	    break;
 	case S_BMARGIN:
 	    set_margin(&bmargin);
@@ -375,10 +354,13 @@ set_command()
 	case S_TMARGIN:
 	    set_margin(&tmargin);
 	    break;
+	case S_MINUS_SIGN:
+	    set_minus_sign();
+	    break;
 	case S_DATAFILE:
 	    if (almost_equals(++c_token,"miss$ing"))
 		set_missing();
-	    else if (almost_equals(c_token,"sep$arator"))
+	    else if (almost_equals(c_token,"sep$arators"))
 		set_separator();
 	    else if (almost_equals(c_token,"com$mentschars"))
 		set_datafile_commentschars();
@@ -404,6 +386,9 @@ set_command()
 	    set_mouse();
 	    break;
 #endif
+	case S_MONOCHROME:
+	    set_monochrome();
+	    break;
 	case S_MULTIPLOT:
 	    term_start_multiplot();
 	    break;
@@ -553,6 +538,8 @@ set_command()
 	    break;
 	case S_RTICS:
 	case S_NORTICS:
+	case S_MRTICS:
+	case S_NOMRTICS:
 	    set_tic_prop(POLAR_AXIS);
 	    break;
 	case S_XDATA:
@@ -628,6 +615,9 @@ set_command()
 	case S_VRANGE:
 	    set_range(V_AXIS);
 	    break;
+	case S_PAXIS:
+	    set_paxis();
+	    break;
 	case S_RAXIS:
 	    set_raxis();
 	    break;
@@ -656,7 +646,7 @@ set_command()
 	    set_ticslevel();
 	    break;
 	default:
-	    int_error(c_token, "Unrecognized option.  See 'help set'.");
+	    int_error(c_token, "unrecognized option - see 'help set'.");
 	    break;
 	}
 
@@ -667,7 +657,6 @@ set_command()
 
     }
 
-    /* FIXME - Should this be inside the iteration loop? */
     update_gpval_variables(0);
 
     set_iterator = cleanup_iteration(set_iterator);
@@ -713,16 +702,18 @@ set_arrow()
     TBOOLEAN set_end = FALSE;
     int save_token;
     int tag;
-    
+
     c_token++;
 
     /* get tag */
     if (almost_equals(c_token, "back$head") || equals(c_token, "front")
-	    || equals(c_token, "from") || equals(c_token, "size")
+	    || equals(c_token, "from") || equals(c_token, "at")
 	    || equals(c_token, "to") || equals(c_token, "rto")
+	    || equals(c_token, "size")
 	    || equals(c_token, "filled") || equals(c_token, "empty")
 	    || equals(c_token, "as") || equals(c_token, "arrowstyle")
-	    || almost_equals(c_token, "head$s") || equals(c_token, "nohead")) {
+	    || almost_equals(c_token, "head$s") || equals(c_token, "nohead")
+	    || almost_equals(c_token, "nobo$rder")) {
 	tag = assign_arrow_tag();
 
     } else
@@ -751,6 +742,7 @@ set_arrow()
 
 	this_arrow->start = default_position;
 	this_arrow->end = default_position;
+	this_arrow->angle = 0.0;
 
 	default_arrow_style(&(new_arrow->arrow_properties));
     }
@@ -758,7 +750,7 @@ set_arrow()
     while (!END_OF_COMMAND) {
 
 	/* get start position */
-	if (equals(c_token, "from")) {
+	if (equals(c_token, "from") || equals(c_token,"at")) {
 	    if (set_start) { duplication = TRUE; break; }
 	    c_token++;
 	    if (END_OF_COMMAND)
@@ -772,13 +764,32 @@ set_arrow()
 	/* get end or relative end position */
 	if (equals(c_token, "to") || equals(c_token,"rto")) {
 	    if (set_end) { duplication = TRUE; break; }
-	    this_arrow->relative = (equals(c_token,"rto")) ? TRUE : FALSE;
+	    if (equals(c_token,"rto"))
+		this_arrow->type = arrow_end_relative;
+	    else
+		this_arrow->type = arrow_end_absolute;
 	    c_token++;
 	    if (END_OF_COMMAND)
 		int_error(c_token, "end coordinates expected");
 	    /* get coordinates */
 	    get_position(&this_arrow->end);
 	    set_end = TRUE;
+	    continue;
+	}
+
+	/* get end position specified as length + orientation angle */
+	if (almost_equals(c_token, "len$gth")) {
+	    if (set_end) { duplication = TRUE; break; }
+	    this_arrow->type = arrow_end_oriented;
+	    c_token++;
+	    /* FIXME: we really only want one coordinate (length), not 3 */
+	    get_position(&this_arrow->end);
+	    set_end = TRUE;
+	    continue;
+	}
+	if (almost_equals(c_token,"ang$le")) {
+	    c_token++;
+	    this_arrow->angle = real_expression();
 	    continue;
 	}
 
@@ -819,13 +830,61 @@ assign_arrow_tag()
     return (last + 1);
 }
 
+/* helper routine for 'set autoscale' on a single axis */
+static TBOOLEAN
+set_autoscale_axis(AXIS_INDEX axis)
+{
+    char keyword[16];
+    AXIS *this = axis_array + axis;
+    char *name = (char *) &(axis_name(axis)[0]);
+
+    if (equals(c_token, name)) {
+	this->set_autoscale = AUTOSCALE_BOTH;
+	this->min_constraint = CONSTRAINT_NONE;
+	this->max_constraint = CONSTRAINT_NONE;
+	++c_token;
+	return TRUE;
+    }
+    sprintf(keyword, "%smi$n", name);
+    if (almost_equals(c_token, keyword)) {
+	this->set_autoscale |= AUTOSCALE_MIN;
+	this->min_constraint = CONSTRAINT_NONE;
+	++c_token;
+	return TRUE;
+    }
+    sprintf(keyword, "%sma$x", name);
+    if (almost_equals(c_token, keyword)) {
+	this->set_autoscale |= AUTOSCALE_MAX;
+	this->max_constraint = CONSTRAINT_NONE;
+	++c_token;
+	return TRUE;
+    }
+    sprintf(keyword, "%sfix", name);
+    if (equals(c_token, keyword)) {
+	this->set_autoscale |= AUTOSCALE_FIXMIN | AUTOSCALE_FIXMAX;
+	++c_token;
+	return TRUE;
+    }
+    sprintf(keyword, "%sfixmi$n", name);
+    if (almost_equals(c_token, keyword)) {
+	this->set_autoscale |= AUTOSCALE_FIXMIN;
+	++c_token;
+	return TRUE;
+    }
+    sprintf(keyword, "%sfixma$x", name);
+    if (almost_equals(c_token, keyword)) {
+	this->set_autoscale |= AUTOSCALE_FIXMAX;
+	++c_token;
+	return TRUE;
+    }
+
+    return FALSE;
+}
 
 /* process 'set autoscale' command */
 static void
 set_autoscale()
 {
-    char min_string[20], max_string[20];
-
     c_token++;
     if (END_OF_COMMAND) {
 	int axis;
@@ -837,11 +896,11 @@ set_autoscale()
 	    axis_array[FIRST_Y_AXIS].set_autoscale =  AUTOSCALE_BOTH;
 	axis_array[FIRST_X_AXIS].min_constraint =
 	    axis_array[FIRST_X_AXIS].max_constraint =
-	    axis_array[FIRST_Y_AXIS].min_constraint = 
+	    axis_array[FIRST_Y_AXIS].min_constraint =
 	    axis_array[FIRST_Y_AXIS].max_constraint = CONSTRAINT_NONE;
 	c_token++;
 	return;
-    } else if (equals(c_token, "fix")) {
+    } else if (equals(c_token, "fix") || almost_equals(c_token, "noext$end")) {
 	int a = 0;
 	while (a < AXIS_ARRAY_SIZE) {
 	    axis_array[a].set_autoscale |= AUTOSCALE_FIXMIN | AUTOSCALE_FIXMAX;
@@ -857,63 +916,19 @@ set_autoscale()
 	return;
     }
 
-    /* save on replication with a macro */
-#define PROCESS_AUTO_LETTER(axis)					\
-    do {								\
-	AXIS *this = axis_array + axis;					\
-									\
-	if (equals(c_token, axis_defaults[axis].name)) {		\
-	    this->set_autoscale = AUTOSCALE_BOTH;			\
-	    this->min_constraint = CONSTRAINT_NONE;			\
-	    this->max_constraint = CONSTRAINT_NONE;			\
-	    ++c_token;							\
-	    return;							\
-	}								\
-	sprintf(min_string, "%smi$n", axis_defaults[axis].name);	\
-	if (almost_equals(c_token, min_string)) {			\
-	    this->set_autoscale |= AUTOSCALE_MIN;			\
-	    this->min_constraint = CONSTRAINT_NONE;			\
-	    ++c_token;							\
-	    return;							\
-	}								\
-	sprintf(max_string, "%sma$x", axis_defaults[axis].name);	\
-	if (almost_equals(c_token, max_string)) {			\
-	    this->set_autoscale |= AUTOSCALE_MAX;			\
-	    this->max_constraint = CONSTRAINT_NONE;			\
-	    ++c_token;							\
-	    return;							\
-	}								\
-	sprintf(min_string, "%sfix", axis_defaults[axis].name);		\
-	if (equals(c_token, min_string)) {				\
-	    this->set_autoscale |= AUTOSCALE_FIXMIN | AUTOSCALE_FIXMAX;	\
-	    ++c_token;							\
-	    return;							\
-	}								\
-	sprintf(min_string, "%sfixmi$n", axis_defaults[axis].name);	\
-	if (almost_equals(c_token, min_string)) {			\
-	    this->set_autoscale |= AUTOSCALE_FIXMIN;			\
-	    ++c_token;							\
-	    return;							\
-	}								\
-	sprintf(max_string, "%sfixma$x", axis_defaults[axis].name);	\
-	if (almost_equals(c_token, max_string)) {			\
-	    this->set_autoscale |= AUTOSCALE_FIXMAX;			\
-	    ++c_token;							\
-	    return;							\
-	}								\
-    } while(0)
+    if (set_autoscale_axis(FIRST_X_AXIS)) return;
+    if (set_autoscale_axis(FIRST_Y_AXIS)) return;
+    if (set_autoscale_axis(FIRST_Z_AXIS)) return;
+    if (set_autoscale_axis(SECOND_X_AXIS)) return;
+    if (set_autoscale_axis(SECOND_Y_AXIS)) return;
+    if (set_autoscale_axis(COLOR_AXIS)) return;
+    if (set_autoscale_axis(POLAR_AXIS)) return;
+    /* FIXME: Do these commands make any sense? */
+    if (set_autoscale_axis(T_AXIS)) return;
+    if (set_autoscale_axis(U_AXIS)) return;
+    if (set_autoscale_axis(V_AXIS)) return;
 
-    PROCESS_AUTO_LETTER(POLAR_AXIS);
-    PROCESS_AUTO_LETTER(T_AXIS);
-    PROCESS_AUTO_LETTER(U_AXIS);
-    PROCESS_AUTO_LETTER(V_AXIS);
-    PROCESS_AUTO_LETTER(FIRST_X_AXIS);
-    PROCESS_AUTO_LETTER(FIRST_Y_AXIS);
-    PROCESS_AUTO_LETTER(FIRST_Z_AXIS);
-    PROCESS_AUTO_LETTER(SECOND_X_AXIS);
-    PROCESS_AUTO_LETTER(SECOND_Y_AXIS);
-    PROCESS_AUTO_LETTER(COLOR_AXIS);
-    /* came here only if nothing found: */
+    /* come here only if nothing found: */
 	int_error(c_token, "Invalid range");
 }
 
@@ -948,7 +963,7 @@ set_bars()
 
     if (save_token == c_token)
 	bar_size = 1.0;
-	
+
 }
 
 
@@ -959,20 +974,23 @@ set_border()
     c_token++;
     if(END_OF_COMMAND){
 	draw_border = 31;
-	border_layer = 1;
+	border_layer = LAYER_FRONT;
 	border_lp = default_border_lp;
     }
-    
+
     while (!END_OF_COMMAND) {
 	if (equals(c_token,"front")) {
-	    border_layer = 1;
+	    border_layer = LAYER_FRONT;
 	    c_token++;
 	} else if (equals(c_token,"back")) {
-	    border_layer = 0;
+	    border_layer = LAYER_BACK;
+	    c_token++;
+	} else if (equals(c_token,"behind")) {
+	    border_layer = LAYER_BEHIND;
 	    c_token++;
 	} else {
 	    int save_token = c_token;
-	    lp_parse(&border_lp, TRUE, FALSE);
+	    lp_parse(&border_lp, LP_ADHOC, FALSE);
 	    if (save_token != c_token)
 		continue;
 	    draw_border = int_expression();
@@ -1063,7 +1081,7 @@ set_boxplot()
 	else
 	    int_error(c_token,"unrecognized option");
     }
-    
+
 }
 
 
@@ -1098,7 +1116,7 @@ set_clabel()
     char *new_format;
 
     c_token++;
-    label_contours = TRUE;
+    clabel_onecolor = FALSE;
     if ((new_format = try_to_get_string())) {
 	strncpy(contour_format, new_format, sizeof(contour_format));
 	free(new_format);
@@ -1111,18 +1129,20 @@ static void
 set_clip()
 {
     c_token++;
-    if (END_OF_COMMAND)
+    if (END_OF_COMMAND) {
 	/* assuming same as points */
 	clip_points = TRUE;
-    else if (almost_equals(c_token, "p$oints"))
+    } else if (almost_equals(c_token, "p$oints")) {
 	clip_points = TRUE;
-    else if (almost_equals(c_token, "o$ne"))
+	c_token++;
+    } else if (almost_equals(c_token, "o$ne")) {
 	clip_lines1 = TRUE;
-    else if (almost_equals(c_token, "t$wo"))
+	c_token++;
+    } else if (almost_equals(c_token, "t$wo")) {
 	clip_lines2 = TRUE;
-    else
+	c_token++;
+    } else
 	int_error(c_token, "expecting 'points', 'one', or 'two'");
-    c_token++;
 }
 
 
@@ -1224,6 +1244,46 @@ set_cntrparam()
 	int_error(c_token, "expecting 'linear', 'cubicspline', 'bspline', 'points', 'levels' or 'order'");
 }
 
+/* process 'set cntrlabel' command */
+static void
+set_cntrlabel()
+{
+    c_token++;
+    if (END_OF_COMMAND) {
+	strcpy(contour_format, "%8.3g");
+	clabel_onecolor = FALSE;
+	return;
+    }
+    while (!END_OF_COMMAND) {
+	if (almost_equals(c_token, "form$at")) {
+	    char *new;
+	    c_token++;
+	    if ((new = try_to_get_string()))
+		strncpy(contour_format,new,sizeof(contour_format));
+	    free(new);
+	} else if (equals(c_token, "font")) {
+	    char *ctmp;
+	    c_token++;
+	    if ((ctmp = try_to_get_string())) {
+		free(clabel_font);
+		clabel_font = ctmp;
+	    }
+	} else if (almost_equals(c_token, "one$color")) {
+	    c_token++;
+	    clabel_onecolor = TRUE;
+	} else if (equals(c_token, "start")) {
+	    c_token++;
+	    clabel_start = int_expression();
+	    if (clabel_start <= 0)
+		clabel_start = 5;
+	} else if (almost_equals(c_token, "int$erval")) {
+	    c_token++;
+	    clabel_interval = int_expression();
+	} else {
+	    int_error(c_token, "unrecognized option");
+	}
+    }
+}
 
 /* process 'set contour' command */
 static void
@@ -1246,13 +1306,126 @@ set_contour()
     }
 }
 
+/* process 'set colorsequence command */
+void
+set_colorsequence(int option)
+{
+    unsigned long default_colors[] = DEFAULT_COLOR_SEQUENCE;
+    unsigned long podo_colors[] = PODO_COLOR_SEQUENCE;
+
+    if (option == 0) {	/* Read option from command line */
+	if (equals(++c_token, "default"))
+	    option = 1;
+	else if (equals(c_token, "podo"))
+	    option = 2;
+	else if (equals(c_token, "classic"))
+	    option = 3;
+	else
+	    int_error(c_token, "unrecognized color set");
+    }
+
+    if (option == 1 || option == 2) {
+	int i;
+	char *command;
+	char *command_template = "set linetype %2d lc rgb 0x%06x";
+	unsigned long *colors = default_colors;
+	if (option == 2)
+	    colors = podo_colors;
+	linetype_recycle_count = 8;
+	for (i = 1; i <= 8; i++) {
+	    command = gp_alloc(strlen(command_template)+8, "dynamic command"); 
+	    sprintf(command, command_template, i, colors[i-1]);
+	    do_string_and_free(command);
+	}
+
+    } else if (option == 3) {
+	struct linestyle_def *this;
+	for (this = first_perm_linestyle; this != NULL; this = this->next) {
+	    this->lp_properties.pm3d_color.type = TC_LT;
+	    this->lp_properties.pm3d_color.lt = this->tag-1;
+	}
+	linetype_recycle_count = 0;
+
+    } else {
+	int_error(c_token, "Expecting 'classic' or 'default'");
+    }
+    c_token++;
+}
+
+/* process 'set dashtype' command */
+static void
+set_dashtype()
+{
+    struct custom_dashtype_def *this_dashtype = NULL;
+    struct custom_dashtype_def *new_dashtype = NULL;
+    struct custom_dashtype_def *prev_dashtype = NULL;
+    int tag, is_new = FALSE;
+
+    c_token++;
+
+    /* get tag */
+    if (END_OF_COMMAND || ((tag = int_expression()) <= 0))
+	int_error(c_token, "tag must be > zero");
+
+    /* Check if dashtype is already defined */
+    for (this_dashtype = first_custom_dashtype; this_dashtype != NULL;
+	 prev_dashtype = this_dashtype, this_dashtype = this_dashtype->next)
+	if (tag <= this_dashtype->tag)
+		break;
+
+    if (this_dashtype == NULL || tag != this_dashtype->tag) {
+	struct t_dashtype loc_dt = DEFAULT_DASHPATTERN;
+	new_dashtype = gp_alloc(sizeof(struct custom_dashtype_def), "dashtype");
+	if (prev_dashtype != NULL)
+	    prev_dashtype->next = new_dashtype;	/* add it to end of list */
+	else
+	    first_custom_dashtype = new_dashtype;	/* make it start of list */
+	new_dashtype->tag = tag;
+	new_dashtype->d_type = DASHTYPE_SOLID;
+	new_dashtype->next = this_dashtype;
+	new_dashtype->dashtype = loc_dt;
+	this_dashtype = new_dashtype;
+	is_new = TRUE;
+    }
+
+    if (almost_equals(c_token, "def$ault")) {
+	delete_dashtype(prev_dashtype, this_dashtype);
+	is_new = FALSE;
+	c_token++;
+    } else {
+	/* FIXME: Maybe this should reject return values > 0 because */
+	/* otherwise we have potentially recursive definitions.      */
+	this_dashtype->d_type = parse_dashtype(&this_dashtype->dashtype);
+    }
+
+    if (!END_OF_COMMAND) {
+	if (is_new)
+	    delete_dashtype(prev_dashtype, this_dashtype);
+	int_error(c_token,"Extraneous arguments to set dashtype");
+    }
+}
+
+/*
+ * Delete dashtype from linked list.
+ */
+void
+delete_dashtype(struct custom_dashtype_def *prev, struct custom_dashtype_def *this)
+{
+    if (this != NULL) {		/* there really is something to delete */
+	if (this == first_custom_dashtype)
+	    first_custom_dashtype = this->next;
+	else
+	    prev->next = this->next;
+	free(this);
+    }
+}
 
 /* process 'set dgrid3d' command */
 static void
 set_dgrid3d()
 {
     int token_cnt = 0; /* Number of comma-separated values read in */
-  
+
     int gridx     = dgrid3d_row_fineness;
     int gridy     = dgrid3d_col_fineness;
     int normval   = dgrid3d_norm_value;
@@ -1266,8 +1439,8 @@ set_dgrid3d()
     dgrid3d_kdensity = FALSE;
 
     c_token++;
-    while ( !(END_OF_COMMAND) ) { 
-        int tmp_mode = lookup_table(&dgrid3d_mode_tbl[0],c_token);
+    while ( !(END_OF_COMMAND) ) {
+	int tmp_mode = lookup_table(&dgrid3d_mode_tbl[0],c_token);
 	if (tmp_mode != DGRID3D_OTHER) {
 	    dgrid3d_mode = tmp_mode;
 	    c_token++;
@@ -1304,31 +1477,31 @@ set_dgrid3d()
 				c_token++;
 				token_cnt++;
 			} else if( token_cnt == 0) {
-		        	gridx = int_expression();
-		        	gridy = gridx; /* gridy defaults to gridx, unless overridden below */
+				gridx = int_expression();
+				gridy = gridx; /* gridy defaults to gridx, unless overridden below */
 			} else if( token_cnt == 1) {
-		        	gridy = int_expression();
+				gridy = int_expression();
 			} else if( token_cnt == 2) {
-		        	normval = int_expression();
+				normval = int_expression();
 			} else
-				int_error(c_token,"Unrecognize keyword or unexpected value");
+				int_error(c_token,"Unrecognized keyword or unexpected value");
 			break;
 	}
-		
+
     }
 
-    /* we could warn here about floating point values being truncated... */  
+    /* we could warn here about floating point values being truncated... */
     if( gridx < 2 || gridx > 1000 || gridy < 2 || gridy > 1000 )
-        int_error( NO_CARET, 
-                   "Number of grid points must be in [2:1000] - not changed!");
+	int_error( NO_CARET,
+		   "Number of grid points must be in [2:1000] - not changed!");
 
     /* no mode token found: classic format */
     if( dgrid3d_mode == DGRID3D_DEFAULT )
-        dgrid3d_mode = DGRID3D_QNORM;
+	dgrid3d_mode = DGRID3D_QNORM;
 
     if( scalex < 0.0 || scaley < 0.0 )
-        int_error( NO_CARET, 
-                   "Scale factors must be greater than zero - not changed!" );
+	int_error( NO_CARET,
+		   "Scale factors must be greater than zero - not changed!" );
 
     dgrid3d_row_fineness = gridx;
     dgrid3d_col_fineness = gridy;
@@ -1383,19 +1556,20 @@ set_decimalsign()
 static void
 set_dummy()
 {
+    int i;
     c_token++;
-    if (END_OF_COMMAND)
-	int_error(c_token, "expecting dummy variable name");
-    else {
-	if (!equals(c_token,","))
-	    copy_str(set_dummy_var[0],c_token++, MAX_ID_LEN);
-	if (!END_OF_COMMAND && equals(c_token,",")) {
+    for (i=0; i<MAX_NUM_VAR; i++) {
+	if (END_OF_COMMAND)
+	    return;
+	if (isalpha(gp_input_line[token[c_token].start_index]))
+	    copy_str(set_dummy_var[i],c_token++, MAX_ID_LEN);
+	if (equals(c_token,","))
 	    c_token++;
-	    if (END_OF_COMMAND)
-		int_error(c_token, "expecting second dummy variable name");
-	    copy_str(set_dummy_var[1],c_token++, MAX_ID_LEN);
-	}
+	else
+	    break;
     }
+    if (!END_OF_COMMAND)
+	int_error(c_token,"unrecognized syntax");
 }
 
 
@@ -1409,25 +1583,84 @@ set_encoding()
     if (END_OF_COMMAND) {
 	encoding = S_ENC_DEFAULT;
 #ifdef HAVE_LOCALE_H
-    } else if (equals(c_token,"locale")) {
-	l = setlocale(LC_CTYPE,"");
-	if (l && (strstr(l,"utf") || strstr(l,"UTF")))
+    } else if (equals(c_token, "locale")) {
+#ifndef WIN32
+	l = setlocale(LC_CTYPE, "");
+	if (l && (strstr(l, "utf") || strstr(l, "UTF")))
 	    encoding = S_ENC_UTF8;
-	if (l && (strstr(l,"sjis") || strstr(l,"SJIS") || strstr(l,"932")))
+	if (l && (strstr(l, "sjis") || strstr(l, "SJIS") || strstr(l, "932")))
 	    encoding = S_ENC_SJIS;
+	/* FIXME: "set encoding locale" supports only sjis and utf8 on non-Windows systems */
+#else
+	char * cp_str;
+
+	l = setlocale(LC_CTYPE, "");
+	/* preserve locale string, skip language information */
+	cp_str = strchr(l, '.');
+	if (cp_str) {
+	    unsigned cp;
+
+	    cp_str++; /* Step past the dot in, e.g., German_Germany.1252 */
+	    cp = strtoul(cp_str, NULL, 10);
+
+	    /* The code below is the inverse to the code found in UnicodeText().
+	       For a list of code page identifiers see
+	       http://msdn.microsoft.com/en-us/library/dd317756%28v=vs.85%29.aspx
+	    */
+	    switch (cp) {
+	    case 437:   encoding = S_ENC_CP437; break;
+	    case 850:   encoding = S_ENC_CP850; break;
+	    case 852:   encoding = S_ENC_CP852; break;
+	    case 932:   encoding = S_ENC_SJIS; break;
+	    case 950:   encoding = S_ENC_CP950; break;
+	    case 1250:  encoding = S_ENC_CP1250; break;
+	    case 1251:  encoding = S_ENC_CP1251; break;
+	    case 1252:  encoding = S_ENC_CP1252; break;
+	    case 1254:  encoding = S_ENC_CP1254; break;
+	    case 20866: encoding = S_ENC_KOI8_R; break;
+	    case 21866: encoding = S_ENC_KOI8_U; break;
+	    case 28591: encoding = S_ENC_ISO8859_1; break;
+	    case 28592: encoding = S_ENC_ISO8859_2; break;
+	    case 28599: encoding = S_ENC_ISO8859_9; break;
+	    case 28605: encoding = S_ENC_ISO8859_15; break;
+	    case 65001: encoding = S_ENC_UTF8; break;
+	    case 0:
+		int_warn(NO_CARET, "Error converting locale \"%s\" to codepage number", l);
+		encoding = S_ENC_DEFAULT;
+		break;
+	    default:
+		int_warn(NO_CARET, "Locale not supported by gnuplot: %s", l);
+		encoding = S_ENC_DEFAULT;
+	    }
+	}
+#endif
 	c_token++;
 #endif
     } else {
 	int temp = lookup_table(&set_encoding_tbl[0],c_token);
+	char *senc;
+
+	/* allow string variables as parameter */
+	if ((temp == S_ENC_INVALID) && isstringvalue(c_token) && (senc = try_to_get_string())) {
+	    int i;
+	    for (i = 0; encoding_names[i] != NULL; i++)
+		if (strcmp(encoding_names[i], senc) == 0)
+		    temp = i;
+	    free(senc);
+	} else {
+	    c_token++;
+	}
 
 	if (temp == S_ENC_INVALID)
 	    int_error(c_token, "unrecognized encoding specification; see 'help encoding'.");
 	encoding = temp;
-	c_token++;
     }
 
     /* Set degree sign to match encoding */
     set_degreesign(l);
+
+    /* Set minus sign to match encoding */
+    minus_sign = encoding_minus();
 }
 
 static void
@@ -1495,6 +1728,21 @@ set_degreesign(char *locale)
     }
 }
 
+/* Encoding-specific character enabled by "set minussign" */
+static const char *
+encoding_minus()
+{
+    static const char minus_utf8[4] = {0xE2, 0x88, 0x92, 0x0};
+    static const char minus_1252[2] = {0x96, 0x0};
+    /* NB: This SJIS character is correct, but produces bad spacing if used	*/
+    /*     static const char minus_sjis[4] = {0x81, 0x7c, 0x0, 0x0};		*/
+    switch (encoding) {
+	case S_ENC_UTF8:	return minus_utf8;
+	case S_ENC_CP1252:	return minus_1252;
+	case S_ENC_SJIS:
+	default:		return NULL;
+    }
+}
 
 /* process 'set fit' command */
 static void
@@ -1504,84 +1752,235 @@ set_fit()
 
     while (!END_OF_COMMAND) {
 	if (almost_equals(c_token, "log$file")) {
+	    char *tmp;
+
 	    c_token++;
+	    fit_suppress_log = FALSE;
 	    if (END_OF_COMMAND) {
-		if (fitlogfile != NULL)
-		    free(fitlogfile);
-		fitlogfile=NULL;
-	    } else if (!(fitlogfile = try_to_get_string()))
+		free(fitlogfile);
+		fitlogfile = NULL;
+	    } else if (equals(c_token, "default")) {
+		c_token++;
+		free(fitlogfile);
+		fitlogfile = NULL;
+	    } else if ((tmp = try_to_get_string()) != NULL) {
+		free(fitlogfile);
+		fitlogfile = tmp;
+	    } else {
 		int_error(c_token, "expecting string");
+	    }
+	} else if (almost_equals(c_token, "nolog$file")) {
+	    fit_suppress_log = TRUE;
+	    c_token++;
 	} else if (almost_equals(c_token, "err$orvariables")) {
 	    fit_errorvariables = TRUE;
 	    c_token++;
 	} else if (almost_equals(c_token, "noerr$orvariables")) {
 	    fit_errorvariables = FALSE;
 	    c_token++;
-	} else if (equals(c_token,"quiet")) {
-	    fit_quiet = TRUE;
+	} else if (almost_equals(c_token, "cov$ariancevariables")) {
+	    fit_covarvariables = TRUE;
 	    c_token++;
-	} else if (equals(c_token,"noquiet")) {
-	    fit_quiet = FALSE;
+	} else if (almost_equals(c_token, "nocov$ariancevariables")) {
+	    fit_covarvariables = FALSE;
 	    c_token++;
+	} else if (almost_equals(c_token, "errors$caling")) {
+	    fit_errorscaling = TRUE;
+	    c_token++;
+	} else if (almost_equals(c_token, "noerrors$caling")) {
+	    fit_errorscaling = FALSE;
+	    c_token++;
+	} else if (equals(c_token, "quiet")) {
+	    fit_verbosity = QUIET;
+	    c_token++;
+	} else if (equals(c_token, "noquiet")) {
+	    fit_verbosity = BRIEF;
+	    c_token++;
+	} else if (equals(c_token, "results")) {
+	    fit_verbosity = RESULTS;
+	    c_token++;
+	} else if (equals(c_token, "brief")) {
+	    fit_verbosity = BRIEF;
+	    c_token++;
+	} else if (equals(c_token, "verbose")) {
+	    fit_verbosity = VERBOSE;
+	    c_token++;
+	} else if (equals(c_token, "prescale")) {
+	    fit_prescale = TRUE;
+	    c_token++;
+	} else if (equals(c_token, "noprescale")) {
+	    fit_prescale = FALSE;
+	    c_token++;
+	} else if (equals(c_token, "limit")) {
+	    /* preserve compatibility with FIT_LIMIT user variable */
+	    struct udvt_entry *v;
+	    double value;
+
+	    c_token++;
+	    if (equals(c_token, "default")) {
+		c_token++;
+		value = 0.;
+	    } else
+		value = real_expression();
+	    if ((value > 0.) && (value < 1.)) {
+		v = add_udv_by_name((char *)FITLIMIT);
+		v->udv_undef = FALSE;
+		Gcomplex(&v->udv_value, value, 0);
+	    } else {
+		del_udv_by_name((char *)FITLIMIT, FALSE);
+	    }
+	} else if (equals(c_token, "limit_abs")) {
+	    double value;
+	    c_token++;
+	    value = real_expression();
+	    epsilon_abs = (value > 0.) ? value : 0.;
+	} else if (equals(c_token, "maxiter")) {
+	    /* preserve compatibility with FIT_MAXITER user variable */
+	    struct udvt_entry *v;
+	    int maxiter;
+
+	    c_token++;
+	    if (equals(c_token, "default")) {
+		c_token++;
+		maxiter = 0;
+	    } else
+		maxiter = int_expression();
+	    if (maxiter > 0) {
+		v = add_udv_by_name((char *)FITMAXITER);
+		v->udv_undef = FALSE;
+		Ginteger(&v->udv_value, maxiter);
+	    } else {
+		del_udv_by_name((char *)FITMAXITER, FALSE);
+	    }
+	} else if (equals(c_token, "start_lambda")) {
+	    /* preserve compatibility with FIT_START_LAMBDA user variable */
+	    struct udvt_entry *v;
+	    double value;
+
+	    c_token++;
+	    if (equals(c_token, "default")) {
+		c_token++;
+		value = 0.;
+	    } else
+		value = real_expression();
+	    if (value > 0.) {
+		v = add_udv_by_name((char *)FITSTARTLAMBDA);
+		v->udv_undef = FALSE;
+		Gcomplex(&v->udv_value, value, 0);
+	    } else {
+		del_udv_by_name((char *)FITSTARTLAMBDA, FALSE);
+	    }
+	} else if (equals(c_token, "lambda_factor")) {
+	    /* preserve compatibility with FIT_LAMBDA_FACTOR user variable */
+	    struct udvt_entry *v;
+	    double value;
+
+	    c_token++;
+	    if (equals(c_token, "default")) {
+		c_token++;
+		value = 0.;
+	    } else
+		value = real_expression();
+	    if (value > 0.) {
+		v = add_udv_by_name((char *)FITLAMBDAFACTOR);
+		v->udv_undef = FALSE;
+		Gcomplex(&v->udv_value, value, 0);
+	    } else {
+		del_udv_by_name((char *)FITLAMBDAFACTOR, FALSE);
+	    }
+	} else if (equals(c_token, "script")) {
+	    char *tmp;
+
+	    c_token++;
+	    if (END_OF_COMMAND) {
+		free(fit_script);
+		fit_script = NULL;
+	    } else if (equals(c_token, "default")) {
+		c_token++;
+		free(fit_script);
+		fit_script = NULL;
+	    } else if ((tmp = try_to_get_string())) {
+		free(fit_script);
+		fit_script = tmp;
+	    } else {
+		int_error(c_token, "expecting string");
+	    }
+	} else if (equals(c_token, "wrap")) {
+	    c_token++;
+	    fit_wrap = int_expression();
+	    if (fit_wrap < 0) fit_wrap = 0;
+	} else if (equals(c_token, "nowrap")) {
+	    c_token++;
+	    fit_wrap = 0;
+	} else if (equals(c_token, "v4")) {
+	    c_token++;
+	    fit_v4compatible = TRUE;
+	} else if (equals(c_token, "v5")) {
+	    c_token++;
+	    fit_v4compatible = FALSE;
 	} else {
-	    int_error(c_token,
-		      "unknown --- expected 'logfile' or [no]errorvariables");
+	    int_error(c_token, "unrecognized option --- see `help set fit`");
 	}
     } /* while (!end) */
 }
 
 
 /* process 'set format' command */
-static void
+void
 set_format()
 {
     TBOOLEAN set_for_axis[AXIS_ARRAY_SIZE] = AXIS_ARRAY_INITIALIZER(FALSE);
-    int axis;
+    AXIS_INDEX axis;
+    char *format;
+    td_type tictype = DT_UNINITIALIZED;
 
     c_token++;
     if ((axis = lookup_table(axisname_tbl, c_token)) >= 0) {
 	set_for_axis[axis] = TRUE;
 	c_token++;
     } else if (equals(c_token,"xy") || equals(c_token,"yx")) {
-	set_for_axis[FIRST_X_AXIS]
-	    = set_for_axis[FIRST_Y_AXIS]
-	    = TRUE;
+	set_for_axis[FIRST_X_AXIS] = set_for_axis[FIRST_Y_AXIS] = TRUE;
 	c_token++;
     } else {
-	/* Assume he wants all */
+	/* Set all of them */
 	for (axis = 0; axis < AXIS_ARRAY_SIZE; axis++)
 	    set_for_axis[axis] = TRUE;
     }
 
     if (END_OF_COMMAND) {
-	SET_DEFFORMAT(FIRST_X_AXIS , set_for_axis);
-	SET_DEFFORMAT(FIRST_Y_AXIS , set_for_axis);
-	SET_DEFFORMAT(FIRST_Z_AXIS , set_for_axis);
-	SET_DEFFORMAT(SECOND_X_AXIS, set_for_axis);
-	SET_DEFFORMAT(SECOND_Y_AXIS, set_for_axis);
-	SET_DEFFORMAT(COLOR_AXIS   , set_for_axis);
-	SET_DEFFORMAT(POLAR_AXIS   , set_for_axis);
-    } else {
-	char *format = try_to_get_string();
-	if (!format)
-	    int_error(c_token, "expecting format string");
-
-#define SET_FORMATSTRING(axis)							\
-	if (set_for_axis[axis]) {						\
-		strncpy(axis_array[axis].formatstring, format, MAX_ID_LEN);	\
-		axis_array[axis].format_is_numeric = looks_like_numeric(format);\
+	for (axis = FIRST_AXES; axis <= POLAR_AXIS; axis++) {
+	    if (set_for_axis[axis]) {
+		free(axis_array[axis].formatstring);
+		axis_array[axis].formatstring = gp_strdup(DEF_FORMAT);
+		axis_array[axis].tictype = DT_NORMAL;
+	    }
 	}
-	SET_FORMATSTRING(FIRST_X_AXIS);
-	SET_FORMATSTRING(FIRST_Y_AXIS);
-	SET_FORMATSTRING(FIRST_Z_AXIS);
-	SET_FORMATSTRING(SECOND_X_AXIS);
-	SET_FORMATSTRING(SECOND_Y_AXIS);
-	SET_FORMATSTRING(COLOR_AXIS);
-	SET_FORMATSTRING(POLAR_AXIS);
-#undef SET_FORMATSTRING
-
-	free(format);
+	return;
     }
+
+    if (!(format = try_to_get_string()))
+	int_error(c_token, "expecting format string");
+
+    if (almost_equals(c_token,"time$date")) {
+	tictype = DT_TIMEDATE;
+	c_token++;
+    } else if (almost_equals(c_token,"geo$graphic")) {
+	tictype = DT_DMS;
+	c_token++;
+    } else if (almost_equals(c_token,"num$eric")) {
+	tictype = DT_NORMAL;
+	c_token++;
+    }
+
+    for (axis = FIRST_AXES; axis <= POLAR_AXIS; axis++) {
+	if (set_for_axis[axis]) {
+	    free(axis_array[axis].formatstring);
+	    axis_array[axis].formatstring = gp_strdup(format);
+	    if (tictype != DT_UNINITIALIZED)
+		axis_array[axis].tictype = tictype;
+	}
+    }
+    free(format);
 }
 
 
@@ -1622,6 +2021,7 @@ set_grid()
 	else GRID_MATCH(COLOR_AXIS, "nocb$tics")
 	else GRID_MATCH(COLOR_AXIS, "nomcb$tics")
 	else GRID_MATCH(POLAR_AXIS, "nor$tics")
+	else GRID_MATCH(POLAR_AXIS, "nomr$tics")
 	else if (almost_equals(c_token,"po$lar")) {
 	    if (!some_grid_selected())
 		axis_array[POLAR_AXIS].gridmajor = TRUE;
@@ -1633,20 +2033,21 @@ set_grid()
 	    polar_grid_angle = 0; /* not polar grid */
 	    c_token++;
 	} else if (equals(c_token,"back")) {
-	    grid_layer = 0;
+	    grid_layer = LAYER_BACK;
 	    c_token++;
 	} else if (equals(c_token,"front")) {
-	    grid_layer = 1;
+	    grid_layer = LAYER_FRONT;
 	    c_token++;
-	} else if (almost_equals(c_token,"layerd$efault")) {
-	    grid_layer = -1;
+	} else if (almost_equals(c_token,"layerd$efault")
+		|| equals(c_token, "behind")) {
+	    grid_layer = LAYER_BEHIND;
 	    c_token++;
 	} else { /* only remaining possibility is a line type */
 	    int save_token = c_token;
-	    lp_parse(&grid_lp, TRUE, FALSE);
+	    lp_parse(&grid_lp, LP_ADHOC, FALSE);
 	    if (equals(c_token,",")) {
 		c_token++;
-		lp_parse(&mgrid_lp, TRUE, FALSE);
+		lp_parse(&mgrid_lp, LP_ADHOC, FALSE);
 	    } else if (save_token != c_token)
 		mgrid_lp = grid_lp;
 	    if (save_token == c_token)
@@ -1676,19 +2077,45 @@ set_hidden3d()
 }
 
 
-#ifdef GNUPLOT_HISTORY
-/* process 'set historysize' command */
 static void
-set_historysize()
+set_history()
 {
     c_token++;
 
-    gnuplot_history_size = int_expression();
-    if (gnuplot_history_size < 0) {
-	gnuplot_history_size = 0;
+    while (!END_OF_COMMAND) {
+	if (equals(c_token, "quiet")) {
+	    c_token++;
+	    history_quiet = TRUE;
+	    continue;
+	} else if (almost_equals(c_token, "num$bers")) {
+	    c_token++;
+	    history_quiet = FALSE; 
+	    continue;
+	} else if (equals(c_token, "full")) {
+	    c_token++;
+	    history_full = TRUE;
+	    continue;
+	} else if (equals(c_token, "trim")) {
+	    c_token++;
+	    history_full = FALSE;
+	    continue;
+	} else if (almost_equals(c_token, "def$ault")) {
+	    c_token++;
+	    history_quiet = FALSE;
+	    history_full = TRUE;
+	    gnuplot_history_size = HISTORY_SIZE;
+	    continue;
+	} else if (equals(c_token, "size")) {
+	    c_token++;
+	    /* fall through */
+	}
+	/* Catches both the deprecated "set historysize" and "set history size" */
+	gnuplot_history_size = int_expression();
+#ifndef GNUPLOT_HISTORY
+	int_warn(NO_CARET, "This copy of gnuplot was built without support for command history.");
+#endif
     }
 }
-#endif
 
 
 /* process 'set isosamples' command */
@@ -1775,17 +2202,12 @@ set_key()
     char *sdir_warn = "Multiple stack direction settings";
     legend_key *key = &keyT;
 
+    /* Only for backward compatibility with deprecated "set keytitle foo" */
+    if (almost_equals(c_token,"keyt$itle"))
+	goto S_KEYTITLE;
+
     c_token++;
     key->visible = TRUE;
-
-#ifdef BACKWARDS_COMPATIBLE
-    if (END_OF_COMMAND) {
-	free(key->font);
-	reset_key();
-	if (interactive)
-	    int_warn(c_token, "deprecated syntax, use \"set key default\"");
-    }
-#endif
 
     while (!END_OF_COMMAND) {
 	switch(lookup_table(&set_key_tbl[0],c_token)) {
@@ -1796,7 +2218,6 @@ set_key()
 	    key->visible = FALSE;
 	    break;
 	case S_KEY_DEFAULT:
-	    free(key->font);
 	    reset_key();
 	    break;
 	case S_KEY_TOP:
@@ -1874,12 +2295,6 @@ set_key()
 	    reg_set = TRUE;
 	    break;
 	case S_KEY_OUTSIDE:
-#ifdef BACKWARDS_COMPATIBLE
-	    if (!hpos_set)
-		key->hpos = RIGHT;
-	    if (!sdir_set)
-		key->stack_dir = GPKEY_VERTICAL;
-#endif
 	    if (reg_set)
 		int_warn(c_token, reg_warn);
 	    key->region = GPKEY_AUTO_EXTERIOR_LRTBC;
@@ -1942,7 +2357,7 @@ set_key()
 	    key->box.l_type = LT_BLACK;
 	    if (!END_OF_COMMAND) {
 		int old_token = c_token;
-		lp_parse(&key->box, TRUE, FALSE);
+		lp_parse(&key->box, LP_ADHOC, FALSE);
 		if (old_token == c_token && isanumber(c_token)) {
 		    key->box.l_type = int_expression() - 1;
 		    c_token++;
@@ -1987,19 +2402,14 @@ set_key()
 	    key->auto_titles = NOAUTO_KEYTITLES;
 	    break;
 	case S_KEY_TITLE:
-	    {
-		char *s;
-		c_token++;
-		if ((s = try_to_get_string())) {
-		    strncpy(key->title,s,sizeof(key->title));
-		    free(s);
-		} else
-		    key->title[0] = '\0';
-		c_token--;
-	    }
+	     S_KEYTITLE:
+	    key->title.pos = CENTRE;
+	    set_xyzlabel( &key->title );
+	    c_token--;
 	    break;
 	case S_KEY_NOTITLE:
-	    key->title[0] = '\0';
+	    free(key->title.text);
+	    key->title.text = NULL;
 	    break;
 	case S_KEY_FONT:
 	    c_token++;
@@ -2007,8 +2417,11 @@ set_key()
 	    if (!isstringvalue(c_token))
 		int_error(c_token,"expected font");
 	    else {
-		free(key->font);
-		key->font = try_to_get_string();
+		char *tmp = try_to_get_string();
+		if (tmp) {
+		    free(key->font);
+		    key->font = tmp;
+		}
 		c_token--;
 	    }
 	    break;
@@ -2053,10 +2466,6 @@ set_key()
 
 	case S_KEY_MANUAL:
 	    c_token++;
-#ifdef BACKWARDS_COMPATIBLE
-	case S_KEY_INVALID:
-	default:
-#endif
 	    if (reg_set)
 		int_warn(c_token, reg_warn);
 	    get_position(&key->user_pos);
@@ -2064,12 +2473,11 @@ set_key()
 	    reg_set = TRUE;
 	    c_token--;  /* will be incremented again soon */
 	    break;
-#ifndef BACKWARDS_COMPATIBLE
+
 	case S_KEY_INVALID:
 	default:
 	    int_error(c_token, "unknown key option");
 	    break;
-#endif
 	}
 	c_token++;
     }
@@ -2087,24 +2495,6 @@ set_key()
 }
 
 
-/* process 'set keytitle' command */
-static void
-set_keytitle()
-{
-    legend_key *key = &keyT;
-
-    c_token++;
-    if (END_OF_COMMAND) {	/* set to default */
-	key->title[0] = NUL;
-    } else {
-	char *s;
-	if ((s = try_to_get_string())) {
-	    strncpy(key->title,s,sizeof(key->title));
-	    free(s);
-	}
-    }
-}
-
 /* process 'set label' command */
 /* set label {tag} {"label_text"{,<value>{,...}}} {<label options>} */
 /* EAM Mar 2003 - option parsing broken out into separate routine */
@@ -2115,43 +2505,27 @@ set_label()
     struct text_label *new_label = NULL;
     struct text_label *prev_label = NULL;
     struct value a;
-    int tag;
+    int save_token;
+    int tag = -1;
 
     c_token++;
-    
-    /* get tag */
-    if (!END_OF_COMMAND
-	/* FIXME - Are these tests really still needed? */
-	&& !isstringvalue(c_token)
-	&& !equals(c_token, "at")
-	&& !equals(c_token, "left")
-	&& !equals(c_token, "center")
-	&& !equals(c_token, "centre")
-	&& !equals(c_token, "right")
-	&& !equals(c_token, "front")
-	&& !equals(c_token, "back")
-	&& !almost_equals(c_token, "rot$ate")
-	&& !almost_equals(c_token, "norot$ate")
-	&& !equals(c_token, "lt")
-	&& !almost_equals(c_token, "linet$ype")
-	&& !equals(c_token, "pt")
-	&& !almost_equals(c_token, "pointt$ype")
-	&& !equals(c_token, "tc")
-	&& !almost_equals(c_token, "text$color")
-	&& !equals(c_token, "font")) {
+    if (END_OF_COMMAND)
+	return;
 
-	/* must be an expression, but is it a tag or is it the label itself? */
-	int save_token = c_token;
+    /* The first item must be either a tag or the label text */
+    save_token = c_token;
+    if (isletter(c_token) && type_udv(c_token) == 0) {
+	tag = assign_label_tag();
+    } else {
 	const_express(&a);
 	if (a.type == STRING) {
 	    c_token = save_token;
 	    tag = assign_label_tag();
 	    gpfree_string(&a);
-	} else
+	} else {
 	    tag = (int) real(&a);
-
-    } else
-	tag = assign_label_tag();	/* default next tag */
+	}
+    }
 
     if (tag <= 0)
 	int_error(c_token, "tag must be > zero");
@@ -2165,8 +2539,6 @@ set_label()
     }
     /* Insert this label into the list if it is a new one */
     if (this_label == NULL || tag != this_label->tag) {
-	struct position default_offset = { character, character, character, 
-					   0., 0., 0. };
 	new_label = new_text_label(tag);
 	new_label->offset = default_offset;
 	if (prev_label == NULL)
@@ -2179,25 +2551,17 @@ set_label()
 
     if (!END_OF_COMMAND) {
 	char* text;
-	parse_label_options( this_label );
+	parse_label_options( this_label, FALSE );
 	text = try_to_get_string();
 	if (text) {
 	    free(this_label->text);
 	    this_label->text = text;
 	}
 
-	/* HBB 20001021: new functionality. If next token is a ','
-	 * treat it as a numeric expression whose value is to be
-	 * sprintf()ed into the label string (which contains an
-	 * appropriate %f format string) */
-	/* EAM Oct 2004 - this is superseded by general string variable
-	 * handling, but left in for backward compatibility */
-	if (!END_OF_COMMAND && equals(c_token, ","))
-	    this_label->text = fill_numbers_into_string(this_label->text);
     }
 
     /* Now parse the label format and style options */
-    parse_label_options( this_label );
+    parse_label_options( this_label, FALSE );
 }
 
 
@@ -2356,21 +2720,10 @@ set_logscale()
 	}
     }
 
-#ifdef VOLATILE_REFRESH
     /* Because the log scaling is applied during data input, a quick refresh */
     /* using existing stored data will not work if the log setting changes.  */
-    refresh_ok = 0;
-#endif
+    SET_REFRESH_OK(E_REFRESH_NOT_OK, 0);
 }
-
-#ifdef GP_MACROS
-static void
-set_macros()
-{
-   c_token++;
-   expand_macros = TRUE;
-}
-#endif
 
 /* process 'set mapping3d' command */
 static void
@@ -2424,26 +2777,35 @@ set_margin(t_position *margin)
 
 }
 
+/* process 'set minus_sign' command */
+static void
+set_minus_sign()
+{
+    c_token++;
+    use_minus_sign = TRUE;
+}
+
 static void
 set_separator()
 {
     c_token++;
-    if (END_OF_COMMAND) {
-	df_separator = '\0';
+    free(df_separators);
+    df_separators = NULL;
+
+    if (END_OF_COMMAND)
 	return;
-    }
-    if (almost_equals(c_token, "white$space"))
-	df_separator = '\0';
-    else if (!isstring(c_token))
+
+    if (almost_equals(c_token, "white$space")) {
+	c_token++;
+    } else if (equals(c_token, "comma")) {
+	df_separators = gp_strdup(",");
+	c_token++;
+    } else if (equals(c_token, "tab") || equals(c_token, "\'\\t\'")) {
+	df_separators = gp_strdup("\t");
+	c_token++;
+    } else if (!(df_separators = try_to_get_string())) {
 	int_error(c_token, "expected \"<separator_char>\"");
-    else if (equals(c_token, "\"\\t\"") || equals(c_token, "\'\\t\'"))
-	df_separator = '\t';
-    else if (gp_input_line[token[c_token].start_index]
-	     != gp_input_line[token[c_token].start_index + 2])
-	int_error(c_token, "extra chars after <separation_char>");
-    else
-	df_separator = gp_input_line[token[c_token].start_index + 1];
-    c_token++;
+    }
 }
 
 static void
@@ -2452,13 +2814,13 @@ set_datafile_commentschars()
     char *s;
 
     c_token++;
-	
+
     if (END_OF_COMMAND) {
 	free(df_commentschars);
 	df_commentschars = gp_strdup(DEFAULT_COMMENTS_CHARS);
     } else if ((s = try_to_get_string())) {
 	free(df_commentschars);
-        df_commentschars = s;
+	df_commentschars = s;
     } else /* Leave it the way it was */
 	int_error(c_token, "expected string with comments chars");
 }
@@ -2475,10 +2837,41 @@ set_missing()
 	int_error(c_token, "expected missing-value string");
 }
 
+/* (version 5) 'set monochrome' command */
+static void
+set_monochrome()
+{
+    monochrome = TRUE;
+    if (!END_OF_COMMAND)
+	c_token++;
+
+    if (almost_equals(c_token, "def$ault")) {
+	c_token++;
+	while (first_mono_linestyle)
+	    delete_linestyle(&first_mono_linestyle, first_mono_linestyle, first_mono_linestyle);
+    }
+
+    init_monochrome();
+
+    if (almost_equals(c_token, "linet$ype") || equals(c_token, "lt")) {
+	/* we can pass this off to the generic "set linetype" code */
+	if (equals(c_token+1,"cycle")) {
+	    c_token += 2;
+	    mono_recycle_count = int_expression();
+	} else
+	    set_linestyle(&first_mono_linestyle, LP_TYPE);
+    }
+
+    if (!END_OF_COMMAND)
+	int_error(c_token, "unrecognized option");
+}
+
 #ifdef USE_MOUSE
 static void
 set_mouse()
 {
+    char *ctmp;
+
     c_token++;
     mouse_setting.on = 1;
 
@@ -2513,9 +2906,9 @@ set_mouse()
 	    mouse_setting.label = 1;
 	    ++c_token;
 	    /* check if the optional argument "<label options>" is present */
-	    if (isstringvalue(c_token)) {
+	    if (isstringvalue(c_token) && (ctmp = try_to_get_string())) {
 		free(mouse_setting.labelopts);
-		mouse_setting.labelopts = try_to_get_string();
+		mouse_setting.labelopts = ctmp;
 	    }
 	} else if (almost_equals(c_token, "nola$bels")) {
 	    mouse_setting.label = 0;
@@ -2534,46 +2927,17 @@ set_mouse()
 	    ++c_token;
 	} else if (almost_equals(c_token, "fo$rmat")) {
 	    ++c_token;
-	    if (isstringvalue(c_token)) {
+	    if (isstringvalue(c_token) && (ctmp = try_to_get_string())) {
 		if (mouse_setting.fmt != mouse_fmt_default)
 		    free(mouse_setting.fmt);
-		mouse_setting.fmt = try_to_get_string();
+		mouse_setting.fmt = ctmp;
 	    } else
 		mouse_setting.fmt = mouse_fmt_default;
-	} else if (almost_equals(c_token, "cl$ipboardformat")) {
-	    ++c_token;
-	    if (isstringvalue(c_token)) {
-		free(clipboard_alt_string);
-		clipboard_alt_string = try_to_get_string();
-		if (!strlen(clipboard_alt_string)) {
-		    free(clipboard_alt_string);
-		    clipboard_alt_string = NULL;
-		    if (MOUSE_COORDINATES_ALT == mouse_mode)
-			mouse_mode = MOUSE_COORDINATES_REAL;
-		} else {
-		    clipboard_mode = MOUSE_COORDINATES_ALT;
-		}
-	    } else {
-		int itmp = int_expression();
-		if (itmp >= MOUSE_COORDINATES_REAL
-		    && itmp <= MOUSE_COORDINATES_XDATETIME) {
-		    if (MOUSE_COORDINATES_ALT == itmp
-			&& !clipboard_alt_string) {
-			fprintf(stderr,
-			    "please 'set mouse clipboard <fmt>' first.\n");
-		    } else {
-			clipboard_mode = itmp;
-		    }
-		} else {
-		    fprintf(stderr, "should be: %d <= clipboardformat <= %d\n",
-			MOUSE_COORDINATES_REAL, MOUSE_COORDINATES_XDATETIME);
-		}
-	    }
 	} else if (almost_equals(c_token, "mo$useformat")) {
 	    ++c_token;
-	    if (isstringvalue(c_token)) {
+	    if (isstringvalue(c_token) && (ctmp = try_to_get_string())) {
 		free(mouse_alt_string);
-		mouse_alt_string = try_to_get_string();
+		mouse_alt_string = ctmp;
 		if (!strlen(mouse_alt_string)) {
 		    free(mouse_alt_string);
 		    mouse_alt_string = NULL;
@@ -2615,6 +2979,18 @@ set_mouse()
 		map_position(&where, &x, &y, "ruler at");
 		set_ruler(TRUE, (int)x, (int)y);
 	    }
+	} else if (almost_equals(c_token, "zoomfac$tors")) {
+	    double x = 1.0, y = 1.0;
+	    c_token++;
+	    if (!END_OF_COMMAND) {
+		x = real_expression();
+		if (equals(c_token,",")) {
+		    c_token++;
+		    y = real_expression();
+		}
+	    }
+	    mouse_setting.xmzoom_factor = x;
+	    mouse_setting.ymzoom_factor = y;
 	} else {
 	    if (!END_OF_COMMAND)
     		int_error(c_token, "wrong option");
@@ -2721,7 +3097,7 @@ set_output()
 
     /* Invalidate previous palette */
     invalidate_palette();
-	
+
 }
 
 
@@ -2734,8 +3110,20 @@ set_print()
 
     c_token++;
     if (END_OF_COMMAND) {	/* no file specified */
-	print_set_output(NULL, append_p);
-    } else if ((testfile = try_to_get_string())) {
+	print_set_output(NULL, FALSE, append_p);
+    } else if (equals(c_token, "$") && isletter(c_token + 1)) { /* datablock */
+	/* NB: has to come first because try_to_get_string will choke on the datablock name */
+	char * datablock_name = strdup(parse_datablock_name());
+	if (!END_OF_COMMAND) {
+	    if (equals(c_token, "append")) {
+		append_p = TRUE;
+		c_token++;
+	    } else {
+		int_error(c_token, "expecting keyword \'append\'");
+	    }
+	}
+	print_set_output(datablock_name, TRUE, append_p);
+    } else if ((testfile = try_to_get_string())) {  /* file name */
 	gp_expand_tilde(&testfile);
 	if (!END_OF_COMMAND) {
 	    if (equals(c_token, "append")) {
@@ -2745,9 +3133,9 @@ set_print()
 		int_error(c_token, "expecting keyword \'append\'");
 	    }
 	}
-	print_set_output(testfile, append_p);
+	print_set_output(testfile, FALSE, append_p);
     } else
-	int_error(c_token, "expecting filename");
+	int_error(c_token, "expecting filename or datablock");
 }
 
 /* process 'set psdir' command */
@@ -2792,19 +3180,12 @@ void
 reset_palette()
 {
     if (!enable_reset_palette) return;
-    sm_palette.colorMode = SMPAL_COLOR_MODE_RGB;
-    sm_palette.formulaR = 7; sm_palette.formulaG = 5;
-    sm_palette.formulaB = 15;
-    sm_palette.positive = SMPAL_POSITIVE;
-    sm_palette.ps_allcF = 0;
-    sm_palette.use_maxcolors = 0;
-    sm_palette.gradient_num = 0;
     free(sm_palette.gradient);
-    sm_palette.gradient = NULL;
     free(sm_palette.color);
-    sm_palette.color = NULL;
-    sm_palette.cmodel = C_MODEL_RGB;
-    sm_palette.gamma = 1.5;
+    free_at(sm_palette.Afunc.at);
+    free_at(sm_palette.Bfunc.at);
+    free_at(sm_palette.Cfunc.at);
+    init_color();
     pm3d_last_set_palette_mode = SMPAL_COLOR_MODE_NONE;
 }
 
@@ -2833,6 +3214,7 @@ set_palette_defined()
 
     free( sm_palette.gradient );
     sm_palette.gradient = gp_alloc( actual_size*sizeof(gradient_struct), "pm3d gradient" );
+    sm_palette.smallest_gradient_interval = 1;
 
     if (END_OF_COMMAND) {
 	/* lets use some default gradient */
@@ -2849,11 +3231,13 @@ set_palette_defined()
 	}
 	sm_palette.gradient_num = 8;
 	sm_palette.cmodel = C_MODEL_RGB;
+	sm_palette.smallest_gradient_interval = 0.1;  /* From pal[][] */
+	c_token--; /* Caller will increment! */
 	return 0;
     }
 
     if ( !equals(c_token,"(") )
-	int_error( c_token, "Expected ( to start gradient definition." );
+	int_error( c_token, "expected ( to start gradient definition" );
 
     ++c_token;
     num = -1;
@@ -2864,12 +3248,13 @@ set_palette_defined()
 	col_str = try_to_get_string();
 	if (col_str) {
 	    /* either color name or X-style rgb value "#rrggbb" */
-	    if (col_str[0] == '#') {
+	    if (col_str[0] == '#' || col_str[0] == '0') {
 		/* X-style specifier */
 		int rr,gg,bb;
-		if (sscanf( col_str, "#%2x%2x%2x", &rr, &gg, &bb ) != 3 )
+		if ((sscanf( col_str, "#%2x%2x%2x", &rr, &gg, &bb ) != 3 )
+		&&  (sscanf( col_str, "0x%2x%2x%2x", &rr, &gg, &bb ) != 3 ))
 		    int_error( c_token-1,
-			       "Unknown color specifier. Use '#rrggbb'." );
+			       "Unknown color specifier. Use '#RRGGBB' of '0xRRGGBB'." );
 		r = (double)(rr)/255.;
 		g = (double)(gg)/255.;
 		b = (double)(bb)/255.;
@@ -2920,7 +3305,7 @@ set_palette_defined()
 	sm_palette.gradient[num].col.b = b;
 	if (equals(c_token,")") ) break;
 	if ( !equals(c_token,",") )
-	    int_error( c_token, "Expected comma." );
+	    int_error( c_token, "expected comma" );
 	++c_token;
 
     }
@@ -3051,7 +3436,7 @@ set_palette_function()
     m_capture(&(sm_palette.Afunc.definition), start_token, c_token-1);
     dummy_func = NULL;
     if (!equals(c_token,","))
-	int_error(c_token,"Expected comma" );
+	int_error(c_token,"expected comma" );
     ++c_token;
 
     /* Bfunc */
@@ -3067,7 +3452,7 @@ set_palette_function()
     m_capture(&(sm_palette.Bfunc.definition), start_token, c_token-1);
     dummy_func = NULL;
     if (!equals(c_token,","))
-	int_error(c_token,"Expected comma" );
+	int_error(c_token,"expected comma" );
     ++c_token;
 
     /* Cfunc */
@@ -3098,48 +3483,48 @@ check_palette_grayscale()
 {
     int i;
     double off, f;
+    gradient_struct *gradient = sm_palette.gradient;
 
     /* check if gray values are sorted */
     for (i=0; i<sm_palette.gradient_num-1; ++i ) {
-	if (sm_palette.gradient[i].pos > sm_palette.gradient[i+1].pos) {
+	if (gradient[i].pos > gradient[i+1].pos) {
 	    int_error( c_token, "Gray scale not sorted in gradient." );
 	}
     }
 
     /* fit gray axis into [0:1]:  subtract offset and rescale */
-    off = sm_palette.gradient[0].pos;
-    f = 1.0 / ( sm_palette.gradient[sm_palette.gradient_num-1].pos-off );
+    off = gradient[0].pos;
+    f = 1.0 / ( gradient[sm_palette.gradient_num-1].pos-off );
     for (i=1; i<sm_palette.gradient_num-1; ++i ) {
-	sm_palette.gradient[i].pos = f*(sm_palette.gradient[i].pos-off);
+	gradient[i].pos = f*(gradient[i].pos-off);
     }
 
     /* paranoia on the first and last entries */
-    sm_palette.gradient[0].pos = 0.0;
-    sm_palette.gradient[sm_palette.gradient_num-1].pos = 1.0;
+    gradient[0].pos = 0.0;
+    gradient[sm_palette.gradient_num-1].pos = 1.0;
+
+    /* save smallest interval */
+    sm_palette.smallest_gradient_interval = 1.0;
+    for (i=1; i<sm_palette.gradient_num-1; ++i ) {
+	if (((gradient[i].pos - gradient[i-1].pos) > 0)
+	&&  (sm_palette.smallest_gradient_interval > (gradient[i].pos - gradient[i-1].pos)))
+	     sm_palette.smallest_gradient_interval = (gradient[i].pos - gradient[i-1].pos);
+    }
 }
 
-
-#define SCAN_RGBFORMULA(formula) do {								       \
-    c_token++;											       \
-    i = int_expression();										       \
-    if (abs(i) >= sm_palette.colorFormulae)							       \
-	int_error(c_token,									       \
-		  "color formula out of range (use `show palette rgbformulae' to display the range)"); \
-    formula = i;										       \
-} while(0)
-
-#define CHECK_TRANSFORM  do {				\
-    if (transform_defined)				\
-	int_error(c_token, "conflicting options" );	\
-    transform_defined = 1;				\
+#define CHECK_TRANSFORM  do {				  \
+    if (transform_defined)				  \
+	int_error(c_token, "inconsistent palette options" ); \
+    transform_defined = 1;				  \
 }  while(0)
 
 /* Process 'set palette' command */
 static void
 set_palette()
 {
-    int transform_defined, named_color;
-    transform_defined = named_color = 0;
+    int transform_defined = 0;
+    int named_color = 0;
+
     c_token++;
 
     if (END_OF_COMMAND) /* reset to default settings */
@@ -3168,19 +3553,34 @@ set_palette()
 		if (pm3d_last_set_palette_mode != SMPAL_COLOR_MODE_NONE) {
 		    sm_palette.colorMode = pm3d_last_set_palette_mode;
 		} else {
-		sm_palette.colorMode = SMPAL_COLOR_MODE_RGB;
+		    sm_palette.colorMode = SMPAL_COLOR_MODE_RGB;
 		}
 		continue;
 	    /* rgb color mapping formulae: rgb$formulae r,g,b (3 integers) */
 	    case S_PALETTE_RGBFORMULAE: { /* "rgb$formulae" */
 		int i;
+		char * formerr = "color formula out of range (use `show palette rgbformulae' to display the range)";
 
 		CHECK_TRANSFORM;
-		SCAN_RGBFORMULA( sm_palette.formulaR );
-		if (!equals(c_token,",")) { c_token--; continue; }
-		SCAN_RGBFORMULA( sm_palette.formulaG );
-		if (!equals(c_token,",")) { c_token--; continue; }
-		SCAN_RGBFORMULA( sm_palette.formulaB );
+		c_token++;
+		i = int_expression();
+		if (abs(i) >= sm_palette.colorFormulae)
+		    int_error(c_token, formerr);
+		sm_palette.formulaR = i;
+		if (!equals(c_token--,","))
+		    continue;
+		c_token += 2;
+		i = int_expression();
+		if (abs(i) >= sm_palette.colorFormulae)
+		    int_error(c_token, formerr);
+		sm_palette.formulaG = i;
+		if (!equals(c_token--,","))
+		    continue;
+		c_token += 2;
+		i = int_expression();
+		if (abs(i) >= sm_palette.colorFormulae)
+		    int_error(c_token, formerr);
+		sm_palette.formulaB = i;
 		c_token--;
 		sm_palette.colorMode = SMPAL_COLOR_MODE_RGB;
 		pm3d_last_set_palette_mode = SMPAL_COLOR_MODE_RGB;
@@ -3244,19 +3644,19 @@ set_palette()
 
 		++c_token;
 		if (END_OF_COMMAND)
-		    int_error( c_token, "Expected color model." );
+		    int_error( c_token, "expected color model" );
 		model = lookup_table(&color_model_tbl[0],c_token);
 		if (model == -1)
-		    int_error(c_token,"Unknown color model.");
+		    int_error(c_token,"unknown color model");
 		sm_palette.cmodel = model;
 		continue;
 	    }
 	    /* ps_allcF: write all rgb formulae into PS file? */
 	    case S_PALETTE_NOPS_ALLCF: /* "nops_allcF" */
-		sm_palette.ps_allcF = 0;
+		sm_palette.ps_allcF = FALSE;
 		continue;
 	    case S_PALETTE_PS_ALLCF: /* "ps_allcF" */
-		sm_palette.ps_allcF = 1;
+		sm_palette.ps_allcF = TRUE;
 		continue;
 	    /* max colors used */
 	    case S_PALETTE_MAXCOLORS: { /* "maxc$olors" */
@@ -3264,8 +3664,10 @@ set_palette()
 
 		c_token++;
 		i = int_expression();
-		if (i<0) int_error(c_token,"non-negative number required");
-		sm_palette.use_maxcolors = i;
+		if (i<0 || i==1)
+		    int_warn(c_token,"maxcolors must be > 1");
+		else
+		    sm_palette.use_maxcolors = i;
 		--c_token;
 		continue;
 	    }
@@ -3283,7 +3685,6 @@ set_palette()
 }
 
 #undef CHECK_TRANSFORM
-#undef SCAN_RGBFORMULA
 
 /* process 'set colorbox' command */
 static void
@@ -3360,6 +3761,14 @@ set_colorbox()
 		}
 		c_token--;
 		continue;
+	    case S_COLORBOX_INVERT: /* Flip direction of color gradient + cbaxis */
+		c_token++;
+		color_box.invert = TRUE;
+		continue;
+	    case S_COLORBOX_NOINVERT: /* Flip direction of color gradient + cbaxis */
+		c_token++;
+		color_box.invert = FALSE;
+		continue;
 	    } /* switch over colorbox lookup table */
 	    int_error(c_token,"invalid colorbox option");
 	} /* end of while !end of command over colorbox options */
@@ -3406,7 +3815,7 @@ set_pm3d()
 		    c_token++;
 		    pm3d.interp_j = int_expression();
 		    c_token--;
-                }
+		}
 		continue;
 	    /* forward and backward drawing direction */
 	    case S_PM3D_SCANSFORWARD: /* "scansfor$ward" */
@@ -3454,19 +3863,24 @@ set_pm3d()
 	    case S_PM3D_NOFTRIANGLES: /* "noftr$iangles" */
 		pm3d.ftriangles = 0;
 		continue;
-	    /* pm3d-specific hidden line overwrite */
-	    case S_PM3D_HIDDEN: /* "hi$dden3d" */
-		c_token++;
-		pm3d.hidden3d_tag = -1;
-		if (isanumber(c_token) || type_udv(c_token)==INTGR) {
-		    pm3d.hidden3d_tag = int_expression();
-		    if (pm3d.hidden3d_tag < -1)
-			pm3d.hidden3d_tag = -1;
+	    /* deprecated pm3d "hidden3d" option, now used for borders */
+	    case S_PM3D_HIDDEN:
+		if (isanumber(c_token+1)) {
+		    c_token++;
+		    load_linetype(&pm3d.border, int_expression());
+		    c_token--;
+		    continue;
 		}
-		--c_token;
+		/* fall through */
+	    case S_PM3D_BORDER: /* border {linespec} */
+		c_token++;
+		pm3d.border = default_pm3d_border;
+		lp_parse(&pm3d.border, LP_ADHOC, FALSE);
+		c_token--;
 		continue;
-	    case S_PM3D_NOHIDDEN: /* "nohi$dden3d" */
-		pm3d.hidden3d_tag = 0;
+	    case S_PM3D_NOHIDDEN:
+	    case S_PM3D_NOBORDER:
+		pm3d.border.l_type = LT_NODRAW;
 		continue;
 	    case S_PM3D_SOLID: /* "so$lid" */
 	    case S_PM3D_NOTRANSPARENT: /* "notr$ansparent" */
@@ -3488,12 +3902,16 @@ set_pm3d()
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_MEAN;
 		else if (equals(c_token, "geomean"))
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_GEOMEAN;
+		else if (equals(c_token, "harmean"))
+			pm3d.which_corner_color = PM3D_WHICHCORNER_HARMEAN;
 		else if (equals(c_token, "median"))
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_MEDIAN;
 		else if (equals(c_token, "min"))
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_MIN;
 		else if (equals(c_token, "max"))
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_MAX;
+		else if (equals(c_token, "rms"))
+			pm3d.which_corner_color = PM3D_WHICHCORNER_RMS;
 		else if (equals(c_token, "c1"))
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_C1;
 		else if (equals(c_token, "c2"))
@@ -3503,7 +3921,7 @@ set_pm3d()
 		else if (equals(c_token, "c4"))
 		    pm3d.which_corner_color = PM3D_WHICHCORNER_C4;
 		else
-		    int_error(c_token,"expecting 'mean', 'geomean', 'median', 'min', 'max', 'c1', 'c2', 'c3' or 'c4'");
+		    int_error(c_token,"expecting 'mean', 'geomean', 'harmean', 'median', 'min', 'max', 'c1', 'c2', 'c3' or 'c4'");
 		continue;
 	    } /* switch over pm3d lookup table */
 	    int_error(c_token,"invalid pm3d option");
@@ -3573,7 +3991,7 @@ set_polar()
 }
 
 #ifdef EAM_OBJECTS
-/* 
+/*
  * Process command     'set object <tag> {rectangle|ellipse|circle|polygon}'
  * set object {tag} rectangle {from <bottom_left> {to|rto} <top_right>}
  *                     {{at|center} <xcen>,<ycen> size <w>,<h>}
@@ -3590,7 +4008,7 @@ set_object()
 
     /* The next token must either be a tag or the object type */
     c_token++;
-    if (almost_equals(c_token, "rect$angle") || almost_equals(c_token, "ell$ipse") 
+    if (almost_equals(c_token, "rect$angle") || almost_equals(c_token, "ell$ipse")
     ||  almost_equals(c_token, "circ$le") || almost_equals(c_token, "poly$gon"))
 	tag = -1; /* We'll figure out what it really is later */
     else {
@@ -3672,14 +4090,13 @@ set_obj(int tag, int obj_type)
     t_object *prev_object = NULL;
     TBOOLEAN got_fill = FALSE;
     TBOOLEAN got_lt = FALSE;
-    TBOOLEAN got_lw = FALSE;
+    TBOOLEAN got_fc = FALSE;
     TBOOLEAN got_corners = FALSE;
     TBOOLEAN got_center = FALSE;
     TBOOLEAN got_origin = FALSE;
-    double lw = 1.0;
 
     c_token++;
-    
+
     /* We are setting the default, not any particular rectangle */
     if (tag < -1) {
 	c_token--;
@@ -3708,6 +4125,11 @@ set_obj(int tag, int obj_type)
 		prev_object->next = new_obj;
 	    new_obj->next = this_object;
 	    this_object = new_obj;
+	    /* V5 CHANGE: Apply default rectangle style now rather than later */
+	    if (obj_type == OBJ_RECTANGLE) {
+		this_object->fillstyle = default_rectangle.fillstyle;
+		this_object->lp_properties = default_rectangle.lp_properties;
+	    }
 	}
 
 	/* Over-write old object if the type has changed */
@@ -3749,7 +4171,7 @@ set_obj(int tag, int obj_type)
 		    got_corners = TRUE;
 		    this_rect->type = 0;
 		    continue;
-	
+
 		} else if (equals(c_token,"at") || almost_equals(c_token,"cen$ter")) {
 		    /* Read in the center position */
 		    c_token++;
@@ -3757,7 +4179,7 @@ set_obj(int tag, int obj_type)
 		    got_center = TRUE;
 		    this_rect->type = 1;
 		    continue;
-	
+
 		} else if (equals(c_token,"size")) {
 		    /* Read in the width and height */
 		    c_token++;
@@ -3774,13 +4196,13 @@ set_obj(int tag, int obj_type)
 		    c_token++;
 		    get_position(&this_circle->center);
 		    continue;
-	
+
 		} else if (equals(c_token,"size") || equals(c_token,"radius")) {
 		    /* Read in the radius */
 		    c_token++;
 		    get_position(&this_circle->extent);
 		    continue;
-	
+
 		} else if (equals(c_token, "arc")) {
 		    /* Start and end angle for arc */
 		    if (equals(++c_token,"[")) {
@@ -3802,6 +4224,14 @@ set_obj(int tag, int obj_type)
 			}
 		    }
 		    int_error(--c_token, "Expecting arc [<begin>:<end>]");
+		} else if (equals(c_token, "wedge")) {
+		    c_token++;
+		    this_circle->wedge = TRUE;
+		    continue;
+		} else if (equals(c_token, "nowedge")) {
+		    c_token++;
+		    this_circle->wedge = FALSE;
+		    continue;
 		}
 		break;
 
@@ -3811,13 +4241,13 @@ set_obj(int tag, int obj_type)
 		    c_token++;
 		    get_position(&this_ellipse->center);
 		    continue;
-	
+
 		} else if (equals(c_token,"size")) {
 		    /* Read in the width and height */
 		    c_token++;
 		    get_position(&this_ellipse->extent);
 		    continue;
-	
+
 		} else if (almost_equals(c_token,"ang$le")) {
 		    c_token++;
 		    this_ellipse->orientation = real_expression();
@@ -3826,17 +4256,17 @@ set_obj(int tag, int obj_type)
 		} else if (almost_equals(c_token,"unit$s")) {
 		    c_token++;
 		    if (equals(c_token,"xy") || END_OF_COMMAND) {
-	                this_ellipse->type = ELLIPSEAXES_XY;
-	            } else if (equals(c_token,"xx")) {
-	                this_ellipse->type = ELLIPSEAXES_XX;
-	            } else if (equals(c_token,"yy")) {
-	                this_ellipse->type = ELLIPSEAXES_YY;
-	            } else {
-	                int_error(c_token, "expecting 'xy', 'xx' or 'yy'" );
-	            }
-	            c_token++; 
+			this_ellipse->type = ELLIPSEAXES_XY;
+		    } else if (equals(c_token,"xx")) {
+			this_ellipse->type = ELLIPSEAXES_XX;
+		    } else if (equals(c_token,"yy")) {
+			this_ellipse->type = ELLIPSEAXES_YY;
+		    } else {
+			int_error(c_token, "expecting 'xy', 'xx' or 'yy'" );
+		    }
+		    c_token++;
 		    continue;
-		
+
 		}
 		break;
 
@@ -3849,36 +4279,40 @@ set_obj(int tag, int obj_type)
 		    get_position(&this_polygon->vertex[0]);
 		    this_polygon->type = 1;
 		    got_origin = TRUE;
+		    continue;
 		}
-		while (equals(c_token,"to") || equals(c_token,"rto")) {
-		    if (!got_origin)
-			goto polygon_error;
-		    this_polygon->vertex = gp_realloc(this_polygon->vertex,
-					(this_polygon->type+1) * sizeof(struct position),
-					"polygon vertex");
-		    if (equals(c_token++,"to")) {
-			get_position(&this_polygon->vertex[this_polygon->type]);
-		    } else /* "rto" */ {
-			int v = this_polygon->type;
-			get_position_default(&this_polygon->vertex[v],
-					      this_polygon->vertex->scalex);
-			if (this_polygon->vertex[v].scalex != this_polygon->vertex[v-1].scalex
-			||  this_polygon->vertex[v].scaley != this_polygon->vertex[v-1].scaley)
-			    int_error(c_token,"relative coordinates must match in type");
-			this_polygon->vertex[v].x += this_polygon->vertex[v-1].x;
-			this_polygon->vertex[v].y += this_polygon->vertex[v-1].y;
+		if (!got_corners && (equals(c_token,"to") || equals(c_token,"rto"))) {
+		    while (equals(c_token,"to") || equals(c_token,"rto")) {
+			if (!got_origin)
+			    goto polygon_error;
+			this_polygon->vertex = gp_realloc(this_polygon->vertex,
+					    (this_polygon->type+1) * sizeof(struct position),
+					    "polygon vertex");
+			if (equals(c_token++,"to")) {
+			    get_position(&this_polygon->vertex[this_polygon->type]);
+			} else /* "rto" */ {
+			    int v = this_polygon->type;
+			    get_position_default(&this_polygon->vertex[v],
+						  this_polygon->vertex->scalex);
+			    if (this_polygon->vertex[v].scalex != this_polygon->vertex[v-1].scalex
+			    ||  this_polygon->vertex[v].scaley != this_polygon->vertex[v-1].scaley)
+				int_error(c_token,"relative coordinates must match in type");
+			    this_polygon->vertex[v].x += this_polygon->vertex[v-1].x;
+			    this_polygon->vertex[v].y += this_polygon->vertex[v-1].y;
+			}
+			this_polygon->type++;
+			got_corners = TRUE;
 		    }
-		    this_polygon->type++;
-		    got_corners = TRUE;
-		}
-		if (got_corners && memcmp(&this_polygon->vertex[this_polygon->type-1],
-					  &this_polygon->vertex[0],sizeof(struct position))) {
-		    fprintf(stderr,"Polygon is not closed - adding extra vertex\n");
-		    this_polygon->vertex = gp_realloc(this_polygon->vertex,
-					(this_polygon->type+1) * sizeof(struct position),
-					"polygon vertex");
-		    this_polygon->vertex[this_polygon->type] = this_polygon->vertex[0];
-		    this_polygon->type++;
+		    if (got_corners && memcmp(&this_polygon->vertex[this_polygon->type-1],
+					      &this_polygon->vertex[0],sizeof(struct position))) {
+			fprintf(stderr,"Polygon is not closed - adding extra vertex\n");
+			this_polygon->vertex = gp_realloc(this_polygon->vertex,
+					    (this_polygon->type+1) * sizeof(struct position),
+					    "polygon vertex");
+			this_polygon->vertex[this_polygon->type] = this_polygon->vertex[0];
+			this_polygon->type++;
+		    }
+		    continue;
 		}
 		break;
 		polygon_error:
@@ -3886,23 +4320,24 @@ set_obj(int tag, int obj_type)
 			this_polygon->vertex = NULL;
 			this_polygon->type = 0;
 			int_error(c_token, "Unrecognized polygon syntax");
+		/* End of polygon options */
 
 	default:
-		int_error(c_token, "Unrecoginized object type");
+		int_error(c_token, "unrecognized object type");
 	} /* End of object-specific options */
 
 	/* The rest of the options apply to any type of object */
 
 	if (equals(c_token,"front")) {
-	    this_object->layer = 1;
+	    this_object->layer = LAYER_FRONT;
 	    c_token++;
 	    continue;
 	} else if (equals(c_token,"back")) {
-	    this_object->layer = 0;
+	    this_object->layer = LAYER_BACK;
 	    c_token++;
 	    continue;
 	} else if (equals(c_token,"behind")) {
-	    this_object->layer = -1;
+	    this_object->layer = LAYER_BEHIND;
 	    c_token++;
 	    continue;
 	} else if (almost_equals(c_token,"def$ault")) {
@@ -3914,6 +4349,14 @@ set_obj(int tag, int obj_type)
 		this_object->fillstyle.fillstyle = FS_DEFAULT;
 	    }
 	    got_fill = got_lt = TRUE;
+	    c_token++;
+	    continue;
+	} else if (equals(c_token, "clip")) {
+	    this_object->clip = OBJ_CLIP;
+	    c_token++;
+	    continue;
+	} else if (equals(c_token, "noclip")) {
+	    this_object->clip = OBJ_NOCLIP;
 	    c_token++;
 	    continue;
 	}
@@ -3941,9 +4384,8 @@ set_obj(int tag, int obj_type)
 	}
 
 	/* Parse the colorspec */
-	if (!got_lt) {
+	if (!got_fc) {
 	    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
-		this_object->lp_properties.use_palette = TRUE;
 		this_object->lp_properties.l_type = LT_BLACK; /* Anything but LT_DEFAULT */
 		parse_colorspec(&this_object->lp_properties.pm3d_color, TC_FRAC);
 		if (this_object->lp_properties.pm3d_color.type == TC_DEFAULT)
@@ -3951,28 +4393,27 @@ set_obj(int tag, int obj_type)
 	    }
 
 	    if (c_token != save_token) {
-		got_lt = TRUE;
+		got_fc = TRUE;
 		continue;
 	    }
 	}
 
-	/* And linewidth */
-	if (!got_lw) {
-	    if (equals(c_token,"lw") || almost_equals(c_token,"linew$idth")) {
-		c_token++;
-		lw = real_expression();
-	    }
+	/* Line properties (will be used for the object border if the fillstyle has one. */
+	/* LP_NOFILL means don't eat fillcolor here since at is set separately with "fc". */
+	if (!got_lt) {
+	    lp_style_type lptmp = this_object->lp_properties;
+	    lp_parse(&lptmp, LP_NOFILL, FALSE);
 	    if (c_token != save_token) {
-		got_lw = TRUE;
+		this_object->lp_properties.l_width = lptmp.l_width;
+		this_object->lp_properties.d_type = lptmp.d_type;
+		this_object->lp_properties.custom_dash_pattern = lptmp.custom_dash_pattern;
+		got_lt = TRUE;
 		continue;
 	    }
 	}
 
 	int_error(c_token, "Unrecognized or duplicate option");
     }
-
-    if (got_lw)
-	this_object->lp_properties.l_width = lw;
 
     if (got_center && got_corners)
 	int_error(NO_CARET,"Inconsistent options");
@@ -4066,7 +4507,9 @@ set_style()
 	    enum PLOT_STYLE temp_style = get_style();
 
 	    if ((temp_style & PLOT_STYLE_HAS_ERRORBAR)
-	    ||  (temp_style == LABELPOINTS) || (temp_style == HISTOGRAMS))
+	    ||  (temp_style == LABELPOINTS) || (temp_style == HISTOGRAMS)
+	    ||  (temp_style == IMAGE) || (temp_style == RGBIMAGE) || (temp_style == RGBA_IMAGE)
+	    ||  (temp_style == PARALLELPLOT))
 		int_error(c_token, "style not usable for function plots, left unchanged");
 	    else
 		func_style = temp_style;
@@ -4078,7 +4521,7 @@ set_style()
 	    break;
 	}
     case SHOW_STYLE_LINE:
-	set_linestyle(&first_linestyle);
+	set_linestyle(&first_linestyle, LP_STYLE);
 	break;
     case SHOW_STYLE_FILLING:
 	parse_fillstyle( &default_fillstyle,
@@ -4097,37 +4540,59 @@ set_style()
 	break;
     case SHOW_STYLE_CIRCLE:
 	c_token++;
-	if (almost_equals(c_token++,"r$adius")) {
-	    get_position(&default_circle.o.circle.extent);
+	while (!END_OF_COMMAND) {
+	    if (almost_equals(c_token,"r$adius")) {
+		c_token++;
+		get_position(&default_circle.o.circle.extent);
+	    } else if (almost_equals(c_token, "wedge$s")) {
+		c_token++;
+		default_circle.o.circle.wedge = TRUE;
+	    } else if (almost_equals(c_token, "nowedge$s")) {
+		c_token++;
+		default_circle.o.circle.wedge = FALSE;
+	    } else if (equals(c_token, "clip")) {
+		c_token++;
+		default_circle.clip = OBJ_CLIP;
+	    } else if (equals(c_token, "noclip")) {
+		c_token++;
+		default_circle.clip = OBJ_NOCLIP;
+	    } else
+		int_error(c_token, "unrecognized style option" );
 	}
 	break;
     case SHOW_STYLE_ELLIPSE:
-        c_token++;
+	c_token++;
 	while (!END_OF_COMMAND) {
 	    if (equals(c_token,"size")) {
-	        c_token++;    
-	        get_position(&default_ellipse.o.ellipse.extent);
-	        c_token--;
+		c_token++;
+		get_position(&default_ellipse.o.ellipse.extent);
+		c_token--;
 	    } else if (almost_equals(c_token,"ang$le")) {
-	        c_token++;
-	        if (isanumber(c_token) || type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
-	            default_ellipse.o.ellipse.orientation = real_expression();
-	            c_token--;
-	        }
+		c_token++;
+		if (isanumber(c_token) || type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
+		    default_ellipse.o.ellipse.orientation = real_expression();
+		    c_token--;
+		}
 	    } else if (almost_equals(c_token,"unit$s")) {
-	        c_token++;
-	        if (equals(c_token,"xy") || END_OF_COMMAND) {
-	            default_ellipse.o.ellipse.type = ELLIPSEAXES_XY;
-	        } else if (equals(c_token,"xx")) {
-	            default_ellipse.o.ellipse.type = ELLIPSEAXES_XX;
-	        } else if (equals(c_token,"yy")) {
-	            default_ellipse.o.ellipse.type = ELLIPSEAXES_YY;
-	        } else {
-	            int_error(c_token, "expecting 'xy', 'xx' or 'yy'" );
-	        }
-	    } else 
-	        int_error(c_token, "expecting 'units {xy|xx|yy}', 'angle <number>' or 'size <position>'" );
-	    
+		c_token++;
+		if (equals(c_token,"xy") || END_OF_COMMAND) {
+		    default_ellipse.o.ellipse.type = ELLIPSEAXES_XY;
+		} else if (equals(c_token,"xx")) {
+		    default_ellipse.o.ellipse.type = ELLIPSEAXES_XX;
+		} else if (equals(c_token,"yy")) {
+		    default_ellipse.o.ellipse.type = ELLIPSEAXES_YY;
+		} else {
+		    int_error(c_token, "expecting 'xy', 'xx' or 'yy'" );
+		}
+	    } else if (equals(c_token, "clip")) {
+		c_token++;
+		default_ellipse.clip = OBJ_CLIP;
+	    } else if (equals(c_token, "noclip")) {
+		c_token++;
+		default_ellipse.clip = OBJ_NOCLIP;
+	    } else
+		int_error(c_token, "expecting 'units {xy|xx|yy}', 'angle <number>' or 'size <position>'" );
+
 	    c_token++;
 	}
 	break;
@@ -4135,20 +4600,59 @@ set_style()
     case SHOW_STYLE_HISTOGRAM:
 	parse_histogramstyle(&histogram_opts,HT_CLUSTERED,histogram_opts.gap);
 	break;
+#ifdef EAM_BOXED_TEXT
+    case SHOW_STYLE_TEXTBOX:
+	c_token++;
+	while (!END_OF_COMMAND) {
+	    if (almost_equals(c_token,"op$aque")) {
+		textbox_opts.opaque = TRUE;
+		c_token++;
+	    } else if (almost_equals(c_token,"trans$parent")) {
+		textbox_opts.opaque = FALSE;
+		c_token++;
+	    } else if (almost_equals(c_token,"mar$gins")) {
+		struct value a;
+		c_token++;
+		if (END_OF_COMMAND) {
+		    textbox_opts.xmargin = 1.;
+		    textbox_opts.ymargin = 1.;
+		    break;
+		}
+		textbox_opts.xmargin = real(const_express(&a));
+		if (!equals(c_token++,",") || END_OF_COMMAND)
+		    break;
+		textbox_opts.ymargin = real(const_express(&a));
+	    } else if (almost_equals(c_token,"nobo$rder")) {
+		c_token++;
+		textbox_opts.noborder = TRUE;
+	    } else if (almost_equals(c_token,"bo$rder")) {
+		c_token++;
+		textbox_opts.noborder = FALSE;
+	    } else
+		int_error(c_token,"unrecognized option");
+	}
+	break;
+#endif
     case SHOW_STYLE_INCREMENT:
+#if TRUE || defined(BACKWARDS_COMPATIBLE)
 	c_token++;
 	if (END_OF_COMMAND || almost_equals(c_token,"def$ault"))
 	    prefer_line_styles = FALSE;
 	else if (almost_equals(c_token,"u$serstyles"))
 	    prefer_line_styles = TRUE;
+	else
+	    int_error(c_token,"unrecognized option");
 	c_token++;
+#endif
 	break;
     case SHOW_STYLE_BOXPLOT:
 	set_boxplot();
 	break;
+    case SHOW_STYLE_PARALLEL:
+	set_style_parallel();
+	break;
     default:
-	int_error(c_token,
-		  "expecting 'data', 'function', 'line', 'fill', 'rectangle', 'circle', 'ellipse' or 'arrow'" );
+	int_error(c_token, "unrecognized option - see 'help set style'");
     }
 }
 
@@ -4159,6 +4663,14 @@ set_surface()
 {
     c_token++;
     draw_surface = TRUE;
+    implicit_surface = TRUE;
+    if (!END_OF_COMMAND) {
+	if (equals(c_token, "implicit"))
+	    ;
+	else if (equals(c_token, "explicit"))
+	    implicit_surface = FALSE;
+	c_token++;
+    }
 }
 
 
@@ -4174,16 +4686,27 @@ set_table()
 	fclose(table_outfile);
 	table_outfile = NULL;
     }
+    table_var = NULL;
 
-    if ((tablefile = try_to_get_string())) {
-    /* 'set table "foo"' creates a new output file */
+    if (equals(c_token, "$") && isletter(c_token + 1)) { /* datablock */
+	/* NB: has to come first because try_to_get_string will choke on the datablock name */
+	table_var = add_udv_by_name(parse_datablock_name());
+	if (!table_var->udv_undef) {
+	    gpfree_string(&table_var->udv_value);
+	    gpfree_datablock(&table_var->udv_value);
+	}
+	table_var->udv_value.type = DATABLOCK;
+	table_var->udv_value.v.data_array = NULL;
+	table_var->udv_undef = FALSE;
+
+    } else if ((tablefile = try_to_get_string())) {  /* file name */
+	/* 'set table "foo"' creates a new output file */
 	if (!(table_outfile = fopen(tablefile, "w")))
 	   os_error(c_token, "cannot open table output file");
 	free(tablefile);
     }
 
     table_mode = TRUE;
-
 }
 
 
@@ -4202,16 +4725,6 @@ set_terminal()
 	return;
     }
 
-#ifdef BACKWARDS_COMPATIBLE
-    if (equals(c_token,"table")) {
-	set_table();
-	if (interactive)
-	    int_warn(NO_CARET,"The command 'set term table' is deprecated.\n\t Please use 'set table \"outfile\"' instead.\n");
-	return;
-    } else
-	table_mode = FALSE;
-#endif
-
     /* `set term push' */
     if (equals(c_token,"push")) {
 	push_terminal(interactive);
@@ -4219,11 +4732,6 @@ set_terminal()
 	return;
     } /* set term push */
 
-#ifdef EXTENDED_COLOR_SPECS
-    /* each terminal is supposed to turn this on, probably
-     * somewhere when the graphics is initialized */
-    supply_extended_color_specs = 0;
-#endif
 #ifdef USE_MOUSE
     event_reset((void *)1);   /* cancel zoombox etc. */
 #endif
@@ -4237,28 +4745,29 @@ set_terminal()
     } /* set term pop */
 
     /* `set term <normal terminal>' */
-    term = 0; /* in case set_term() fails */
+    /* NB: if set_term() exits via int_error() then term will not be changed */
     term = set_term();
+
     /* get optional mode parameters
      * not all drivers reset the option string before
      * strcat-ing to it, so we reset it for them
      */
     *term_options = 0;
-    if (term)
-	(*term->options)();
+    term->options();
     if (interactive && *term_options)
 	fprintf(stderr,"Options are '%s'\n",term_options);
+    if ((term->flags & TERM_MONOCHROME))
+	init_monochrome();
 }
 
 
-/* 
+/*
  * Accept a single terminal option to apply to the current terminal if possible.
  * If the current terminal cannot support this option, we silently ignore it.
  * Only reasonably common terminal options are supported.
  *
  * If necessary, the code in term->options() can detect that it was called
- * from here because in this case (c_token == 2), whereas when called from 
- * 'set term foo ...' it will see (c_token == 3).
+ * from here because in this case almost_equals(c_token-1, "termopt$ion");
  */
 
 static void
@@ -4270,9 +4779,9 @@ set_termoptions()
 
     if (END_OF_COMMAND || !term)
 	return;
-    
+
     if (almost_equals(c_token,"enh$anced")
-           ||  almost_equals(c_token,"noenh$anced")) {
+	   ||  almost_equals(c_token,"noenh$anced")) {
 	num_tokens = GPMIN(num_tokens,c_token+1);
 	if (term->enhanced_open)
 	    ok_to_call_terminal = TRUE;
@@ -4280,11 +4789,9 @@ set_termoptions()
 	    c_token++;
     } else if (equals(c_token,"font") ||  equals(c_token,"fname")) {
 	num_tokens = GPMIN(num_tokens,c_token+2);
-	if (term->set_font)
-	    ok_to_call_terminal = TRUE;
-	else
-	    c_token += 2;
+	ok_to_call_terminal = TRUE;
     } else if (equals(c_token,"fontscale")) {
+	num_tokens = GPMIN(num_tokens,c_token+2);
 	if (term->flags & TERM_FONTSCALE)
 	    ok_to_call_terminal = TRUE;
 	else {
@@ -4292,6 +4799,7 @@ set_termoptions()
 	    real_expression();   /* Silently ignore the request */
 	}
     } else if (equals(c_token,"lw") || almost_equals(c_token,"linew$idth")) {
+	num_tokens = GPMIN(num_tokens,c_token+2);
 	if (term->flags & TERM_LINEWIDTH)
 	    ok_to_call_terminal = TRUE;
 	else {
@@ -4299,10 +4807,14 @@ set_termoptions()
 	    real_expression();   /* Silently ignore the request */
 	}
     } else if (almost_equals(c_token,"dash$ed") || equals(c_token,"solid")) {
+	/* Silently ignore the request */
+	num_tokens = GPMIN(num_tokens,++c_token);
+    } else if (almost_equals(c_token,"dashl$ength") || equals(c_token,"dl")) {
+	num_tokens = GPMIN(num_tokens,c_token+2);
 	if (term->flags & TERM_CAN_DASH)
 	    ok_to_call_terminal = TRUE;
 	else
-	    c_token++;
+	    c_token+=2;
     } else if (!strcmp(term->name,"gif") && equals(c_token,"delay") && num_tokens==4) {
 	ok_to_call_terminal = TRUE;
     } else {
@@ -4364,29 +4876,10 @@ set_tics()
 		axis_array[i].tic_in = FALSE;
 	    ++c_token;
 	} else if (almost_equals(c_token, "sc$ale")) {
-	    ++c_token;
-	    if (almost_equals(c_token, "def$ault")) {
-		for (i = 0; i < AXIS_ARRAY_SIZE; ++i) {
-		    axis_array[i].ticscale = 1.0;
-		    axis_array[i].miniticscale = 0.5;
-		}
-		++c_token;
-	    } else {
-		double lticscale, lminiticscale;
-		lticscale = real_expression();
-		if (equals(c_token, ",")) {
-		    ++c_token;
-		    lminiticscale = real_expression();
-		} else
-		    lminiticscale = 0.5 * lticscale;
-		for (i = 0; i < AXIS_ARRAY_SIZE; ++i) {
-		    axis_array[i].ticscale = lticscale;
-		    axis_array[i].miniticscale = lminiticscale;
-		}
-	    }
+	    set_ticscale();
 	} else if (almost_equals(c_token, "ro$tate")) {
 	    for (i = 0; i < AXIS_ARRAY_SIZE; ++i) {
-	        axis_array[i].tic_rotate = TEXT_VERTICAL;
+		axis_array[i].tic_rotate = TEXT_VERTICAL;
 	    }
 	    ++c_token;
 	    if (equals(c_token, "by")) {
@@ -4430,13 +4923,19 @@ set_tics()
 	    for (i = 0; i < AXIS_ARRAY_SIZE; ++i)
 		axis_array[i].ticdef.offset = lpos;
 	} else if (almost_equals(c_token, "nooff$set")) {
-	    struct position tics_nooffset =
-		{ character, character, character, 0., 0., 0.};
 	    ++c_token;
 	    for (i = 0; i < AXIS_ARRAY_SIZE; ++i)
-		axis_array[i].ticdef.offset = tics_nooffset;
+		axis_array[i].ticdef.offset = default_offset;
 	} else if (almost_equals(c_token, "format")) {
 	    set_format();
+	} else if (almost_equals(c_token, "enh$anced")) {
+	    ++c_token;
+	    for (i = 0; i < AXIS_ARRAY_SIZE; ++i)
+		axis_array[i].ticdef.enhanced = TRUE;
+	} else if (almost_equals(c_token, "noenh$anced")) {
+	    ++c_token;
+	    for (i = 0; i < AXIS_ARRAY_SIZE; ++i)
+		axis_array[i].ticdef.enhanced = FALSE;
 	} else if (almost_equals(c_token, "f$ont")) {
 	    ++c_token;
 	    /* Make sure they've specified a font */
@@ -4457,10 +4956,10 @@ set_tics()
 	    for (i = 0; i < AXIS_ARRAY_SIZE; ++i)
 		axis_array[i].ticdef.textcolor = lcolor;
 	} else if (equals(c_token,"front")) {
-	    grid_layer = 1;
+	    grid_tics_in_front = TRUE;
 	    ++c_token;
 	} else if (equals(c_token,"back")) {
-	    grid_layer = 0;
+	    grid_tics_in_front = FALSE;
 	    ++c_token;
 	} else if (!END_OF_COMMAND) {
 	    int_error(c_token, "extraneous arguments in set tics");
@@ -4485,29 +4984,39 @@ set_tics()
 static void
 set_ticscale()
 {
-    double lticscale, lminiticscale;
-    unsigned int i;
-
-    int_warn(c_token,
-	     "Deprecated syntax - please use 'set tics scale' keyword");
+    int i, ticlevel;
 
     ++c_token;
-    if (END_OF_COMMAND) {
-	lticscale = 1.0;
-	lminiticscale = 0.5;
-    } else {
-	lticscale = real_expression();
-	if (END_OF_COMMAND) {
-	    lminiticscale = lticscale*0.5;
-	} else {
-	    if (equals(c_token, ","))
-		++c_token;
-	    lminiticscale = real_expression();
+    if (almost_equals(c_token, "def$ault")) {
+	++c_token;
+	for (i = 0; i < AXIS_ARRAY_SIZE; ++i) {
+	    axis_array[i].ticscale = 1.0;
+	    axis_array[i].miniticscale = 0.5;
 	}
-    }
-    for (i = 0; i < AXIS_ARRAY_SIZE; ++i) {
-	axis_array[i].ticscale = lticscale;
-	axis_array[i].miniticscale = lminiticscale;
+	ticscale[0] = 1.0;
+	ticscale[1] = 0.5;
+	for (ticlevel = 2; ticlevel < MAX_TICLEVEL; ticlevel++)
+	    ticscale[ticlevel] = 1.0;
+    } else {
+	double lticscale, lminiticscale;
+	lticscale = real_expression();
+	if (equals(c_token, ",")) {
+	    ++c_token;
+	    lminiticscale = real_expression();
+	} else {
+	    lminiticscale = 0.5 * lticscale;
+	}
+	for (i = 0; i < AXIS_ARRAY_SIZE; ++i) {
+	    axis_array[i].ticscale = lticscale;
+	    axis_array[i].miniticscale = lminiticscale;
+	}
+	ticlevel = 2;
+	while (equals(c_token, ",")) {
+	    ++c_token;
+	    ticscale[ticlevel++] = real_expression();
+	    if (ticlevel >= MAX_TICLEVEL)
+		break;
+	}
     }
 }
 
@@ -4544,33 +5053,24 @@ set_xyplane()
 /* Process 'set timefmt' command */
 /* HBB 20000507: changed this to a per-axis setting. I.e. you can now
  * have separate timefmt parse strings, different axes */
+/* V5 Oct 2014: But that was never documented, and makes little sense since
+ * the input format is a property of the data file, not the graph axis.
+ * Revert to a single global default timefmt as documented.
+ * If the default is not sufficient, use timecolumn(N,"format") on input.
+ * Use "set {axis}tics format" to control the output format.
+ */
 static void
 set_timefmt()
 {
-    int axis;
-
+    char *ctmp;
     c_token++;
-    if (END_OF_COMMAND) {
-	/* set all axes to default */
-	for (axis = 0; axis < AXIS_ARRAY_SIZE; axis++)
-	    strcpy(axis_array[axis].timefmt,TIMEFMT);
+
+    if ((ctmp = try_to_get_string())) {
+	free(timefmt);
+	timefmt = ctmp;
     } else {
-	if ((axis = lookup_table(axisname_tbl, c_token)) >= 0) {
-	    c_token++;
-	if (isstring(c_token)) {
-		quote_str(axis_array[axis].timefmt,c_token, MAX_ID_LEN);
-		c_token++;
-	    } else {
-		int_error(c_token, "time format string expected");
-	}
-	} else if (isstring(c_token)) {
-	    /* set the given parse string for all current timedata axes: */
-	    for (axis = 0; axis < AXIS_ARRAY_SIZE; axis++)
-		quote_str(axis_array[axis].timefmt, c_token, MAX_ID_LEN);
-	c_token++;
-	} else {
-	    int_error(c_token, "time format string expected");
-	}
+	free(timefmt);
+	timefmt = gp_strdup(TIMEFMT);
     }
 }
 
@@ -4620,6 +5120,11 @@ set_timestamp()
 	    continue;
 	}
 
+	if (equals(c_token,"tc") || almost_equals(c_token,"text$color")) {
+	    parse_colorspec(&(timelabel.textcolor), TC_VARIABLE);
+	    continue;
+	}
+
 	if (!got_format && ((new = try_to_get_string()))) {
 	    /* we have a format string */
 	    free(timelabel.text);
@@ -4628,18 +5133,7 @@ set_timestamp()
 	    continue;
 	}
 
-#ifdef BACKWARDS_COMPATIBLE
-	/* The "font" keyword is new (v4.1), for backward compatibility we don't enforce it */
-	if (!END_OF_COMMAND && ((new = try_to_get_string()))) {
-	    free(timelabel.font);
-	    timelabel.font = new;
-	    continue;
-	}
-	/* The "offset" keyword is new (v4.1); for backward compatibility we don't enforce it */
-	get_position_default(&(timelabel.offset),character);
-#else
 	int_error(c_token,"unrecognized option");
-#endif
 
     }
 
@@ -4661,15 +5155,18 @@ set_view()
 
     c_token++;
     if (equals(c_token,"map")) {
-	    splot_map = TRUE;
+	splot_map = TRUE;
+	mapview_scale = 1.0;
+	c_token++;
+	if (equals(c_token,"scale")) {
 	    c_token++;
-	    return;
+	    mapview_scale = real_expression();
+	} 
+	return;
     };
 
-    if (splot_map == TRUE) {
-	splot_map_deactivate();
+    if (splot_map == TRUE)
 	splot_map = FALSE; /* default is no map */
-    }
 
     if (almost_equals(c_token,"equal$_axes")) {
 	c_token++;
@@ -4741,7 +5238,13 @@ set_timedata(AXIS_INDEX axis)
     if (almost_equals(c_token,"t$ime")) {
 	axis_array[axis].datatype = DT_TIMEDATE;
 	c_token++;
+    } else if (almost_equals(c_token,"geo$graphic")) {
+	axis_array[axis].datatype = DT_DMS;
+	c_token++;
     }
+    /* FIXME: this provides approximate backwards compatibility */
+    /*        but may be more trouble to explain than it's worth */
+    axis_array[axis].tictype = axis_array[axis].datatype;
 }
 
 
@@ -4750,10 +5253,14 @@ set_range(AXIS_INDEX axis)
 {
     c_token++;
 
-    if (splot_map)
-	splot_map_deactivate();
+    /* If this is a secondary axis linked to the primary, ignore the command */
+    if (axis_array[axis].linked_to_primary) {
+	while (!END_OF_COMMAND)
+	    c_token++;
+	return;
+    }
 
-    if(almost_equals(c_token,"re$store")) { /* ULIG */
+    if (almost_equals(c_token,"re$store")) {
 	c_token++;
 	axis_array[axis].set_min = get_writeback_min(axis);
 	axis_array[axis].set_max = get_writeback_max(axis);
@@ -4769,23 +5276,56 @@ set_range(AXIS_INDEX axis)
 	if (!equals(c_token,"]"))
 	    int_error(c_token, "expecting ']'");
 	c_token++;
-	if (almost_equals(c_token, "rev$erse")) {
-	    ++c_token;
-	    axis_array[axis].range_flags |= RANGE_REVERSE;
-	} else if (almost_equals(c_token, "norev$erse")) {
-	    ++c_token;
-	    axis_array[axis].range_flags &= ~RANGE_REVERSE;
-	}
-	if (almost_equals(c_token, "wr$iteback")) {
-	    ++c_token;
-	    axis_array[axis].range_flags |= RANGE_WRITEBACK;
-	} else if (almost_equals(c_token, "nowri$teback")) {
-	    ++c_token;
-	    axis_array[axis].range_flags &= ~RANGE_WRITEBACK;
+	while (!END_OF_COMMAND) {
+	    if (almost_equals(c_token, "rev$erse")) {
+		++c_token;
+		axis_array[axis].range_flags |= RANGE_IS_REVERSED;
+	    } else if (almost_equals(c_token, "norev$erse")) {
+		++c_token;
+		axis_array[axis].range_flags &= ~RANGE_IS_REVERSED;
+	    } else if (almost_equals(c_token, "wr$iteback")) {
+		++c_token;
+		axis_array[axis].range_flags |= RANGE_WRITEBACK;
+	    } else if (almost_equals(c_token, "nowri$teback")) {
+		++c_token;
+		axis_array[axis].range_flags &= ~RANGE_WRITEBACK;
+	    } else if (almost_equals(c_token, "ext$end")) {
+		++c_token;
+		axis_array[axis].set_autoscale &= ~(AUTOSCALE_FIXMIN | AUTOSCALE_FIXMAX);
+	    } else if (almost_equals(c_token, "noext$end")) {
+		++c_token;
+		axis_array[axis].set_autoscale |= AUTOSCALE_FIXMIN | AUTOSCALE_FIXMAX;
+	    } else
+		int_error(c_token,"unrecognized option");
 	}
     }
-    if (splot_map)
-	splot_map_activate();
+
+    /* If there is a secondary axis linked to this one, */
+    /* replicate the new range information to it.       */
+    if ((axis == FIRST_X_AXIS || axis == FIRST_Y_AXIS)
+    &&  (axis_array[axis + SECOND_AXES].linked_to_primary))
+	    clone_linked_axes(axis + SECOND_AXES, axis);
+}
+
+/*
+ * set paxis <axis> {range <range-options> | tics <tic-options> }
+ */
+static void
+set_paxis()
+{
+    int p;
+    c_token++;
+    p = int_expression();
+
+    if (p <= 0 || p > MAX_PARALLEL_AXES)
+	int_error(c_token-1, "expecting parallel axis number 1 - %d",MAX_PARALLEL_AXES);
+
+    if (equals(c_token, "range"))
+	set_range(PARALLEL_AXES+p-1);
+    else if (almost_equals(c_token, "tic$s"))
+	set_tic_prop(PARALLEL_AXES+p-1);
+    else
+	int_error(c_token, "expecting 'range' or 'tics'");
 }
 
 static void
@@ -4799,82 +5339,48 @@ set_raxis()
 static void
 set_zeroaxis(AXIS_INDEX axis)
 {
-
     c_token++;
+    if (axis_array[axis].zeroaxis != (void *)(&default_axis_zeroaxis))
+	free(axis_array[axis].zeroaxis);
     if (END_OF_COMMAND)
-	axis_array[axis].zeroaxis.l_type = -1;
+	axis_array[axis].zeroaxis = (void *)(&default_axis_zeroaxis);
     else {
-	int old_token = c_token;
-	axis_array[axis].zeroaxis.l_type = LT_AXIS;
-	lp_parse(&axis_array[axis].zeroaxis, TRUE, FALSE);
-	if (old_token == c_token)
-	    axis_array[axis].zeroaxis.l_type = int_expression() - 1;
-	}
-
+	/* Some non-default style for the zeroaxis */
+	axis_array[axis].zeroaxis = gp_alloc(sizeof(lp_style_type), "zeroaxis");
+	*(axis_array[axis].zeroaxis) = default_axis_zeroaxis;
+	lp_parse(axis_array[axis].zeroaxis, LP_ADHOC, FALSE);
+    }
 }
 
 /* process 'set zeroaxis' command */
 static void
 set_allzeroaxis()
 {
+    int save_token = c_token;
     set_zeroaxis(FIRST_X_AXIS);
-    axis_array[FIRST_Y_AXIS].zeroaxis = axis_array[FIRST_X_AXIS].zeroaxis;
-#ifndef BACKWARDS_COMPATIBLE
-    axis_array[FIRST_Z_AXIS].zeroaxis = axis_array[FIRST_X_AXIS].zeroaxis;
-#endif
+    c_token = save_token;
+    set_zeroaxis(FIRST_Y_AXIS);
+    c_token = save_token;
+    set_zeroaxis(FIRST_Z_AXIS);
 }
 
-/*********** Support functions for set_command ***********/
-
-/*
- * The set.c PROCESS_TIC_PROP macro has the following characteristics:
- *   (a) options must in the correct order
- *   (b) 'set xtics' (no option) resets only the interval (FREQ)
- *       {it will also negate NO_TICS, see (d)}
- *   (c) changing any property also resets the interval to automatic
- *   (d) set no[xy]tics; set [xy]tics changes border to nomirror, rather
- *       than to the default, mirror.
- *   (e) effect of 'set no[]tics; set []tics border ...' is compiler
- *       dependent;  if '!(TICS)' is evaluated first, 'border' is an
- *       undefined variable :-(
- *
- * This function replaces the macro, and introduces a new option
- * 'au$tofreq' to give somewhat different behaviour:
- *   (a) no change
- *   (b) 'set xtics' (no option) only affects NO_TICS;  'autofreq' resets
- *       the interval calulation to automatic
- *   (c) the interval mode is not affected by changing some other option
- *   (d) if NO_TICS, set []tics will restore defaults (borders, mirror
- *       where appropriate)
- *   (e) if (NO_TICS), border option is processed.
- *
- *  A 'default' option could easily be added to reset all options to
- *  the initial values - mostly book-keeping.
- *
- *  To retain tic properties after setting no[]tics may also be
- *  straightforward (save value as negative), but requires changes
- *  in other code ( e.g. for  'if (xtics)', use 'if (xtics > 0)'
- */
-
-/*    generates PROCESS_TIC_PROP strings from tic_side, e.g. "x2"
- *  STRING, NOSTRING, MONTH, NOMONTH, DAY, NODAY, MINISTRING, NOMINI
- *  "nox2t$ics"     "nox2m$tics"  "nox2d$tics"    "nomx2t$ics"
- */
-
+/* Implements 'set tics' 'set xtics' 'set ytics' etc */
 static int
 set_tic_prop(AXIS_INDEX axis)
 {
     int match = 0;		/* flag, set by matching a tic command */
     char nocmd[12];		/* fill w/ "no"+axis_name+suffix */
-    char *cmdptr, *sfxptr;
+    char *cmdptr = NULL, *sfxptr = NULL;
 
-    (void) strcpy(nocmd, "no");
-    cmdptr = &nocmd[2];
-    (void) strcpy(cmdptr, axis_defaults[axis].name);
-    sfxptr = &nocmd[strlen(nocmd)];
-    (void) strcpy(sfxptr, "t$ics");	/* STRING */
+    if (axis < PARALLEL_AXES) {
+	(void) strcpy(nocmd, "no");
+	cmdptr = &nocmd[2];
+	(void) strcpy(cmdptr, axis_name(axis));
+	sfxptr = &nocmd[strlen(nocmd)];
+	(void) strcpy(sfxptr, "t$ics");	/* STRING */
+    }
 
-    if (almost_equals(c_token, cmdptr)) {
+    if (almost_equals(c_token, cmdptr) || axis >= PARALLEL_AXES) {
 	TBOOLEAN axisset = FALSE;
 	TBOOLEAN mirror_opt = FALSE; /* set to true if (no)mirror option specified) */
 	axis_array[axis].ticdef.def.mix = FALSE;
@@ -4934,10 +5440,8 @@ set_tic_prop(AXIS_INDEX axis)
 		get_position_default(&axis_array[axis].ticdef.offset,
 				     character);
 	    } else if (almost_equals(c_token, "nooff$set")) {
-		struct position tics_nooffset =
-		    { character, character, character, 0., 0., 0.};
 		++c_token;
-		axis_array[axis].ticdef.offset = tics_nooffset;
+		axis_array[axis].ticdef.offset = default_offset;
 	    } else if (almost_equals(c_token, "l$eft")) {
 		axis_array[axis].label.pos = LEFT;
 		axis_array[axis].manual_justify = TRUE;
@@ -4970,16 +5474,31 @@ set_tic_prop(AXIS_INDEX axis)
 		    axis_array[axis].ticdef.font = NULL;
 		    axis_array[axis].ticdef.font = try_to_get_string();
 		}
+
+	    /* The geographic/timedate/numeric options are new in version 5 */
+	    } else if (almost_equals(c_token,"geo$graphic")) {
+		++c_token;
+		axis_array[axis].tictype = DT_DMS;
+	    } else if (almost_equals(c_token,"time$date")) {
+		++c_token;
+		axis_array[axis].tictype = DT_TIMEDATE;
+	    } else if (almost_equals(c_token,"numeric")) {
+		++c_token;
+		axis_array[axis].tictype = DT_NORMAL;
+
 	    } else if (equals(c_token,"format")) {
 		char *format;
 		++c_token;
 		if (!((format = try_to_get_string())))
 		    int_error(c_token,"expected format");
-		strncpy(axis_array[axis].formatstring, format,
-			sizeof(axis_array[axis].formatstring));
-		free(format);
-		axis_array[axis].format_is_numeric =
-			looks_like_numeric(axis_array[axis].formatstring);
+		free(axis_array[axis].formatstring);
+		axis_array[axis].formatstring  = format;
+	    } else if (almost_equals(c_token, "enh$anced")) {
+		++c_token;
+		axis_array[axis].ticdef.enhanced = TRUE;
+	    } else if (almost_equals(c_token, "noenh$anced")) {
+		++c_token;
+		axis_array[axis].ticdef.enhanced = FALSE;
 	    } else if (equals(c_token,"tc") ||
 		       almost_equals(c_token,"text$color")) {
 		parse_colorspec(&axis_array[axis].ticdef.textcolor,
@@ -5002,7 +5521,10 @@ set_tic_prop(AXIS_INDEX axis)
 
 	/* if tics are off and not set by axis, reset to default (border) */
 	if (((axis_array[axis].ticmode & TICS_MASK) == NO_TICS) && (!axisset)) {
-	    axis_array[axis].ticmode |= TICS_ON_BORDER;
+	    if (axis >= PARALLEL_AXES)
+		axis_array[axis].ticmode |= TICS_ON_AXIS;
+	    else
+		axis_array[axis].ticmode |= TICS_ON_BORDER;
 	    if ((mirror_opt == FALSE) && ((axis == FIRST_X_AXIS) || (axis == FIRST_Y_AXIS) || (axis == COLOR_AXIS))) {
 		axis_array[axis].ticmode |= TICS_MIRROR;
 	    }
@@ -5010,11 +5532,16 @@ set_tic_prop(AXIS_INDEX axis)
 
     }
 
+    /* The remaining command options cannot work for parallel axes */
+    if (axis >= PARALLEL_AXES)
+	return match;
+
     if (almost_equals(c_token, nocmd)) {	/* NOSTRING */
 	axis_array[axis].ticmode &= ~TICS_MASK;
 	c_token++;
 	match = 1;
     }
+
 /* other options */
 
     (void) strcpy(sfxptr, "m$tics");	/* MONTH */
@@ -5048,7 +5575,7 @@ set_tic_prop(AXIS_INDEX axis)
 	match = 1;
     }
     *cmdptr = 'm';
-    (void) strcpy(cmdptr + 1, axis_defaults[axis].name);
+    (void) strcpy(cmdptr + 1, axis_name(axis));
     (void) strcat(cmdptr, "t$ics");	/* MINISTRING */
 
     if (almost_equals(c_token, cmdptr)) {
@@ -5060,8 +5587,14 @@ set_tic_prop(AXIS_INDEX axis)
 	    axis_array[axis].minitics = MINI_DEFAULT;
 	    ++c_token;
 	} else {
-	    axis_array[axis].mtic_freq = floor(real_expression());
-	    axis_array[axis].minitics = MINI_USER;
+	    int freq = int_expression();
+	    if (freq > 0 && freq < 101) {
+		axis_array[axis].mtic_freq = freq;
+		axis_array[axis].minitics = MINI_USER;
+	    } else {
+		axis_array[axis].minitics = MINI_DEFAULT;
+		int_warn(c_token-1,"Expecting number of intervals");
+	    }
 	}
     }
     if (almost_equals(c_token, nocmd)) {	/* NOMINI */
@@ -5086,7 +5619,7 @@ set_xyzlabel(text_label *label)
 	return;
     }
 
-    parse_label_options(label);
+    parse_label_options(label, FALSE);
 
     if (!END_OF_COMMAND) {
 	text = try_to_get_string();
@@ -5094,15 +5627,9 @@ set_xyzlabel(text_label *label)
 	    free(label->text);
 	    label->text = text;
 	}
-#ifdef BACKWARDS_COMPATIBLE
-	if (isanumber(c_token) || equals(c_token, "-")) {
-	    /* Parse offset with missing keyword "set xlabel 'foo' 1,2 "*/
-	    get_position_default(&(label->offset),character);
-	}
-#endif
     }
 
-    parse_label_options(label);
+    parse_label_options(label, FALSE);
 
 }
 
@@ -5111,9 +5638,10 @@ set_xyzlabel(text_label *label)
  * Change or insert a new linestyle in a list of line styles.
  * Supports the old 'set linestyle' command (backwards-compatible)
  * and the new "set style line" and "set linetype" commands.
+ * destination_class is either LP_STYLE or LP_TYPE.
  */
 static void
-set_linestyle(struct linestyle_def **head)
+set_linestyle(struct linestyle_def **head, lp_class destination_class)
 {
     struct linestyle_def *this_linestyle = NULL;
     struct linestyle_def *new_linestyle = NULL;
@@ -5134,9 +5662,12 @@ set_linestyle(struct linestyle_def **head)
 
     if (this_linestyle == NULL || tag != this_linestyle->tag) {
 	/* Default style is based on linetype with the same tag id */
-        struct lp_style_type loc_lp = DEFAULT_LP_STYLE_TYPE;
+	struct lp_style_type loc_lp = DEFAULT_LP_STYLE_TYPE;
 	loc_lp.l_type = tag - 1;
 	loc_lp.p_type = tag - 1;
+	loc_lp.d_type = DASHTYPE_SOLID;
+	loc_lp.pm3d_color.type = TC_LT;
+	loc_lp.pm3d_color.lt = tag - 1;
 
 	new_linestyle = gp_alloc(sizeof(struct linestyle_def), "linestyle");
 	if (prev_linestyle != NULL)
@@ -5154,7 +5685,7 @@ set_linestyle(struct linestyle_def **head)
 	c_token++;
     } else
 	/* pick up a line spec; dont allow ls, do allow point type */
-	lp_parse(&this_linestyle->lp_properties, FALSE, TRUE);
+	lp_parse(&this_linestyle->lp_properties, destination_class, TRUE);
 
     if (!END_OF_COMMAND)
 	int_error(c_token,"Extraneous arguments to set %s",
@@ -5268,10 +5799,8 @@ static void
 load_tics(AXIS_INDEX axis)
 {
     if (equals(c_token, "(")) {	/* set : TIC_USER */
-	if (equals(++c_token, ")"))
-	    c_token++;
-	else
-	    load_tic_user(axis);
+	c_token++;
+	load_tic_user(axis);
     } else {			/* series : TIC_SERIES */
 	load_tic_series(axis);
     }
@@ -5294,7 +5823,12 @@ load_tic_user(AXIS_INDEX axis)
 	axis_array[axis].ticdef.def.user = NULL;
     }
 
-    while (!END_OF_COMMAND) {
+    /* Mark this axis as user-generated ticmarks only, unless the */
+    /* mix flag indicates that both user- and auto- tics are OK.  */
+    if (!axis_array[axis].ticdef.def.mix)
+	axis_array[axis].ticdef.type = TIC_USER;
+
+    while (!END_OF_COMMAND && !equals(c_token,")")) {
 	int ticlevel=0;
 	int save_token;
 	/* syntax is  (  {'format'} value {level} {, ...} )
@@ -5407,19 +5941,19 @@ load_tic_series(AXIS_INDEX axis)
 	    c_token++;
 	    GET_NUM_OR_TIME(end, axis);
 	}
+    }
 
-	if (start < end && incr <= 0)
-	    int_error(incr_token, "increment must be positive");
-	if (start > end && incr >= 0)
-	    int_error(incr_token, "increment must be negative");
-	if (start > end) {
-	    /* put in order */
-	    double numtics = floor((end * (1 + SIGNIF) - start) / incr);
+    if (start < end && incr <= 0)
+	int_error(incr_token, "increment must be positive");
+    if (start > end && incr >= 0)
+	int_error(incr_token, "increment must be negative");
+    if (start > end) {
+	/* put in order */
+	double numtics = floor((end * (1 + SIGNIF) - start) / incr);
 
-	    end = start;
-	    start = end + numtics * incr;
-	    incr = -incr;
-	}
+	end = start;
+	start = end + numtics * incr;
+	incr = -incr;
     }
 
     if (!tdef->def.mix) { /* remove old list */
@@ -5432,126 +5966,6 @@ load_tic_series(AXIS_INDEX axis)
     tdef->def.series.end = end;
 }
 
-
-/* return 1 if format looks like a numeric format
- * ie more than one %{efg}, or %something-else
- */
-/* FIXME HBB 20000430: as coded, this will only check the *first*
- * format string, not all of them. */
-static int
-looks_like_numeric(char *format)
-{
-    if (!(format = strchr(format, '%')))
-	return 0;
-
-    while (++format && (*format == ' '
-			|| *format == '-'
-			|| *format == '+'
-			|| *format == '#'))
-	;			/* do nothing */
-
-    while (isdigit((unsigned char) *format)
-	   || *format == '.')
-	++format;
-
-    return (*format == 'f' || *format == 'g' || *format == 'e');
-}
-
-#ifdef BACKWARDS_COMPATIBLE
-/*
- * Backwards compatibility ...
- */
-static void set_nolinestyle()
-{
-    struct linestyle_def *this, *prev;
-    int tag;
-
-    if (END_OF_COMMAND) {
-	/* delete all linestyles */
-	while (first_linestyle != NULL)
-	    delete_linestyle(&first_linestyle, NULL, first_linestyle);
-    } else {
-	/* get tag */
-	tag = int_expression();
-	if (!END_OF_COMMAND)
-	    int_error(c_token, "extraneous arguments to set nolinestyle");
-	for (this = first_linestyle, prev = NULL;
-	     this != NULL;
-	     prev = this, this = this->next) {
-	    if (this->tag == tag) {
-		delete_linestyle(&first_linestyle, prev, this);
-		return;         /* exit, our job is done */
-	    }
-	}
-	int_error(c_token, "linestyle not found");
-    }
-}
-#endif
-
-
-/* HBB 20001021: new function: make label texts decoratable with numbers */
-static char *
-fill_numbers_into_string(char *pattern)
-{
-    size_t pattern_length = strlen(pattern) + 1;
-    size_t newlen = pattern_length;
-    char *output = gp_alloc(newlen, "fill_numbers output buffer");
-    size_t output_end = 0;
-
-    do {			/* loop over string/value pairs */
-	double value;
-
-	if (isstring(++c_token)) {
-	    free(output);
-	    free(pattern);
-	    int_error(c_token, "constant expression expected");
-	}
-
-	/* assume it's a numeric expression, concatenate it to output
-	 * string: parse value, enlarge output buffer, and gprintf()
-	 * it. */
-	value = real_expression();
-	newlen += pattern_length + 30;
-	output = gp_realloc(output, newlen, "fill_numbers next number");
-	gprintf(output + output_end, newlen - output_end,
-		pattern, 1.0, value);
-	output_end += strlen(output + output_end);
-
-	/* allow a string to follow, after another comma: */
-	if (END_OF_COMMAND || !equals(c_token, ",")) {
-	    /* no comma followed the number --> we're done. Jump out
-	     * directly, as falling out of the while loop means
-	     * something slightly different. */
-	    free(pattern);
-	    return output;
-	}
-	c_token++;
-
-	if (!END_OF_COMMAND && isstring(c_token)) {
-	    size_t length = token_len(c_token);
-
-	    if (length >= pattern_length)
-		pattern = gp_realloc(pattern, pattern_length = length,
-				     "fill_numbers resize pattern");
-	    quote_str(pattern, c_token, length);
-	    c_token++;
-	} else {
-	    free(pattern);
-	    free(output);
-	    int_error(c_token, "string expected");
-	} /* if (string after comma) */
-    } while (!END_OF_COMMAND && equals(c_token, ","));
-
-    /* came out here --> the last element was a string, not a number.
-     * that means that there is a string in pattern which was not yet
-     * copied to 'output' */
-    output = gp_realloc(output, newlen += pattern_length,
-			"fill_numbers closing");
-    strcpy(output + output_end, pattern);
-    free(pattern);
-    return output;
-}
-
 /*
  * new_text_label() allocates and initializes a text_label structure.
  * This routine is also used by the plot and splot with labels commands.
@@ -5560,53 +5974,46 @@ struct text_label *
 new_text_label(int tag)
 {
     struct text_label *new;
-    struct position default_offset = { character, character, character,
-				       0., 0., 0. };
 
     new = gp_alloc( sizeof(struct text_label), "text_label");
-    new->next = NULL;
+    memset(new, 0, sizeof(struct text_label));
     new->tag = tag;
     new->place = default_position;
     new->pos = LEFT;
-    new->rotate = 0;
-    new->layer = 0;
-    new->text = (char *)NULL;
-    new->font = (char *)NULL;
     new->textcolor.type = TC_DEFAULT;
-    new->lp_properties.pointflag = 0;
     new->lp_properties.p_type = 1;
     new->offset = default_offset;
-    new->noenhanced = FALSE;
 
     return(new);
 }
 
 /*
  * Parse the sub-options for label style and placement.
- * This is called from set_label, and from plot2d and plot3d 
+ * This is called from set_label, and from plot2d and plot3d
  * to handle options for 'plot with labels'
  */
 void
-parse_label_options( struct text_label *this_label )
+parse_label_options( struct text_label *this_label, TBOOLEAN in_plot )
 {
     struct position pos;
     char *font = NULL;
     enum JUSTIFY just = LEFT;
     int rotate = 0;
-    TBOOLEAN set_position = FALSE, set_just = FALSE,
+    TBOOLEAN set_position = FALSE, set_just = FALSE, set_point = FALSE,
 	set_rot = FALSE, set_font = FALSE, set_offset = FALSE,
-	set_layer = FALSE, set_textcolor = FALSE;
-    int layer = 0;
+	set_layer = FALSE, set_textcolor = FALSE, set_hypertext = FALSE;
+    int layer = LAYER_BACK;
     TBOOLEAN axis_label = (this_label->tag == -2);
-    struct position offset = { character, character, character, 0., 0., 0. };
+    TBOOLEAN hypertext = FALSE;
+    struct position offset = default_offset;
     t_colorspec textcolor = {TC_DEFAULT,0,0.0};
     struct lp_style_type loc_lp = DEFAULT_LP_STYLE_TYPE;
-    loc_lp.pointflag = -2;
+    loc_lp.flags = LP_NOT_INITIALIZED;
 
    /* Now parse the label format and style options */
     while (!END_OF_COMMAND) {
 	/* get position */
-	if (! set_position && equals(c_token, "at") && !axis_label) {
+	if (!in_plot && !set_position && equals(c_token, "at") && !axis_label) {
 	    c_token++;
 	    get_position(&pos);
 	    set_position = TRUE;
@@ -5647,6 +6054,12 @@ parse_label_options( struct text_label *this_label )
 		    int_error(c_token,"invalid option");
 		c_token++;
 		this_label->tag = ROTATE_IN_3D_LABEL_TAG;
+	    } else if (almost_equals(c_token,"var$iable")) {
+		if (in_plot)	/* only in 2D plot with labels */
+		    this_label->tag = VARIABLE_ROTATE_LABEL_TAG;
+		else
+		    set_rot = FALSE;
+		c_token++;
 	    } else
 		rotate = TEXT_VERTICAL;
 	    continue;
@@ -5669,33 +6082,61 @@ parse_label_options( struct text_label *this_label )
 		int_error(c_token, "'fontname,fontsize' expected");
 	}
 
+	/* Flag this as hypertext rather than a normal label */
+	if (!set_hypertext && almost_equals(c_token,"hyper$text")) {
+	    c_token++;
+	    hypertext = TRUE;
+	    set_hypertext = TRUE;
+	    if (!set_point)
+		loc_lp = default_hypertext_point_style;
+	    continue;
+	} else if (!set_hypertext && almost_equals(c_token,"nohyper$text")) {
+	    c_token++;
+	    hypertext = FALSE;
+	    set_hypertext = TRUE;
+	    continue;
+	}
+
 	/* get front/back (added by JDP) */
-	if (! set_layer && !axis_label) {
+	if (!in_plot && !set_layer && !axis_label) {
 	    if (equals(c_token, "back")) {
-		layer = 0;
+		layer = LAYER_BACK;
 		c_token++;
 		set_layer = TRUE;
 		continue;
 	    } else if (equals(c_token, "front")) {
-		layer = 1;
+		layer = LAYER_FRONT;
 		c_token++;
 		set_layer = TRUE;
 		continue;
 	    }
 	}
 
-	if (loc_lp.pointflag == -2 && !axis_label) {
+#ifdef EAM_BOXED_TEXT
+	if (equals(c_token, "boxed")) {
+	    this_label->boxed = 1;
+	    c_token++;
+	    continue;
+	} else if (equals(c_token, "noboxed")) {
+	    this_label->boxed = 0;
+	    c_token++;
+	    continue;
+	}
+#endif
+
+	if (!axis_label && (loc_lp.flags == LP_NOT_INITIALIZED || set_hypertext)) {
 	    if (almost_equals(c_token, "po$int")) {
 		int stored_token = ++c_token;
 		struct lp_style_type tmp_lp;
-		loc_lp.pointflag = 1;
+		loc_lp.flags = LP_SHOW_POINTS;
 		tmp_lp = loc_lp;
-		lp_parse(&tmp_lp, TRUE, TRUE);
+		lp_parse(&tmp_lp, LP_ADHOC, TRUE);
 		if (stored_token != c_token)
 		    loc_lp = tmp_lp;
+		set_point = TRUE;
 		continue;
 	    } else if (almost_equals(c_token, "nopo$int")) {
-		loc_lp.pointflag = 0;
+		loc_lp.flags = 0;
 		c_token++;
 		continue;
 	    }
@@ -5753,10 +6194,12 @@ parse_label_options( struct text_label *this_label )
 	    this_label->font = font;
 	if (set_textcolor)
 	    this_label->textcolor = textcolor;
-	if (loc_lp.pointflag >= 0)
+	if ((loc_lp.flags & LP_NOT_INITIALIZED) == 0)
 	    this_label->lp_properties = loc_lp;
 	if (set_offset)
 	    this_label->offset = offset;
+	if (set_hypertext)
+	    this_label->hypertext = hypertext;
 
     /* Make sure the z coord and the z-coloring agree */
     if (this_label->textcolor.type == TC_Z)
@@ -5768,7 +6211,7 @@ parse_label_options( struct text_label *this_label )
 /*                     errorbars {gap <n>} {linewidth <lw>}}            */
 /*                    {title <title_options>}                           */
 static void
-parse_histogramstyle( histogram_style *hs, 
+parse_histogramstyle( histogram_style *hs,
 		t_histogram_type def_type,
 		int def_gap)
 {
@@ -5805,10 +6248,11 @@ parse_histogramstyle( histogram_style *hs,
 	} else if (almost_equals(c_token, "ti$tle")) {
 	    title_specs.offset = hs->title.offset;
 	    set_xyzlabel(&title_specs);
-	    hs->title.textcolor = title_specs.textcolor;
-	    hs->title.offset = title_specs.offset;
-	    /* EAM FIXME - could allocate space and copy parsed font instead */
-	    hs->title.font = axis_array[FIRST_X_AXIS].label.font;
+	    free(title_specs.text);
+	    title_specs.text = NULL;
+	    free(hs->title.font);
+	    hs->title.font = NULL;
+	    hs->title = title_specs;
 	} else if ((equals(c_token,"lw") || almost_equals(c_token,"linew$idth"))
 		  && (hs->type == HT_ERRORBARS)) {
 	    c_token++;
@@ -5818,6 +6262,26 @@ parse_histogramstyle( histogram_style *hs,
 	} else
 	    /* We hit something unexpected */
 	    break;
+    }
+}
+
+/* process 'set style parallelaxis' command */
+static void
+set_style_parallel()
+{
+    c_token++;
+    while (!END_OF_COMMAND) {
+	int save_token = c_token;
+	lp_parse( &parallel_axis_style.lp_properties,  LP_ADHOC, FALSE );
+	if (save_token != c_token)
+	    continue;
+	if (equals(c_token, "front"))
+	    parallel_axis_style.layer = LAYER_FRONT;
+	else if (equals(c_token, "back"))
+	    parallel_axis_style.layer = LAYER_BACK;
+	else
+	    int_error(c_token, "unrecognized option");
+	c_token++;
     }
 }
 
@@ -5845,3 +6309,4 @@ rrange_to_xy()
 	Y_AXIS.set_min = X_AXIS.set_min = -X_AXIS.set_max;
     }
 }
+

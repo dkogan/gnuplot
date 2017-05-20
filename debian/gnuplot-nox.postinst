@@ -2,25 +2,14 @@
 
 set -e
 
-case $1 in
-    configure|abort-upgrade|abort-remove|abort-deconfigure)
-	# Do not use dh_installtex to help squeeze backports and avoid (light)
-	# tex-common dependency. See #600013: tex-common:
-	# dpkg-reconfigure doesn't work on packages calling update-texmf-config
-	if [ "$DPKG_RUNNING_VERSION" ]; then
-	    # If run under dpkg control call update-texmf-config, which
-	    # will enable appropriate triggers
-	    if which update-texmf-config 2>&1 > /dev/null; then
-		update-texmf-config lsr
-	    fi
-	else
-	    # Otherwise (e.g. on reconfigure) rebuild ls-R directly.
-	    if which mktexlsr 2>&1 > /dev/null; then
-		mktexlsr /usr/share/texmf
-	    fi
-	fi
-	;;
-    *)
-esac
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" != "upgrade" ]; then
+    update-alternatives --remove gnuplot4 /usr/bin/gnuplot4-nox
+
+    update-alternatives --install /usr/bin/gnuplot gnuplot /usr/bin/gnuplot-nox 80 \
+      --slave /usr/share/man/man1/gnuplot.1.gz gnuplot.1.gz \
+      /usr/share/man/man1/gnuplot-nox.1.gz \
+      --slave /usr/share/gnuplot/gnuplot.gih gnuplot.gih \
+      /usr/share/gnuplot/gnuplot-nox.gih
+fi
 
 #DEBHELPER#

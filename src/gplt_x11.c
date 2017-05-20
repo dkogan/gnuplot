@@ -1,8 +1,7 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: gplt_x11.c,v 1.210.2.3 2012/05/07 16:53:08 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: gplt_x11.c,v 1.246.2.3 2014/12/15 04:24:07 sfeam Exp $"); }
 #endif
 
-#define X11_POLYLINE 1
 #define MOUSE_ALL_WINDOWS 1
 
 /* GNUPLOT - gplt_x11.c */
@@ -113,6 +112,7 @@ static char *RCSid() { return RCSid("$Id: gplt_x11.c,v 1.210.2.3 2012/05/07 16:5
 #ifdef USE_X11_MULTIBYTE
 # include <X11/Xlocale.h>
 #endif
+#include <X11/XKBlib.h>	/* for XkbKeycodeToKeysym */
 
 #include <assert.h>
 #include "syscfg.h"
@@ -238,6 +238,19 @@ typedef struct cmap_struct {
     struct cmap_struct *next_cmap_struct;
 } cmap_struct;
     
+/* Stuff for toggling plots on/off in response to a mouse click on the key entry */
+typedef struct {
+	unsigned int left;
+	unsigned int right;
+	unsigned int ytop;
+	unsigned int ybot;
+	TBOOLEAN hidden;
+} x11BoundingBox;
+static TBOOLEAN x11_in_key_sample = FALSE;
+static TBOOLEAN x11_in_plot = FALSE;
+static TBOOLEAN retain_toggle_state = FALSE;
+static int x11_cur_plotno = 0;
+
 /* information about one window/plot */
 typedef struct plot_struct {
     Window window;
@@ -277,6 +290,9 @@ typedef struct plot_struct {
     int zoombox_x1, zoombox_y1, zoombox_x2, zoombox_y2;	/* coordinates of zoombox as last drawn */
     char zoombox_str1a[64], zoombox_str1b[64], zoombox_str2a[64], zoombox_str2b[64];	/* strings to be drawn at corners of zoombox ; 1/2 indicate corner; a/b indicate above/below */
     TBOOLEAN resizing;		/* TRUE while waiting for an acknowledgement of resize */
+
+    x11BoundingBox *x11_key_boxes;	/* Track key entry coords for toggle clicks */
+    int x11_max_key_boxes;		/* Size of above array */
 #endif
     /* points to the cmap which is currently used for drawing.
      * This is always the default colormap, if not in pm3d.
@@ -333,6 +349,8 @@ static cmap_t *Add_CMap_To_Linked_List __PROTO((void));
 static void Remove_CMap_From_Linked_List __PROTO((cmap_t *));
 static cmap_t *Find_CMap_In_Linked_List __PROTO((cmap_t *));
 static int cmaps_differ __PROTO((cmap_t *, cmap_t *));
+
+static void clear_used_font_list __PROTO((void));
 
 /* current_cmap always points to a valid colormap.  At start up
  * it is the default colormap.  When a palette command comes
@@ -412,7 +430,7 @@ static void delete_plot __PROTO((plot_struct *));
 
 static int record __PROTO((void));
 static void process_event __PROTO((XEvent *));	/* from Xserver */
-static void process_configure_notify_event __PROTO((XEvent *event));
+static void process_configure_notify_event __PROTO((XEvent *event, TBOOLEAN isRetry ));
 
 static void mainloop __PROTO((void));
 
@@ -442,6 +460,11 @@ static unsigned long gnuplotXID = 0; /* WINDOWID of gnuplot */
 static char* getMultiTabConsoleSwitchCommand __PROTO((unsigned long *));
 #endif /* DISABLE_SPACE_RAISES_CONSOLE */
 
+static void x11_initialize_key_boxes __PROTO((plot_struct *plot, int i));
+static void x11_initialize_hidden __PROTO((plot_struct *plot, int i));
+static void x11_update_key_box __PROTO((plot_struct *plot,  unsigned int x, unsigned int y ));
+static int x11_check_for_toggle __PROTO((plot_struct *plot, unsigned int x, unsigned int y));
+
 #endif /* USE_MOUSE */
 
 static void DrawRotated __PROTO((plot_struct *, Display *, GC,
@@ -462,6 +485,7 @@ static void pr_pointsize __PROTO((void));
 static void pr_width __PROTO((void));
 static void pr_window __PROTO((plot_struct *));
 static void pr_raise __PROTO((void));
+static void pr_replotonresize __PROTO((void));
 static void pr_persist __PROTO((void));
 static void pr_feedback __PROTO((void));
 static void pr_ctrlq __PROTO((void));
@@ -481,8 +505,8 @@ static double mouse_to_axis __PROTO((int, axis_scale_t *));
 
 static char *FallbackFont = "fixed";
 #ifdef USE_X11_MULTIBYTE
-static char *FallbackFontMB =
-    "mbfont:*-medium-r-normal--14-*;*-medium-r-normal--16-*";
+static char *FallbackFontMB = "mbfont:*-medium-r-normal--14-*,*-medium-r-normal--16-*";
+static char *FallbackFontMBUTF = "mbfont:*-medium-r-normal--14-*-iso10646-1";
 # define FontSetSep ';'
 static int usemultibyte = 0;
 static int multibyte_fonts_usable=1;
@@ -499,14 +523,14 @@ static char *gpFallbackFont __PROTO((void));
 static int gpXGetFontascent __PROTO((XFontStruct *cfont));
 
 enum set_encoding_id encoding = S_ENC_DEFAULT; /* EAM - mirrored from core code by 'QE' */
-static char default_font[64] = { '\0' };
+static char default_font[196] = { '\0' };
 static char default_encoding[16] = { '\0' };
 
 #define Nwidths 10
-static unsigned int widths[Nwidths] = { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static unsigned int widths[Nwidths] = { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 #define Ndashes 10
-static char dashes[Ndashes][5];
+static char dashes[Ndashes][DASHPATTERN_LENGTH+1];
 
 t_sm_palette sm_palette = {
     -1,				/* colorFormulae */
@@ -557,7 +581,8 @@ static int do_raise = yes, persist = no;
 static TBOOLEAN fast_rotate = TRUE;
 static int feedback = yes;
 static int ctrlq = no;
-static int dashedlines = no;
+static int replot_on_resize = yes;
+static int dashedlines = yes;
 #ifdef EXPORT_SELECTION
 static TBOOLEAN exportselection = TRUE;
 #endif
@@ -577,7 +602,17 @@ static int button_pressed = 0;
 static int windows_open = 0;
 
 static int gX = 100, gY = 100;
-static unsigned int gW = 640, gH = 450;
+
+/* gW and gH are the sizes of the plot, when it was first made. If the window is
+   resized after the plot is made (and we're not replotting on resize), the
+   plot->width and plot->height track the window size, but gW and gH do NOT.
+   This allows the plot to be maximally scaled while preserving the aspect
+   ratio.
+
+   gW, gH and plot->width, plot->gheight are just the plot; they do NOT include
+   the modeline at the bottom of the window. plot->height DOES include the
+   modeline */
+static unsigned int gW = 640, gH = 450; /* defaults must match those in x11.trm */
 static unsigned int gFlags = PSize;
 
 static unsigned int BorderWidth = 2;
@@ -593,18 +628,29 @@ static int cx = 0, cy = 0;
 /* Font characteristics held locally but sent back via pipe to x11.trm */
 static int vchar, hchar;
 
-/* Speficy negative values as indicator of uninitialized state */
+/* Will hold the bounding box of the previous enhanced text string */
+#ifdef EAM_BOXED_TEXT
+    unsigned int bounding_box[4];
+    TBOOLEAN boxing = FALSE;
+#define X11_TEXTBOX_MARGIN 2
+    int box_xmargin = X11_TEXTBOX_MARGIN;
+    int box_ymargin = X11_TEXTBOX_MARGIN;
+#endif
+
+/* Specify negative values as indicator of uninitialized state */
 static double xscale = -1.;
 static double yscale = -1.;
+static int    ymax   = 4096;
+
 double pointsize = -1.;
 /* Avoid a crash upon using uninitialized variables from
    above and avoid unnecessary calls to display().
    Probably this is not the best fix ... */
 #define Call_display(plot) if (xscale<0.) display(plot);
 #define X(x) (int) ((x) * xscale)
-#define Y(y) (int) ((4095-(y)) * yscale)
+#define Y(y) (int) (( (  ymax -1)-(y)) * yscale)
 #define RevX(x) (((x)+0.5)/xscale)
-#define RevY(y) (4095-((y)+0.5)/yscale)
+#define RevY(y) (ymax-1 -((y)+0.5)/yscale)
 /* note: the 0.5 term in RevX(x) and RevY(y) compensates for the round-off in X(x) and Y(y) */
 
 static char buf[X11_COMMAND_BUFFER_LENGTH];
@@ -639,15 +685,22 @@ static const char stipple_pattern_bits[stipple_pattern_num][8] = {
    , { 0x11, 0x11, 0x22, 0x22, 0x44, 0x44, 0x88, 0x88 } /* diagonal stripes (6) */
    , { 0x88, 0x88, 0x44, 0x44, 0x22, 0x22, 0x11, 0x11 } /* diagonal stripes (7) */
 };
+static const char stipple_pattern_dots[8] =
+    { 0x80, 0x08, 0x20, 0x02, 0x40, 0x04, 0x10, 0x01 };
 
 static Pixmap stipple_pattern[stipple_pattern_num];
+static Pixmap stipple_dots;
 static int stipple_initialized = 0;
 
-#ifdef X11_POLYLINE
 static XPoint *polyline = NULL;
 static int polyline_space = 0;
 static int polyline_size = 0;
-#endif
+
+/* whether we're in the middle of receiving image chunks. If so, don't try to
+   display() */
+static TBOOLEAN currently_receiving_gr_image = FALSE;
+
+static void gpXStoreName __PROTO((Display *, Window, char *));
 
 /*
  * Main program
@@ -696,11 +749,9 @@ main(int argc, char *argv[])
     }
 # endif
 
-#ifdef X11_POLYLINE
     polyline_space = 100;
     polyline = calloc(polyline_space, sizeof(XPoint));
     if (!polyline) fprintf(stderr, "Panic: cannot allocate polyline\n");
-#endif
 
     mainloop();
 
@@ -1034,6 +1085,10 @@ delete_plot(plot_struct *plot)
     plot->commands = NULL;
     plot->max_commands = 0;
 
+    /* Free structure used to track key entries for mouse toggling */
+    free(plot->x11_key_boxes);
+    plot->x11_key_boxes = NULL;
+    plot->x11_max_key_boxes = 0;
 
     /* Free up memory for window title. */
     if (plot->titlestring) {
@@ -1052,6 +1107,7 @@ delete_plot(plot_struct *plot)
 	int i;
 	for (i = 0; i < stipple_pattern_num; i++)
 	    XFreePixmap(dpy, stipple_pattern[i]);
+	XFreePixmap(dpy, stipple_dots);
 	stipple_initialized = 0;
     }
 
@@ -1390,10 +1446,10 @@ record()
 		    if (msg = (char *) malloc(orig_len + strlen(added_text) + 1)) {
 			strcpy(msg, plot->titlestring);
 			strcat(msg, added_text);
-			XStoreName(dpy, plot->window, msg);
+			gpXStoreName(dpy, plot->window, msg);
 			free(msg);
 		    } else
-			XStoreName(dpy, plot->window, added_text + 1);
+			gpXStoreName(dpy, plot->window, added_text + 1);
 		}
 #else
 		if (!button_pressed) {
@@ -1405,7 +1461,6 @@ record()
 #endif
 #endif
 		/* continue; */
-		/* return 1; To do: Should a "return" be here?  Gnuplot usually sends 'G' followed by other commands.  So perhaps not needed. DJS */
 	    }
 	    break;
 	case 'N':		/* just update the plot number */
@@ -1420,6 +1475,26 @@ record()
 		return 1;
 	    }
 	    break;
+
+	case 'Y':		/* TERM_LAYER information */
+	    {
+		/* Some layering commands must be handling immediately on */
+		/* receipt;  the rest are stored for in-line execution.   */
+		int layer;
+		sscanf(buf+1, "%d", &layer);
+		switch(layer)
+		{
+		case TERM_LAYER_BEFORE_ZOOM:
+		    retain_toggle_state = TRUE;
+		    break;
+		default:
+		    if (plot)
+			store_command(buf, plot);
+		    break;
+		}
+	    }
+	    break;
+
 #ifdef EXTERNAL_X11_WINDOW
 	case X11_GR_SET_WINDOW_ID:	/* X11 window ID */
 	    {
@@ -1511,7 +1586,7 @@ record()
 		    } else
 			cp = "<lost name>";
 		    if (current_plot->window)
-			XStoreName(dpy, current_plot->window, cp);
+			gpXStoreName(dpy, current_plot->window, cp);
 		}
 		return 1;
 	    }
@@ -1563,15 +1638,21 @@ record()
 	    {
 		int tmp_do_raise = UNSET, tmp_persist = UNSET;
 		int tmp_dashed = UNSET, tmp_ctrlq = UNSET;
-		sscanf(buf, "X%d%d%d%d", &tmp_do_raise, &tmp_persist, &tmp_dashed, &tmp_ctrlq);
+		int tmp_replot_on_resize = UNSET;
+		sscanf(buf, "X%d %d %d %d %d",
+		       &tmp_do_raise, &tmp_persist, &tmp_dashed, &tmp_ctrlq, &tmp_replot_on_resize);
 		if (UNSET != tmp_do_raise)
 		    do_raise = tmp_do_raise;
 		if (UNSET != tmp_persist)
 		    persist = tmp_persist;
+/* Version 5 - always enabled
 		if (UNSET != tmp_dashed)
 		    dashedlines = tmp_dashed;
+ */
 		if (UNSET != tmp_ctrlq)
 		    ctrlq = tmp_ctrlq;
+		if (UNSET != tmp_replot_on_resize)
+		    replot_on_resize = tmp_replot_on_resize;
 	    }
 	    return 1;
 
@@ -1591,7 +1672,7 @@ record()
 	    {
 		/* `set cursor' */
 		int c, x, y;
-		sscanf(buf, "u%4d%4d%4d", &c, &x, &y);
+		sscanf(buf, "u%d %d %d", &c, &x, &y);
 		if (plot) {
 		    switch (c) {
 		    case -4:	/* switch off line between ruler and mouse cursor */
@@ -1651,18 +1732,32 @@ record()
 	    if (!pipe_died)
 #endif
 	    {
-		int where;
+		int where = -1;
 		char *second;
-		if (sscanf(buf, "t%4d", &where) != 1)
+		char* str;
+		int char_byte_offset;
+
+		/* sscanf manpage says %n may or may not count in the return
+		   value of sscanf. I thus don't do a strong check on the number
+		   of parsed elements, but also check for a valid number being
+		   parsed */
+		if (sscanf(buf, "t%d%n", &where, &char_byte_offset) < 1 ||
+		    where < 0 )
+		{
 		    return 1;
+		}
 		buf[strlen(buf) - 1] = 0;	/* remove trailing \n */
 		if (plot) {
+
+		    /* extra 1 for the space before the string start */
+		    str = &buf[ char_byte_offset + 1 ];
+
 		    switch (where) {
 		    case 0:
-			DisplayCoords(plot, buf + 5);
+			DisplayCoords(plot, str);
 			break;
 		    case 1:
-			second = strchr(buf + 5, '\r');
+			second = strchr(str, '\r');
 			if (second == NULL) {
 			    *(plot->zoombox_str1a) = '\0';
 			    *(plot->zoombox_str1b) = '\0';
@@ -1672,13 +1767,13 @@ record()
 			second++;
 			if (plot->zoombox_on)
 			    DrawBox(plot);
-			strcpy(plot->zoombox_str1a, buf + 5);
+			strcpy(plot->zoombox_str1a, str);
 			strcpy(plot->zoombox_str1b, second);
 			if (plot->zoombox_on)
 			    DrawBox(plot);
 			break;
 		    case 2:
-			second = strchr(buf + 5, '\r');
+			second = strchr(str, '\r');
 			if (second == NULL) {
 			    *(plot->zoombox_str2a) = '\0';
 			    *(plot->zoombox_str2b) = '\0';
@@ -1688,7 +1783,7 @@ record()
 			second++;
 			if (plot->zoombox_on)
 			    DrawBox(plot);
-			strcpy(plot->zoombox_str2a, buf + 5);
+			strcpy(plot->zoombox_str2a, str);
 			strcpy(plot->zoombox_str2b, second);
 			if (plot->zoombox_on)
 			    DrawBox(plot);
@@ -1706,7 +1801,7 @@ record()
 		if (plot) {
 		    int x, y;
 		    DrawRuler(plot);	/* erase previous ruler */
-		    sscanf(buf, "r%4d%4d", &x, &y);
+		    sscanf(buf, "r%d %d", &x, &y);
 		    if (x < 0) {
 			DrawLineToRuler(plot);
 			plot->ruler_on = FALSE;
@@ -1731,7 +1826,7 @@ record()
 		int len = strlen(buf + 1) - 1;	/* discard newline '\n' */
 		memcpy(selection, buf + 1, len < SEL_LEN ? len : SEL_LEN);
 		/* terminate */
-		selection[len + 1 < SEL_LEN ? len + 1 : SEL_LEN - 1] = '\0';
+		selection[len < SEL_LEN ? len : SEL_LEN - 1] = '\0';
 		XStoreBytes(dpy, buf + 1, len);
 		XFlush(dpy);
 #ifdef EXPORT_SELECTION
@@ -1741,34 +1836,85 @@ record()
 	    }
 	    return 1;
 #endif
+	case 'O': /*   Modify plots */
+#ifdef PIPE_IPC
+	    if (!pipe_died)
+#endif
+	    {
+		unsigned int ops, i;
+		int plotno = -1;
+		sscanf(buf+1, "%u %d", &ops, &plotno);
+		plotno++;
+
+		if (!plot)
+			return 1;
+
+		for (i = 1; i <= x11_cur_plotno && i < plot->x11_max_key_boxes; i++) {
+		    if (plotno > 0 && i != plotno)
+			continue;
+		    if ((ops & MODPLOTS_INVERT_VISIBILITIES) == MODPLOTS_INVERT_VISIBILITIES) {
+			plot->x11_key_boxes[i].hidden = !plot->x11_key_boxes[i].hidden;
+		    } else if (ops & MODPLOTS_SET_VISIBLE) {
+			plot->x11_key_boxes[i].hidden = FALSE;
+		    } else if (ops & MODPLOTS_SET_INVISIBLE) {
+			plot->x11_key_boxes[i].hidden = TRUE;
+		    }
+		}
+
+		retain_toggle_state = TRUE;
+		display(plot);
+	    }
+	    return 1;
 #ifdef USE_MOUSE
 	case 'Q':
 	    /* Set default font immediately and return size info through pipe */
 	    if (buf[1] == 'G') {
+
+	      /* received QG. We're thus setting up the graphics for the first
+		 time. We grab the window sizes and send the back to inboard
+		 gnuplot via GE_fontprops. For subsequent replots, we receive Qg
+		 instead: see below */
 		int scaled_hchar, scaled_vchar;
 		char *c = &(buf[strlen(buf)-1]);
 		while (*c <= ' ') *c-- = '\0';
 		strncpy(default_font, &buf[2], strlen(&buf[2])+1);
 		pr_font(NULL);
 		if (plot) {
-		    /* EAM FIXME - this is all out of order; initialization doesnt */
-		    /*             happen until term->graphics() is called.        */
-		    xscale = (plot->width > 0) ? plot->width / 4096. : gW / 4096.;
-		    yscale = (plot->height > 0) ? plot->height / 4096. : gH / 4096.;
-		    scaled_hchar = (1.0/xscale) * hchar;
-		    scaled_vchar = (1.0/yscale) * vchar;
+		    double scale = (double)plot->width / 4096.0;
+		    scaled_hchar = (1.0/scale) * hchar;
+		    scaled_vchar = (1.0/scale) * vchar;
 		    FPRINTF((stderr, "gplt_x11: preset default font to %s hchar = %d vchar = %d \n",
 			     default_font, scaled_hchar, scaled_vchar));
-		    gp_exec_event(GE_fontprops, plot->width, plot->height,
+		    gp_exec_event(GE_fontprops, plot->width, plot->gheight,
 				  scaled_hchar, scaled_vchar, 0);
+		    ymax = 4096.0 * (double)plot->gheight / (double)plot->width;
+		}
+		return 1;
+	    }
+	    else if (buf[1] == 'g') {
+	      /* received Qg. Unlike QG, this is sent during replots, not plots.
+		 We simply take the current window size as the plot size */
+
+		if (plot) {
+		  ymax = 4096.0 * (double)plot->gheight / (double)plot->width;
+		  gW   = plot->width;
+		  gH   = plot->gheight;
 		}
 		return 1;
 	    }
 	    /* fall through */
 #endif
 	default:
-	    if (plot)
-		store_command(buf, plot);
+	    if (plot) {
+		/* set up the currently_receiving_gr_image variable.
+		   X11_GR_IMAGE_END exists only for
+		   currently_receiving_gr_image, so we don't store it */
+		if     ( *buf == X11_GR_IMAGE     ) currently_receiving_gr_image = TRUE;
+		else if( *buf == X11_GR_IMAGE_END ) currently_receiving_gr_image = FALSE;
+
+		if( *buf != X11_GR_IMAGE_END )
+		    store_command(buf, plot);
+            }
 	    continue;
 	}
     }
@@ -2038,13 +2184,44 @@ exec_cmd(plot_struct *plot, char *command)
 {
     int x, y, sw, sl, sj;
     char *buffer, *str;
+    char *strx, *stry;
 
     buffer = command;
+    strx = buffer+1;
 
-#ifdef X11_POLYLINE
+    /* Skip the plot commands, but not the key sample commands,
+     * if the plot was toggled off by a mouse click in the GUI
+     */
+    if (x11_in_plot && !x11_in_key_sample
+    &&  *command != 'Y'
+    &&  x11_cur_plotno < plot->x11_max_key_boxes
+    &&  plot->x11_key_boxes[x11_cur_plotno].hidden
+    )
+	    return;
+
+    if (x11_in_key_sample &&  *command == 'Y' /* Catches TERM_LAYER_END_KEYSAMPLE */
+    &&  x11_cur_plotno < plot->x11_max_key_boxes
+    &&  plot->x11_key_boxes[x11_cur_plotno].hidden
+    )
+	{
+	x11BoundingBox *box = &plot->x11_key_boxes[x11_cur_plotno];
+	    /* Grey out key box */
+	    if (!fill_gc)
+		fill_gc = XCreateGC(dpy, plot->window, 0, 0);
+	    XCopyGC(dpy, *current_gc, ~0, fill_gc);
+	    XSetForeground(dpy, fill_gc, plot->cmap->colors[1]);
+	    XSetStipple(dpy, fill_gc, stipple_dots);
+	    XSetFillStyle(dpy, fill_gc, FillStippled);
+	    XFillRectangle(dpy, plot->pixmap, fill_gc,
+		box->left, box->ybot,
+		box->right - box->left, box->ytop - box->ybot);
+	}
+
     /*   X11_vector(x, y) - draw vector  */
     if (*buffer == 'V') {
-	sscanf(buffer, "V%4d%4d", &x, &y);
+	x = strtol(strx, &stry, 0);
+	y = strtol(stry, NULL, 0);
+
 	if (polyline_size == 0) {
 	    polyline[polyline_size].x = X(cx);
 	    polyline[polyline_size].y = Y(cy);
@@ -2065,6 +2242,11 @@ exec_cmd(plot_struct *plot, char *command)
 			polyline, polyline_size+1, CoordModeOrigin);
 	    polyline_size = 0;
 	}
+	/* Toggle mechanism */
+	if (x11_in_key_sample) {
+	    x11_update_key_box(plot, X(x) - hchar, Y(y) - vchar/2);
+	    x11_update_key_box(plot, X(x) + hchar, Y(y) + vchar/2);
+	}
 	return;
     } else if (polyline_size > 0) {
 	FPRINTF((stderr, "(display) dumping polyline size %d\n", polyline_size));
@@ -2072,18 +2254,12 @@ exec_cmd(plot_struct *plot, char *command)
 			polyline, polyline_size+1, CoordModeOrigin);
 	polyline_size = 0;
     }
-#else
-    /*   X11_vector(x, y) - draw vector  */
-    if (*buffer == 'V') {
-	sscanf(buffer, "V%4d%4d", &x, &y);
-	XDrawLine(dpy, plot->pixmap, *current_gc, X(cx), Y(cy), X(x), Y(y));
-	cx = x;
-	cy = y;
-    } else
-#endif
+
     /*   X11_move(x, y) - move  */
-    if (*buffer == 'M')
-	sscanf(buffer, "M%4d%4d", &cx, &cy);
+    if (*buffer == 'M') {
+	cx = strtol(strx, &stry, 0);
+	cy = strtol(stry, NULL, 0);
+    }
 
     /* change default font (QD) encoding (QE) or current font (QF)  */
     else if (*buffer == 'Q') {
@@ -2103,6 +2279,7 @@ exec_cmd(plot_struct *plot, char *command)
 		    int tmp;
 		    sscanf(buffer, "QE%d", &tmp);
 		    encoding = (enum set_encoding_id)tmp;
+		    clear_used_font_list();
 		}
 		FPRINTF((stderr, "gnuplot_x11: changing encoding to %d\n", encoding));
 		break;
@@ -2120,29 +2297,45 @@ exec_cmd(plot_struct *plot, char *command)
     else if (*buffer == 'T') {
 	/* Enhanced text mode added November 2003 - Ethan A Merritt */
 	int x_offset=0, y_offset=0, v_offset=0;
+	int char_byte_offset;
+#ifdef EAM_BOXED_TEXT
+	unsigned int bb[4];
+#endif
 
 	switch (buffer[1]) {
 
 	case 'j':	/* Set start for right-justified enhanced text */
-		    sscanf(buffer+2, "%4d%4d", &x_offset, &y_offset);
+		    sscanf(buffer+2, "%d %d", &x_offset, &y_offset);
 		    plot->xLast = x_offset - (plot->xLast - x_offset);
 		    plot->yLast = y_offset - (vchar/3) / yscale;
+#ifdef EAM_BOXED_TEXT
+		    bounding_box[0] = bounding_box[2] = X(plot->xLast);
+		    bounding_box[1] = bounding_box[3] = Y(plot->yLast);
+#endif
 		    return;
 	case 'k':	/* Set start for center-justified enhanced text */
-		    sscanf(buffer+2, "%4d%4d", &x_offset, &y_offset);
+		    sscanf(buffer+2, "%d %d", &x_offset, &y_offset);
 		    plot->xLast = x_offset - 0.5*(plot->xLast - x_offset);
 		    plot->yLast = y_offset - (vchar/3) / yscale;
+#ifdef EAM_BOXED_TEXT
+		    bounding_box[0] = bounding_box[2] = X(plot->xLast);
+		    bounding_box[1] = bounding_box[3] = Y(plot->yLast);
+#endif
 		    return;
 	case 'l':	/* Set start for left-justified enhanced text */
-		    sscanf(buffer+2, "%4d%4d", &x_offset, &y_offset);
+		    sscanf(buffer+2, "%d %d", &x_offset, &y_offset);
 		    plot->xLast = x_offset;
 		    plot->yLast = y_offset - (vchar/3) / yscale;
+#ifdef EAM_BOXED_TEXT
+		    bounding_box[0] = bounding_box[2] = X(plot->xLast);
+		    bounding_box[1] = bounding_box[3] = Y(plot->yLast);
+#endif
 		    return;
 	case 'o':	/* Enhanced mode print with no update */
 	case 'c':	/* Enhanced mode print with update to center */
 	case 'u':	/* Enhanced mode print with update */
 	case 's':	/* Enhanced mode update with no print */
-		    sscanf(buffer+2, "%4d%4d", &x_offset, &y_offset);
+		    sscanf(buffer+2, "%d %d%n", &x_offset, &y_offset, &char_byte_offset);
 		    /* EAM FIXME - This code has only been tested for x_offset == 0 */
 		    if (plot->angle != 0) {
 			int xtmp=0, ytmp=0;
@@ -2155,7 +2348,10 @@ exec_cmd(plot_struct *plot, char *command)
 		    }
 		    x = plot->xLast + x_offset;
 		    y = plot->yLast + y_offset;
-		    str = buffer + 10;
+
+		    /* buffer+2 was the start point for sscanf above */
+		    /* extra 1 for the space before the string start */
+		    str = buffer+2 + char_byte_offset + 1;
 		    break;
 	case 'p':	/* Push (Save) position for later use */
 		    plot->xSave = plot->xLast;
@@ -2165,12 +2361,62 @@ exec_cmd(plot_struct *plot, char *command)
 		    plot->xLast = plot->xSave;
 		    plot->yLast = plot->ySave;
 		    return;
+#ifdef EAM_BOXED_TEXT
+	case 'b':	/* Initialize text bounding box */
+		    sscanf(buffer, "Tb%d %d", &x, &y);
+		    bounding_box[0] = bounding_box[2] = X(x);
+		    bounding_box[1] = bounding_box[3] = Y(y) + vchar/3;
+		    boxing = TRUE;
+		    return;
+	case 'B':	/* Draw text bounding box */
+		    bb[0] = bounding_box[0] - box_xmargin;
+		    bb[1] = bounding_box[1] - box_ymargin;
+		    bb[2] = bounding_box[2] + box_xmargin;
+		    bb[3] = bounding_box[3] + box_ymargin;
+		    XDrawLine(dpy, plot->pixmap, *current_gc, bb[0], bb[1], bb[0], bb[3]);
+		    XDrawLine(dpy, plot->pixmap, *current_gc, bb[0], bb[3], bb[2], bb[3]);
+		    XDrawLine(dpy, plot->pixmap, *current_gc, bb[2], bb[3], bb[2], bb[1]);
+		    XDrawLine(dpy, plot->pixmap, *current_gc, bb[2], bb[1], bb[0], bb[1]);
+		    boxing = FALSE;
+		    return;
+	case 'F':	/* Erase inside of text bounding box */
+		    bb[0] = bounding_box[0] - box_xmargin;
+		    bb[1] = bounding_box[1] - box_ymargin;
+		    bb[2] = bounding_box[2] + box_xmargin;
+		    bb[3] = bounding_box[3] + box_ymargin;
+		    /* Load selected pattern or fill into a separate gc */
+		    if (!fill_gc)
+			fill_gc = XCreateGC(dpy,plot->window,0,0);
+		    XCopyGC(dpy, *current_gc, ~0, fill_gc);
+		    XSetFillStyle(dpy, fill_gc, FillSolid);
+		    XSetForeground(dpy, fill_gc, plot->cmap->colors[0]);
+		    XFillRectangle(dpy, plot->pixmap, fill_gc, 
+			bb[0], bb[1], bb[2]-bb[0], bb[3]-bb[1]);
+		    /* boxing = FALSE; */
+		    return;
+	case 'm':	/* Change textbox margins */
+		    sscanf(buffer, "Tm%d %d", &x, &y);
+		    box_xmargin = X11_TEXTBOX_MARGIN * (double)(x) / 100.;
+		    box_ymargin = X11_TEXTBOX_MARGIN * (double)(y) / 100.;
+		    return;
+#endif
 	default:
-		    sscanf(buffer, "T%4d%4d", &x, &y);
-		    v_offset = vchar/3;		/* Why is this??? */
-		    str = buffer + 9;
+		    sscanf(buffer, "T%d %d%n", &x, &y, &char_byte_offset);
+		    /* extra 1 for the space before the string start */
+		    str = buffer + char_byte_offset + 1;
+		    v_offset = vchar/3;		/* Why? */
 		    break;
 	}
+
+#ifdef USE_X11_MULTIBYTE
+	/* FIXME EAM DEBUG: We should not have gotten here without a valid font	*/
+	/* but apparently it can happen in the case of UTF-8.  The sanity check	*/
+	/* below must surely belong somewhere during font selection instead.	*/
+	if (usemultibyte && !mbfont) {
+	    usemultibyte = 0;
+	    fprintf(stderr,"gnuplot_x11: invalid multibyte font\n");
+	}
+#endif
 
 	sl = strlen(str) - 1;
 	sw = gpXTextWidth(font, str, sl);
@@ -2205,6 +2451,29 @@ exec_cmd(plot_struct *plot, char *command)
 	    /* horizontal text */
 	    gpXDrawString(dpy, plot->pixmap, *current_gc,
 		    X(x) + sj, Y(y) + v_offset, str, sl);
+#ifdef EAM_BOXED_TEXT
+	    if (boxing) {
+		/* Request bounding box information for this string */
+		int direction, ascent, descent;
+		unsigned int bb[4];
+		XCharStruct overall;
+		XTextExtents(font, str, sl, &direction, &ascent, &descent, &overall);
+		bb[0] = X(x) + overall.lbearing + sj;
+		bb[2] = X(x) + overall.rbearing + sj;
+		bb[1] = Y(y) - overall.ascent  + v_offset;
+		bb[3] = Y(y) + overall.descent + v_offset;
+		if (bb[0] < bounding_box[0]) bounding_box[0] = bb[0];
+		if (bb[2] > bounding_box[2]) bounding_box[2] = bb[2];
+		if (bb[1] < bounding_box[1]) bounding_box[1] = bb[1];
+		if (bb[3] > bounding_box[3]) bounding_box[3] = bb[3];
+	    }
+#endif
+
+	    /* Toggle mechanism */
+	    if (x11_in_key_sample) {
+		x11_update_key_box(plot, X(x)+sj, Y(y) - vchar/2);
+		x11_update_key_box(plot, X(x)+sj + sw, Y(y) + vchar/2);
+	    }
 	}
 
 	/* Update current text position */
@@ -2223,7 +2492,7 @@ exec_cmd(plot_struct *plot, char *command)
     } else if (*buffer == 'F') {	/* fill box */
 	int style, xtmp, ytmp, w, h;
 
-	if (sscanf(buffer + 1, "%4d%4d%4d%4d%4d", &style, &xtmp, &ytmp, &w, &h) == 5) {
+	if (sscanf(buffer + 1, "%d %d %d %d %d", &style, &xtmp, &ytmp, &w, &h) == 5) {
 
 	    /* Load selected pattern or fill into a separate gc */
 	    if (!fill_gc)
@@ -2238,35 +2507,73 @@ exec_cmd(plot_struct *plot, char *command)
 	    w *= xscale;
 	    h *= yscale;
 	    XFillRectangle(dpy, plot->pixmap, fill_gc, X(xtmp), Y(ytmp), w + 1, h + 1);
+	    /* Toggle mechanism */
+	    if (x11_in_key_sample) {
+		x11_update_key_box(plot, X(xtmp), Y(ytmp));
+		x11_update_key_box(plot, X(xtmp) + w, Y(ytmp) + h);
+	    }
 	}
     }
     /*   X11_justify_text(mode) - set text justification mode  */
     else if (*buffer == 'J')
-	sscanf(buffer, "J%4d", (int *) &plot->jmode);
+	sscanf(buffer, "J%d", (int *) &plot->jmode);
 
     else if (*buffer == 'A')
 	sscanf(buffer + 1, "%lf", &plot->angle);
 
     /*  X11_linewidth(plot->lwidth) - set line width */
     else if (*buffer == 'W')
-	sscanf(buffer + 1, "%4d", &plot->user_width);
+	sscanf(buffer + 1, "%d", &plot->user_width);
+
+    /* X11_dashtype() - set custom dash pattern */
+    else if (*buffer == 'D') {
+	int len;
+	char pattern[DASHPATTERN_LENGTH+1];
+
+	memset(pattern, '\0', sizeof(pattern));
+	sscanf(buffer, "D%8s", pattern);
+	for (len=0; isalpha((unsigned char)pattern[len]); len++) {
+	    pattern[len] = pattern[len] + 1 - 'A';
+	    pattern[len] *= plot->lwidth * 0.5;
+	}
+	pattern[len] = '\0';
+	XSetDashes(dpy, gc, 0, pattern, len);
+	plot->type = LineOnOffDash;
+	XSetLineAttributes(dpy, gc, plot->lwidth, plot->type, CapButt, JoinBevel);
+    }
 
     /*   X11_linetype(plot->type) - set line type  */
     else if (*buffer == 'L') {
-	sscanf(buffer, "L%4d", &plot->lt);
-	plot->lt = (plot->lt % 8) + 2;
+	sscanf(buffer, "L%d", &plot->lt);
 
-	if (plot->lt < 0) /* LT_NODRAW, LT_BACKGROUND, LT_UNDEFINED */
+	plot->lt = (plot->lt % 8) + 2;
+	plot->lwidth = plot->user_width;
+
+	/* Fixme: no mechanism to hold width or dashstyle for LT_BACKGROUND */
+	if (plot->lt < 0) { /* LT_NODRAW, LT_BACKGROUND, LT_UNDEFINED */
 	    plot->lt = -3;
 
-	else { /* Fixme: no mechanism to hold width or dashstyle for LT_BACKGROUND */
+	} else {
+	    /* LT_SOLID is a special case because version 5 uses it for all  */
+	    /* solid lines, whereas versions < 5 used it only for the border */
 	    /* default width is 0 {which X treats as 1} */
-	    plot->lwidth = widths[plot->lt] ? plot->user_width * widths[plot->lt] : plot->user_width;
+	    if (plot->lt > 0 && widths[plot->lt] > 0)
+		plot->lwidth *= widths[plot->lt];
 
-	    if ((dashedlines && dashes[plot->lt][0])
+	    if (((dashedlines == yes) && dashes[plot->lt][0])
 	    ||  (plot->lt == LT_AXIS+2 && dashes[LT_AXIS+2][0])) {
+		char pattern[DASHPATTERN_LENGTH+1];
+		int len = strlen(dashes[plot->lt]);
+		int i;
+
+		pattern[len] = '\0';
+		for (i=0; i<len; i++) {
+		    pattern[i] = dashes[plot->lt][i];
+		    pattern[i] *= plot->lwidth;
+		}
+
 		plot->type = LineOnOffDash;
-		XSetDashes(dpy, gc, 0, dashes[plot->lt], strlen(dashes[plot->lt]));
+		XSetDashes(dpy, gc, 0, pattern, len);
 	    } else {
 		plot->type = LineSolid;
 	    }
@@ -2280,11 +2587,13 @@ exec_cmd(plot_struct *plot, char *command)
     /*   X11_point(number) - draw a point */
     else if (*buffer == 'P') {
 	int point;
-	sscanf(buffer + 1, "%d %d %d", &point, &x, &y);
+	point = strtol(buffer+1, &strx, 0);
+	x = strtol(strx, &stry, 0);
+	y = strtol(stry, NULL, 0);
 	if (point == -2) {
 	    /* set point size */
-	    plot->px = (int) (x * xscale * pointsize);
-	    plot->py = (int) (y * yscale * pointsize);
+	    plot->px = (int) (x * pointsize * 3.0 / 4096.0);
+	    plot->py = (int) (y * pointsize * 3.0 / 4096.0);
 	} else if (point == -1) {
 	    /* dot */
 	    XDrawPoint(dpy, plot->pixmap, *current_gc, X(x), Y(y));
@@ -2422,13 +2731,19 @@ exec_cmd(plot_struct *plot, char *command)
 		break;
 	    }
 
+	    /* Toggle mechanism */
+	    if (x11_in_key_sample) {
+		x11_update_key_box(plot, X(x) - hchar, Y(y) - vchar/2);
+		x11_update_key_box(plot, X(x) + hchar, Y(y) + vchar/2);
+	    }
+
 	    /* Restore original line style */
 	    XSetLineAttributes(dpy, *current_gc, plot->lwidth, plot->type, CapButt, JoinBevel);
 	}
     }
     else if (*buffer == X11_GR_SET_LINECOLOR) {
 	    int lt;
-	    sscanf(buffer + 1, "%4d", &lt);
+	    lt = strtol(strx, NULL, 0);
 	    lt = (lt % 8) + 2;
 	    if (lt < 0) /* LT_NODRAW, LT_BACKGROUND, LT_UNDEFINED */
 		lt = -3;
@@ -2501,78 +2816,6 @@ exec_cmd(plot_struct *plot, char *command)
 	    PaletteSetColor(plot, (double)gray);
 	    current_gc = &gc;
 	}
-    }
-
-    else if (*buffer == X11_GR_FILLED_POLYGON) {	/* filled polygon */
-	if (have_pm3d) {	/* ignore, if your X server is not supported */
-	    static XPoint *points = NULL;
-	    static int st_npoints = 0;
-	    static int saved_npoints = -1, saved_i = -1;	/* HBB 20010919 */
-	    int i, npoints, style;
-	    char *ptr = buffer + 1;
-
-	    sscanf(ptr, "%4d", &npoints);
-
-	    if (npoints > 0) {
-		ptr += 4;
-		sscanf(ptr, "%4d", &style);
-	    }
-
-	    /* HBB 20010919: Implement buffer overflow protection by
-	     * breaking up long lines */
-	    if (npoints == -1) {
-		/* This is a continuation line. */
-		if (saved_npoints < 100) {
-		    fprintf(stderr, "gnuplot_x11: filled_polygon() protocol error\n");
-		    EXIT(1);
-		}
-		/* Continue filling at end of previous list: */
-		i = saved_i;
-		npoints = saved_npoints;
-	    } else {
-		saved_npoints = npoints;
-		i = 0;
-	    }
-
-	    ptr += 4;
-	    if (npoints > st_npoints) {
-		XPoint *new_points = realloc(points, sizeof(XPoint) * npoints);
-		st_npoints = npoints;
-		if (!new_points) {
-		    perror("gnuplot_x11: exec_cmd()->points");
-		    EXIT(1);
-		}
-		points = new_points;
-	    }
-
-	    while (*ptr != 'x' && i < npoints) {	/* not end-of-line marker */
-		sscanf(ptr, "%4d%4d", &x, &y);
-		ptr += 8;
-		points[i].x = X(x);
-		points[i].y = Y(y);
-		i++;
-	    }
-
-	    if (i >= npoints) {
-		/* Load selected pattern or fill into a separate gc */
-		if (!fill_gc)
-		    fill_gc = XCreateGC(dpy, plot->window, 0, 0);
-		XCopyGC(dpy, *current_gc, ~0, fill_gc);
-
-		x11_setfill(&fill_gc, style);
-
-		XFillPolygon(dpy, plot->pixmap, fill_gc, points, npoints,
-			     Nonconvex, CoordModeOrigin);
-
-		/* Flag this continuation line as closed */
-		saved_npoints = saved_i = -1;
-	    } else {
-		/* Store how far we got: */
-		saved_i = i;
-	    }
-
-	}
-
     }
 
     else if (*buffer == X11_GR_BINARY_POLYGON) {	/* filled polygon */
@@ -2671,6 +2914,12 @@ exec_cmd(plot_struct *plot, char *command)
 
 		XFillPolygon(dpy, plot->pixmap, fill_gc, points, npoints,
 			     Nonconvex, CoordModeOrigin);
+
+		/* Toggle mechanism */
+		if (x11_in_key_sample) {
+		    x11_update_key_box(plot, points[0].x - hchar, points[0].y - vchar/2);
+		    x11_update_key_box(plot, points[0].x + hchar, points[0].y + vchar/2);
+		}
 	    }
 	}
 
@@ -2678,13 +2927,17 @@ exec_cmd(plot_struct *plot, char *command)
 
     else if (*buffer == X11_GR_IMAGE) {	/* image */
 
-	static unsigned char *iptr;
-	static TBOOLEAN transferring = 0;
+	/* the pointer to the next byte to be written, or NULL if we're not currently transferring data */
+	static unsigned char *dest_ptr = NULL;
+
 	static unsigned short *image;
 	static int M, N;
 	static int pixel_1_1_x, pixel_1_1_y, pixel_M_N_x, pixel_M_N_y;
 	static int visual_1_1_x, visual_1_1_y, visual_M_N_x, visual_M_N_y;
 	static int color_mode;
+
+	/* How many symbols are left to transfer in this image. There is 1
+	   symbol for each channel in each pixel */
 	static unsigned int i_remaining;
 
 	/* ignore, if your X server is not supported */
@@ -2695,7 +2948,7 @@ exec_cmd(plot_struct *plot, char *command)
 #define ERROR_NOTICE(str)         "\nGNUPLOT (gplt_x11):  " str
 #define ERROR_NOTICE_NEWLINE(str) "\n                     " str
 
-	if (!transferring) {
+	if (dest_ptr == NULL) {
 
 	    /* Get variables. */
 	    if (11 != sscanf( &buffer[1], "%x %x %x %x %x %x %x %x %x %x %x", &M, &N, &pixel_1_1_x,
@@ -2716,8 +2969,7 @@ exec_cmd(plot_struct *plot, char *command)
 		} else {
 		    image = (unsigned short *) malloc(i_remaining);
 		    if (image) {
-			iptr = (unsigned char *) image;
-			transferring = 1;
+			dest_ptr = (unsigned char *) image;
 		    } else {
 			fprintf(stderr, ERROR_NOTICE("Cannot allocate memory for image.\n\n"));
 		    }
@@ -2737,13 +2989,13 @@ exec_cmd(plot_struct *plot, char *command)
 		unsigned char uctmp = *bptr++;
 		if (code_detected) {
 		    code_detected = 0;
-		    *iptr++ = uctmp - 1 + IMAGE_TRANSLATION_CHAR;
+		    *dest_ptr++ = uctmp - 1 + IMAGE_TRANSLATION_CHAR;
 		    i_remaining--;
 		} else {
 		    if (uctmp == IMAGE_CODE_CHAR) {
 			code_detected = 1;
 		    } else {
-			*iptr++ = uctmp + IMAGE_TRANSLATION_CHAR;
+			*dest_ptr++ = uctmp + IMAGE_TRANSLATION_CHAR;
 			i_remaining--;
 		    }
 		}
@@ -2768,7 +3020,7 @@ exec_cmd(plot_struct *plot, char *command)
 		static short palette_bit_shift=0;
 #endif
 
-		transferring = 0;
+		dest_ptr = NULL;
 
 		/* If the byte order needs to be swapped, do so. */
 		if (swap_endian) {
@@ -2897,22 +3149,22 @@ exec_cmd(plot_struct *plot, char *command)
 
 		    case PseudoColor:
 			fprintf(stderr, ERROR_NOTICE("PseudoColor"));
-			fputs(display_error_text_after,stderr);
+			fprintf(stderr, "%s", display_error_text_after);
 			break;
 
 		    case GrayScale:
 			fprintf(stderr, ERROR_NOTICE("GrayScale"));
-			fputs(display_error_text_after,stderr);
+			fprintf(stderr, "%s", display_error_text_after);
 			break;
 
 		    case StaticColor:
 			fprintf(stderr, ERROR_NOTICE("StaticColor"));
-			fputs(display_error_text_after,stderr);
+			fprintf(stderr, "%s", display_error_text_after);
 			break;
 
 		    case StaticGray:
 			fprintf(stderr, ERROR_NOTICE("StaticGray"));
-			fputs(display_error_text_after,stderr);
+			fprintf(stderr, "%s", display_error_text_after);
 			break;
 
 		    case DirectColor:
@@ -3157,12 +3409,44 @@ exec_cmd(plot_struct *plot, char *command)
 	    sscanf(&buffer[1], "%d %lg %d %lg %lg", &axis,
 		&(plot->axis_scale[axis].min), &(plot->axis_scale[axis].term_lower),
 		&(plot->axis_scale[axis].term_scale), &(plot->axis_scale[axis].logbase));
-	    FPRINTF((stderr, "gnuplot_x11: axis %d scaling %14.3lg %14d %14.3lg %14.3lg\n",
+	    FPRINTF((stderr, "gnuplot_x11: axis %d scaling %16.6lg %14d %16.6lg %16.6lg\n",
 		axis, plot->axis_scale[axis].min, plot->axis_scale[axis].term_lower,
 		plot->axis_scale[axis].term_scale, plot->axis_scale[axis].logbase));
 	}
     }
 #endif
+
+    /*   X11_layer(syncpoint) */
+    else if (*buffer == 'Y') {
+    	int layer;
+	sscanf(&buffer[1], "%d", &layer);
+	switch (layer)
+	{
+	case TERM_LAYER_RESET:
+	case TERM_LAYER_RESET_PLOTNO:
+			x11_cur_plotno = 0;
+			break;
+	case TERM_LAYER_BEFORE_PLOT:
+			x11_cur_plotno++;
+			x11_in_plot = TRUE;
+			break;
+	case TERM_LAYER_AFTER_PLOT:
+			x11_in_plot = FALSE;
+			break;
+	case TERM_LAYER_BEGIN_KEYSAMPLE:
+			x11_in_key_sample = TRUE;
+			break;
+	case TERM_LAYER_END_KEYSAMPLE:
+			x11_in_key_sample = FALSE;
+			break;
+	default:
+			break;
+	/* These layer commands must be handled on receipt rather than in-line */
+	case TERM_LAYER_BEFORE_ZOOM:
+			break;
+	}
+    }
+
     /*   Switch to a different color map */
     else if (*buffer == 'e') {
 	if (have_pm3d) {
@@ -3189,14 +3473,30 @@ display(plot_struct *plot)
 {
     int n;
 
+    /* set scaling factor between internal driver & window geometry */
+    unsigned int winW = plot->width;
+    unsigned int winH = GRAPH_HEIGHT(plot);
+
     FPRINTF((stderr, "Display %d ; %d commands\n", plot->plot_number, plot->ncommands));
 
     if (plot->ncommands == 0)
 	return;
 
-    /* set scaling factor between internal driver & window geometry */
-    xscale = plot->width / 4096.0;
-    yscale = GRAPH_HEIGHT(plot) / 4096.0;
+    if (currently_receiving_gr_image)
+	return;
+
+    /* make the plot as large as possible, while preserving the aspect ratio and
+       fitting into the window */
+    if( winW * gH > gW * winH )
+    {
+      /* window is too wide; height dominates */
+      yscale = xscale = (double)(winH * gW) / (double)(gH * 4096.0);
+    }
+    else
+    {
+      /* window is too tall; width dominates */
+      yscale = xscale = (double)winW / 4096.0;
+    }
 
     /* initial point sizes, until overridden with P7xxxxyyyy */
     plot->px = (int) (xscale * pointsize);
@@ -3225,6 +3525,8 @@ display(plot_struct *plot)
 	    stipple_pattern[i] =
 		XCreateBitmapFromData(dpy, plot->pixmap, stipple_pattern_bits[i],
 				stipple_pattern_width, stipple_pattern_height);
+	stipple_dots = XCreateBitmapFromData(dpy, plot->pixmap, stipple_pattern_dots,
+				stipple_pattern_width, stipple_pattern_height);
 	stipple_initialized = 1;
     }
 
@@ -3245,6 +3547,18 @@ display(plot_struct *plot)
 	XClearWindow(dpy, plot->window);
 	XFlush(dpy);
     }
+
+    /* Initialize toggle in keybox mechanism */
+    x11_cur_plotno = 0;
+    x11_in_key_sample = FALSE;
+    x11_initialize_key_boxes(plot, 0);
+
+    /* Maintain on/off toggle state when zooming */
+    if (retain_toggle_state)
+	retain_toggle_state = FALSE;
+    else
+	x11_initialize_hidden(plot, 0);
+
     /* loop over accumulated commands from inboard driver */
     for (n = 0; n < plot->ncommands; n++) {
 	exec_cmd(plot, plot->commands[n]);
@@ -3262,7 +3576,7 @@ display(plot_struct *plot)
 	/* restore default window title */
 	char *cp = plot->titlestring;
 	if (!cp) cp = "";
-	XStoreName(dpy, plot->window, cp);
+	gpXStoreName(dpy, plot->window, cp);
     }
 #else
     if (!button_pressed) {
@@ -3556,7 +3870,7 @@ PaletteMake(t_sm_palette * tpal)
 		    else
 			msg[0] = '\0';
 		    strcat(msg, added_text);
-		    XStoreName(dpy, current_plot->window, msg);
+		    gpXStoreName(dpy, current_plot->window, msg);
 		    free(msg);
 		}
 	    }
@@ -3675,7 +3989,7 @@ PaletteMake(t_sm_palette * tpal)
 	/* Restore window title (current_plot and current_plot->window are
 	 * valid, otherwise would not have been able to get save_title.
 	 */
-	XStoreName(dpy, current_plot->window, save_title);
+	gpXStoreName(dpy, current_plot->window, save_title);
 	XFree(save_title);
     }
 #endif
@@ -3837,16 +4151,11 @@ DrawBox(plot_struct * plot)
 static void
 AnnotatePoint(plot_struct * plot, int x, int y, const char xstr[], const char ystr[])
 {
-    int ylen, xlen;
-    int xwidth, ywidth;
+    int xlen = strlen(xstr);
+    int ylen = strlen(ystr);
 
-    xlen = strlen(xstr);
-    xwidth = gpXTextWidth(font, xstr, xlen);
-
-    ylen = strlen(ystr);
-    ywidth = gpXTextWidth(font, ystr, ylen);
-
-    /* horizontal centering disabled (joze) */
+    /* int xwidth = gpXTextWidth(font, xstr, xlen); */
+    /* int ywidth = gpXTextWidth(font, ystr, ylen); */
 
     if (!gc_xor) {
 	GetGCXor(plot, &gc_xor);
@@ -4179,7 +4488,7 @@ update_modifiers(unsigned int state)
 #endif
 
 static void
-process_configure_notify_event(XEvent *event)
+process_configure_notify_event(XEvent *event, TBOOLEAN isRetry )
 {
     plot_struct *plot;
     int force_redraw = 0;
@@ -4216,18 +4525,33 @@ process_configure_notify_event(XEvent *event)
 	    && (h == plot->gheight || h == plot->gheight + vchar)) {
 		/* most likely, it's a resize for showing/hiding the status line.
 		 * Test whether the height is now correct; if not, start another resize. */
-		plot->resizing = FALSE;
 		if (w == plot->width
 		&& h == plot->gheight + (plot->str[0] ? vchar : 0)) {
 			/* Was successful, status line can be drawn without rescaling plot. */
 			plot->height = h;
+			plot->resizing = FALSE;
 			return;
+#ifdef HAVE_USLEEP
+		} else if( !isRetry ) {
+			/* Possibly, a resize attempt _failed_ because window
+			   manager denied it. Some window managers produce extra
+			   ConfigureNotify events at the start (for instance the
+			   notion window manager). Thus it's possible that the
+			   event we're looking at is one of the initial ones,
+			   NOT a response to our XResizeWindow() call. We wait a
+			   bit to see if a more likely response follows, and we
+			   try again */
+			usleep( 100000 );
+			process_configure_notify_event( event, TRUE );
+			return;
+#endif
 		} else {
 			/* Possibly, a resize attempt _failed_ because window manager denied it.
 			   Resizing again goes into a vicious endless loop!
 			   (Seen with fluxbox-1.0.0 and a tab group of gnuplot windows.) */
 			/* Instead of just appending the status line, redraw/scale the plot. */
 			force_redraw = TRUE;
+			plot->resizing = FALSE;
 		}
 	    }
 	}
@@ -4250,6 +4574,7 @@ process_configure_notify_event(XEvent *event)
 		int i;
 		for (i = 0; i < stipple_pattern_num; i++)
 			XFreePixmap(dpy, stipple_pattern[i]);
+		XFreePixmap(dpy, stipple_dots);
 		stipple_initialized = 0;
 	    }
 
@@ -4275,7 +4600,34 @@ process_configure_notify_event(XEvent *event)
 	    }
 #endif
 
-	    display(plot);
+		/* Don't replot if we're replotting-on-window-resizes, since replotting
+		   happens elsewhere in those cases. If the inboard driver is dead, and
+		   the window is still around with -persist, replot also. */
+#ifdef PIPE_IPC
+		if ((replot_on_resize != yes) || pipe_died)
+			display(plot);
+#else
+		if (replot_on_resize != yes)
+			display(plot);
+#endif
+
+#ifdef USE_MOUSE
+	    {
+	    /* the window was resized. Send the sizing information back to
+	       inboard gnuplot. I send -plot->width to indicate that this sizing
+	       information shouldn't be used yet, just saved for a future
+	       replot */
+	      double scale = (double)plot->width / 4096.0;
+	      int scaled_hchar = (1.0/scale) * hchar;
+	      int scaled_vchar = (1.0/scale) * vchar;
+
+	      gp_exec_event(GE_fontprops, -plot->width, plot->gheight,
+			    scaled_hchar, scaled_vchar, 0);
+
+	      if (replot_on_resize == yes)
+		gp_exec_event(GE_replot, 0, 0, 0, 0, 0);
+	    }
+#endif
 	}
     }
 }
@@ -4291,7 +4643,7 @@ process_event(XEvent *event)
 
     switch (event->type) {
     case ConfigureNotify:
-	process_configure_notify_event(event);
+	process_configure_notify_event(event, FALSE);
 	break;
 
     case KeyPress:
@@ -4559,7 +4911,8 @@ process_event(XEvent *event)
     case KeyRelease:
 #ifdef USE_MOUSE
 	update_modifiers(event->xkey.state);
-	keysym = XKeycodeToKeysym(dpy, event->xkey.keycode, 0);
+	/* keysym = XKeycodeToKeysym(dpy, event->xkey.keycode, 0); */
+	keysym = XkbKeycodeToKeysym(dpy, event->xkey.keycode, 0, 0);
 	if (is_meta(keysym)) {
 	    plot = Find_Plot_In_Linked_List_By_Window(event->xkey.window);
 	    cursor = cursor_default;
@@ -4602,7 +4955,7 @@ process_event(XEvent *event)
 	 * Jay Painter Nov 2003.
 	 */
 	if (XCheckTypedWindowEvent(dpy, event->xany.window, ConfigureNotify, event)) {
-	    process_configure_notify_event(event);
+	    process_configure_notify_event(event, FALSE);
 	    break;
 	}
 	while (XCheckTypedWindowEvent(dpy, event->xany.window, Expose, event));
@@ -4706,11 +5059,19 @@ process_event(XEvent *event)
 	plot = Find_Plot_In_Linked_List_By_Window(event->xbutton.window);
 	if (!plot)
 	    break;
-	{
-	    if (plot == current_plot) {
-		Call_display(plot);
-		gp_exec_event(GE_buttonpress, (int) RevX(event->xbutton.x), (int) RevY(event->xbutton.y), event->xbutton.button, 0, 0);
+
+	/* Toggle mechanism */
+	/* Note: we can toggle even if the plot is not in the active window */
+	if (event->xbutton.button == 1) {
+	    if (x11_check_for_toggle(plot, event->xbutton.x, event->xbutton.y)) {
+		retain_toggle_state = TRUE;
+		display(plot);
 	    }
+	}
+
+	if (plot == current_plot) {
+	    Call_display(plot);
+	    gp_exec_event(GE_buttonpress, (int) RevX(event->xbutton.x), (int) RevY(event->xbutton.y), event->xbutton.button, 0, 0);
 	}
 	break;
     case ButtonRelease:
@@ -4808,6 +5169,8 @@ static XrmOptionDescRec options[] = {
     {"-xrm", NULL, XrmoptionResArg, (XPointer) NULL},
     {"-raise", "*raise", XrmoptionNoArg, (XPointer) "on"},
     {"-noraise", "*raise", XrmoptionNoArg, (XPointer) "off"},
+    {"-replotonresize", "*replotonresize", XrmoptionNoArg, (XPointer) "on"},
+    {"-noreplotonresize", "*replotonresize", XrmoptionNoArg, (XPointer) "off"},
     {"-feedback", "*feedback", XrmoptionNoArg, (XPointer) "on"},
     {"-nofeedback", "*feedback", XrmoptionNoArg, (XPointer) "off"},
     {"-ctrlq", "*ctrlq", XrmoptionNoArg, (XPointer) "on"},
@@ -5091,6 +5454,7 @@ gnuplot: X11 aborted.\n", ldisplay);
     pr_dashes();
     pr_pointsize();
     pr_raise();
+    pr_replotonresize();
     pr_persist();
     pr_feedback();
     pr_ctrlq();
@@ -5242,9 +5606,10 @@ static char dash_mono[Ndashes][10] = {
     "0", "42", "13", "44", "15", "4441", "42", "13"
 };
 
+/* Version 5 default dash types */
 static char dash_color[Ndashes][10] = {
     "0", "16",
-    "0", "0", "0", "0", "0", "0", "0", "0"
+    "0", "64", "26", "6424", "642424", "0", "64", "26" 
 };
 
 static void
@@ -5253,9 +5618,11 @@ pr_dashes()
     int n, j, l, ok;
     char option[20], *v;
 
+/*  Version 5 - always enabled
     if (pr_GetR(db, ".dashed")) {
 	dashedlines = (!strncasecmp(value.addr, "on", 2) || !strncasecmp(value.addr, "true", 4));
     }
+ */
 
     for (n = 0; n < Ndashes; n++) {
 	strcpy(option, ".");
@@ -5263,8 +5630,9 @@ pr_dashes()
 	strcat(option, "Dashes");
 	v = pr_GetR(db, option)
 	    ? (char *) value.addr : ((Mono) ? dash_mono[n] : dash_color[n]);
-	l = strlen(v);
+	l = GPMIN( strlen(v), DASHPATTERN_LENGTH );
 	if (l == 1 && *v == '0') {
+	    /* "0" solid line */
 	    dashes[n][0] = (unsigned char) 0;
 	    continue;
 	}
@@ -5272,7 +5640,7 @@ pr_dashes()
 	    if (v[j] >= '1' && v[j] <= '9')
 		ok++;
 	}
-	if (ok != l || (ok != 2 && ok != 4)) {
+	if (ok != l) {
 	    fprintf(stderr, "gnuplot: illegal dashes value %s:%s\n",
 		    option, v);
 	    dashes[n][0] = (unsigned char) 0;
@@ -5407,7 +5775,7 @@ char *gpFallbackFont(void)
 {
 #ifdef USE_X11_MULTIBYTE
     if (usemultibyte)
-	return FallbackFontMB;
+	return (encoding == S_ENC_UTF8) ? FallbackFontMBUTF : FallbackFontMB;
 #endif
     return FallbackFont;
 }
@@ -5430,6 +5798,13 @@ int gpXGetFontascent(XFontStruct *cfont)
     }
     return max_ascent;
 #endif
+}
+
+static void
+gpXStoreName (Display *dpy, Window w, char *name)
+{
+    XStoreName(dpy, w, name);
+    XSetIconName(dpy, w, name);
 }
 
 #ifdef USE_X11_MULTIBYTE
@@ -5460,27 +5835,80 @@ pr_encoding()
     }
 }
 
+/* EAM Dec 2012 - To save a lot of overhead in looking for, allocating, and	*/
+/* freeing fonts, we will keep a list of all the fonts we have used so far.	*/
+/* Each new request will be first checked against the list.  If it is already	*/
+/* known, we use it.  If it isn't know, we add it to the list.			*/
+/* Because the requested names may be of the form ",size" we must clear the	*/
+/* list whenever a new default font is set.					*/
+struct used_font {
+	char *requested_name;	/* The name passed to pr_font() */
+	XFontStruct *font;	/* The font we ended up with for that request */
+#ifdef USE_X11_MULTIBYTE
+        XFontSet mbfont;
+        int ismbfont;
+#endif
+	int vchar;
+	int hchar;
+	struct used_font *next;	/* pointer to next font in list */
+} used_font;
+#ifndef USE_X11_MULTIBYTE
+static struct used_font fontlist = {NULL, NULL, 12, 8, NULL};
+#else
+static struct used_font fontlist = {NULL, NULL, NULL, 0, 12, 8, NULL};
+#endif
+
+/* Helper routine to clear the used font list */
+static void
+clear_used_font_list() {
+    struct used_font *f;
+    while (fontlist.next) {
+	f = fontlist.next;
+#ifndef USE_X11_MULTIBYTE
+	gpXFreeFont(dpy, f->font);
+#else
+	if (f->font) XFreeFont(dpy, f->font);
+	if (f->mbfont) XFreeFontSet(dpy, f->mbfont);
+#endif
+	free(f->requested_name);
+	fontlist.next = f->next;
+	free(f);
+    }
+}
+
 static void
 pr_font( fontname )
 char *fontname;
 {
-    static char previous_font_name[128];
     char fontspec[128];
     int  fontsize = 0;
 #ifdef USE_X11_MULTIBYTE
     char *orgfontname = NULL;
 #endif
+    struct used_font *search;
+    char *requested_name;
+    char *try_name;	/* Only for debugging */
 
-    if (!fontname || !(*fontname)) {
+    /* Blank string means "default font".  If none has been set this session,
+     * try to find one from the X11 settings.  Clear any previous font results.
+     */
+    if (!fontname)
+	clear_used_font_list();
+    if (!fontname || !(*fontname))
 	fontname = default_font;
-	*previous_font_name = '\0';
-    }
-
     if (!fontname || !(*fontname)) {
-	if ((fontname = pr_GetR(db, ".font")))
+	if ((fontname = pr_GetR(db, ".font"))) {
 	    strncpy(default_font, fontname, sizeof(default_font)-1);
-	    FPRINTF((stderr, "gnuplot_x11: setting default font %s from Xresource\n",
-		    fontname));
+    /* shige: default_font may be clear for each plot command by 
+     * X11_set_default_font() in x11.trm, since the function is called
+     * in X11_graphics(). And then the font list will be cleared by the
+     * next line in the case the default font is defined in X11 Resources.
+     * But it may not be a desired behaviour.
+     */
+#if 0
+	    clear_used_font_list();
+#endif
+	}
     }
 
 #ifdef USE_X11_MULTIBYTE
@@ -5489,6 +5917,8 @@ char *fontname;
 	    usemultibyte = 1;
 	    orgfontname = fontname;
 	    fontname = &fontname[7];
+	    if (!*fontname)
+		fontname = NULL;
 	} else {
 	    usemultibyte=0;
 	    fontname=NULL;
@@ -5498,12 +5928,38 @@ char *fontname;
     if (!fontname)
       fontname = gpFallbackFont();
 
-    /* EAM DEBUG - Free previous font before searching for a new one. */
-    /* This doesn't seem right, since we will probably need it again  */
-    /* very soon. But if we don't free it, we gradually leak memory.  */
-    gpXFreeFont(dpy, font);
+    /* Look in the used font list to see if this one was requested before. */
+    /* FIXME: This is probably the wrong thing to do for multibyte fonts.  */
+    for (search = fontlist.next; search; search = search->next) {
+	if (!strcmp(fontname, search->requested_name)) {
+#ifndef USE_X11_MULTIBYTE
+	    font = search->font;
+	    vchar = search->vchar;
+	    hchar = search->hchar;
+	    return;
+#else
+	    if (!usemultibyte && !search->ismbfont) { 
+		font = search->font;
+		vchar = search->vchar;
+		hchar = search->hchar;
+		return;
+	    } else if (usemultibyte && search->ismbfont) {
+		mbfont = search->mbfont;
+		vchar = search->vchar;
+		hchar = search->hchar;
+		return;
+	    } else break;
+#endif
+	}
+    }
+    /* If we get here, the request doesn't match a previously used font.
+     * Whatever font we end up with should be recorded in the used_font
+     * list so that we can find it cheaply next time.		
+     */
+    requested_name = strdup(fontname);
 
-    font = gpXLoadQueryFont(dpy, fontname);
+    /* Try using the requested name directly as an x11 font spec. */
+    font = gpXLoadQueryFont(dpy, try_name = fontname);
 
 #ifndef USE_X11_MULTIBYTE
     if (!font) {
@@ -5521,16 +5977,9 @@ char *fontname;
 	/* Enhanced font processing wants a method of requesting a new size  */
 	/* for whatever the previously selected font was, so we have to save */
 	/* and reuse the previous font name to construct the new spec.       */
-	if (!strncmp(fontname, "DEFAULT", 7)) {
-	    sscanf(&fontname[8], "%d", &fontsize);
+	if (*fontname == ',') {
+	    fontsize = atof(&(fontname[1])) + 0.5;
 	    fontname = default_font;
-	    *previous_font_name = '\0';
-#ifdef USE_X11_MULTIBYTE
-	    backfont = 1;
-#endif
-	} else if (*fontname == ',') {
-	    sscanf(&fontname[1], "%d", &fontsize);
-	    fontname = previous_font_name;
 #ifdef USE_X11_MULTIBYTE
 	    backfont = 1;
 #endif
@@ -5550,7 +5999,7 @@ char *fontname;
 	strncpy(shortname, fontname, sep);
 	shortname[sep] = '\0';
 	if (!fontsize)
-	    sscanf( &(fontname[sep+1]), "%d", &fontsize);
+	    fontsize = atof(&(fontname[sep+1])) + 0.5;
 	if (fontsize > 99 || fontsize < 1)
 	    fontsize = 12;
 
@@ -5561,12 +6010,13 @@ char *fontname;
 	weight = strstr(&fontname[sep+1], "bold")   ? "bold" :
 		 strstr(&fontname[sep+1], "medium") ? "medium" :
 		                                     "*" ;
-
 	if (!strncmp("Symbol", shortname, 6) || !strncmp("symbol", shortname, 6))
 	    fontencoding = "*-*";
 #ifdef USE_X11_MULTIBYTE
 	else if (usemultibyte)
-	    fontencoding = "*-*";
+	    fontencoding = (
+		encoding == S_ENC_UTF8      ? "iso10646-1" :
+		"*-*" ) ;	/* EAM 2011 - This used to work but, alas, no longer. */
 #endif
 	else
 	    fontencoding = (
@@ -5577,14 +6027,18 @@ char *fontname;
 		encoding == S_ENC_ISO8859_15 ? "iso8859-15" :
 		encoding == S_ENC_KOI8_R    ? "koi8-r" :
 		encoding == S_ENC_KOI8_U    ? "koi8-u" :
-		encoding == S_ENC_UTF8      ? "utf-8" :
+		encoding == S_ENC_UTF8      ? "iso10646-1" :
 		default_encoding[0] ? default_encoding :
-		"*-*" ) ;
+#if (0)
+		"*-*" ) ;	/* EAM 2011 - This used to work but, alas, no longer. */
+#else
+		"iso8859-1" ) ;	/* biased to English, but since the wildcard doesn't work ... */
+#endif
 
-	sprintf(fontspec, "-*-%s-%s-%c-*-*-%d-*-*-*-*-*-%s",
+	sprintf(fontspec, "-*-%s-%s-%c-*--%d-*-*-*-*-*-%s",
 		shortname, weight, slant, fontsize, fontencoding
 		);
-	font = gpXLoadQueryFont(dpy, fontspec);
+	font = gpXLoadQueryFont(dpy, try_name = fontspec);
 
 #ifndef USE_X11_MULTIBYTE
 	if (!font) {
@@ -5654,15 +6108,16 @@ char *fontname;
 		sprintf(fontspec, "-*-gothic-bold-%c-*--%d-*", slant, fontsize);
 	    }
 #endif /* USE_X11_MULTIBYTE */
-	    font = gpXLoadQueryFont(dpy, fontspec);
+	    font = gpXLoadQueryFont(dpy, try_name = fontspec);
 
 #ifdef USE_X11_MULTIBYTE
 	    if (usemultibyte && !mbfont) {
 		/* But (mincho|gothic) X fonts are not provided
 		 * on some X servers even in Japan
 		 */
-		sprintf(fontspec, "*-%s-%c-*--%d-*", weight, slant, fontsize);
-		font = gpXLoadQueryFont(dpy, fontspec);
+		sprintf(fontspec, "*-%s-%c-*--%d-*", 
+			weight, slant, fontsize);
+		font = gpXLoadQueryFont(dpy, try_name = fontspec);
 	    }
 #endif /* USE_X11_MULTIBYTE */
 	}
@@ -5676,8 +6131,6 @@ char *fontname;
 	if (usemultibyte && orgfontname)
 	  fontname = orgfontname;
 #endif
-        strncpy(previous_font_name, fontname, sizeof(previous_font_name)-1);
-        FPRINTF((stderr, "gnuplot_x11:saving current font name \"%s\"\n", previous_font_name));
     }
 
     /* By now we have tried everything we can to honor the specific request. */
@@ -5689,19 +6142,19 @@ char *fontname;
     if (!usemultibyte && !font) {
 #endif
 	sprintf(fontspec, "-*-bitstream vera sans-bold-r-*-*-%d-*-*-*-*-*-*-*", fontsize);
-	font = gpXLoadQueryFont(dpy, fontspec);
+	font = gpXLoadQueryFont(dpy, try_name = fontspec);
 	fontname = fontspec;
 	if (!font) {
 	    sprintf(fontspec, "-*-arial-medium-r-*-*-%d-*-*-*-*-*-*-*", fontsize);
-	    font = gpXLoadQueryFont(dpy, fontspec);
+	    font = gpXLoadQueryFont(dpy, try_name = fontspec);
 	}
 	if (!font) {
 	    sprintf(fontspec, "-*-helvetica-medium-r-*-*-%d-*-*-*-*-*-*", fontsize);
-	    font = gpXLoadQueryFont(dpy, fontspec);
+	    font = gpXLoadQueryFont(dpy, try_name = fontspec);
 	}
 	if (!font) {
-	    font = gpXLoadQueryFont(dpy, gpFallbackFont());
 	    fontname = gpFallbackFont();
+	    font = gpXLoadQueryFont(dpy, try_name = fontname);
 	}
 	if (!font) {
 	    fprintf(stderr, "\ngnuplot_x11: can't find usable font - X11 aborted.\n");
@@ -5711,10 +6164,10 @@ char *fontname;
     }
 #ifdef USE_X11_MULTIBYTE
     if (usemultibyte && !mbfont) { /* multibyte font setting */
-	font = gpXLoadQueryFont(dpy, gpFallbackFont());
+	font = gpXLoadQueryFont(dpy, try_name = gpFallbackFont());
 	if (!mbfont) {
 	    usemultibyte=0;
-	    font = gpXLoadQueryFont(dpy, gpFallbackFont());
+	    font = gpXLoadQueryFont(dpy, try_name = gpFallbackFont());
 	    if (!font) {
 		fprintf(stderr, "\ngnuplot_x11: can't find usable font - X11 aborted.\n");
 		EXIT(1);
@@ -5727,8 +6180,34 @@ char *fontname;
     vchar = gpXTextHeight(font);
     hchar = gpXTextWidth(font, "0123456789", 10) / 10;
 
+    /* Save a pointer to this font indexed by the name used to request it */
+    search = &fontlist;
+    while (search->next)
+	search = search->next;
+    search->next = malloc(sizeof(used_font));
+    search = search->next;
+    search->next = NULL;
+#ifndef USE_X11_MULTIBYTE
+    search->font = font;
+#else
+    if (!usemultibyte) { 
+	search->ismbfont = 0;
+	search->font = font;
+	search->mbfont = NULL;
+    } else {
+	search->ismbfont = 1;
+	search->font = NULL;
+	search->mbfont = mbfont;
+    }
+#endif
+    search->requested_name = requested_name;
+    search->vchar = vchar;
+    search->hchar = hchar;
+
     FPRINTF((stderr, "gnuplot_x11: pr_font() set font %s, vchar %d hchar %d\n",
 		fontname, vchar, hchar));
+    FPRINTF((stderr, "gnuplot_x11: requested \"%s\" succeeded with \"%s\"\n", 
+    		requested_name, try_name));
 
 }
 
@@ -5951,11 +6430,11 @@ pr_window(plot_struct *plot)
 	    if (orig_len && (plot->plot_number > 0))
 		plot->titlestring[orig_len++] = ' ';
 	    strcpy(plot->titlestring + orig_len, numstr + strlen(ICON_TEXT));
-	    XStoreName(dpy, plot->window, plot->titlestring);
+	    gpXStoreName(dpy, plot->window, plot->titlestring);
 	} else
-	    XStoreName(dpy, plot->window, title);
+	    gpXStoreName(dpy, plot->window, title);
     } else {
-	XStoreName(dpy, plot->window, plot->titlestring);
+	gpXStoreName(dpy, plot->window, plot->titlestring);
     }
     }
 #undef ICON_TEXT
@@ -5979,6 +6458,12 @@ pr_raise()
 	do_raise = (On(value.addr));
 }
 
+static void
+pr_replotonresize()
+{
+    if (pr_GetR(db, ".replotonresize"))
+	replot_on_resize = (On(value.addr));
+}
 
 static void
 pr_persist()
@@ -6118,7 +6603,6 @@ handle_selection_event(XEvent *event)
 		XChangeProperty(dpy, reply.xselection.requestor,
 				reply.xselection.property, reply.xselection.target,
 				8, PropModeReplace, (unsigned char *) selection, strlen(selection));
-		*selection = '\0';
 #endif
 	    } else {
 		FPRINTF((stderr, "selection request target: %d\n", reply.xselection.target));
@@ -6147,8 +6631,8 @@ static void
 mouse_to_coords(plot_struct *plot, XEvent *event,
 		double *x, double *y, double *x2, double *y2)
 {
-    int xx =         4096. * (event->xbutton.x + 0.5)/ plot->width;
-    int yy = 4095. - 4096. * (event->xbutton.y + 0.5)/ plot->gheight;
+    int xx = RevX( event->xbutton.x );
+    int yy = RevY( event->xbutton.y );
 
     FPRINTF((stderr, "gnuplot_x11 %d: mouse at %d %d\t", __LINE__, xx, yy));
 
@@ -6689,3 +7173,71 @@ x11_setfill(GC *gc, int style)
 	}
 }
 #undef plot
+
+
+/* -------------------------------------------------------
+ * Bookkeeping for clickable hot spots and hypertext anchors
+ * --------------------------------------------------------*/
+
+#ifdef USE_MOUSE
+/* Initialize boxes starting from i */
+static void x11_initialize_key_boxes(plot_struct *plot, int i)
+{
+	for (; i < plot->x11_max_key_boxes; i++) {
+		plot->x11_key_boxes[i].left = plot->x11_key_boxes[i].ybot = INT_MAX;
+		plot->x11_key_boxes[i].right = plot->x11_key_boxes[i].ytop = 0;
+	}
+}
+static void x11_initialize_hidden(plot_struct *plot, int i)
+{
+	for (; i < plot->x11_max_key_boxes; i++)
+		plot->x11_key_boxes[i].hidden = FALSE;
+}
+
+
+/* Update the box enclosing the key sample for the current plot
+ * so that later we can detect mouse clicks in that area
+ */
+static void x11_update_key_box( plot_struct *plot, unsigned int x, unsigned int y )
+{
+	x11BoundingBox *bb;
+	if (plot->x11_max_key_boxes <= x11_cur_plotno) {
+		plot->x11_max_key_boxes = x11_cur_plotno + 10;
+		plot->x11_key_boxes = (x11BoundingBox *)realloc(plot->x11_key_boxes,
+				plot->x11_max_key_boxes * sizeof(x11BoundingBox));
+		x11_initialize_key_boxes(plot, x11_cur_plotno);
+		x11_initialize_hidden(plot, x11_cur_plotno);
+	}
+	bb = &(plot->x11_key_boxes[x11_cur_plotno]);
+	if (x < bb->left)  bb->left = x;
+	if (x > bb->right) bb->right = x;
+	if (y < bb->ybot)  bb->ybot = y;
+	if (y > bb->ytop)  bb->ytop = y;
+}
+
+/* Called from x11Panel::OnLeftDown
+ * If the mouse click was on top of a key sample then toggle the
+ * corresponding plot on/off
+ */
+static int x11_check_for_toggle(plot_struct *plot, unsigned int x, unsigned int y)
+{
+	int i;
+	int hit = 0;
+	for (i = 1; i <= x11_cur_plotno && i < plot->x11_max_key_boxes; i++) {
+		if (plot->x11_key_boxes[i].left == INT_MAX)
+			continue;
+		if (x < plot->x11_key_boxes[i].left)
+			continue;
+		if (x > plot->x11_key_boxes[i].right)
+			continue;
+		if (y < plot->x11_key_boxes[i].ybot)
+			continue;
+		if (y > plot->x11_key_boxes[i].ytop)
+			continue;
+		plot->x11_key_boxes[i].hidden = !plot->x11_key_boxes[i].hidden;
+		hit++;
+	}
+    return hit;
+}
+
+#endif /*USE_MOUSE*/

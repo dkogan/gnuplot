@@ -1,5 +1,5 @@
 /*
- * $Id: wxt.trm,v 1.29.2.1 2012/02/10 06:52:22 sfeam Exp $
+ * $Id: wxt.trm,v 1.42.2.4 2016/01/26 17:24:39 sfeam Exp $
  */
 
 /* GNUPLOT - wxt.trm */
@@ -58,18 +58,20 @@ TERM_PUBLIC void wxt_text_wrapper __PROTO ((void));
 
 /* terminal state, defined extern in wxt_term.h */
 int wxt_window_number = 0;
-TBOOLEAN wxt_enhanced_enabled = FALSE;
-TBOOLEAN wxt_dashed = FALSE;
+TBOOLEAN wxt_enhanced_enabled = TRUE;
+TBOOLEAN wxt_dashed = TRUE;
 double wxt_dashlength = 1.0;
+double wxt_lw = 1.0;
 int wxt_background = 0xffffff;
 rgb_color wxt_rgb_background = {1.,1.,1.};
 int wxt_persist = UNSET;
 int wxt_raise = UNSET;
 int wxt_ctrl = UNSET;
 int wxt_toggle = UNSET;
-int wxt_rounded = no;
+int wxt_redraw = UNSET;
+t_linecap wxt_linecap = SQUARE;
 /* default text font family: */
-char wxt_set_fontname[MAX_ID_LEN + 1] = "";
+char *wxt_set_fontname = NULL;
 /* default text size*/
 int wxt_set_fontsize = 0;
 double wxt_set_fontscale = 1.0;
@@ -79,6 +81,9 @@ char wxt_title[MAX_ID_LEN + 1] = "";
  * (window is bigger, includes toolbar and status bar) */
 int wxt_width = 640;
 int wxt_height = 384;
+/* initial position of the plot window. wxPoint(-1, -1) is equivalent to wxDefaultPosition */
+int wxt_posx = -1;
+int wxt_posy = -1;
 
 /* These are used to pass axis scaling information at the end of each plot */
 int wxt_axis_mask;
@@ -90,6 +95,7 @@ enum WXT_id {
     WXT_ENHANCED,
     WXT_NOENHANCED,
     WXT_SIZE,
+    WXT_POSITION,
     WXT_PERSIST,
     WXT_NOPERSIST,
     WXT_RAISE,
@@ -100,9 +106,11 @@ enum WXT_id {
     WXT_CLOSE,
     WXT_ROUNDED,
     WXT_BUTT,
+    WXT_SQUARE,
     WXT_SOLID,
     WXT_DASHED,
     WXT_DASHLENGTH,
+    WXT_LINEWIDTH,
     WXT_BACKGROUND,
     WXT_OTHER
 };
@@ -113,6 +121,7 @@ static struct gen_table wxt_opts[] = {
     {"enh$anced", WXT_ENHANCED},
     {"noenh$anced", WXT_NOENHANCED},
     {"s$ize", WXT_SIZE},
+    {"pos$ition", WXT_POSITION},
     {"per$sist", WXT_PERSIST},
     {"noper$sist", WXT_NOPERSIST},
     {"rai$se", WXT_RAISE},
@@ -123,10 +132,13 @@ static struct gen_table wxt_opts[] = {
     {"cl$ose", WXT_CLOSE},
     {"round$ed", WXT_ROUNDED},
     {"butt", WXT_BUTT},
+    {"square", WXT_SQUARE},
     {"solid", WXT_SOLID},
     {"dash$ed", WXT_DASHED},
     {"dashl$ength", WXT_DASHLENGTH},
     {"dl", WXT_DASHLENGTH},
+    {"line$width", WXT_LINEWIDTH},
+    {"lw", WXT_LINEWIDTH},
     {"backg$round", WXT_BACKGROUND},
     {NULL, WXT_OTHER}
 };
@@ -140,40 +152,37 @@ TERM_PUBLIC void wxt_options()
 {
 	char *s = NULL;
 	char *font_setting = NULL;
-	int sep;
 	TBOOLEAN duplication = FALSE;
-	TBOOLEAN set_enhanced = FALSE, set_font = FALSE;
+	TBOOLEAN set_font = FALSE;
 	TBOOLEAN set_persist = FALSE, set_number = FALSE;
 	TBOOLEAN set_raise = FALSE, set_ctrl = FALSE;
 	TBOOLEAN set_title = FALSE, set_close = FALSE;
 	TBOOLEAN set_capjoin = FALSE, set_size = FALSE;
+	TBOOLEAN set_position = FALSE;
 
+#ifndef WIN32
 	if (term_interlock != NULL && term_interlock != (void *)wxt_init) {
 		term = NULL;
 		int_error(NO_CARET, "The wxt terminal cannot be used in a qt session");
 	}
+#endif
 
 	while (!END_OF_COMMAND) {
-		FPRINTF((stderr, "processing token\n"));
 		switch (lookup_table(&wxt_opts[0], c_token)) {
 		case WXT_FONT:
 			c_token++;
 			if (!(s = try_to_get_string()))
 				int_error(c_token,"font: expecting string");
-			if (!(*s)) {
-				strcpy (wxt_set_fontname, "");
-				wxt_set_fontsize = 0;
-			} else {
-				sep = strcspn(s,",");
-				if (sep > 0) {
-					strncpy(wxt_set_fontname, s, sep);
-					wxt_set_fontname[sep] = '\0';
+			font_setting = gp_strdup(s);
+			if (*s) {
+				char *sep = strchr(s,',');
+				if (sep) {
+					sscanf(sep+1, "%d", &wxt_set_fontsize);
+					*sep = '\0';
 				}
-				if (s[sep] == ',')
-					sscanf(&(s[sep+1]), "%d", &wxt_set_fontsize);
+				free(wxt_set_fontname);
+				wxt_set_fontname = gp_strdup(s);
 			}
-			font_setting = (char*) gp_alloc(strlen(s) + 1,"wxt font");
-			strcpy(font_setting,s);
 			free(s);
 			if (set_font) duplication=TRUE;
 			set_font = TRUE;
@@ -188,15 +197,11 @@ TERM_PUBLIC void wxt_options()
 			c_token++;
 			wxt_enhanced_enabled = TRUE;
 			term->flags |= TERM_ENHANCED_TEXT;
-			if (set_enhanced) duplication=TRUE;
-			set_enhanced = TRUE;
 			break;
 		case WXT_NOENHANCED:
 			c_token++;
 			wxt_enhanced_enabled = FALSE;
 			term->flags &= ~TERM_ENHANCED_TEXT;
-			if (set_enhanced) duplication=TRUE;
-			set_enhanced = TRUE;
 			break;
 		case WXT_SIZE:
 			c_token++;
@@ -210,6 +215,17 @@ TERM_PUBLIC void wxt_options()
 				int_error(c_token, "size is out of range");
 			if (set_size) duplication=TRUE;
 			set_size = TRUE;
+			break;
+		case WXT_POSITION:
+			c_token++;
+			if (END_OF_COMMAND)
+				int_error(c_token,"position requires 'x,y'");
+			wxt_posx = real_expression();
+			if (!equals(c_token++,","))
+				int_error(c_token,"position requires 'x,y'");
+			wxt_posy = real_expression();
+			if (set_position) duplication = TRUE;
+			set_position = TRUE;
 			break;
 		case WXT_PERSIST:
 			c_token++;
@@ -265,16 +281,24 @@ TERM_PUBLIC void wxt_options()
 		case WXT_ROUNDED:
 			c_token++;
 			if (set_capjoin) duplication=TRUE;
-			wxt_rounded = yes;
+			wxt_linecap = ROUNDED;
 			set_capjoin = TRUE;
 			break;
 		case WXT_BUTT:
 			c_token++;
 			if (set_capjoin) duplication=TRUE;
-			wxt_rounded = no;
+			wxt_linecap = BUTT;
+			set_capjoin = TRUE;
+			break;
+		case WXT_SQUARE:
+			c_token++;
+			if (set_capjoin) duplication=TRUE;
+			wxt_linecap = SQUARE;
 			set_capjoin = TRUE;
 			break;
 		case WXT_DASHED:
+		case WXT_SOLID:
+			/* dashes always enabled in version 5 */
 			c_token++;
 			wxt_dashed = TRUE;
 			break;
@@ -284,9 +308,11 @@ TERM_PUBLIC void wxt_options()
 			if (wxt_dashlength <= 0)
 			    wxt_dashlength = 1.0;
 			break;
-		case WXT_SOLID:
+		case WXT_LINEWIDTH:
 			c_token++;
-			wxt_dashed = FALSE;
+			wxt_lw = real_expression();
+			if (wxt_lw <= 0)
+			    wxt_lw = 1.0;
 			break;
 		case WXT_BACKGROUND:
 			{
@@ -315,71 +341,87 @@ TERM_PUBLIC void wxt_options()
 		"%d", wxt_window_number);
 
 	if (set_title) {
-		strncat(term_options, " title \"", sizeof(term_options)-strlen(term_options));
-		strncat(term_options, wxt_title, sizeof(term_options)-strlen(term_options));
-		strncat(term_options, "\"", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " title \"", sizeof(term_options)-strlen(term_options)-1);
+		strncat(term_options, wxt_title, sizeof(term_options)-strlen(term_options)-1);
+		strncat(term_options, "\"", sizeof(term_options)-strlen(term_options)-1);
 		wxt_update_title(wxt_window_number);
 	}
-
-	if (wxt_dashed)
-		strncat(term_options, " dashed",  sizeof(term_options)-strlen(term_options));
 
 	if (wxt_dashlength != 1.0) {
 		char tmp_term_options[MAX_LINE_LEN+1] = "";
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " dashlength %g", wxt_dashlength);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
+	}
+
+	if (wxt_lw != 1.0) {
+		char tmp_term_options[MAX_LINE_LEN+1] = "";
+		snprintf(tmp_term_options,sizeof(tmp_term_options), " lw %g", wxt_lw);
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (wxt_background != 0xffffff) {
 		char tmp_term_options[MAX_LINE_LEN+1] = "";
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " background '#%06x'", wxt_background);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (set_size) {
 		char tmp_term_options[MAX_LINE_LEN+1] = "";
 		snprintf(tmp_term_options, sizeof(tmp_term_options),
 			  " size %d, %d", wxt_width, wxt_height);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 		wxt_update_size(wxt_window_number);
 	}
 
-	if (set_enhanced)
-		strncat(term_options,
-			wxt_enhanced_enabled ? " enhanced" : " noenhanced",
-			sizeof(term_options)-strlen(term_options));
+	if (set_position) {
+		char tmp_term_options[MAX_LINE_LEN+1] = "";
+		snprintf(tmp_term_options, sizeof(tmp_term_options),
+			  " position %d, %d", wxt_posx, wxt_posy);
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
+		wxt_update_position(wxt_window_number);
+	}
+
+	strncat(term_options,
+		wxt_enhanced_enabled ? " enhanced" : " noenhanced",
+		sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_font) {
-		strncat(term_options, " font \"", sizeof(term_options)-strlen(term_options));
-		strncat(term_options, font_setting, sizeof(term_options)-strlen(term_options));
-		strncat(term_options, "\"", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " font \"", sizeof(term_options)-strlen(term_options)-1);
+		strncat(term_options, font_setting, sizeof(term_options)-strlen(term_options)-1);
+		strncat(term_options, "\"", sizeof(term_options)-strlen(term_options)-1);
 		free(font_setting);
 	}
+
+	if (!wxt_set_fontname)
+		wxt_set_fontname = gp_strdup("");
 
 	if (wxt_set_fontscale != 1.0) {
 		char tmp_term_options[MAX_LINE_LEN+1] = "";
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " fontscale %.1f", wxt_set_fontscale);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (set_capjoin)
-		strncat(term_options, wxt_rounded ? " rounded" : " butt",
-			sizeof(term_options)-strlen(term_options));
+		strncat(term_options, 
+			wxt_linecap == ROUNDED ? " rounded"
+			: wxt_linecap == SQUARE ? " square"
+			: " butt",
+			sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_persist)
 		strncat(term_options,
 			(wxt_persist==yes) ? " persist" : " nopersist",
-			sizeof(term_options)-strlen(term_options));
+			sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_raise)
 		strncat(term_options,
 			(wxt_raise==yes) ? " raise" : " noraise",
-			sizeof(term_options)-strlen(term_options));
+			sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_ctrl)
 		strncat(term_options,
 			(wxt_ctrl==yes) ? " ctrl" : " noctrl",
-			sizeof(term_options)-strlen(term_options));
+			sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_close)
 		wxt_close_terminal_window(wxt_window_number);
@@ -428,7 +470,7 @@ TERM_TABLE_START (wxt_driver)
     wxt_text_angle, wxt_justify_text,
     wxt_point, do_arrow, wxt_set_font,
     wxt_pointsize,
-    TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_ALPHA_CHANNEL|TERM_CAN_DASH|TERM_FONTSCALE,
+    TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_ALPHA_CHANNEL|TERM_CAN_DASH|TERM_FONTSCALE|TERM_ENHANCED_TEXT,
     wxt_text /* suspend */, 0 /* resume */, wxt_fillbox, wxt_linewidth
 #ifdef USE_MOUSE
     , wxt_waitforinput, wxt_put_tmptext, wxt_set_ruler, wxt_set_cursor, wxt_set_clipboard
@@ -437,6 +479,14 @@ TERM_TABLE_START (wxt_driver)
     , wxt_image
     , wxt_enhanced_open, wxt_enhanced_flush, wxt_enhanced_writec
     , wxt_layer
+    , NULL /* no term->path */
+    , 0.0 /* Scale (unused) */
+    , wxt_hypertext
+#ifdef EAM_BOXED_TEXT
+    , wxt_boxed_text
+#endif
+    , wxt_modify_plots
+    , wxt_dashtype
 TERM_TABLE_END (wxt_driver)
 
 #undef LAST_TERM
@@ -460,11 +510,13 @@ START_HELP(wxt)
 "",
 " Syntax:",
 "         set term wxt {<n>}",
-"                      {size <width>,<height>} {background <rgb_color>}",
+"                      {size <width>,<height>} {position <x>,<y>}",
+"                      {background <rgb_color>}",
 "                      {{no}enhanced}",
 "                      {font <font>} {fontscale <scale>}",
 "                      {title \"title\"}",
-"                      {dashed|solid} {dashlength <dl>}",
+"                      {linewidth <lw>}",
+"                      {dashlength <dl>}",
 "                      {{no}persist}",
 "                      {{no}raise}",
 "                      {{no}ctrl}",
@@ -491,6 +543,10 @@ START_HELP(wxt)
 " If you type `replot`, click the `replot` icon in the terminal toolbar or",
 " type a new `plot` command, the new plot will completely fit in the window",
 " and the font size and the linewidths will be reset to their defaults.",
+"",
+" The position option can be used to set the position of the plot window.",
+" The position option only applies to the first plot after the `set term`",
+" command.",
 "",
 " The active plot window (the one selected by `set term wxt <n>`) is",
 " interactive. Its behaviour is shared with other terminal types. See `mouse`",

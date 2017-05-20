@@ -1,5 +1,5 @@
 /* GNUPLOT - qt.trm 
- * $Id: qt.trm,v 1.2.2.2 2012/01/19 07:03:27 sfeam Exp $
+ * $Id: qt.trm,v 1.14.2.1 2016/07/21 19:29:01 sfeam Exp $
  */
 
 /*[
@@ -53,7 +53,7 @@ TERM_TABLE_START (qt_driver)
     qt_text_angle, qt_justify_text,
     qt_point, do_arrow, qt_set_font,
     qt_pointsize,
-    TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_ALPHA_CHANNEL|TERM_CAN_DASH,
+    TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_ALPHA_CHANNEL|TERM_CAN_DASH|TERM_ENHANCED_TEXT|TERM_POLYGON_PIXELS,
     0 /* suspend */, 0 /* resume */, qt_fillbox, qt_linewidth
 #ifdef USE_MOUSE
     , qt_waitforinput, qt_put_tmptext, qt_set_ruler, qt_set_cursor, qt_set_clipboard
@@ -63,6 +63,13 @@ TERM_TABLE_START (qt_driver)
     , qt_enhanced_open, qt_enhanced_flush, qt_enhanced_writec
     , qt_layer
     , NULL /* qt_path */
+    , 0.0 /* Scale (unused) */
+    , qt_hypertext
+#ifdef EAM_BOXED_TEXT
+    , qt_boxed_text
+#endif
+    , qt_modify_plots
+    , qt_dashtype
 TERM_TABLE_END (qt_driver)
 
 #undef LAST_TERM
@@ -84,12 +91,11 @@ START_HELP(qt)
 " Syntax:",
 "         set term qt {<n>}",
 "                     {size <width>,<height>}",
-"                     {{no}enhanced}",
-"                     {font <font>}",
+"                     {position <x>,<y>}",
 "                     {title \"title\"}",
-"                     {{no}persist}",
-"                     {{no}raise}",
-"                     {{no}ctrl}",
+"                     {font <font>} {{no}enhanced}",
+"                     {dashlength <dl>}",
+"                     {{no}persist} {{no}raise} {{no}ctrl}",
 "                     {close}",
 "                     {widget <id>}",
 "",
@@ -114,6 +120,11 @@ START_HELP(qt)
 " type a new `plot` command, the new plot will completely fit in the window",
 " and the font size and the linewidths will be reset to their defaults.",
 "",
+" The position option can be used to set the position of the plot window.",
+" The position option only applies to the first plot after the `set term`",
+" command.",
+"",
+"",
 " The active plot window (the one selected by `set term qt <n>`) is",
 " interactive. Its behaviour is shared with other terminal types. See `mouse`",
 " for details. It also has some extra icons, which are supposed to be",
@@ -134,6 +145,8 @@ START_HELP(qt)
 "       set term qt font \"Arial\" # to change the font face only",
 "       set term qt font \",12\" # to change the font size only",
 "       set term qt font \"\" # to reset the font name and size",
+"",
+" The dashlength affects only custom dash patterns, not Qt's built-in set.",
 "",
 " The Qt rendering speed is affected strongly by the rendering mode used.",
 " In Qt version 4.7 or newer this can be controlled by the environmental",

@@ -24,8 +24,7 @@
 # If DEMOTERM is present as an environmental variable, then use
 #    set term DEMOTERM
 # rather than the default terminal settings
-# E.g. (for image demo)
-#    setenv DEMOTERM "png truecolor enhanced font 'arial,8' transparent size 450,320"
+#    setenv DEMOTERM "pngcairo font 'arial,10' transparent size 600,400"
 #    ./webify.pl image
 #
 # EAM Apr 2009
@@ -48,13 +47,16 @@ use HTML::Entities;
 # input and output files
 	open(IN,  "<$GNUPLOT_LIB/$ARGV[0].dem") or die "can't open $GNUPLOT_LIB/$ARGV[0].dem";
 	open(OUT, ">$ARGV[0].html") or die "can't open $ARGV[0].html";
+	binmode IN, ":encoding(UTF-8)";
+	binmode OUT,":encoding(UTF-8)";
 
 # open pipe to gnuplot and set terminal type
 	open(GNUPLOT, "|$gnuplot") or die "can't find gnuplot";
+	binmode GNUPLOT,":encoding(UTF-8)";
 	if ((defined $ENV{DEMOTERM}) && $DEMOTERM ne "") {
 	    print GNUPLOT "set term $DEMOTERM\n";
 	} else {
-	    print GNUPLOT "set term png enhanced font 'arial,8' transparent size 450,320\n";
+	    print GNUPLOT "set term pngcairo font 'arial,10' transparent size 600,400\n";
 	}
 	print GNUPLOT "set output \"$ARGV[0].$plot.png\"\n";
 
@@ -65,6 +67,7 @@ use HTML::Entities;
 
 # Boiler plate header
 	print OUT "<html>\n<head>\n<title>gnuplot demo script: $ARGV[0].dem </title>\n";
+	print OUT "<meta charset=\"UTF-8\" />\n";
 	print OUT "<link rel=\"stylesheet\" href=\"gnuplot_demo.css\" type=\"text/css\">\n"
 		  if (-e "gnuplot_demo.css");
 	print OUT "</head>\n";

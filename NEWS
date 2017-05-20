@@ -1,48 +1,292 @@
-New features, changes and fixes since gnuplot version 4.6.0
-===========================================================
+Changes in 5.0.5
+================
+* NEW allow filename completion for system commands and pipes (backport from 5.1)
+* NEW option to plot "with labels ... {rotate variable}"
+* NEW command "set minussign"
+* NEW stats command "name" option now accepts "columnheader" or "columnheader(N)"
+* NEW command option "set colorbox invert"
+* CHANGE qt terminal force selection of outline font rather than bitmap font
+* CHANGE post terminal simplex/duplex output depends on PostScript level setting
+* CHANGE improved autoscaling of plot "with boxes"
+* CHANGE qt terminal sets TERM_POLYGON_PIXELS to avoid aliasing artifacts
+* CHANGE all stats and fit commands skip header records if "autotitle columnhead"
+* FIX Do not confuse EOF with 8-bit character 0x177 (E.g. in Cyrillic encodings).
+* FIX use blank line rather than 'u' flag in "set table" output of smoothed data
+* FIX order dependence of "fillcolor" keyword in plot commands
+* FIX svg - better vertical justification of rotated text
+* FIX wxt - file export widget correctly handles inactive plots
+* FIX epslatex - reset linetype between plots (needed if plotted "notitle")
+* FIX qt - leading or trailing whitespace in enhanced text was being ignored
+* FIX regression in rendering 'plot ... matrix every ... with image'
 
-* NEW syntax hints inside Emacs gnuplot-mode
-* NEW support tabulation (set table) of pixel values from image plot styles
-* NEW support tabulation of variable color column
-* CHANGE emf output modified for better compatibility with MS Office programs
-* CHANGE canvas terminal loads appropriate font file for UTF-8 encoding
-* CHANGE skip execution of empty iteration loops in set and do commands
-* CHANGE build scripts modified to accommodate automake 1.12
-* CHANGE new policy: objects given in screen coords are not clipped to graph
-* CHANGE Draw the z-axis label at a fixed distance to the left of the z-axis
-* CHANGE "unset object N" succeeds even if there is currently no object N
-* CHANGE gnuplot.el: catch up with 10 year old syntax change in emacs/elisp
-* FIX margin space required for rotated axis tic labels
-* FIX check for NaN values in binary input
-* FIX backslash handling in enhanced text strings
-* FIX cairo terminals sometimes lost the line segment before a polygon
-* FIX interactive toggle of multiplots in svg
-* FIX failure to balance {} if an input file did not end with a newline
-* FIX strlen() and substring operators correctly handle UTF-8
-* FIX initialization of history when configured --with-readline=bsd
-* FIX set term cairolatex pdf mono
-* FIX palette-related corruption in some cairolatex output
-* FIX preserve number of active call arguments across a nested call command
-* FIX wxt terminal mutex protecting execution of the command list
-* FIX apply clipping to the interior fill of circles and ellipses
-* FIX corruption of weights used for plotting with smooth acsplines
-* FIX skip columnheader line when applying "every" filter
-* FIX handle out-of-range pm3d values when cb axis is set to log scale
-* FIX top/bottom color distinction in hidden3d when not using palette/RGB colors
-* FIX allow toggling on/off of more than 10 plots in windows terminal
-* FIX color printing from windows terminal
-* FIX set term win font ",<size>"
-* FIX incorrect return for acos(x) when imag(x) > 0 (bug present since v3.7)
-      incorrect return for asin(x) when imag(x) > 0 (bug in 4.4.4, 4.6.0)
-      incorrect asinh(x) when real(x) < 0 && imag(x) == 0 (bug in 4.4.4, 4.6.0)
-* FIX keep sufficient precision in canvas and svg coords to report time in msec
-* FIX the input buffer was not always extended correctly inside a { clause }
-* FIX some cairolatex set_color requests were being ignored
-* FIX calculated value of kernel density mean and sigma
-* FIX emf terminal dashed line support
-* FIX qt terminal build/installation procedure on OSX
-* FIX array overflow while processing rowstacked histograms
-* FIX boxes containing transparent patterns in PostScript output 
+Changes in 5.0.4
+================
+* CHANGE minimum linewidth of all cairo terminals is now 0.2 pt
+* CHANGE in-line datablock lines are not limited to 1024 characters
+* CHANGE do not truncate or renumber history items in the active session
+* CHANGE (Windows only) open piped output using mode "wb" rather than "w"
+* CHANGE backport 5.1 use of "lc variable" to color boxplot factors
+* CHANGE gnuplot_svg.js now remaps coords for svg image embedded in larger object
+* CHANGE disallow "set palette maxcolors 1" (which has never worked)
+* CHANGE data-input errors in "stats" now generate a warning rather than an error
+* FIX placement of objects and labels using linked secondary axis coordinates
+* FIX 'set term qt <N> close' acts immediately rather than after next mouse event
+* FIX emf terminal could lose track of bold/italic/etc font properties
+* FIX emf terminal text placement of UTF-8 strings
+* FIX regression that caused "set log x; plot '-'; replot" to mess up autoscaling
+* FIX regression in v5 that mangled 3D arrows defined by "from ... rto ..."
+* FIX transposition of row/column count in plotting ascii x/y/z data "with image"
+* FIX 7-column input to "splot ... with vectors"
+* FIX ignore incomplete "every" spec for image plots
+* FIX placement of xyplane does not depend on having tics or grid lines enabled
+* FIX early program exit on replot+resize with inline data
+* FIX bad plot iteration with negative increment, e.g. plot for [i=9:1:-1] foo(i)
+* FIX smoothed curves could not be plotted as filledcurves; now they can be
+* FIX win terminal apply color to enhanced text
+* FIX aquaterm slow rendering of images with keyword "pixels"
+
+Changes in 5.0.3
+================
+* NEW open-ended iteration over data:  plot for [i=1:*] datafile index i
+* CHANGE aquaterm support for version 5 custom dashtypes
+* CHANGE backport new image bookkeeping from 5.1 to fix bugs #1607 #1703 #1709
+* CHANGE qt terminal: toggle plots on/off only on left-click
+* CHANGE wholesale upgrade of old tkcanvas terminal (version 3.7 -> version 5.0)
+* FIX reevaluate fill color for each polygon in data for "with filledcurves"
+* FIX multiple wxt terminal font problems
+
+Changes in 5.0.2
+================
+* NEW support "set clip {one|two}" in 3D vector plots (splot ... with vectors)
+* CHANGE post.trm treats lt -1 as double width only when drawing the plot border
+* CHANGE distinguish between empty string variable and string constant ""
+* CHANGE preserve full precision of samples generated by '+' or '++'
+* CHANGE dumb terminal now handles UTF-8 characters
+* CHANGE "plot for [i=1:n] foo=i, x*foo" generates n plots (comma is ignored)
+* CHANGE accept '\r' as a terminator after console prompt (Windows only)
+* CHANGE use the same arrowhead style in the key sample as in the plot itself
+* CHANGE the command "set tics {front|back}" no longer affects grid lines also
+* CHANGE allow "noautoscale" keyword for 2D function plots
+* CHANGE "unset mono" clears current terminal setting as well as future behavior
+* FIX dashtype labels in 'test' command were off by one
+* FIX autocalculation of box widths in the presence of NaN data values
+* FIX qt terminals dots were invisible
+* FIX point and impulse colors in 3D binary plots
+* FIX enable dashtype processing for epslatex terminal
+* FIX clean handling of unexpected input commands or data found by fuzz-testing
+* FIX many places where corrupt input commands or data could trigger a crash
+* FIX aquaterm fill area with transparency
+* FIX "offset 0" means "no offset" even in the case of log-scaled axes
+* FIX handle formatted read from a datablock
+* FIX "pause mouse" for wxt terminal (OSX, other single-threaded platforms)
+* FIX 2-column data plots "with filledcurve y=<value>"
+* FIX handling outliers in boxplot with categories (i.e. level in column 4)
+* FIX inline input format in `splot` command
+* FIX order-dependence of optional keywords for "set key" and "set obj polygon"
+* FIX lua/tikz text placement errors on OSX 10.10.2 with lua5.3
+* FIX B and L formats in gprintf()
+* FIX bug parsing time input with format "%s" (extra fractional second)
+* FIX incorrect average value in final bin of "smooth cnorm" calculation
+* FIX handle log-scale y values when calculating monotonic cubic spline fit
+* FIX "set clip points" was non-functional in version 5.0
+* FIX regression in 5.0.1 that left extraneous '@' in title columnhead(N)
+* FIX vertical placement of text fragments by cairo terminals
+* FIX "set [*]axis rangelimited" applies to minor as well as major tics
+* FIX qt terminal could drop chars from stdin depending on external event timing
+* FIX overlong custom dash pattern could generate a corrupt postscript file
+
+Changes in 5.0.1
+================
+* NEW "set mono" (full command "set monochrome {linetype lt <line-properties>})
+* NEW "set fit nolog" suppresses output to log file
+* NEW sixel terminal supports RGB and palette colors, but only 16 at a time :-(
+* NEW command "printerr" acts exactly like "print" but always outputs via stderr
+* CHANGE autoconfigure of Qt5 support now looks for --variable=host_bins
+* CHANGE reevaluate fill color for each polygon in data for "with filledcurves"
+* CHANGE gstrptime(): always check validity of %y %Y %d %B %b input fields
+* CHANGE track text properties for key title separately from key entries
+* CHANGE "smooth kdensity" now handles logscale y and explicit x range
+* CHANGE order of margins in the "set margin" command to left, right, bottom, top
+* CHANGE guarantee color of key sample for "lc variable" plots matches 1st point
+* CHANGE "set term fig color" can use predefined linetype colors and named colors
+* CHANGE skip all preprocessing for input lines beginning with shell escape char
+* CHANGE build system to suppress dvi as an automake-generated target
+* CHANGE in hidden3d mode, the 'nosurface' suppresses both surface grid directions
+* FIX replace palette color value NaN with background color
+* FIX improved handling of boxplot data with multiple factors (categories)
+* FIX save_textcolor was not handling "tc variable"
+* FIX apply numeric locale when reading ascii matrix data
+* FIX handling of ascii matrix data
+* FIX reinitialize brush used to draw dotted lines in gd terminal
+* FIX failure to clear bold/italic text attributes in cairo terminals
+* FIX tabular output of time data when the axis format has not been set
+* FIX breakage in plot style filledcurves {above|below} y1=<yval> 
+* FIX dashtypes after "set term {e}pslatex mono"
+* FIX report and enforce maximum number of parallel axes without faulting
+* FIX smooth mcsplines for a curve containing multiple y values at a single x
+* FIX several bugs evident for log-scaled color axis 
+* FIX regression in color support for pbm/sixel/hpgl terminals (no RGB color)
+* FIX accummulated round-off error in dotted lines drawn by libgd terminals
+* FIX incorrect colorbox axis labels in polar plots
+* FIX AquaTerm framework name is case-sensitive
+* FIX strip enhanced text markup from plot titles embedded in svg output
+* FIX error in retrieving matrix column headers as strings
+* FIX error in calculating absolute deviation (stats command)
+* FIX allocation error from "set fit covariancevariables"
+* FIX tkcanvas terminal handling of blank (default) font family name
+* FIX off-by-one-error in color of contours when hidden3d is active
+* FIX adjust WIN32 encoding used by text output from "pause" command
+* FIX qt terminal 3D rotation mode tendency to get stuck "on"
+* FIX dash pattern rendering in contour lines
+* FIX 'fit [][min:max] f(x)' was incorrectly ignoring min:max
+
+Changes in final release of 5.0
+===============================
+* CHANGE reorder PostScript dash types to match other terminals
+* CHANGE disable the wxt toolbar when the plot is left in -persist mode
+* FIX lt 0 rendering by libgd and qt terminals
+* FIX paxis tic and range settings were not being saved
+* FIX ignore unwanted delta_y so that it doesn't cause problems for logscale y
+* FIX more complete tests for validity of linked axis inverse mapping function
+* FIX cairo terminals dashed-line rendering in 3D plots
+* FIX wxt terminal assert/segfault failures when linked against wxgtk3.0
+* FIX 'set log x' should not affect the sampling variable in a sampled plot 
+* FIX windows terminal font encoding issues
+* FIX 'pause mouse' interactions for MSWin terminals
+
+Changes in 5.0.rc3
+=====================
+
+* NEW new command set {xyz}tics {timedate|geographic|numeric} sets axis->tictype
+* NEW add the tictype keywords to set format {axis} {time|geographic|numeric}
+* NEW format modifier 't' in timedate mode indicates a time rather than a date
+* NEW export-to-file toolbar widget for wxt terminal
+* CHANGE separate input format (axis->datatype) and output format (axis->tictype)
+* CHANGE report and save xyz position using time coordinates if appropriate
+* CHANGE emulate v4 syntax for timecolumn(<single-param>)
+* CHANGE revised v5 "fit" syntax does not match -rc1 and -rc2
+* CHANGE auto-detect and accept v4 "fit" syntax
+* CHANGE remove obsolete terminals aed and v384
+* FIX "splot ... with dots" was not drawing the dots
+* FIX revert arrowhead changes introduced in -rc1
+* FIX lua terminal support for LT_NODRAW, RGBA linecolors
+* FIX stats code was confusing x- and y- dimensions of matrix data
+* FIX track :Italic and :Bold given in "set term" for cairo terminals
+* FIX if $2 is NaN, plot FOO using 1:(oops=f($2)) should set oops to NaN
+
+Changes in 5.0.rc2
+==================
+
+* NEW grey out key entries when corresponding plot is toggled off
+* NEW allow parenthesized expressions as call parameters
+* NEW set margins <left>, <right>, <top>, <bottom>
+* NEW set trange [theta_min:theta_max] filters input data in polar plots
+* NEW "set mouse zoomfactors <xfact>,<yfact>"
+* NEW New matrix keywords for text data: "columnheaders" and "rowheaders"
+* CHANGE apply "set key {no}enhanced}" to the key title
+* CHANGE scale dashlength with line width
+* CHANGE respond to left mouse click on press rather than on release
+* CHANGE remove bf_test dependence on all other gnuplot files and libraries
+* CHANGE apply default rectangle style during "set obj" rather than when drawn
+* FIX wxgtk3 requires initialization of Xthreads
+* FIX width adjustment for long key title in multicolumn keys
+* FIX treat data value read as "NaN" the same as we would "1/0"
+* FIX handle pointtype PT_CHARACTER in 3D plots
+* FIX do not store long strings (e.g. epslatex_header) in terminal options array
+* FIX [maybe] extra resize of initial qt window may fix problems on OSX, Debian
+* FIX handling of events triggered by closing the qt plot window
+* FIX refresh of plot with log-scaled color box
+* FIX MSWin pipe issues
+* FIX if terminal is in "monochrome" mode, convert color requests to black
+* FIX apply user-defined line colors to text color also
+* FIX Fix y extent and clipping of rectangles with y<0 or inverted axes
+* FIX dashtype bugs in rectangles, arrows, and probably other things
+
+
+New features, changes and fixes in gnuplot version 5.0
+======================================================
+
+* NEW The dashtype property on any line can be seperately controlled
+* NEW custom dashtypes
+* NEW LFS support for datafiles
+* NEW timecolumn(col,"timeformat') now requires 2nd parameter, the format
+* NEW 'set view map {scale}' allows resizing a 3D projection plot
+* NEW 'nodraw' keyword to suppress lines (e.g. in style linespoints)
+* NEW bold/italic text markup in enhanced text mode
+* NEW bit-shifing binary operators << and >>
+* NEW stat calculates skewness, kurtosis, and standard errors
+* NEW function plugins, e.g. 'import f(x) from "plugins.so"'
+* NEW option to tabulate all input columns "set table; plot ... with table" 
+* NEW smoothing option "mcsplines" for piecewise monotonic cubic splines
+* NEW 'history !N' reexecutes the command at history entry N.
+* NEW 'set history {size <N>} {quiet|numbers} {full|trim} {default}'
+* NEW piecewise functions via separate sampling ranges for each plot element
+* NEW function hsv2rgb(H,S,V) creates a 24-bit RGB value
+* NEW plot title can be placed next to the plot line in the graph proper
+* NEW inline data can be stored for reuse in named data blocks
+* NEW 'set print|table $datablock' to redirect output to a named data block
+* NEW hypertext labels can be displayed on mouse-over
+* NEW geographic (Degrees Minutes Seconds) data axes
+* NEW set arrow <tag> from <start> length <len> angle <ang>
+* NEW arrow style keywords "noborder" and "fixed"
+* NEW the high bits of RGB colors are treated as an alpha channel
+* NEW 'set surface explicit' disables automatic generation of a surface mesh 
+* NEW 'set link [x2|y2]' ties secondary axis range to the primary axis
+* NEW 'set link x2 via f(x) inverse g(x)' introduces generic nonlinear axes
+* NEW linked axes can be used to place x2 and y2 labels on 3D plots in map mode
+* NEW 'set key opaque' works for 3D plots also
+* NEW x11 terminal is aware of current and requested plot aspect ratio
+* NEW x11 support for toggling plots on/off with left mouseclick on the key
+* NEW post term can use /FlateDecode to reduce the size of embedded images
+* NEW 'set fit quiet|results|brief|verbose' changes fit's verbosity
+* NEW fit optionally stores final covariances to user variables
+* NEW fit command takes errors of independent variables into account
+* NEW 'set multiplot next/previous'
+* NEW 'set contours; splot FOO with labels' places labels on the contour lines
+* NEW Additional levels of user-specified axis tics
+* NEW complex math routines cerf, cdawson, erfi, faddeeva from libcerf if present
+* NEW i/v/V hotkeys to toggle all plots on the screen on/off
+* NEW 'set mrtics'   (minor tics on polar axis)
+* NEW 'reset session'
+* NEW call argument convention ARGC, ARG0 ARG1 ... ARG<ARGC>
+* NEW shell invocation gnuplot -c scriptfile ARG1 ARG2 ARG3
+* NEW format %h is like %g but uses LaTeX or enhanced markup for the exponent
+* NEW LaTeX terminals use math mode for axis tic labels
+* NEW Interrupt scripts or fits by pressing Ctrl-C in Windows console mode
+      gnuplot or Ctrl-Break in wgnuplot.
+* NEW optional faster windows terminal variant using GDI+
+* NEW plot option to "skip N" lines at start of an ascii data file
+* NEW interactive color character art terminal "caca"
+* CHANGE mouse events are handled even when the program is not waiting on stdin
+* CHANGE mouse wheel and +/- keys zoom centered on current mouse position
+* CHANGE Provide kdensity bandwidth via a keyword rather than a data column
+* CHANGE Pipe (popen/pclose) emulation within wgnuplot
+* CHANGE 'set [xyz]axis ... reverse' affects only auto-scaling
+* CHANGE Revised handling of NaN in input data stream
+* CHANGE Remove the BACKWARDS_COMPATIBLE build option (deprecated since v4.0)
+* CHANGE The number of valid columns in the first line of a data line
+         is used to decide the interpretation of all lines in the file.
+* CHANGE Automake 1.12 imposes an absolute requirement for C prototypes
+* CHANGE binary plot options are less order-dependent, but may be persistent
+* CHANGE leave axis log base non-zero so gprintf format %L works on linear axes
+* CHANGE time calcs use the standard epoch date 01-jan-1970 rather than 2000
+* CHANGE fit options are controlled via `set fit` instead of FIT_ variables
+* CHANGE fit defaults to brief one-line progress reports
+* CHANGE fit 'prescale's parameters by default
+* CHANGE new fit syntax to specify errors in dependent and independent variables
+* CHANGE treat empty field in a csv file as "missing" rather than "bad"
+* CHANGE strip \r from data lines on input so that DOS format *.csv can be read
+* CHANGE Use Sutherland-Hodgman algorithm for clipping polygons and filled curves
+* CHANGE Maximum number of fit dimensions increased to 12 (was 5).
+* CHANGE pgnuplot no longer included in binary distribution
+* CHANGE new implementation of Airy function (much higher precision)
+* CHANGE 'call' arguments are evaluated to yield a string if at all possible
+* CHANGE reworked qt driver for use with qt5, much faster rendering
+* CHANGE gnuplot-mode (emacs plugin) now maintained as a separate project
+* CHANGE autoscaled impulse plots will extend to y=0
+* CHANGE object borders can have dashtype and other line properties
+* FIX Hitting ^C twice will forcibly terminate wxt if server connection is lost
+
 
 New features, changes and fixes in gnuplot version 4.6
 ======================================================
@@ -95,7 +339,7 @@ New features, changes and fixes in gnuplot version 4.6
 * CHANGE 3D zoom using middle mouse button is now a logarithmic response
 * CHANGE 3D impulses are now always drawn from z=0
 * CHANGE remove vestigial code supporting Amiga, Apollo, and 16-bit MSDOS/WIN
-* CHANGE remove obsolete drivers unixplot and gnugraph
+* CHANGE remove obsolete drivers unixplot, gnugraph, and SCO cgi
 * CHANGE extend formats x/X/o/O to 64 bits if necessary to represent the value
 * CHANGE "set palette maxcolors" no longer fights with "set palette defined"
 * CHANGE javascript support for HTML5 canvas does not use global variables
@@ -108,8 +352,8 @@ New features, changes and fixes in gnuplot version 4.6
 * CHANGE hidden3d top/bottom surface colors taken from linetype, not line style
 
 
-New features, changes and fixes in gnuplot version 4.4
-======================================================
+New features, changes and fixes in gnuplot version 4.4.0
+========================================================
 
 * NEW CANDLESTICKS accept an option 6th input column specifying width
 * NEW point property 'pointinterval'

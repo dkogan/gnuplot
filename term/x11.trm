@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: x11.trm,v 1.193 2011/10/08 00:07:41 sfeam Exp $
+ * $Id: x11.trm,v 1.222.2.3 2015/07/09 01:40:45 sfeam Exp $
  *
  */
 
@@ -57,6 +57,10 @@
 /* Daniel Sebald: added X11 support for images. (27 February 2003)
  */
 
+/* Toggle plots on/off by clicking on the key entry
+ * Ethan A Merritt 2013
+ */
+
 #include "driver.h"
 
 #ifdef TERM_REGISTER
@@ -77,6 +81,7 @@ TERM_PUBLIC void X11_vector __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void X11_linewidth __PROTO((double lw));
 TERM_PUBLIC void X11_pointsize __PROTO((double ps));
 TERM_PUBLIC void X11_linetype __PROTO((int lt));
+TERM_PUBLIC void X11_dashtype __PROTO((int type, t_dashtype *custom_dash_type));
 TERM_PUBLIC void X11_put_text __PROTO((unsigned int x, unsigned int y, const char str[]));
 TERM_PUBLIC int X11_text_angle __PROTO((int i));
 TERM_PUBLIC int X11_justify_text __PROTO((enum JUSTIFY mode));
@@ -86,11 +91,12 @@ TERM_PUBLIC void X11_fillbox __PROTO((int style, unsigned int x, unsigned int y,
 TERM_PUBLIC void X11_send_endianess __PROTO((void));
 
 # ifdef USE_MOUSE
-TERM_PUBLIC int X11_waitforinput __PROTO((void));
+TERM_PUBLIC int X11_waitforinput __PROTO((int));
 TERM_PUBLIC void X11_set_ruler __PROTO((int, int));
 TERM_PUBLIC void X11_set_cursor __PROTO((int, int, int));
 TERM_PUBLIC void X11_put_tmptext __PROTO((int, const char str[]));
 TERM_PUBLIC void X11_set_clipboard __PROTO((const char[]));
+TERM_PUBLIC void X11_layer __PROTO((t_termlayer syncpoint));
 # endif
 
 TERM_PUBLIC void X11_update_opts __PROTO((void));
@@ -106,20 +112,29 @@ TERM_PUBLIC void ENHX11_OPEN __PROTO((char * fontname, double fontsize,
 				double base, TBOOLEAN widthflag, TBOOLEAN showflag,
 				int overprint));
 TERM_PUBLIC void ENHX11_FLUSH __PROTO((void));
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void ENHX11_boxed_text __PROTO((unsigned int, unsigned int, int));
+#endif
+TERM_PUBLIC void X11_modify_plots __PROTO((unsigned int, int));
 
+/* These are the default terminal sizing parameters. These should match the
+   sizes in gplt_x11.c, and both specify 640,450 */
 # define X11_XMAX 4096
-# define X11_YMAX 4096
+# define X11_YMAX (4096*450/640)
 
 static int X11_SIZE_X = 640;
 static int X11_SIZE_Y = 450;
 static int X11_POSITION_X = 0;
 static int X11_POSITION_Y = 0;
 
-/* approximations for typical font/screen sizes */
+/* approximations for typical font/screen sizes. The are just the defaults that
+   get updated by the outboard driver. We make sure that the inboard and the
+   outboard defaults match up at the start. The *10/25 is the factor of 2.5 that
+   gets applied in the GE_fontprops handler in mouse.c */
 # define X11_VCHAR (X11_YMAX/25)
 # define X11_HCHAR (X11_XMAX/100)
-# define X11_VTIC (X11_YMAX/100)
-# define X11_HTIC (X11_XMAX/150)
+# define X11_VTIC (X11_VCHAR * 10 / 25)
+# define X11_HTIC (X11_VCHAR * 10 / 25)
 #endif	/* TERM_PROTO */
 
 
@@ -170,6 +185,7 @@ static struct x11opt {
     { "-selectionTimeout", hasArg}, { "-title", hasArg},
     { "-xnllanguage", hasArg}, { "-xrm", hasArg},
     { "-raise", hasNoArg}, { "-noraise", hasNoArg},
+    { "-replotonresize", hasNoArg}, { "-noreplotonresize", hasNoArg},
     { "-solid", hasNoArg}, { "-dashed", hasNoArg}
 #ifdef USE_MOUSE
     , { "-nofeedback", hasNoArg}
@@ -211,8 +227,9 @@ static char *X11_command_parsed = NULL;
 static char *X11_full_command_path = NULL;
 
 /* must match the definition in src/gplt_x11.c: */
-static int persist = UNSET;
+static int x11_persist = UNSET;
 static int do_raise = UNSET;
+static int replot_on_resize = UNSET;
 static int dashedlines = UNSET;
 static int ctrlq = UNSET;
 static int set_size = UNSET;
@@ -220,6 +237,13 @@ static int set_position = UNSET;
 
 /* driver properties managed by x11.trm rather than gnuplot_x11 */
 static double X11_linewidth_multiplier = 1.0;
+
+/* Internal markers to avoid duplicate move/vector/set_color(rgb) commands */
+static int X11_xlast = -1;
+static int X11_ylast = -1;
+#define X11_INVALIDATE_CURRENT_POSITION X11_xlast = X11_ylast = -1
+static unsigned int X11_rgblast;
+#define X11_INVALIDATE_CURRENT_RGB X11_rgblast = ~0x1FFFFFF
 
 #ifdef USE_MOUSE
 /* Interlock to prevent the mouse channel from being coopted more than
@@ -361,6 +385,8 @@ enum X11_id {
     X11_NOPERSIST,
     X11_RAISE,
     X11_NORAISE,
+    X11_REPLOTONRESIZE,
+    X11_NOREPLOTONRESIZE,
     X11_FONT,
     X11_TITLE,
     X11_ENHANCED,
@@ -386,6 +412,8 @@ static struct gen_table X11_opts[] = {
     {"noper$sist", X11_NOPERSIST},
     {"rai$se", X11_RAISE},
     {"norai$se", X11_NORAISE},
+    {"rep$lotonresize", X11_REPLOTONRESIZE},
+    {"norep$lotonresize", X11_NOREPLOTONRESIZE},
     {"font",   X11_FONT},
     {"fn$ame", X11_FONT},
     {"ti$tle", X11_TITLE},
@@ -418,16 +446,21 @@ X11_options()
     int background;
     TBOOLEAN duplication = FALSE;
     TBOOLEAN set_reset = FALSE, set_persist = FALSE, set_raise = FALSE, set_font = FALSE;
+    TBOOLEAN set_replotonresize = FALSE;
     TBOOLEAN set_ctrlq = FALSE;
-    TBOOLEAN set_title = FALSE, set_number = FALSE, set_close = FALSE, set_solid = FALSE;
+    TBOOLEAN set_title = FALSE, set_number = FALSE, set_close = FALSE;
 #ifdef EXTERNAL_X11_WINDOW
     unsigned long existing_X11_window_id = 0;
     TBOOLEAN set_window = FALSE;
 #endif
+    char *s;
 
-    do_raise = dashedlines = ctrlq = UNSET;
+    do_raise = ctrlq = UNSET;
+    dashedlines = yes;
+    replot_on_resize = UNSET;
     set_size = set_position = UNSET;
-    persist = persist_cl;	/* previously set from command line */
+    x11_persist = persist_cl		/* previously set from command line */
+	    || (x11_persist > 0);	/* or previously set here */
     strcpy(x11_userbkg,"#RRGGBB");
 
     while (!END_OF_COMMAND) {
@@ -443,13 +476,13 @@ X11_options()
 	    set_close = TRUE;
 	    break;
 	case X11_PERSIST:
-	    persist = yes;
+	    x11_persist = yes;
 	    c_token++;
 	    if (set_persist) duplication=TRUE;
 	    set_persist = TRUE;
 	    break;
 	case X11_NOPERSIST:
-	    persist = no;
+	    x11_persist = no;
 	    c_token++;
 	    if (set_persist) duplication=TRUE;
 	    set_persist = TRUE;
@@ -467,16 +500,9 @@ X11_options()
 	    set_ctrlq = TRUE;
 	    break;
 	case X11_SOLID:
-	    dashedlines = FALSE;
-	    c_token++;
-	    if (set_solid) duplication=TRUE;
-	    set_solid = TRUE;
-	    break;
 	case X11_DASHED:
-	    dashedlines = TRUE;
+	    /* Dashes always allowed in version 5 */
 	    c_token++;
-	    if (set_solid) duplication=TRUE;
-	    set_solid = TRUE;
 	    break;
 	case X11_LINEWIDTH:
 	    c_token++;
@@ -496,12 +522,23 @@ X11_options()
 	    if (set_raise) duplication=TRUE;
 	    set_raise = TRUE;
 	    break;
+	case X11_REPLOTONRESIZE:
+	    replot_on_resize = yes;
+	    c_token++;
+	    if (set_replotonresize) duplication=TRUE;
+	    set_replotonresize = TRUE;
+	    break;
+	case X11_NOREPLOTONRESIZE:
+	    replot_on_resize = no;
+	    c_token++;
+	    if (set_replotonresize) duplication=TRUE;
+	    set_replotonresize = TRUE;
+	    break;
 	case X11_FONT:
 	    c_token++;
 	    if (END_OF_COMMAND)
 		int_error(c_token, "expecting font name");
-	    if (isstringvalue(c_token)) {
-		char *s = try_to_get_string();
+	    if (isstringvalue(c_token) && (s = try_to_get_string())) {
 		strncpy(X11_default_font, s, sizeof(X11_default_font));
 		free(s);
 	    } else {
@@ -592,6 +629,12 @@ X11_options()
 #endif
 	case X11_OTHER:
 	default:
+	    /* Silently ignore these, as they are not yet implemented */
+	    if (equals(c_token, "dl") || almost_equals(c_token, "dashl$ength")) {
+		c_token++;
+		(void) real_expression();
+		break;
+	    }
 	    if (set_number) duplication=TRUE;
 	    /* let gnuplot_x11 check range */
 	    new_term_number = int_expression();
@@ -617,7 +660,11 @@ X11_options()
     /* Leave the current window unchanged when closing an old window */
     if (X11_ipc) {
 	if (set_close) {
-	    fprintf(X11_ipc, (set_number ? "C%d\n" : "C\n"), new_term_number);
+	    if (set_number) {
+		fprintf(X11_ipc, "C%d\n", new_term_number);
+	    } else {
+		fputs("C\n", X11_ipc);
+	    }
 	    fflush(X11_ipc);
 	} else if (set_number) {
 #ifdef EXTERNAL_X11_WINDOW
@@ -645,14 +692,14 @@ X11_options()
     if (UNSET != do_raise) {
 	strcat(term_options, (yes == do_raise ? " raise" : " noraise"));
     }
-    if (UNSET != persist) {
-	strcat(term_options, (yes == persist ? " persist" : " nopersist"));
+    if (UNSET != replot_on_resize) {
+	strcat(term_options, (yes == replot_on_resize ? " replotonresize" : " noreplotonresize"));
+    }
+    if (UNSET != x11_persist) {
+	strcat(term_options, (yes == x11_persist ? " persist" : " nopersist"));
     }
     if (UNSET != ctrlq) {
 	strcat(term_options, (yes == ctrlq ? " ctrlq" : " noctrlq"));
-    }
-    if (UNSET != dashedlines) {
-	strcat(term_options, (yes == dashedlines ? " dashed" : " solid"));
     }
     if (term->put_text == ENHX11_put_text) {
 	strcat(term_options, " enhanced");
@@ -670,11 +717,10 @@ X11_options()
 	char *title;
 	int save_token = c_token;
 	c_token = c_title_token;
-	strncat(term_options, " title \"", MAX_LINE_LEN-strlen(term_options));
+	strncat(term_options, " title \"", sizeof(term_options)-strlen(term_options)-1);
 	title = term_options + strlen(term_options);
-	if (isstringvalue(c_title_token)) {
-	    char *s = try_to_get_string();
-	    strncat(term_options, s, MAX_LINE_LEN-strlen(term_options));
+	if (isstringvalue(c_title_token) && (s = try_to_get_string())) {
+	    strncat(term_options, s, sizeof(term_options)-strlen(term_options)-1);
 	    free(s);
 	} else
 	    copy_str(term_options+strlen(term_options), c_title_token, MAX_LINE_LEN-strlen(term_options));
@@ -690,7 +736,7 @@ X11_options()
 	    fputc('\n', X11_ipc);
 	    fflush(X11_ipc);
 	}
-	strncat(term_options, "\"", MAX_LINE_LEN-strlen(term_options));
+	strncat(term_options, "\"", sizeof(term_options)-strlen(term_options)-1);
 	c_token = save_token;
     }
     if (set_size != UNSET)
@@ -752,9 +798,14 @@ X11_update_opts()
     if (!X11_ipc)
 	return;
 
-    if (UNSET != do_raise || UNSET != persist || UNSET != dashedlines || UNSET != ctrlq) {
-	fprintf(X11_ipc, "X %d %d %d %d\n", 
-		do_raise, persist, dashedlines, ctrlq);
+    if (!strcmp("xlib",term->name))
+	return;
+
+    if (UNSET != do_raise || UNSET != x11_persist || 
+        UNSET != ctrlq || UNSET != replot_on_resize)
+    {
+	fprintf(X11_ipc, "X %d %d %d %d %d\n", 
+		do_raise, x11_persist, dashedlines, ctrlq, replot_on_resize);
 	fflush(X11_ipc);
     }
 
@@ -819,12 +870,13 @@ X11_atexit()
 #ifdef USE_MOUSE
 
 TERM_PUBLIC int
-X11_waitforinput()
+X11_waitforinput(int options)
 {
 #ifdef PIPE_IPC
     fd_set fds;
     static struct gp_event_t ge;
     static int l = 0;
+    struct timeval one_msec;
     int n;
     int fd = fileno(stdin);
     int repeat_count = 0;
@@ -837,10 +889,22 @@ AGAIN:
     if (ipc_back_fd >= 0)
 	do {
 	    int ierr;
+	    struct timeval *timeout = NULL;
 	    FD_ZERO(&fds);
 	    FD_SET(fd, &fds);
 	    FD_SET(ipc_back_fd, &fds);
-	    ierr = select(ipc_back_fd + 1, SELECT_TYPE_ARG234 &fds, 0, 0, NULL);
+
+	    /* When taking input from the console, we are willing to wait here	*/
+	    /* until the next character is typed. But if input is from a script	*/
+	    /* we just want to check for hotkeys or mouse input and then leave	*/
+	    /*  again without waiting on stdin.					*/
+	    if (options == TERM_ONLY_CHECK_MOUSING) {
+		timeout = &one_msec;
+		one_msec.tv_sec = 0;
+		one_msec.tv_usec = TERM_EVENT_POLL_TIMEOUT;
+	    }
+
+	    ierr = select(ipc_back_fd + 1, SELECT_TYPE_ARG234 &fds, 0, 0, timeout);
 	    if (ierr < 0 && errno == EINTR) {
 		FD_ZERO(&fds);
 		continue;
@@ -861,13 +925,18 @@ AGAIN:
 		     * error occurs), so need to reset l first */
 		    l = 0;
 		    do_event(&ge);
-		    if (ge.type == GE_fontprops) {
-		    	if (repeat_count > 0) {
+
+		    /* I react only to the first GE_fontprops event. Subsequent
+		       GE_fontprops events only save the sizing information for
+		       later. We also can't use the main pipe at that point. The
+		       'pause' command gets confused, for example. */
+		    if (ge.type == GE_fontprops && !default_font_size_known) {
+		    	if (repeat_count > 0)
 		    	    FPRINTF((stderr,
 			        "X11_waitforinput: caught GE_fontprops after %d tries\n",
 				repeat_count));
-			}
-			return(GE_fontprops);
+			if (IPC_LOCK)
+			    return(GE_fontprops);
 		    }
 		    if (ge.type == GE_buttonrelease && (paused_for_mouse & PAUSE_CLICK)) {
 			int button = ge.par1;
@@ -888,7 +957,10 @@ AGAIN:
 			}
 		    }
 		}
+	    } else if (options == TERM_ONLY_CHECK_MOUSING) {
+		return '\0';
 	    }
+
 	} while (!FD_ISSET(fd, &fds));
 
     /* If ipc_back_fd is not open, we will never see any mouse events! */
@@ -919,6 +991,9 @@ AGAIN:
     }
 
 #endif /* PIPE_IPC */
+
+    if (options == TERM_ONLY_CHECK_MOUSING)
+	return '\0';
 
 # if 0
 /* HBB 20010620: switching back and forth between X11 and a non-GUI
@@ -1004,7 +1079,7 @@ X11_init()
 	    fprintf(stderr,"Expected X11 driver: %s\n",X11_full_command_path);
 	    perror("Exec failed");
 	    fprintf(stderr,"See 'help x11' for more details\n");
-	    exit(EXIT_FAILURE);
+	    gp_exit(EXIT_FAILURE);
 	}
 	/* parent */
 # ifdef PIPE_IPC
@@ -1037,7 +1112,7 @@ X11_init()
     }
 
     if (!been_here) {
-	GP_ATEXIT(X11_atexit);
+	gp_atexit(X11_atexit);
 	been_here++;
     }
     X11_send_endianess();
@@ -1101,7 +1176,7 @@ X11_reset()
 
 #define BEFORE_GRAPHICS \
  if (!(X11_ipc = fopen(X11_tmp0, "w"))) { \
-   perror(X11_tmp0); system(X11_shutdown); exit(1); \
+   perror(X11_tmp0); system(X11_shutdown); gp_exit(EXIT_FAILURE); \
  }
 
 #define AFTER_TEXT \
@@ -1229,7 +1304,7 @@ X11_init()
     {
 	static int been_here = 0;
 	if (!been_here) {
-	    GP_ATEXIT(X11_atexit);
+	    gp_atexit(X11_atexit);
 	    been_here = 1;
 	}
     }
@@ -1252,7 +1327,7 @@ do { \
    } \
    status = sys$qiow(0, X11_channel, IO$_WRITEVBLK, &iosb, 0, 0, buffer, strlen(buffer), 0, 0, 0, 0); \
    if ((status & SS$_NORMAL) == SS$_NORMAL) status = iosb.stat; \
-   if((status & SS$_NORMAL) != SS$_NORMAL) exit(status); \
+   if((status & SS$_NORMAL) != SS$_NORMAL) gp_exit(status); \
  } while (0)
 
 #define PRINT0(fmt)          GO((buffer, fmt))
@@ -1286,6 +1361,13 @@ X11_reset()
 #else /* !VMS */
     You lose.
 #endif /* !VMS */
+
+
+/* Cached sizing values for the x11 terminal.
+ * Updated/Maintained in mouse.c 
+ */
+int          X11_hchar_saved, X11_vchar_saved;
+double       X11_ymax_saved = -1.0;
 
 /* common stuff, using macros defined above */
 
@@ -1324,35 +1406,64 @@ X11_graphics()
 #endif
 #endif /* USE_MOUSE */
 
-#ifdef ULTRIX_KLUDGE
-    fflush(X11_ipc);
-#endif
-
     if (encoding != last_encoding) {
 	PRINT1("QE%d\n",encoding);
 	last_encoding = encoding;
     }
 
 #if defined(USE_MOUSE) && defined(PIPE_IPC)
+    /* EAM Jan 2013 - multiplot is incompatible with replot_on_resize.	*/
+    /* FIXME: This disables replot_on_resize until the next 'set term'.	*/
+    /* A cleaner solution would be to have gnuplot_x11 itself track 	*/
+    /* whether the current window contains a multiplot, and not	send	*/
+    /* replot requests if it does.					*/
+    if (multiplot) {
+	fprintf(X11_ipc, "X %d %d %d %d %d\n", 
+		do_raise, x11_persist, dashedlines, ctrlq, no);
+	fflush(X11_ipc);
+    }
+
     /* EAM June 2003 - Flush the set font command through the pipe */
     /* to gnuplot_x11, then wait for it to return the resulting    */
     /* font size information (v_char and h_char). The feedback is  */
     /* caught by do_event() as an event of type GE_fontprops.      */
-    if (ipc_back_fd >= 0 && X11_MOUSE_FEEDBACK) {
+
+    /* Dima Kogan Sep 2012: Above is true when generating the plot THE FIRST
+       TIME.  I now save the sizing information every time the window sizes
+       change (in the ..._saved variables). Thus I no longer need
+       to ask for this information NOW, and can just use it.
+     */
 	if (!default_font_size_known) {
-	    IPC_LOCK = TRUE;
-	    PRINT1("QG%s\n",X11_default_font);
-	    FFLUSH();
-	    X11_waitforinput();
-	    default_font_size_known = TRUE;
-	    IPC_LOCK = FALSE;
+		IPC_LOCK = TRUE;
+		PRINT1("QG%s\n",X11_default_font);
+		FFLUSH();
+		if (ipc_back_fd >= 0 && X11_MOUSE_FEEDBACK)
+			X11_waitforinput(0);
+
+		default_font_size_known = TRUE;
+		IPC_LOCK = FALSE;
+	} else {
+		/* replot. I send a Qg to tell the outboard driver to use the new
+		   window sizes. I also use the stored window sizes to update myself
+		   (inboard driver) */
+		PRINT0("Qg\n");
+		FFLUSH();
+
+		if (X11_ymax_saved > 0.0) { /* use saved sizes if they're valid */
+			term->h_char = X11_hchar_saved;
+			term->v_char = X11_vchar_saved;
+			term->h_tic = term->v_tic = X11_vchar_saved / 2.5;
+			term->ymax = X11_ymax_saved;
+		}
 	}
-    }
 #endif
+
     /* Force default font at start of plot */
     *X11_last_font_used = '\01';
     X11_set_default_font();
     X11_set_font("");
+    X11_INVALIDATE_CURRENT_POSITION;
+    X11_INVALIDATE_CURRENT_RGB;
 }
 
 TERM_PUBLIC void
@@ -1380,22 +1491,22 @@ X11_text()
 	}
 	PRINT2("S %2d %d\n", -2, ALMOST2D);
 	PRINT2("S %2d %d\n", -1, axis_mask);
-	PRINT5("S %2d %14.3g %14d %14.3g %14.3g\n", FIRST_X_AXIS,
+	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", FIRST_X_AXIS,
 		axis_array[FIRST_X_AXIS].min,
 		axis_array[FIRST_X_AXIS].term_lower,
 		axis_array[FIRST_X_AXIS].term_scale,
 		axis_array[FIRST_X_AXIS].log ? axis_array[FIRST_X_AXIS].log_base : 0);
-	PRINT5("S %2d %14.3g %14d %14.3g %14.3g\n", FIRST_Y_AXIS,
+	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", FIRST_Y_AXIS,
 		axis_array[FIRST_Y_AXIS].min,
 		axis_array[FIRST_Y_AXIS].term_lower,
 		axis_array[FIRST_Y_AXIS].term_scale,
 		axis_array[FIRST_Y_AXIS].log ? axis_array[FIRST_Y_AXIS].log_base : 0);
-	PRINT5("S %2d %14.3g %14d %14.3g %14.3g\n", SECOND_X_AXIS,
+	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", SECOND_X_AXIS,
 		axis_array[SECOND_X_AXIS].min,
 		axis_array[SECOND_X_AXIS].term_lower,
 		axis_array[SECOND_X_AXIS].term_scale,
 		axis_array[SECOND_X_AXIS].log ? axis_array[SECOND_X_AXIS].log_base : 0);
-	PRINT5("S %2d %14.3g %14d %14.3g %14.3g\n", SECOND_Y_AXIS,
+	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", SECOND_Y_AXIS,
 		axis_array[SECOND_Y_AXIS].min,
 		axis_array[SECOND_Y_AXIS].term_lower,
 		axis_array[SECOND_Y_AXIS].term_scale,
@@ -1416,13 +1527,21 @@ X11_text()
 TERM_PUBLIC void
 X11_move(unsigned int x, unsigned int y)
 {
-    PRINT2("M%04d%04d\n", x, y);
+    if (x == X11_xlast && y == X11_ylast)
+	return;
+    PRINT2("M%d %d\n", x, y);
+    X11_xlast = x;
+    X11_ylast = y;
 }
 
 TERM_PUBLIC void
 X11_vector(unsigned int x, unsigned int y)
 {
-    PRINT2("V%04d%04d\n", x, y);
+    if (x == X11_xlast && y == X11_ylast)
+	return;
+    PRINT2("V%d %d\n", x, y);
+    X11_xlast = x;
+    X11_ylast = y;
 }
 
 TERM_PUBLIC void
@@ -1431,19 +1550,56 @@ X11_pointsize(double ps)
     if (ps < 0)
 	ps = 1;
     PRINT2("P-2 %d %d\n",	/* size of point symbols */
-	   (int) (term->h_tic * ps * 0.5), (int) (term->v_tic * ps * 0.5));
+	   (int) (4096.0 * ps), (int) (4096.0 * ps));
 }
 
 TERM_PUBLIC void
 X11_linewidth(double lw)
 {
-    PRINT1("W%04d\n", (int) (lw * X11_linewidth_multiplier + 0.5));
+    PRINT1("W%d\n", (int) (lw * X11_linewidth_multiplier + 0.5));
 }
 
 TERM_PUBLIC void
 X11_linetype(int lt)
 {
-    PRINT1("L%04d\n", lt);
+    PRINT1("L%d\n", lt);
+    X11_INVALIDATE_CURRENT_RGB;
+}
+
+TERM_PUBLIC void
+X11_dashtype(int type, t_dashtype *custom_dash_type)
+{
+    int len;
+
+    switch (type) {
+
+    case DASHTYPE_SOLID:
+	break;
+
+    case DASHTYPE_AXIS:
+	/* Currently handled elsewhere? */
+	break;
+
+    case DASHTYPE_CUSTOM:
+	if (custom_dash_type) {
+	    char pattern[DASHPATTERN_LENGTH+1];
+
+	    for (len = 0; len < DASHPATTERN_LENGTH && custom_dash_type->pattern[len] > 0; len++) {
+		int bit = custom_dash_type->pattern[len];
+		/* NB: A-Z encodes 1-26 */
+		pattern[len] = 'A' + GPMIN(bit, 26) - 1;
+	    }
+	    pattern[len] = '\0';
+	    PRINT1("D%s\n", pattern);
+	}
+	break;
+
+    default:
+	/* Fall back to the built-in dash patterns indexed by linetype */
+	if (type > 0)
+	    X11_linetype( type % 5 );	/* However many patterns we put in gplt_x11.c */
+	break;
+    }
 }
 
 TERM_PUBLIC void
@@ -1454,11 +1610,8 @@ X11_put_text(unsigned int x, unsigned int y, const char str[])
 	strcpy(X11_last_font_used,X11_next_font_used);
 	PRINT1("QF%s\n", X11_next_font_used);
     }
-
-    /* badly outrange labels can overflow into text field */
-    if (x < 10000 && y < 10000) {
-	PRINT3("T%04d%04d%s\n", x, y, str);
-    }
+    PRINT3("T%d %d %s\n", x, y, str);
+    X11_INVALIDATE_CURRENT_POSITION;
 }
 
 TERM_PUBLIC int
@@ -1471,7 +1624,7 @@ X11_text_angle(int ang)
 TERM_PUBLIC int
 X11_justify_text(enum JUSTIFY mode)
 {
-    PRINT1("J%04d\n", mode);
+    PRINT1("J%d\n", mode);
     X11_last_justification = mode;
     return (TRUE);
 }
@@ -1480,6 +1633,7 @@ TERM_PUBLIC void
 X11_point(unsigned int x, unsigned int y, int number)
 {
     PRINT3("P%d %d %d\n", number, x, y);
+    X11_INVALIDATE_CURRENT_POSITION;
 }
 
 TERM_PUBLIC int
@@ -1500,8 +1654,9 @@ TERM_PUBLIC void
 X11_fillbox(int style, unsigned int x, unsigned int y, unsigned int w, unsigned int h)
 {
     if (X11_ipc) {
-	PRINT5("F%04d%04u%04u%04u%04u\n", style, x, y, w, h);
+	PRINT5("F%d %u %u %u %u\n", style, x, y, w, h);
     }
+    X11_INVALIDATE_CURRENT_POSITION;
 }
 
 #ifdef USE_MOUSE
@@ -1509,16 +1664,17 @@ TERM_PUBLIC void
 X11_put_tmptext(int i, const char str[])
 {
     if (X11_ipc) {
-	PRINT2("t%04d%s\n", i, str);
+	PRINT2("t%d %s\n", i, str);
 	FFLUSH();
     }
+    X11_INVALIDATE_CURRENT_POSITION;
 }
 
 TERM_PUBLIC void
 X11_set_ruler(int x, int y)
 {
     if (X11_ipc) {
-	PRINT2("r%04d%04d\n", x < 9999 ? x : 9999, y < 9999 ? y : 9999);
+	PRINT2("r%d %d\n", x, y);
 	FFLUSH();
     }
 }
@@ -1527,7 +1683,7 @@ TERM_PUBLIC void
 X11_set_cursor(int c, int x, int y)
 {
     if (X11_ipc) {
-	PRINT3("u%04d%04d%04d\n", c, x, y);
+	PRINT3("u%d %d %d\n", c, x, y);
 	FFLUSH();
     }
 }
@@ -1639,15 +1795,20 @@ TERM_PUBLIC void
 X11_set_color(t_colorspec *colorspec)
 {
     if (colorspec->type == TC_RGB) {
-	fputc(X11_GR_SET_RGBCOLOR, X11_ipc);
-	PRINT1("%6.6x\n", colorspec->lt & 0xffffff);
-	FFLUSH();
+	if (colorspec->lt != X11_rgblast) {
+	    fputc(X11_GR_SET_RGBCOLOR, X11_ipc);
+	    PRINT1("%6.6x\n", colorspec->lt & 0xffffff);
+	    FFLUSH();
+	}
+	X11_rgblast = colorspec->lt;
 	return;
+    } else {
+	X11_INVALIDATE_CURRENT_RGB;
     }
 
     if (colorspec->type == TC_LT) {
 	fputc(X11_GR_SET_LINECOLOR, X11_ipc);
-	PRINT1("%4d\n", colorspec->lt);
+	PRINT1("%d\n", colorspec->lt);
 	FFLUSH();
 	return;
     }
@@ -1761,8 +1922,45 @@ X11_filled_polygon(int points, gpiPoint *corners)
 	fputc('\n', X11_ipc);
 	FFLUSH();
     }
+    X11_INVALIDATE_CURRENT_POSITION;
 
     return;
+}
+
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void
+ENHX11_boxed_text(unsigned int x, unsigned int y, int option)
+{
+    switch(option) {
+    case TEXTBOX_INIT:
+	/* Tell gnuplot_x11 to initialize the text bounding box */
+	PRINT2("Tb%d %d\n", x, y);
+	break;
+    case TEXTBOX_OUTLINE:
+	/* Tell gnuplot_x11 to draw the text bounding box */
+	PRINT0("TB\n");
+	break;
+    case TEXTBOX_BACKGROUNDFILL:
+	/* Tell gnuplot_x11 to fill the text bounding box */
+	PRINT0("TF\n");
+	break;
+    case TEXTBOX_MARGINS:
+	/* Tell gnuplot_x11 to change text margins */
+	PRINT2("Tm%d %d\n", x, y);
+	break;
+    default:
+	break;
+    }
+}
+#endif
+
+TERM_PUBLIC void
+X11_modify_plots(unsigned int ops, int plotno)
+{
+    if (X11_ipc) {
+	PRINT2("O%u %d\n", ops, plotno);
+	FFLUSH();
+    }
 }
 
 
@@ -1797,10 +1995,10 @@ ENHX11_OPEN(
 {
     /* If the overprint code requests a save or request, that's all we do */
     if (overprint == 3) {
-	PRINT2("Tp%04d%04d\n", 0, 0);
+	PRINT2("Tp%d %d\n", 0, 0);
 	return;
     } else if (overprint == 4) {
-	PRINT2("Tr%04d%04d\n", 0, 0);
+	PRINT2("Tr%d %d\n", 0, 0);
 	return;
     }
 
@@ -1833,13 +2031,13 @@ ENHX11_FLUSH()
 	*X11_last_font_used = '\01';
 
 	if (!ENHx11_show || ENHx11_sizeonly)
-	    PRINT3("Ts%04d%04d%s\n", 0, (int)ENHx11_base, enhanced_text);
+	    PRINT3("Ts%d %d %s\n", 0, (int)ENHx11_base, enhanced_text);
 	else if (ENHx11_overprint == 1)
-	    PRINT3("Tc%04d%04d%s\n", 0, (int)ENHx11_base, enhanced_text);
+	    PRINT3("Tc%d %d %s\n", 0, (int)ENHx11_base, enhanced_text);
 	else if (!ENHx11_widthflag && ENHx11_overprint != 0)
-	    PRINT3("To%04d%04d%s\n", 0, (int)ENHx11_base, enhanced_text);
+	    PRINT3("To%d %d %s\n", 0, (int)ENHx11_base, enhanced_text);
 	else
-	    PRINT3("Tu%04d%04d%s\n", 0, (int)ENHx11_base, enhanced_text);
+	    PRINT3("Tu%d %d %s\n", 0, (int)ENHx11_base, enhanced_text);
 
 	ENHx11_opened_string = FALSE;
     }
@@ -1850,6 +2048,7 @@ ENHX11_put_text(unsigned int x, unsigned int y, const char *str)
 {
     char *original_string = (char *)str;
     static char *initial_font = NULL;
+    double firstpass_fontsize = X11_default_fontsize;
     int pass = 1;
 
     if (ignore_enhanced_text) {
@@ -1875,27 +2074,27 @@ ENHX11_put_text(unsigned int x, unsigned int y, const char *str)
 
 
     /* Tell gnuplot_x11 to set the current position to (x,y) */
-	PRINT2("Tl%04d%04d\n", x, y);
+	PRINT2("Tl%d %d\n", x, y);
 
     /* Text justification requires two passes. During the first pass we */
     /* don't draw anything, we just measure the space it will take.     */
     if (X11_last_justification != LEFT) {
-	PRINT1("J%04d\n", LEFT);
+	PRINT1("J%d\n", LEFT);
 	ENHx11_sizeonly = TRUE;
     }
 PASS2:
 
-    /* Make sure that we start out using the intended font.  */
-	ENHx11_font = "DEFAULT";
-	ENHx11_fontsize = X11_default_fontsize;
+    /* Make sure that we start out using the intended font.  	*/
+    /*	ENHx11_font = "DEFAULT";	This broke!		*/
+	ENHx11_font = "";
 	if (*X11_next_font_used) {
 	    int sep = strcspn(X11_next_font_used,",");
 	    free(initial_font);
 	    initial_font = gp_strdup(X11_next_font_used);
 	    initial_font[sep] = '\0';
-	    sscanf(&(X11_next_font_used[sep+1]),"%lf",&ENHx11_fontsize);
+	    sscanf(&(X11_next_font_used[sep+1]),"%lf",&firstpass_fontsize);
 	    ENHx11_font = initial_font;
-	    FPRINTF((stderr,"setting font to %s,%g\n",ENHx11_font,ENHx11_fontsize));
+	    FPRINTF((stderr,"Pass %d setting font to %s,%g\n",pass,ENHx11_font,firstpass_fontsize));
 	}
 
     /* Set the recursion going. We say to keep going until a
@@ -1906,7 +2105,7 @@ PASS2:
      * we get stuck in an infinite loop) and try again.
      */
     while (*(str = enhanced_recursion((char *)str, TRUE,
-			ENHx11_font, ENHx11_fontsize,
+			ENHx11_font, firstpass_fontsize,
 			0.0, TRUE, TRUE, 0))) {
 	(term->enhanced_flush)();
 
@@ -1922,7 +2121,7 @@ PASS2:
 
     /* Restore text justification flag after 2nd pass */
     if (pass > 1) {
-	PRINT1("J%04d\n", X11_last_justification);
+	PRINT1("J%d\n", X11_last_justification);
 	return;
     }
 
@@ -1932,18 +2131,39 @@ PASS2:
 	ENHx11_sizeonly = FALSE;
 
 	if (X11_last_justification == RIGHT) {
-		PRINT2("Tj%04d%04d\n", x, y);
+		PRINT2("Tj%d %d\n", x, y);
 	} else if (X11_last_justification == CENTRE) {
-		PRINT2("Tk%04d%04d\n", x, y);
+		PRINT2("Tk%d %d\n", x, y);
 	}
 	str = original_string;
 	pass = 2;
 	goto PASS2;
 
     }
+    X11_INVALIDATE_CURRENT_POSITION;
 
 }
 
+TERM_PUBLIC void
+X11_layer(t_termlayer syncpoint)
+{
+    switch (syncpoint)
+	{
+	case TERM_LAYER_RESET:
+	case TERM_LAYER_RESET_PLOTNO:
+		if (multiplot)
+			break;
+	case TERM_LAYER_BEFORE_PLOT:
+	case TERM_LAYER_AFTER_PLOT:
+	case TERM_LAYER_BEGIN_KEYSAMPLE:
+	case TERM_LAYER_END_KEYSAMPLE:
+	case TERM_LAYER_BEFORE_ZOOM:
+		PRINT1("Y%d\n", syncpoint);
+		break;
+	default:
+		break;
+    }
+}
 
 TERM_PUBLIC void
 X11_send_endianess(void)
@@ -2077,8 +2297,15 @@ X11_image(unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
     }
 
     /* Check if some characters were put in the buffer that need to be flushed. */
-    if (i_buffer != BINARY_MAX_CHAR_PER_TRANSFER) {fputc('\n', X11_ipc);  FFLUSH();}
+    if (i_buffer != BINARY_MAX_CHAR_PER_TRANSFER)
+	fputc('\n', X11_ipc);
 
+    /* indicate the end of the image chunk sequence */
+    fputc( X11_GR_IMAGE_END, X11_ipc);
+    fputc( '\n', X11_ipc);
+    FFLUSH();
+
+    X11_INVALIDATE_CURRENT_POSITION;
     return;
 }
 
@@ -2091,10 +2318,10 @@ TERM_TABLE_START(x11_driver)
     X11_XMAX, X11_YMAX, X11_VCHAR, X11_HCHAR,
     X11_VTIC, X11_HTIC, X11_options, X11_init, X11_reset,
     X11_text, null_scale, X11_graphics, X11_move, X11_vector,
-    X11_linetype, X11_put_text, X11_text_angle,
+    X11_linetype, ENHX11_put_text, X11_text_angle,
     X11_justify_text, X11_point, do_arrow, X11_set_font,
     X11_pointsize, 
-    TERM_CAN_MULTIPLOT|TERM_INIT_ON_REPLOT|TERM_NO_OUTPUTFILE|TERM_CAN_DASH|TERM_ALPHA_CHANNEL|TERM_LINEWIDTH,
+    TERM_CAN_MULTIPLOT|TERM_INIT_ON_REPLOT|TERM_NO_OUTPUTFILE|TERM_CAN_DASH|TERM_ALPHA_CHANNEL|TERM_LINEWIDTH|TERM_ENHANCED_TEXT,
     X11_text /* suspend can use same routine */ , 0 /* resume */ ,
     X11_fillbox, X11_linewidth
 #ifdef USE_MOUSE
@@ -2104,6 +2331,13 @@ TERM_TABLE_START(x11_driver)
     X11_set_color, X11_filled_polygon
     , X11_image
     , ENHX11_OPEN, ENHX11_FLUSH, do_enh_writec
+    , X11_layer
+    , NULL, 0.0, NULL /* path, tscale, hypertext */
+#ifdef EAM_BOXED_TEXT
+    , ENHX11_boxed_text
+#endif
+    , X11_modify_plots
+    , X11_dashtype
 TERM_TABLE_END(x11_driver)
 
 #undef LAST_TERM
@@ -2128,8 +2362,9 @@ START_HELP(x11)
 "    set terminal x11 {<n> | window \"<string>\"}",
 "                     {title \"<string>\"}",
 "                     {{no}enhanced} {font <fontspec>}",
-"                     {linewidth LW} {solid|dashed}",
+"                     {linewidth LW}",
 "                     {{no}persist} {{no}raise} {{no}ctrlq}",
+"                     {{no}replotonresize}",
 "                     {close}",
 "                     {size XX,YY} {position XX,YY}",
 "    set terminal x11 {reset}",
@@ -2186,6 +2421,14 @@ START_HELP(x11)
 " the behaviour of an already running driver can be modified.  If the window",
 " does not get raised, see discussion in `raise`.",
 "",
+" The option `replotonresize` (active by default) replots the data when the",
+" plot window is resized. Without this option, the even-aspect-ratio scaling",
+" may result in the plot filling only part of the window after resizing.",
+" With this option, gnuplot does a full replot on each resize event, resulting",
+" in better space utilization. This option is generally desirable, unless the",
+" potentially CPU-intensive replotting during resizing is a concern. Replots",
+" can be manually initiated with hotkey 'e' or the 'replot' command.",
+  "",
 " The option `title \"<title name>\"` will supply the title name of the window",
 " for the current plot window or plot window <n> if a number is given.",
 " Where (or if) this title is shown depends on your X window manager.",
@@ -2296,7 +2539,6 @@ START_HELP(x11)
 "  `-raise`    raises plot window after each plot",
 "  `-noraise`  does not raise plot window after each plot",
 #ifdef USE_MOUSE
-"  `-noevents` does not process mouse and key events",
 "  `-ctrlq   ` closes window on ctrl-q rather than q",
 #endif
 "  `-persist`  plot windows survive after main gnuplot program exits",
@@ -2311,9 +2553,6 @@ START_HELP(x11)
 "#            & of the virtual root. \\\\",
 "#`-raise`    & raises plot window after each plot. \\\\",
 "#`-noraise`  & does not raise plot window after each plot. \\\\",
-#ifdef USE_MOUSE
-"#`-noevents` & does not process mouse and key events. \\\\",
-#endif
 "#`-persist`  & plot windows survive after main gnuplot program exits. \\\\",
 "%c l .",
 "%`-mono`@forces monochrome rendering on color displays.",
@@ -2347,34 +2586,18 @@ START_HELP(x11)
 " sizes.  For example, `-pointsize 2` uses points twice the default size, and",
 " `-pointsize 0.5` uses points half the normal size.",
 "",
-" The `-noevents` switch disables all mouse and key event processing (except",
-" for `q` and `<space>` for closing the window). This is useful for programs",
-" which use the x11 driver independent of the gnuplot main program.",
-"",
 " The `-ctrlq` switch changes the hot-key that closes a plot window from `q`",
 " to `<ctrl>q`. This is useful is you are using the keystroke-capture feature",
 " `pause mouse keystroke`, since it allows the character `q` to be captured",
 " just as all other alphanumeric characters. The `-ctrlq` switch similarly",
 " replaces the <space> hot-key with <ctrl><space> for the same reason.",
 "",
-"2 monochrome_options",
-"?commands set terminal x11 monochrome_options",
-"?set terminal x11 monochrome_options",
-"?set term x11 monochrome_options",
-"?x11 monochrome_options",
-"?monochrome_options",
-"=X resources",
-" For monochrome displays, `gnuplot` does not honor foreground or background",
-" colors.  The default is black-on-white.  `-rv` or `gnuplot*reverseVideo: on`",
-" requests white-on-black.",
-"",
 "2 color_resources",
-"?commands set terminal x11 color_resources",
 "?set terminal x11 color_resources",
 "?set term x11 color_resources",
 "?x11 color_resources",
-"?color_resources",
 "=X resources",
+" NB: THIS SECTION IS LARGELY IRRELEVANT IN GNUPLOT VERSION 5",
 " The X11 terminal honors the following resources (shown here with their",
 " default values) or the greyscale resources.  The values may be color names",
 " as listed in the X11 rgb.txt file on your system, hexadecimal RGB color",
@@ -2487,18 +2710,17 @@ START_HELP(x11)
 "@end table",
 "",
 "2 line_resources",
-"?commands set terminal x11 line_resources",
 "?set terminal x11 line_resources",
 "?set term x11 line_resources",
 "?x11 line_resources",
-"?line_resources",
 "=X resources",
+" NB: THIS SECTION IS LARGELY IRRELEVANT IN GNUPLOT VERSION 5",
 " `gnuplot` honors the following resources for setting the width (in pixels) of",
 " plot lines (shown here with their default values.)  0 or 1 means a minimal",
 " width line of 1 pixel width.  A value of 2 or 3 may improve the appearance of",
 " some plots.",
 "@start table - first is interactive cleartext form",
-"  gnuplot*borderWidth: 2",
+"  gnuplot*borderWidth: 1",
 "  gnuplot*axisWidth:   0",
 "  gnuplot*line1Width:  0",
 "  gnuplot*line2Width:  0",
@@ -2509,7 +2731,7 @@ START_HELP(x11)
 "  gnuplot*line7Width:  0",
 "  gnuplot*line8Width:  0",
 "#\\begin{tabular}{|cl|} \\hline",
-"#&gnuplot*borderWidth: 2\\\\",
+"#&gnuplot*borderWidth: 1\\\\",
 "#&gnuplot*axisWidth: 0\\\\",
 "#&gnuplot*line1Width: 0\\\\",
 "#&gnuplot*line2Width: 0\\\\",
@@ -2520,7 +2742,7 @@ START_HELP(x11)
 "#&gnuplot*line7Width: 0\\\\",
 "#&gnuplot*line8Width: 0\\\\",
 "%c l .",
-"%@gnuplot*borderWidth: 2",
+"%@gnuplot*borderWidth: 1",
 "%@gnuplot*axisWidth: 0",
 "%@gnuplot*line1Width: 0",
 "%@gnuplot*line2Width: 0",
@@ -2580,13 +2802,12 @@ START_HELP(x11)
 "@end table"
 , "",
 "2 x11 pm3d_resources",
-"?commands set terminal x11 pm3d_resources",
 "?set terminal x11 pm3d_resources",
 "?set term x11 pm3d_resources",
 "?x11 pm3d_resources",
-"?pm3d_resources",
 "?x11 pm3d",
 "=X resources",
+" NB: THIS SECTION IS LARGELY IRRELEVANT IN GNUPLOT VERSION 5",
 " Choosing the appropriate visual class and number of colors is a crucial",
 " point in X11 applications and a bit awkward, since X11 supports six visual",
 " types in different depths.",

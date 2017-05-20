@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: doc2ipf.c,v 1.21.4.1 2012/03/03 16:20:59 mikulik Exp $"); }
+static char *RCSid() { return RCSid("$Id: doc2ipf.c,v 1.24 2013/07/01 20:17:36 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - doc2ipf.c */
@@ -139,7 +139,6 @@ process_line(char *line, FILE *b)
 {
     static int line_count = 0;
     static char line2[MAX_LINE_LEN+1];
-    static int last_line;
     char hyplink1[64];
     char *pt, *tablerow;
     int i;
@@ -495,7 +494,9 @@ process_line(char *line, FILE *b)
     case '^':
 	break;			/* ignore */
     default:{
+#ifdef IPF_MENU_SECTIONS
 	    TBOOLEAN leaf;
+#endif
 	    
 	    if (isdigit((int)line[0])) {	/* start of section */
 		if (intable) {
@@ -511,13 +512,6 @@ process_line(char *line, FILE *b)
 		    }
 		}
 
-#if 0
-		/* disabled by BM: this doesn't do anything? */
-		if (startpage)	/* use new level 0 item */
-		    refs(0, bo, NULL, NULL, NULL);
-		else
-		    refs(last_line, bo, NULL, NULL, NULL);
-#endif		
 		if (debug) {
 		   fprintf(stderr, "%d: %s\n", line_count, &line2[1]);
 		}
@@ -570,7 +564,6 @@ process_line(char *line, FILE *b)
 		    
 		para = 0;	/* not in a paragraph */
 		tabl = 0;	/* not in a table     */
-		last_line = line_count;
 		startpage = 0;
 	    } else
 		fprintf(stderr, "unknown control code '%c' in column 1, line %d\n",

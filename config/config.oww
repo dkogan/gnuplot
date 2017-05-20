@@ -5,9 +5,6 @@
  */
 
 
-/* Define to allow use of deprecated syntax and terminal behaviour. */
-/* #undef BACKWARDS_COMPATIBLE */
-
 /* Define if you want to use the CGI terminal under SCO. */
 /* #undef CGI */
 
@@ -577,12 +574,8 @@
 
 #define popen _popen
 #define strnlen strnlen_s
+#define ftruncate _chsize
 
 /* gnuplot.gih is not used by wgnuplot */
 #define NO_GIH 1
-
-#ifdef WITH_HTML_HELP
-# define HELPFILE        "wgnuplot.chm"
-#else
-# define HELPFILE        "wgnuplot.hlp"
-#endif
+#define HELPFILE "wgnuplot.chm"

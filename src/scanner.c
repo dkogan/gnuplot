@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: scanner.c,v 1.31.2.2 2011/11/29 04:03:57 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: scanner.c,v 1.42.2.1 2016/03/22 16:44:30 markisch Exp $"); }
 #endif
 
 /* GNUPLOT - scanner.c */
@@ -48,7 +48,6 @@ static void substitute __PROTO((char **strp, size_t *str_lenp, int current));
 #ifdef VMS
 #include <descrip.h>
 #define MAILBOX "PLOT$MAILBOX"
-#define pclose(f) fclose(f)
 #ifdef __DECC
 #include <lib$routines.h>	/* avoid some IMPLICITFNC warnings */
 #include <starlet.h>
@@ -56,22 +55,19 @@ static void substitute __PROTO((char **strp, size_t *str_lenp, int current));
 #endif /* VMS */
 
 
-#define isident(c) (isalnum((unsigned char)c) || (c) == '_')
+#define isident(c) (isalnum((unsigned char)(c)) || (c) == '_' || ALLOWED_8BITVAR(c))
 
 #define LBRACE '{'
 #define RBRACE '}'
 
 #define APPEND_TOKEN {token[t_num].length++; current++;}
 
-#define SCAN_IDENTIFIER while (isident(expression[current + 1]))\
-				APPEND_TOKEN
-
 static int t_num;		/* number of token I'm working on */
 
 TBOOLEAN
 legal_identifier(char *p)
 {
-    if (!p || !(*p) || isdigit(*p))
+    if (!p || !(*p) || isdigit((unsigned char)*p))
 	return FALSE;
     while (*p) {
 	if (!isident(*p))
@@ -100,7 +96,7 @@ legal_identifier(char *p)
  *          %,~,(,)
  *          [,],;,:,
  *          ?,comma
- *          $           for using patch (div)
+ *          $           
  *      4.  &,|,=,*     current char; also next if next is same
  *      5.  !,<,>       current char; also next if next is =
  *      6.  ", '        all chars up until matching quote
@@ -144,9 +140,13 @@ scanner(char **expressionp, size_t *expressionlenp)
 	    continue;
 	}
 	/* allow _ to be the first character of an identifier */
-	if (isalpha((unsigned char) expression[current])
-	    || expression[current] == '_') {
-	    SCAN_IDENTIFIER;
+	/* allow 8bit characters in identifiers */
+	if (isalpha((unsigned char)expression[current])
+	    || (expression[current] == '_')
+	    || ALLOWED_8BITVAR(expression[current])) {
+		while (isident(expression[current + 1]))
+		    APPEND_TOKEN;
+
 	} else if (isdigit((unsigned char) expression[current])) {
 	    token[t_num].is_token = FALSE;
 	    token[t_num].length = get_num(&expression[current]);
@@ -154,7 +154,7 @@ scanner(char **expressionp, size_t *expressionlenp)
 
 	} else if (expression[current] == '.') {
 	    /* Rule 9 */
-	    if (isdigit(expression[current+1])) {
+	    if (isdigit((unsigned char)expression[current+1])) {
 		token[t_num].is_token = FALSE;
 		token[t_num].length = get_num(&expression[current]);
 		current += (token[t_num].length - 1);
@@ -216,8 +216,15 @@ scanner(char **expressionp, size_t *expressionlenp)
 	    }
 	} else
 	    switch (expression[current]) {
-	    case '#':		/* DFK: add comments to gnuplot */
-		goto endline;	/* ignore the rest of the line */
+	    case '#':
+#ifdef OLD_STYLE_CALL_ARGS
+		/* FIXME: This ugly exception handles the old-style syntatic  */
+		/* entity $# (number of arguments in "call" statement), which */
+		/* otherwise would be treated as introducing a comment.       */
+		if ((t_num == 0) ||
+		    (gp_input_line[token[t_num-1].start_index] != '$'))
+#endif
+			goto endline;	/* ignore the rest of the line */
 	    case '^':
 	    case '+':
 	    case '-':
@@ -232,7 +239,7 @@ scanner(char **expressionp, size_t *expressionlenp)
 	    case ':':
 	    case '?':
 	    case ',':
-	    case '$':		/* div */
+	    case '$':
 		break;
 	    case '}':		/* complex constants will not end up here */
 		curly_brace_count--;
@@ -245,9 +252,16 @@ scanner(char **expressionp, size_t *expressionlenp)
 		    APPEND_TOKEN;
 		break;
 	    case '!':
-	    case '<':
 	    case '>':
 		if (expression[current + 1] == '=')
+		    APPEND_TOKEN;
+		if (expression[current + 1] == '>')
+		    APPEND_TOKEN;
+		break;
+	    case '<':
+		if (expression[current + 1] == '=')
+		    APPEND_TOKEN;
+		if (expression[current + 1] == '<')
 		    APPEND_TOKEN;
 		break;
 	    default:
@@ -300,13 +314,23 @@ get_num(char str[])
 	while (isdigit((unsigned char) str[++count]));
     }
     if (token[t_num].l_val.type == INTGR) {
-	long lval;
+	long long lval;
 	char *endptr;
 	errno = 0;
-	lval = strtol(str, &endptr, 0);
-	if (!errno &&
-	   ((token[t_num].l_val.v.int_val = lval) == lval))
-		return(endptr-str);
+	lval = strtoll(str, &endptr, 0);
+	if (!errno) {
+	    count = endptr - str;
+		/* linux and Windows implementations of POSIX function strtoll() differ.*/
+		/* I don't know which is "correct" but returning 0 causes an infinite	*/
+		/* loop on input "0x" as the scanner fails to progress.			*/
+		if (count == 0) count++;
+	    if ((token[t_num].l_val.v.int_val = lval) == lval)
+		return(count);
+	    if (str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
+		if ((unsigned long)(token[t_num].l_val.v.int_val & 0xffffffff) == lval)
+		    return(count);
+	    }
+	}
 	int_warn(t_num, "integer overflow; changing to floating point");
 	token[t_num].l_val.type = CMPLX;
 	/* Fall through */

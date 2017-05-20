@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: util3d.c,v 1.44.2.1 2012/01/11 23:42:23 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: util3d.c,v 1.48.2.2 2015/10/31 04:39:20 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - util3d.c */
@@ -52,8 +52,9 @@ static char *RCSid() { return RCSid("$Id: util3d.c,v 1.44.2.1 2012/01/11 23:42:2
 #include "pm3d.h"
 #include "term_api.h"
 
-/* HBB 990826: all that stuff referenced from other modules is now
- * exported in graph3d.h, instead of being listed here */
+/* EAM DEBUG - moved these here from axis.h */
+#define AXIS_ACTUAL_MIN(axis) GPMIN(axis_array[axis].max, axis_array[axis].min)
+#define AXIS_ACTUAL_MAX(axis) GPMAX(axis_array[axis].max, axis_array[axis].min)
 
 /* Prototypes for local functions */
 static void mat_unit __PROTO((transform_matrix mat));
@@ -71,17 +72,6 @@ mat_unit(transform_matrix mat)
 	    else
 		mat[i][j] = 0.0;
 }
-
-#if 0 /* HBB 990829: unused --> commented out */
-void
-mat_trans(double tx, double ty, double tz, transform_matrix mat)
-{
-    mat_unit(mat);		/* Make it unit matrix. */
-    mat[3][0] = tx;
-    mat[3][1] = ty;
-    mat[3][2] = tz;
-}
-#endif /* commented out */
 
 void
 mat_scale(double sx, double sy, double sz, transform_matrix mat)
@@ -107,24 +97,6 @@ mat_rot_x(double teta, transform_matrix mat)
     mat[2][1] = sin_teta;
     mat[2][2] = cos_teta;
 }
-
-#if 0 /* HBB 990829: unused --> commented out */
-void
-mat_rot_y(double teta, transform_matrix mat)
-{
-    double cos_teta, sin_teta;
-
-    teta *= DEG2RAD;
-    cos_teta = cos(teta);
-    sin_teta = sin(teta);
-
-    mat_unit(mat);		/* Make it unit matrix. */
-    mat[0][0] = cos_teta;
-    mat[0][2] = -sin_teta;
-    mat[2][0] = sin_teta;
-    mat[2][2] = cos_teta;
-}
-#endif /* commented out */
 
 void
 mat_rot_z(double teta, transform_matrix mat)
@@ -173,20 +145,19 @@ mat_mult(
  */
 void
 edge3d_intersect(
-    struct coordinate GPHUGE *points,	/* the points array */
-    int i0, int i1,
+    coordinate *p1, coordinate *p2,
     double *ex, double *ey, double *ez)	/* the point where it crosses an edge */
 {
     int count;
-    double ix = points[i0].x;
-    double iy = points[i0].y;
-    double iz = points[i0].z;
-    double ox = points[i1].x;
-    double oy = points[i1].y;
-    double oz = points[i1].z;
+    double ix = p1->x;
+    double iy = p1->y;
+    double iz = p1->z;
+    double ox = p2->x;
+    double oy = p2->y;
+    double oz = p2->z;
     double x, y, z;		/* possible intersection point */
 
-    if (points[i0].type == INRANGE) {
+    if (p1->type == INRANGE) {
 	/* swap points around so that ix/ix/iz are INRANGE and ox/oy/oz are OUTRANGE */
 	x = ix;
 	ix = ox;
@@ -430,18 +401,17 @@ edge3d_intersect(
  */
 TBOOLEAN			/* any intersection? */
 two_edge3d_intersect(
-    struct coordinate GPHUGE *points,	/* the points array */
-    int i0, int i1,
+    coordinate *p0, coordinate *p1,
     double *lx, double *ly, double *lz)	/* lx[2], ly[2], lz[2]: points where it crosses edges */
 {
     int count;
     /* global axis_array[FIRST_{X,Y,Z}_AXIS].{min,max} */
-    double ix = points[i0].x;
-    double iy = points[i0].y;
-    double iz = points[i0].z;
-    double ox = points[i1].x;
-    double oy = points[i1].y;
-    double oz = points[i1].z;
+    double ix = p0->x;
+    double iy = p0->y;
+    double iz = p0->z;
+    double ox = p1->x;
+    double oy = p1->y;
+    double oz = p1->z;
     double t[6];
     double swap;
     double x, y, z;		/* possible intersection point */
@@ -966,13 +936,17 @@ draw3d_line_unconditional(
     TERMCOORD(v2, x2, y2);
 
     /* Replace original color with the one passed in */
-	ls.pm3d_color = color;
+    ls.pm3d_color = color;
 
     /* Color by Z value */
     if (ls.pm3d_color.type == TC_Z)
 	    ls.pm3d_color.value = (v1->real_z + v2->real_z) * 0.5;
 
-    term_apply_lp_properties(&ls);
+    /* This interrupts the polyline, messing up dash patterns. */
+    /* Skip it if the caller indicates that the line properties are */
+    /* already set by passing in color.type = TC_DEFAULT */
+    if (color.type != TC_DEFAULT)
+	term_apply_lp_properties(&ls);
 
     /* Support for hidden3d VECTOR mode with arrowheads */
     if (lp->p_type == PT_ARROWHEAD)
@@ -1036,32 +1010,16 @@ polyline3d_start(p_vertex v1)
 void
 polyline3d_next(p_vertex v2, struct lp_style_type *lp)
 {
-    unsigned int x1, y1;
-    unsigned int x2, y2;
+    /* v5: Indicate that line properties are already set so that draw3d_* */
+    /*     routines do not mess up dash patterns by resetting them        */
+    t_colorspec nochange = DEFAULT_COLORSPEC;
 
-    /* Copied from draw3d_line(): */
-    /* FIXME HBB 20031218: hidden3d mode will still create isolated
-     * edges! */
-    if (hidden3d && draw_surface) {
+    if (hidden3d && draw_surface)
 	draw_line_hidden(&polyline3d_previous_vertex, v2, lp);
-	polyline3d_previous_vertex = *v2;
-	return;
-    }
-
-    /* Copied from draw3d_line_unconditional: */
-    /* If use_palette is active, polylines can't be used -->
-     * revert back to old method */
-    if (lp->use_palette) {
+    else
 	draw3d_line_unconditional(&polyline3d_previous_vertex, v2,
-				  lp, lp->pm3d_color);
-	polyline3d_previous_vertex = *v2;
-	return;
+				  lp, nochange);
 
-    }
-
-    TERMCOORD(&polyline3d_previous_vertex, x1, y1);
-    TERMCOORD(v2, x2, y2);
-    draw_clip_line(x1,y1,x2,y2);
     polyline3d_previous_vertex = *v2;
 }
 

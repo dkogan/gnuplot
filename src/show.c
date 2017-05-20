@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: show.c,v 1.261.2.3 2012/03/02 20:00:04 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: show.c,v 1.326.2.17 2016/09/03 23:18:58 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - show.c */
@@ -70,7 +70,10 @@ static char *RCSid() { return RCSid("$Id: show.c,v 1.261.2.3 2012/03/02 20:00:04
 #include "getcolor.h"
 #include <ctype.h>
 #ifdef WIN32
-#include "win/winmain.h"
+# include "win/winmain.h"
+#endif
+#ifdef HAVE_LIBCACA
+# include <caca.h>
 #endif
 
 /******** Local functions ********/
@@ -86,11 +89,8 @@ static void show_boxplot __PROTO((void));
 static void show_fillstyle __PROTO((void));
 static void show_clip __PROTO((void));
 static void show_contour __PROTO((void));
+static void show_dashtype __PROTO((int));
 static void show_dgrid3d __PROTO((void));
-static void show_label_contours __PROTO((void));
-#ifdef GP_MACROS
-static void show_macros __PROTO((void));
-#endif
 static void show_mapping __PROTO((void));
 static void show_dummy __PROTO((void));
 static void show_format __PROTO((void));
@@ -103,6 +103,7 @@ static void show_style_ellipse __PROTO((void));
 #endif
 static void show_grid __PROTO((void));
 static void show_raxis __PROTO((void));
+static void show_paxis __PROTO((void));
 static void show_zeroaxis __PROTO((AXIS_INDEX));
 static void show_label __PROTO((int tag));
 static void show_keytitle __PROTO((void));
@@ -136,8 +137,9 @@ static void show_surface __PROTO((void));
 static void show_hidden3d __PROTO((void));
 static void show_increment __PROTO((void));
 static void show_histogram __PROTO((void));
-#ifdef GNUPLOT_HISTORY
-static void show_historysize __PROTO((void));
+static void show_history __PROTO((void));
+#ifdef EAM_BOXED_TEXT
+static void show_textbox __PROTO((void));
 #endif
 static void show_size __PROTO((void));
 static void show_origin __PROTO((void));
@@ -146,6 +148,7 @@ static void show_tics __PROTO((TBOOLEAN showx, TBOOLEAN showy, TBOOLEAN showz, T
 static void show_mtics __PROTO((AXIS_INDEX));
 static void show_timestamp __PROTO((void));
 static void show_range __PROTO((AXIS_INDEX axis));
+static void show_link __PROTO((void));
 static void show_xyzlabel __PROTO((const char *name, const char *suffix, text_label * label));
 static void show_title __PROTO((void));
 static void show_axislabel __PROTO((AXIS_INDEX));
@@ -156,6 +159,7 @@ static void show_loadpath __PROTO((void));
 static void show_fontpath __PROTO((void));
 static void show_zero __PROTO((void));
 static void show_datafile __PROTO((void));
+static void show_minus_sign __PROTO((void));
 #ifdef USE_MOUSE
 static void show_mouse __PROTO((void));
 #endif
@@ -163,23 +167,21 @@ static void show_plot __PROTO((void));
 static void show_variables __PROTO((void));
 
 static void show_linestyle __PROTO((int tag));
-static void show_linetype __PROTO((int tag));
+static void show_linetype __PROTO((struct linestyle_def *listhead, int tag));
 static void show_arrowstyle __PROTO((int tag));
 static void show_arrow __PROTO((int tag));
 
 static void show_ticdef __PROTO((AXIS_INDEX));
-static void show_position __PROTO((struct position * pos));
+       void show_position __PROTO((struct position * pos));
 static void show_functions __PROTO((void));
-
-static char *num_to_str __PROTO((double r));
 
 static int var_show_all = 0;
 
-/* following code segment appears over and over again */
-
-#define SHOW_NUM_OR_TIME(x, axis) SAVE_NUM_OR_TIME(stderr, x, axis)
-
+/* following code segments appear over and over again */
+#define SHOW_NUM_OR_TIME(x, axis) save_num_or_time_input(stderr, x, axis)
 #define SHOW_ALL_NL { if (!var_show_all) (void) putc('\n',stderr); }
+
+#define PROGRAM "G N U P L O T"
 
 /******* The 'show' command *******/
 void
@@ -231,16 +233,15 @@ show_command()
 	/* contour labels are shown with 'show contour' */
     case S_CONTOUR:
     case S_CNTRPARAM:
+    case S_CNTRLABEL:
 	show_contour();
 	break;
     case S_DGRID3D:
 	show_dgrid3d();
 	break;
-#ifdef GP_MACROS
     case S_MACROS:
-	show_macros();
+	/* Aug 2013: macros are always enabled */
 	break;
-#endif
     case S_MAPPING:
 	show_mapping();
 	break;
@@ -258,6 +259,9 @@ show_command()
 	break;
     case S_RAXIS:
 	show_raxis();
+	break;
+    case S_PAXIS:
+	show_paxis();
 	break;
     case S_ZEROAXIS:
 	show_zeroaxis(FIRST_X_AXIS);
@@ -304,16 +308,31 @@ show_command()
 	break;
     case S_LINETYPE:
 	CHECK_TAG_GT_ZERO;
-	show_linetype(tag);
+	show_linetype(first_perm_linestyle, tag);
 	break;
-    case S_KEYTITLE:
-	show_keytitle();
+    case S_MONOCHROME:
+	fprintf(stderr,"monochrome mode is %s\n", monochrome ? "active" : "not active");
+	if (equals(c_token,"lt") || almost_equals(c_token,"linet$ype")) {
+	    c_token++;
+	    CHECK_TAG_GT_ZERO;
+	}
+	show_linetype(first_mono_linestyle, tag);
+	break;
+    case S_DASHTYPE:
+	CHECK_TAG_GT_ZERO;
+	show_dashtype(tag);
+	break;
+    case S_LINK:
+	show_link();
 	break;
     case S_KEY:
 	show_key();
 	break;
     case S_LOGSCALE:
 	show_logscale();
+	break;
+    case S_MINUS_SIGN:
+	show_minus_sign();
 	break;
     case S_OFFSETS:
 	show_offsets();
@@ -343,6 +362,7 @@ show_command()
 	show_colorbox();
 	break;
     case S_COLORNAMES:
+    case S_COLORSEQUENCE:
 	c_token--;
 	show_palette_colornames();
 	break;
@@ -393,21 +413,9 @@ show_command()
     case S_VIEW:
 	show_view();
 	break;
-#ifdef BACKWARDS_COMPATIBLE
-    case S_DATA:
-	/* HBB 20010525: re-implement old 'show data style' command */
-	/* FIXME: 'show function style' is gone completely */
-	if (almost_equals(c_token, "st$yle")) {
-	    show_styles("Data", data_style);
-	    c_token++;
-	} else
-	    error_message = "keyword 'style' expected after 'show data'";
-	break;
-#else
     case S_DATA:
 	error_message = "keyword 'data' deprecated, use 'show style data'";
 	break;
-#endif
     case S_STYLE:
 	show_style();
 	break;
@@ -417,11 +425,10 @@ show_command()
     case S_HIDDEN3D:
 	show_hidden3d();
 	break;
-#ifdef GNUPLOT_HISTORY
     case S_HISTORYSIZE:
-	show_historysize();
+    case S_HISTORY:
+	show_history();
 	break;
-#endif
     case S_SIZE:
 	show_size();
 	break;
@@ -454,6 +461,9 @@ show_command()
 	break;
     case S_MY2TICS:
 	show_mtics(SECOND_Y_AXIS);
+	break;
+    case S_MRTICS:
+	show_mtics(POLAR_AXIS);
 	break;
     case S_TIMESTAMP:
 	show_timestamp();
@@ -596,38 +606,6 @@ show_command()
 	show_tics(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE);
 	break;
 
-#ifdef BACKWARDS_COMPATIBLE
-	/* HBB 20010522: avoid triggering the 'default' parse error
-	 * message for these commands --- they don't really exist, and
-	 * shouldn't cause that message to appear */
-    case S_NOMX2TICS:
-    case S_NOMXTICS:
-    case S_NOMY2TICS:
-    case S_NOMYTICS:
-    case S_NOMZTICS:
-    case S_NOCBTICS:
-    case S_NOMCBTICS:
-    case S_NOCBDTICS:
-    case S_NOCBMTICS:
-    case S_NOX2DTICS:
-    case S_NOX2MTICS:
-    case S_NOX2TICS:
-    case S_NOXDTICS:
-    case S_NOXMTICS:
-    case S_NOXTICS:
-    case S_NOY2DTICS:
-    case S_NOY2MTICS:
-    case S_NOY2TICS:
-    case S_NOYDTICS:
-    case S_NOYMTICS:
-    case S_NOYTICS:
-    case S_NOZDTICS:
-    case S_NOZMTICS:
-    case S_NOZTICS:
-	error_message = "'show' does not accept the 'no...' type of 'set' options";
-	break;
-#endif /* BACKWARDS_COMPATIBLE */
-
     case S_MULTIPLOT:
 	fprintf(stderr,"multiplot mode is %s\n", multiplot ? "on" : "off");
 	break;
@@ -758,12 +736,8 @@ show_all()
     show_border();
     show_boxwidth();
     show_clip();
-    show_label_contours();
     show_contour();
     show_dgrid3d();
-#ifdef GP_MACROS
-    show_macros();
-#endif
     show_mapping();
     show_dummy();
     show_format();
@@ -779,6 +753,7 @@ show_all()
     show_logscale();
     show_offsets();
     show_margin();
+    show_minus_sign();
     show_output();
     show_print();
     show_parametric();
@@ -800,9 +775,7 @@ show_all()
     show_view();
     show_surface();
     show_hidden3d();
-#ifdef GNUPLOT_HISTORY
-    show_historysize();
-#endif
+    show_history();
     show_size();
     show_origin();
     show_term();
@@ -909,6 +882,13 @@ show_version(FILE *fp)
 		"HISTORY  "
 		"";
 
+	    const char *libcerf =
+#ifdef HAVE_LIBCERF
+		"+LIBCERF  ";
+#else
+		"";
+#endif
+
 	    const char *libgd =
 #ifdef HAVE_LIBGD
 # ifdef HAVE_GD_PNG
@@ -993,12 +973,8 @@ show_version(FILE *fp)
 		"+OBJECTS  "
 #endif
 		"+STRINGVARS  "
-#ifdef GP_MACROS
 		"+MACROS  "
-#endif
-# ifdef THIN_PLATE_SPLINES_GRID
 		"+THIN_SPLINES  "
-# endif
 		"+IMAGE  "
 		"+USER_LINETYPES "
 #ifdef USE_STATS
@@ -1006,14 +982,17 @@ show_version(FILE *fp)
 #else
 		"-STATS "
 #endif
+#ifdef HAVE_EXTERNAL_FUNCTIONS
+		"+EXTERNAL_FUNCTIONS "
+#endif
 	    "";
 
 	    sprintf(compile_options, "\
 %s%s\n%s%s\n\
-%s%s\n\
+%s%s%s\n\
 %s%s%s%s\n%s\n",
 		    rdline, gnu_rdline, compatibility, binary_files,
-		    libgd, linuxvga,
+		    libcerf, libgd, linuxvga,
 		    nocwdrc, x11, use_mouse, hiddenline,
 		    plotoptions);
 	}
@@ -1024,7 +1003,7 @@ show_version(FILE *fp)
     /* The only effect of fp == NULL is to load the compile_options string */
     if (fp == NULL)
 	return;
-	
+
     if (fp == stderr) {
 	/* No hash mark - let p point to the trailing '\0' */
 	p += sizeof(prefix) - 1;
@@ -1042,7 +1021,6 @@ show_version(FILE *fp)
 %s\n\
 %s\t%s\n\
 %s\tVersion %s patchlevel %s    last modified %s\n\
-%s\tBuild System: %s %s\n\
 %s\n\
 %s\t%s\n\
 %s\tThomas Williams, Colin Kelley and many others\n\
@@ -1061,7 +1039,6 @@ show_version(FILE *fp)
 	    p,			/* empty line */
 	    p, PROGRAM,
 	    p, gnuplot_version, gnuplot_patchlevel, gnuplot_date,
-	    p, os_name, os_rel,
 	    p,			/* empty line */
 	    p, gnuplot_copyright,
 	    p,			/* authors */
@@ -1077,17 +1054,10 @@ show_version(FILE *fp)
 
     /* show version long */
     if (almost_equals(c_token, "l$ong")) {
-	char *helpfile = NULL;
 
 	c_token++;
-	fprintf(stderr, "Compile options:\n%s\n", compile_options);
-
-#ifndef WIN32
-	if ((helpfile = getenv("GNUHELP")) == NULL)
-	    helpfile = HELPFILE;
-#else
-	helpfile = winhelpname;
-#endif
+	fprintf(stderr, "Compile options:\n%s", compile_options);
+	fprintf(stderr, "MAX_PARALLEL_AXES=%d\n\n", MAX_PARALLEL_AXES);
 
 #ifdef X11
 	{
@@ -1099,18 +1069,38 @@ show_version(FILE *fp)
 	}
 #endif
 
-#ifdef GNUPLOT_PS_DIR
 	{
-	    fprintf(stderr, "GNUPLOT_PS_DIR     = \"%s\"\n", GNUPLOT_PS_DIR);
-	}
-#endif
+	    char *psdir = getenv("GNUPLOT_PS_DIR");
 
+#ifdef GNUPLOT_PS_DIR
+	    if (psdir == NULL)
+		psdir = GNUPLOT_PS_DIR;
+#endif
+	    if (psdir != NULL)
+		fprintf(stderr, "GNUPLOT_PS_DIR     = \"%s\"\n", psdir);
+	}
+
+	{
+	    char *helpfile = NULL;
+
+#ifndef WIN32
+	    if ((helpfile = getenv("GNUHELP")) == NULL)
+		helpfile = HELPFILE;
+#else
+	    helpfile = winhelpname;
+#endif
 	fprintf(stderr, "HELPFILE           = \"%s\"\n", helpfile);
+	}
 
 #if defined(WIN32) && !defined(WGP_CONSOLE)
 	fprintf(stderr, "MENUNAME           = \"%s\"\n", szMenuName);
 #endif
-    }
+
+#ifdef HAVE_LIBCACA
+	fprintf(stderr, "libcaca version    : %s\n", caca_get_version());
+#endif
+
+    } /* show version long */
 }
 
 
@@ -1124,7 +1114,7 @@ show_autoscale()
 	t_autoscale ascale = axis_array[axis].set_autoscale;		      \
 									      \
 	fprintf(stderr, "\t%s: %s%s%s%s%s, ",				      \
-		axis_defaults[axis].name,				      \
+		axis_name(axis),				      \
 		(ascale & AUTOSCALE_BOTH) ? "ON" : "OFF",		      \
 		((ascale & AUTOSCALE_BOTH) == AUTOSCALE_MIN) ? " (min)" : "", \
 		((ascale & AUTOSCALE_BOTH) == AUTOSCALE_MAX) ? " (max)" : "", \
@@ -1183,8 +1173,9 @@ show_border()
     if (!draw_border)
 	fprintf(stderr, "\tborder is not drawn\n");
     else {
-	fprintf(stderr, "\tborder %d is drawn in %s of the plot elements with\n\t ",
-	    draw_border, border_layer == 0 ? "back" : "front");
+	fprintf(stderr, "\tborder %d is drawn in %s layer with\n\t ",
+	    draw_border, 
+	    border_layer == LAYER_BEHIND ? "behind" : border_layer == LAYER_BACK ? "back" : "front");
 	save_linetype(stderr, &border_lp, FALSE);
 	fputc('\n',stderr);
     }
@@ -1231,8 +1222,8 @@ show_boxplot()
 		(boxplot_opts.labels == BOXPLOT_FACTOR_LABELS_AUTO) ? "are automatic" :
 		"are off");
     fprintf(stderr,"\tfactor labels will %s\n",
-		boxplot_opts.sort_factors ? 
-		"be sorted alphabetically" : 
+		boxplot_opts.sort_factors ?
+		"be sorted alphabetically" :
 		"appear in the order they were found");
 }
 
@@ -1291,7 +1282,7 @@ show_clip()
 }
 
 
-/* process 'show cntrparam|contour' commands */
+/* process 'show cntrparam|cntrlabel|contour' commands */
 static void
 show_contour()
 {
@@ -1348,20 +1339,36 @@ show_contour()
 	    /* contour-levels counts both ends */
 	    break;
 	}
-	/* fprintf(stderr,"\t\tcontour line types are %s\n", label_contours ? "varied" : "all the same"); */
-	show_label_contours();
+
+	/* Show contour label options */
+	fprintf(stderr, "\tcontour lines are drawn in %s linetypes\n",
+		clabel_onecolor ? "the same" : "individual");
+	fprintf(stderr, "\tformat for contour labels is '%s' font '%s'\n",
+		contour_format, clabel_font ? clabel_font : "");
+	fprintf(stderr, "\ton-plot labels placed at segment %d with interval %d\n",
+		clabel_start, clabel_interval);
     }
 }
 
 
-/* called by show_contour() */
+/* process 'show dashtype' command (tag 0 means show all) */
 static void
-show_label_contours()
+show_dashtype(int tag)
 {
-    if (label_contours)
-	fprintf(stderr, "\tcontour line types are varied & labeled with format '%s'\n", contour_format);
-    else
-	fputs("\tcontour line types are all the same\n", stderr);
+    struct custom_dashtype_def *this_dashtype;
+    TBOOLEAN showed = FALSE;
+
+    for (this_dashtype = first_custom_dashtype; this_dashtype != NULL;
+	 this_dashtype = this_dashtype->next) {
+	if (tag == 0 || tag == this_dashtype->tag) {
+	    showed = TRUE;
+	    fprintf(stderr, "\tdashtype %d, ", this_dashtype->tag);
+	    save_dashtype(stderr, this_dashtype->d_type, &(this_dashtype->dashtype));
+	    fputc('\n', stderr);
+	}
+    }
+    if (tag > 0 && !showed)
+	int_error(c_token, "dashtype not found");	
 }
 
 
@@ -1373,19 +1380,19 @@ show_dgrid3d()
 
     if (dgrid3d)
       if( dgrid3d_mode == DGRID3D_QNORM ) {
-	fprintf(stderr, 
+	fprintf(stderr,
 		"\tdata grid3d is enabled for mesh of size %dx%d, norm=%d\n",
 		dgrid3d_row_fineness,
 		dgrid3d_col_fineness,
 		dgrid3d_norm_value );
       } else if( dgrid3d_mode == DGRID3D_SPLINES ){
-	fprintf(stderr, 
+	fprintf(stderr,
 		"\tdata grid3d is enabled for mesh of size %dx%d, splines\n",
 		dgrid3d_row_fineness,
 		dgrid3d_col_fineness );
       } else {
-	fprintf(stderr, 
-		"\tdata grid3d is enabled for mesh of size %dx%d, kernel=%s,\n\tscale factors x=%f, y=%f%s\n", 
+	fprintf(stderr,
+		"\tdata grid3d is enabled for mesh of size %dx%d, kernel=%s,\n\tscale factors x=%f, y=%f%s\n",
 		dgrid3d_row_fineness,
 		dgrid3d_col_fineness,
 		reverse_table_lookup(dgrid3d_mode_tbl, dgrid3d_mode),
@@ -1396,17 +1403,6 @@ show_dgrid3d()
     else
 	fputs("\tdata grid3d is disabled\n", stderr);
 }
-
-#ifdef GP_MACROS
-/* process 'show macros' command */
-static void
-show_macros()
-{
-    SHOW_ALL_NL;
-    fprintf(stderr,"\tcommand line macros will %sbe expanded\n",
-	expand_macros ? "" : "not ");
-}
-#endif
 
 /* process 'show mapping' command */
 static void
@@ -1434,10 +1430,18 @@ show_mapping()
 static void
 show_dummy()
 {
+    int i;
     SHOW_ALL_NL;
-
-    fprintf(stderr, "\tdummy variables are \"%s\" and \"%s\"\n",
-	    set_dummy_var[0], set_dummy_var[1]);
+   
+    fputs("\tdummy variables are ", stderr);
+    for (i=0; i<MAX_NUM_VAR; i++) {
+	if (*set_dummy_var[i] == '\0') {
+	    fputs("\n", stderr);
+	    break;
+	} else {
+	    fprintf(stderr, "%s ", set_dummy_var[i]);
+	}
+    }
 }
 
 
@@ -1449,8 +1453,11 @@ show_format()
 
     fprintf(stderr, "\ttic format is:\n");
 #define SHOW_FORMAT(_axis)						\
-    fprintf(stderr, "\t  %s-axis: \"%s\"\n", axis_defaults[_axis].name,	\
-	    conv_text(axis_array[_axis].formatstring));
+    fprintf(stderr, "\t  %s-axis: \"%s\"%s\n", axis_name(_axis),	\
+	    conv_text(axis_array[_axis].formatstring),			\
+	    axis_array[_axis].tictype == DT_DMS ? " geographic" :	\
+	    axis_array[_axis].tictype == DT_TIMEDATE ? " time" :	\
+	    "");
     SHOW_FORMAT(FIRST_X_AXIS );
     SHOW_FORMAT(FIRST_Y_AXIS );
     SHOW_FORMAT(SECOND_X_AXIS);
@@ -1503,6 +1510,16 @@ show_style()
 	show_histogram();
 	c_token++;
 	break;
+#ifdef EAM_BOXED_TEXT
+    case SHOW_STYLE_TEXTBOX:
+	show_textbox();
+	c_token++;
+	break;
+#endif
+    case SHOW_STYLE_PARALLEL:
+	save_style_parallel(stderr);
+	c_token++;
+	break;
     case SHOW_STYLE_ARROW:
 	c_token++;
 	CHECK_TAG_GT_ZERO;
@@ -1522,7 +1539,7 @@ show_style()
 	c_token++;
 	break;
     case SHOW_STYLE_ELLIPSE:
-	show_style_ellipse(); 
+	show_style_ellipse();
 	c_token++;
 	break;
 #endif
@@ -1534,6 +1551,10 @@ show_style()
 	show_fillstyle();
 	show_increment();
 	show_histogram();
+#ifdef EAM_BOXED_TEXT
+	show_textbox();
+#endif
+	save_style_parallel(stderr);
 	show_arrowstyle(0);
 	show_boxplot();
 #ifdef EAM_OBJECTS
@@ -1549,18 +1570,14 @@ show_style()
 #ifdef EAM_OBJECTS
 /* called by show_style() - defined for aesthetic reasons */
 static void
-show_style_rectangle() 
+show_style_rectangle()
 {
     SHOW_ALL_NL;
     fprintf(stderr, "\tRectangle style is %s, fill color ",
-		default_rectangle.layer > 0 ? "front" : 
+		default_rectangle.layer > 0 ? "front" :
 		default_rectangle.layer < 0 ? "behind" : "back");
-    if (default_rectangle.lp_properties.use_palette)
-	save_pm3dcolor(stderr, &default_rectangle.lp_properties.pm3d_color);
-    else if (default_rectangle.lp_properties.l_type == LT_BACKGROUND)
-	fprintf(stderr, "background");
-    else
-	fprintf(stderr, "lt %d",default_rectangle.lp_properties.l_type+1);
+    /* FIXME: Broke with removal of use_palette? */
+    save_pm3dcolor(stderr, &default_rectangle.lp_properties.pm3d_color);
     fprintf(stderr, ", lw %.1f ", default_rectangle.lp_properties.l_width);
     fprintf(stderr, ", fillstyle");
     save_fillstyle(stderr, &default_rectangle.fillstyle);
@@ -1572,17 +1589,18 @@ show_style_circle()
     SHOW_ALL_NL;
     fprintf(stderr, "\tCircle style has default radius ");
     show_position(&default_circle.o.circle.extent);
+    fprintf(stderr, " [%s]", default_circle.o.circle.wedge ? "wedge" : "nowedge");
     fputs("\n", stderr);
 }
 
 static void
-show_style_ellipse() 
+show_style_ellipse()
 {
     SHOW_ALL_NL;
     fprintf(stderr, "\tEllipse style has default size ");
     show_position(&default_ellipse.o.ellipse.extent);
     fprintf(stderr, ", default angle is %.1f degrees", default_ellipse.o.ellipse.orientation);
-    
+
     switch (default_ellipse.o.ellipse.type) {
         case ELLIPSEAXES_XY:
             fputs(", diameters are in different units (major: x axis, minor: y axis)\n", stderr);
@@ -1640,9 +1658,9 @@ show_grid()
 	    (polar_grid_angle != 0) ? "Polar" : "Rectangular");
 #define SHOW_GRID(axis)						\
     if (axis_array[axis].gridmajor)				\
-	fprintf(stderr, " %s", axis_defaults[axis].name);	\
+	fprintf(stderr, " %s", axis_name(axis));	\
     if (axis_array[axis].gridminor)				\
-	fprintf(stderr, " m%s", axis_defaults[axis].name);
+	fprintf(stderr, " m%s", axis_name(axis));
     SHOW_GRID(FIRST_X_AXIS );
     SHOW_GRID(FIRST_Y_AXIS );
     SHOW_GRID(SECOND_X_AXIS);
@@ -1670,7 +1688,20 @@ show_grid()
 static void
 show_raxis()
 {
-    fprintf(stderr,"raxis is %sdrawn\n",raxis ? "" : "not ");
+    fprintf(stderr,"\traxis is %sdrawn\n",raxis ? "" : "not ");
+}
+
+static void
+show_paxis()
+{
+    int p = int_expression();
+    if (p <=0 || p > MAX_PARALLEL_AXES)
+	int_error(c_token, "expecting parallel axis number 1 - %d",MAX_PARALLEL_AXES);
+    if (equals(c_token, "range"))
+	show_range(PARALLEL_AXES+p-1);
+    else if (almost_equals(c_token, "tic$s"))
+	show_ticdef(PARALLEL_AXES+p-1);
+    c_token++;
 }
 
 /* process 'show {x|y|z}zeroaxis' command */
@@ -1679,12 +1710,12 @@ show_zeroaxis(AXIS_INDEX axis)
 {
     SHOW_ALL_NL;
 
-    if (axis_array[axis].zeroaxis.l_type > LT_NODRAW) {
-	fprintf(stderr, "\t%szeroaxis is drawn with", axis_defaults[axis].name);
-	save_linetype(stderr, &(axis_array[axis].zeroaxis), FALSE);
+    if (axis_array[axis].zeroaxis) {
+	fprintf(stderr, "\t%szeroaxis is drawn with", axis_name(axis));
+	save_linetype(stderr, axis_array[axis].zeroaxis, FALSE);
 	fputc('\n',stderr);
     } else
-	fprintf(stderr, "\t%szeroaxis is OFF\n", axis_defaults[axis].name);
+	fprintf(stderr, "\t%szeroaxis is OFF\n", axis_name(axis));
 
     if ((axis / SECOND_AXES) == 0) {
 	/* this is a 'first' axis. To output secondary axis, call self
@@ -1708,6 +1739,8 @@ show_label(int tag)
 		    this_label->tag,
 		    (this_label->text==NULL) ? "" : conv_text(this_label->text));
 	    show_position(&this_label->place);
+	    if (this_label->hypertext)
+		fprintf(stderr, " hypertext");
 	    switch (this_label->pos) {
 	    case LEFT:{
 		    fputs(" left", stderr);
@@ -1733,13 +1766,19 @@ show_label(int tag)
 		save_textcolor(stderr, &this_label->textcolor);
 	    if (this_label->noenhanced)
 		fprintf(stderr, " noenhanced");
-	    if (this_label->lp_properties.pointflag == 0)
+	    if ((this_label->lp_properties.flags & LP_SHOW_POINTS) == 0)
 		fprintf(stderr, " nopoint");
 	    else {
 		fprintf(stderr, " point with color of");
 		save_linetype(stderr, &(this_label->lp_properties), TRUE);
+		fprintf(stderr, " offset ");
 		show_position(&this_label->offset);
 	    }
+
+#ifdef EAM_BOXED_TEXT
+	    if (this_label->boxed)
+		fprintf(stderr," boxed");
+#endif
 
 	    /* Entry font added by DJL */
 	    fputc('\n', stderr);
@@ -1764,15 +1803,25 @@ show_arrow(int tag)
 	    fprintf(stderr, "\tarrow %d, %s %s %s",
 		    this_arrow->tag,
 		    arrow_head_names[this_arrow->arrow_properties.head],
-		    ( (this_arrow->arrow_properties.head_filled==2) ? "filled" :
-		      ( (this_arrow->arrow_properties.head_filled==1) ? "empty" :
-			"nofilled" )),
+		    (this_arrow->arrow_properties.headfill==AS_FILLED) ? "filled" :
+		    (this_arrow->arrow_properties.headfill==AS_EMPTY) ? "empty" :
+		    (this_arrow->arrow_properties.headfill==AS_NOBORDER) ? "noborder" :
+			"nofilled",
 		    this_arrow->arrow_properties.layer ? "front" : "back");
 	    save_linetype(stderr, &(this_arrow->arrow_properties.lp_properties), FALSE);
 	    fprintf(stderr, "\n\t  from ");
 	    show_position(&this_arrow->start);
-	    fputs(this_arrow->relative ? " rto " : " to ", stderr);
-	    show_position(&this_arrow->end);
+	    if (this_arrow->type == arrow_end_absolute) {
+		fputs(" to ", stderr);
+		show_position(&this_arrow->end);
+	    } else if (this_arrow->type == arrow_end_relative) {
+		fputs(" rto ", stderr);
+		show_position(&this_arrow->end);
+	    } else { /* arrow_end_oriented */
+		fputs(" length ", stderr);
+		show_position(&this_arrow->end);
+		fprintf(stderr," angle %g deg",this_arrow->angle);
+	    }
 	    if (this_arrow->arrow_properties.head_length > 0) {
 		static char *msg[] =
 		{"(first x axis) ", "(second x axis) ", "(graph units) ", "(screen units) "};
@@ -1780,7 +1829,7 @@ show_arrow(int tag)
 		   this_arrow->arrow_properties.head_lengthunit == first_axes ? "" : msg[this_arrow->arrow_properties.head_lengthunit],
 		   this_arrow->arrow_properties.head_length,
                    this_arrow->arrow_properties.head_angle);
-		if (this_arrow->arrow_properties.head_filled!=0)
+		if (this_arrow->arrow_properties.headfill != AS_NOFILL)
 		    fprintf(stderr,", backangle %g deg",
 			    this_arrow->arrow_properties.head_backangle);
 	    }
@@ -1799,14 +1848,9 @@ show_keytitle()
     legend_key *key = &keyT;
     SHOW_ALL_NL;
 
-    fprintf(stderr, "\tkey title is \"%s\"\n", conv_text(key->title));
-    if (key->font && *(key->font))
-	fprintf(stderr,"\t  font \"%s\"\n", key->font);
-    if (key->textcolor.type != TC_LT || key->textcolor.lt != LT_BLACK) {
-	fputs("\t ", stderr);
-	save_textcolor(stderr, &(key->textcolor));
-	fputs("\n", stderr);
-    }
+    fprintf(stderr, "\tkey title is \"%s\"\n", conv_text(key->title.text));
+    if (key->title.font && *(key->title.font))
+	fprintf(stderr,"\t  font \"%s\"\n", key->title.font);
 }
 
 
@@ -1819,8 +1863,9 @@ show_key()
     SHOW_ALL_NL;
 
     if (!(key->visible)) {
-	fputs("\
-\tkey is OFF\n", stderr);
+	fputs("\tkey is OFF\n", stderr);
+	if (key->auto_titles == COLUMNHEAD_KEYTITLES)
+	    fputs("\ttreatment of first record as column headers remains in effect\n", stderr);
 	return;
     }
 
@@ -1892,7 +1937,7 @@ show_key()
 	fputc('\n', stderr);
     } else
 	fprintf(stderr, "not boxed\n");
-   
+
     if (key->front)
 	fprintf(stderr, "\tkey box is opaque and drawn in front of the graph\n");
 
@@ -1921,26 +1966,24 @@ show_key()
 	fprintf(stderr, "%d for vertical alignment\n", key->maxrows);
     else
 	fputs("calculated automatically\n", stderr);
+    if (key->font && *(key->font))
+	fprintf(stderr,"\t  font \"%s\"\n", key->font);
+    if (key->textcolor.type != TC_LT || key->textcolor.lt != LT_BLACK) {
+	fputs("\t ", stderr);
+	save_textcolor(stderr, &(key->textcolor));
+	fputs("\n", stderr);
+    }
 
     show_keytitle();
 }
 
 
-static void
+void
 show_position(struct position *pos)
 {
-    static const char *msg[] = { "(first axes) ", "(second axes) ",
-				 "(graph units) ", "(screen units) ",
-				 "(character units) "};
- 
-    assert(first_axes == 0 && second_axes == 1 && graph == 2 && screen == 3 &&
-	   character == 4);
-
-    fprintf(stderr, "(%s%g, %s%g, %s%g)",
-	    pos->scalex == first_axes ? "" : msg[pos->scalex], pos->x,
-	    pos->scaley == pos->scalex ? "" : msg[pos->scaley], pos->y,
-	    pos->scalez == pos->scaley ? "" : msg[pos->scalez], pos->z);
-
+    fprintf(stderr,"(");
+    save_position(stderr, pos, FALSE);
+    fprintf(stderr,")");
 }
 
 
@@ -1957,7 +2000,7 @@ show_logscale()
 	if (axis_array[axis].log) 					\
 	    fprintf(stderr, "%s %s (base %g)",				\
 		    !count++ ? "\tlogscaling" : " and",			\
-		    axis_defaults[axis].name,axis_array[axis].base);	\
+		    axis_name(axis),axis_array[axis].base);	\
     }
     SHOW_LOG(FIRST_X_AXIS );
     SHOW_LOG(FIRST_Y_AXIS );
@@ -2000,19 +2043,19 @@ show_margin()
     else
 	fputs("\tlmargin is computed automatically\n", stderr);
 
-    if (bmargin.scalex == screen)
-	fprintf(stderr, "\tbmargin is set to screen %g\n", bmargin.x);
-    else if (bmargin.x >= 0)
-	fprintf(stderr, "\tbmargin is set to %g\n", bmargin.x);
-    else
-	fputs("\tbmargin is computed automatically\n", stderr);
-
     if (rmargin.scalex == screen)
 	fprintf(stderr, "\trmargin is set to screen %g\n", rmargin.x);
     else if (rmargin.x >= 0)
 	fprintf(stderr, "\trmargin is set to %g\n", rmargin.x);
     else
 	fputs("\trmargin is computed automatically\n", stderr);
+
+    if (bmargin.scalex == screen)
+	fprintf(stderr, "\tbmargin is set to screen %g\n", bmargin.x);
+    else if (bmargin.x >= 0)
+	fprintf(stderr, "\tbmargin is set to %g\n", bmargin.x);
+    else
+	fputs("\tbmargin is computed automatically\n", stderr);
 
     if (tmargin.scalex == screen)
 	fprintf(stderr, "\ttmargin is set to screen %g\n", tmargin.x);
@@ -2042,7 +2085,10 @@ show_print()
 {
     SHOW_ALL_NL;
 
-    fprintf(stderr, "\tprint output is sent to '%s'\n", print_show_output());
+    if (print_out_var == NULL)
+	fprintf(stderr, "\tprint output is sent to '%s'\n", print_show_output());
+    else
+	fprintf(stderr, "\tprint output is saved to datablock %s\n", print_show_output());
 }
 
 /* process 'show print' command */
@@ -2324,7 +2370,7 @@ show_palette()
 	    sm_palette.positive == SMPAL_POSITIVE ? "POSITIVE" : "NEGATIVE");
 	fprintf( stderr,
            "\tall color formulae ARE%s written into output postscript file\n",
-		 sm_palette.ps_allcF == 0 ? " NOT" : "");
+		 !sm_palette.ps_allcF ? " NOT" : "");
 	fputs("\tallocating ", stderr);
 	if (sm_palette.use_maxcolors)
 	    fprintf(stderr,"MAX %i",sm_palette.use_maxcolors);
@@ -2411,8 +2457,11 @@ show_colorbox()
 	default: /* should *never* happen */
 	    int_error(NO_CARET, "Argh!");
     }
-    fprintf(stderr,"\tcolor gradient is %s in the color box\n",
-	color_box.rotation == 'v' ? "VERTICAL" : "HORIZONTAL");
+    if (color_box.rotation == 'v')
+	fprintf(stderr,"\tcolor gradient is vertical %s\n",
+	color_box.invert ? " (inverted)" : "");
+    else
+	fprintf(stderr,"\tcolor gradient is horizontal\n");
 }
 
 
@@ -2452,11 +2501,12 @@ show_pm3d()
 	fputs("at least 1 point of the quadrangle in x,y ranges\n", stderr);
     else
 	fputs( "all 4 points of the quadrangle in x,y ranges\n", stderr);
-    if (pm3d.hidden3d_tag > 0) {
-	fprintf(stderr,"\tpm3d-hidden3d is on and will use linestyle %d\n",
-	    pm3d.hidden3d_tag);
+    if (pm3d.border.l_type == LT_NODRAW) {
+	fprintf(stderr,"\tpm3d quadrangles will have no border\n");
     } else {
-	fprintf(stderr,"\tpm3d-hidden3d is %s\n", pm3d.hidden3d_tag ? "on" : "off");
+	fprintf(stderr,"\tpm3d quadrangle borders will default to ");
+	save_linetype(stderr, &(pm3d.border), FALSE);
+	fprintf(stderr,"\n");
     }
 
     fprintf(stderr,"\tsteps for bilinear interpolation: %d,%d\n",
@@ -2465,9 +2515,11 @@ show_pm3d()
     switch (pm3d.which_corner_color) {
 	case PM3D_WHICHCORNER_MEAN: fputs("averaged 4 corners\n", stderr); break;
 	case PM3D_WHICHCORNER_GEOMEAN: fputs("geometrical mean of 4 corners\n", stderr); break;
+	case PM3D_WHICHCORNER_HARMEAN: fputs("harmonic mean of 4 corners\n", stderr); break;
 	case PM3D_WHICHCORNER_MEDIAN: fputs("median of 4 corners\n", stderr); break;
 	case PM3D_WHICHCORNER_MIN: fputs("minimum of 4 corners\n", stderr); break;
 	case PM3D_WHICHCORNER_MAX: fputs("maximum of 4 corners\n", stderr); break;
+	case PM3D_WHICHCORNER_RMS: fputs("root mean square of 4 corners\n", stderr); break;
 	default: fprintf(stderr, "corner %i\n", pm3d.which_corner_color - PM3D_WHICHCORNER_C1 + 1);
     }
 }
@@ -2520,31 +2572,110 @@ show_decimalsign()
     fprintf(stderr, "\tdegree sign for output is %s \n", degree_sign);
 }
 
+/* process 'show minus_sign' command */
+static void
+show_minus_sign()
+{
+    SHOW_ALL_NL;
+
+    if (use_minus_sign && minus_sign)
+        fprintf(stderr, "\tminus sign for output is %s \n", minus_sign);
+    else
+        fprintf(stderr, "\tno special minus sign\n");
+}
+
 
 /* process 'show fit' command */
 static void
 show_fit()
 {
+    struct udvt_entry *v = NULL;
+    double d;
+
     SHOW_ALL_NL;
 
-    fprintf(stderr, "\
-\tfit will%s place parameter errors in variables\n",
-	    fit_errorvariables ? "" : " not");
+    switch (fit_verbosity) {
+	case QUIET:
+	    fprintf(stderr, "\tfit will not output results to console.\n");
+	    break;
+	case RESULTS:
+	    fprintf(stderr, "\tfit will only print final results to console and log-file.\n");
+	    break;
+	case BRIEF:
+	    fprintf(stderr, "\tfit will output brief results to console and log-file.\n");
+	    if (fit_wrap)
+		fprintf(stderr, "\toutput of long lines will be wrapped at column %i.\n", fit_wrap);
+	    break;
+	case VERBOSE:
+	    fprintf(stderr, "\tfit will output verbose results to console and log-file.\n");
+	    break;
+    }
 
-    if (fitlogfile != NULL) {
-        fprintf(stderr, "\
-\tlog-file for fits is was set by the user to be \n\
-\t'%s'\n", fitlogfile);
+    fprintf(stderr, "\tfit can handle up to %d independent variables\n",
+	    GPMIN(MAX_NUM_VAR,MAXDATACOLS-2));
+
+    fprintf(stderr, "\tfit will%s prescale parameters by their initial values\n",
+	    fit_prescale ? "" : " not");
+
+    fprintf(stderr, "\tfit will%s place parameter errors in variables\n",
+	    fit_errorvariables ? "" : " not");
+    fprintf(stderr, "\tfit will%s place covariances in variables\n",
+	    fit_covarvariables ? "" : " not");
+
+    fprintf(stderr,
+            "\tfit will%s scale parameter errors with the reduced chi square\n",
+            fit_errorscaling ? "" : " not");
+
+    if (fit_suppress_log) {
+	fprintf(stderr,"\tfit will not create a log file\n");
+    } else if (fitlogfile != NULL) {
+	fprintf(stderr,
+	        "\tlog-file for fits was set by the user to \n\t'%s'\n",
+	        fitlogfile);
     } else {
 	char *logfile = getfitlogfile();
 
 	if (logfile) {
-	    fprintf(stderr, "\
-\tlog-file for fits is unchanged from the environment default of\n\
-\t'%s'\n", logfile);
+	    fprintf(stderr,
+	            "\tlog-file for fits is unchanged from the environment default of\n\t\t'%s'\n",
+	            logfile);
 	    free(logfile);
 	}
     }
+
+    v = get_udv_by_name((char *)FITLIMIT);
+    d = ((v != NULL) && (!v->udv_undef)) ? real(&(v->udv_value)) : -1.0;
+    fprintf(stderr, "\tfits will be considered to have converged if  delta chisq < chisq * %g",
+	((d > 0.) && (d < 1.)) ? d : DEF_FIT_LIMIT);
+    if (epsilon_abs > 0.)
+	fprintf(stderr, " + %g", epsilon_abs);
+    fprintf(stderr, "\n");
+
+    v = get_udv_by_name((char *)FITMAXITER);
+    if ((v != NULL) && (!v->udv_undef) && (real_int(&(v->udv_value)) > 0))
+	fprintf(stderr, "\tfit will stop after a maximum of %i iterations\n",
+	        real_int(&(v->udv_value)));
+    else
+	fprintf(stderr, "\tfit has no limit in the number of iterations\n");
+
+    v = get_udv_by_name((char *)FITSTARTLAMBDA);
+    d = ((v != NULL) && (!v->udv_undef)) ? real(&(v->udv_value)) : -1.0;
+    if (d > 0.)
+	fprintf(stderr, "\tfit will start with lambda = %g\n", d);
+
+    v = get_udv_by_name((char *)FITLAMBDAFACTOR);
+    d = ((v != NULL) && (!v->udv_undef)) ? real(&(v->udv_value)) : -1.0;
+    if (d > 0.)
+	fprintf(stderr, "\tfit will change lambda by a factor of %g\n", d);
+
+    if (fit_v4compatible)
+	fprintf(stderr, "\tfit command syntax is backwards compatible to version 4\n");
+    else
+	fprintf(stderr, "\tfit will default to `unitweights` if no `error`keyword is given on the command line.\n");
+    fprintf(stderr, "\tfit can run the following command when interrupted:\n\t\t'%s'\n", getfitscript());
+    v = get_udv_by_name("GPVAL_LAST_FIT");
+    if (v != NULL && !v->udv_undef)
+	fprintf(stderr, "\tlast fit command was: %s\n", v->udv_value.v.string_val);
 }
 
 
@@ -2598,7 +2729,7 @@ show_view()
     SHOW_ALL_NL;
     fputs("\tview is ", stderr);
     if (splot_map == TRUE) {
-	fputs("map\n", stderr);
+	fprintf(stderr,"map scale %g\n", mapview_scale);
 	return;
     }
     fprintf(stderr, "%g rot_x, %g rot_z, %g scale, %g scale_z\n",
@@ -2614,7 +2745,8 @@ static void
 show_surface()
 {
     SHOW_ALL_NL;
-    fprintf(stderr, "\tsurface is %sdrawn\n", draw_surface ? "" : "not ");
+    fprintf(stderr, "\tsurface is %sdrawn %s\n",
+	draw_surface ? "" : "not ", implicit_surface ? "" : "only if explicitly requested");
 }
 
 
@@ -2642,36 +2774,34 @@ show_increment()
 static void
 show_histogram()
 {
-    if (histogram_opts.type == HT_CLUSTERED)
-	fprintf(stderr, "\tHistogram style is clustered with gap %d ", 
-		histogram_opts.gap);
-    else if (histogram_opts.type == HT_ERRORBARS)
-	fprintf(stderr, "\tHistogram style is errorbars with gap %d lw %g ",
-		histogram_opts.gap, histogram_opts.bar_lw);
-    else if (histogram_opts.type == HT_STACKED_IN_LAYERS)
-	fprintf(stderr, "\tHistogram style is rowstacked ");
-    else if (histogram_opts.type == HT_STACKED_IN_TOWERS)
-	fprintf(stderr, "\tHistogram style is columnstacked ");
-    fprintf(stderr, " title offset ");
-    show_position(&histogram_opts.title.offset);
-    if (histogram_opts.title.textcolor.type == TC_LT)
-	fprintf(stderr," textcolor lt %d", histogram_opts.title.textcolor.lt+1); 
-    fprintf(stderr, "\n");
+    fprintf(stderr,"\tHistogram style is ");
+    save_histogram_opts(stderr);
 }
 
-#ifdef GNUPLOT_HISTORY
-/* process 'show historysize' command */
+#ifdef EAM_BOXED_TEXT
 static void
-show_historysize()
+show_textbox()
 {
-    if (gnuplot_history_size >= 0) {
-	fprintf(stderr, "\thistory size: %ld\n", gnuplot_history_size);
-    } else {
-	fprintf(stderr, "\thistory will not be truncated.\n");
-    }
+	fprintf(stderr, "\ttextboxes are %s ",
+		textbox_opts.opaque ? "opaque" : "transparent");
+	fprintf(stderr, "with margins %4.1f, %4.1f  and %s border\n",
+		textbox_opts.xmargin, textbox_opts.ymargin,
+		textbox_opts.noborder ? "no" : "");
 }
 #endif
 
+/* process 'show history' command */
+static void
+show_history()
+{
+#ifndef GNUPLOT_HISTORY
+    fprintf(stderr, "\tThis copy of gnuplot was not built to use a command history file\n");
+#endif
+    fprintf(stderr, "\t history size %d%s,  %s,  %s\n", 
+		gnuplot_history_size, gnuplot_history_size<0 ? "(unlimited)" : "",
+		history_quiet ? "quiet" : "numbers",
+		history_full ? "full" : "suppress duplicates");
+}
 
 /* process 'show size' command */
 static void
@@ -2720,6 +2850,7 @@ show_tics(
     TBOOLEAN showx2, TBOOLEAN showy2,
     TBOOLEAN showcb)
 {
+    int i;
     SHOW_ALL_NL;
 
     if (xyplane.absolute)
@@ -2727,9 +2858,8 @@ show_tics(
     else
 	fprintf(stderr, "\txyplane ticslevel is %g\n", xyplane.z);
 
-    if (grid_layer >= 0)
-        fprintf(stderr, "tics are in %s of plot\n", (grid_layer==0) ? "back" : "front");
-	
+    fprintf(stderr, "\ttics are in %s of plot\n", (grid_tics_in_front) ? "front" : "back");
+
     if (showx)
 	show_ticdef(FIRST_X_AXIS);
     if (showx2)
@@ -2742,6 +2872,11 @@ show_tics(
 	show_ticdef(FIRST_Z_AXIS);
     if (showcb)
 	show_ticdef(COLOR_AXIS);
+
+    fprintf(stderr,"\tScales for user tic levels 2-%d are: ",MAX_TICLEVEL-1);
+    for (i=2; i<MAX_TICLEVEL; i++)
+	fprintf(stderr, " %g%c", ticscale[i], i<MAX_TICLEVEL-1 ? ',' : '\n');
+
     screen_ok = FALSE;
 }
 
@@ -2752,20 +2887,20 @@ show_mtics(AXIS_INDEX axis)
 {
     switch (axis_array[axis].minitics) {
     case MINI_OFF:
-	fprintf(stderr, "\tminor %stics are off\n", axis_defaults[axis].name);
+	fprintf(stderr, "\tminor %stics are off\n", axis_name(axis));
 	break;
     case MINI_DEFAULT:
 	fprintf(stderr, "\
 \tminor %stics are off for linear scales\n\
-\tminor %stics are computed automatically for log scales\n", axis_defaults[axis].name, axis_defaults[axis].name);
+\tminor %stics are computed automatically for log scales\n", axis_name(axis), axis_name(axis));
 	break;
     case MINI_AUTO:
-	fprintf(stderr, "\tminor %stics are computed automatically\n", axis_defaults[axis].name);
+	fprintf(stderr, "\tminor %stics are computed automatically\n", axis_name(axis));
 	break;
     case MINI_USER:
 	fprintf(stderr, "\
 \tminor %stics are drawn with %d subintervals between major xtic marks\n",
-		axis_defaults[axis].name, (int) axis_array[axis].mtic_freq);
+		axis_name(axis), (int) axis_array[axis].mtic_freq);
 	break;
     default:
 	int_error(NO_CARET, "Unknown minitic type in show_mtics()");
@@ -2794,7 +2929,7 @@ show_range(AXIS_INDEX axis)
 {
     SHOW_ALL_NL;
     if (axis_array[axis].datatype == DT_TIMEDATE)
-	fprintf(stderr, "\tset %sdata time\n", axis_defaults[axis].name);
+	fprintf(stderr, "\tset %sdata time\n", axis_name(axis));
     fprintf(stderr,"\t");
     save_range(stderr, axis);
 }
@@ -2814,10 +2949,10 @@ show_xyzlabel(const char *name, const char *suffix, text_label *label)
     if (label->font)
 	fprintf(stderr, ", using font \"%s\"", conv_text(label->font));
 
-    if (label->rotate)
-	fprintf(stderr, ", rotated by %d degrees in 2D plots", label->rotate);
     if (label->tag == ROTATE_IN_3D_LABEL_TAG)
 	fprintf(stderr, ", parallel to axis in 3D plots");
+    else if (label->rotate)
+	fprintf(stderr, ", rotated by %d degrees in 2D plots", label->rotate);
 
     if (label->textcolor.type)
 	save_textcolor(stderr, &label->textcolor);
@@ -2843,7 +2978,7 @@ static void
 show_axislabel(AXIS_INDEX axis)
 {
     SHOW_ALL_NL;
-    show_xyzlabel(axis_defaults[axis].name, "label", &axis_array[axis].label);
+    show_xyzlabel(axis_name(axis), "label", &axis_array[axis].label);
 }
 
 
@@ -2852,8 +2987,9 @@ static void
 show_data_is_timedate(AXIS_INDEX axis)
 {
     SHOW_ALL_NL;
-    fprintf(stderr, "\t%s is set to %s\n", axis_defaults[axis].name,
+    fprintf(stderr, "\t%s is set to %s\n", axis_name(axis),
 	    axis_array[axis].datatype == DT_TIMEDATE ? "time" :
+	    axis_array[axis].datatype == DT_DMS ? "geographic" :  /* obsolete */
 	    "numerical");
 }
 
@@ -2862,26 +2998,24 @@ show_data_is_timedate(AXIS_INDEX axis)
 static void
 show_timefmt()
 {
-    int axis;
-
     SHOW_ALL_NL;
-
-    if ((axis = lookup_table(axisname_tbl, c_token)) >= 0) {
-	c_token++;
-	fprintf(stderr, "\tread format for time on %s axis is \"%s\"\n",
-		axis_defaults[axis].name,
-		conv_text(axis_array[axis].timefmt));
-    } else {
-        /* show all currently active time axes' formats: */
-	for (axis = 0; axis<AXIS_ARRAY_SIZE; axis++)
-	    if (axis_array[axis].datatype == DT_TIMEDATE)
-		fprintf(stderr,
-			"\tread format for time on %s axis is \"%s\"\n",
-			axis_defaults[axis].name,
-			conv_text(axis_array[axis].timefmt));
-    }
+    fprintf(stderr, "\tDefault format for reading time data is \"%s\"\n",
+	timefmt);
 }
 
+/* process 'show link' command */
+static void
+show_link()
+{
+    if (END_OF_COMMAND || almost_equals(c_token,"x$2"))
+	if (axis_array[SECOND_X_AXIS].linked_to_primary)
+	    save_range(stderr, SECOND_X_AXIS);
+    if (END_OF_COMMAND || almost_equals(c_token,"y$2"))
+	if (axis_array[SECOND_Y_AXIS].linked_to_primary)
+	    save_range(stderr, SECOND_Y_AXIS);
+    if (!END_OF_COMMAND)
+	c_token++;
+}
 
 /* process 'show locale' command */
 static void
@@ -2932,13 +3066,13 @@ show_datafile()
 	    fprintf(stderr, "\t\"%s\" in datafile is interpreted as missing value\n",
 		missing_val);
     }
-    if (END_OF_COMMAND || almost_equals(c_token,"sep$arator")) {
-	if (df_separator != '\0')
-	    fprintf(stderr, "\tdatafile fields separated by \"%c\"\n", df_separator);
+    if (END_OF_COMMAND || almost_equals(c_token,"sep$arators")) {
+	if (df_separators)
+	    fprintf(stderr, "\tdatafile fields separated by any of %d characters \"%s\"\n", (int)strlen(df_separators), df_separators);
 	else
 	    fprintf(stderr, "\tdatafile fields separated by whitespace\n");
     }
-    if (END_OF_COMMAND || almost_equals(c_token,"com$ments")) {
+    if (END_OF_COMMAND || almost_equals(c_token,"com$mentschars")) {
 	fprintf(stderr, "\tComments chars are \"%s\"\n", df_commentschars);
     }
     if (df_fortran_constants)
@@ -2994,11 +3128,6 @@ show_mouse()
 	}
 	fprintf(stderr, "\tformatting numbers with \"%s\"\n",
 	    mouse_setting.fmt);
-	fprintf(stderr, "\tformat for Button 1 is %d\n", (int) clipboard_mode);
-	if (clipboard_alt_string) {
-	    fprintf(stderr, "\talternative format for Button 1 is '%s'\n",
-		clipboard_alt_string);
-	}
 	fprintf(stderr, "\tformat for Button 2 is %d\n", (int) mouse_mode);
 	if (mouse_alt_string) {
 	    fprintf(stderr, "\talternative format for Button 2 is '%s'\n",
@@ -3010,6 +3139,8 @@ show_mouse()
 	} else {
 	    fprintf(stderr, "\tButton 2 draws temporary labels\n");
 	}
+	fprintf(stderr, "\tzoom factors are x: %g   y: %g\n",
+		mouse_setting.xmzoom_factor, mouse_setting.ymzoom_factor);
 	fprintf(stderr, "\tzoomjump is %s\n",
 	    mouse_setting.warp_pointer ? "on" : "off");
 	fprintf(stderr, "\tcommunication commands will %sbe shown\n",
@@ -3037,8 +3168,6 @@ show_variables()
     int len;
     TBOOLEAN show_all = FALSE;
     char leading_string[MAX_ID_LEN+1] = {'\0'};
-
-    SHOW_ALL_NL;
 
     if (!END_OF_COMMAND) {
 	if (almost_equals(c_token, "all"))
@@ -3100,16 +3229,13 @@ show_linestyle(int tag)
 
 /* Show linetype number <tag> (0 means show all) */
 static void
-show_linetype(int tag)
+show_linetype(struct linestyle_def *listhead, int tag)
 {
     struct linestyle_def *this_linestyle;
     TBOOLEAN showed = FALSE;
+    int recycle_count = 0;
 
-    if (tag == 0)
-	fprintf(stderr, "\tLinetypes repeat every %d unless explicitly defined\n",
-		linetype_recycle_count);
-
-    for (this_linestyle = first_perm_linestyle; this_linestyle != NULL;
+    for (this_linestyle = listhead; this_linestyle != NULL;
 	 this_linestyle = this_linestyle->next) {
 	if (tag == 0 || tag == this_linestyle->tag) {
 	    showed = TRUE;
@@ -3120,6 +3246,15 @@ show_linetype(int tag)
     }
     if (tag > 0 && !showed)
 	int_error(c_token, "linetype not found");
+
+    if (listhead == first_perm_linestyle)
+	recycle_count = linetype_recycle_count;
+    else if (listhead == first_mono_linestyle)
+	recycle_count = mono_recycle_count;
+
+    if (tag == 0 && recycle_count > 0)
+	fprintf(stderr, "\tLinetypes repeat every %d unless explicitly defined\n",
+		recycle_count);
 }
 
 
@@ -3147,9 +3282,10 @@ show_arrowstyle(int tag)
 
 	    if (this_arrowstyle->arrow_properties.head > 0) {
 		fprintf(stderr, "\t  arrow heads: %s, ",
-		  ( (this_arrowstyle->arrow_properties.head_filled==2) ? "filled" :
-		    ( (this_arrowstyle->arrow_properties.head_filled==1) ? "empty" :
-		      "nofilled" )));
+		  (this_arrowstyle->arrow_properties.headfill==AS_FILLED) ? "filled" :
+		  (this_arrowstyle->arrow_properties.headfill==AS_EMPTY) ? "empty" :
+		  (this_arrowstyle->arrow_properties.headfill==AS_NOBORDER) ? "noborder" :
+		    "nofilled" );
 		if (this_arrowstyle->arrow_properties.head_length > 0) {
 		    static char *msg[] =
 			{"(first x axis) ", "(second x axis) ",
@@ -3159,13 +3295,15 @@ show_arrowstyle(int tag)
 			    this_arrowstyle->arrow_properties.head_lengthunit == first_axes ? "" : msg[this_arrowstyle->arrow_properties.head_lengthunit],
 			    this_arrowstyle->arrow_properties.head_length,
 			    this_arrowstyle->arrow_properties.head_angle);
-		    if (this_arrowstyle->arrow_properties.head_filled!=0)
+		    if (this_arrowstyle->arrow_properties.headfill != AS_NOFILL)
 			fprintf(stderr,", backangle %g deg",
 				this_arrowstyle->arrow_properties.head_backangle);
-		    fprintf(stderr,"\n");
+		} else {
+		    fprintf(stderr," (default length and angles)");
 		}
-		else
-		    fprintf(stderr," (default length and angles)\n");
+
+		fprintf(stderr, 
+		    (this_arrowstyle->arrow_properties.head_fixedsize) ? " fixed\n" : "\n");
 	    }
 	}
     }
@@ -3184,11 +3322,11 @@ show_ticdef(AXIS_INDEX axis)
 
     fprintf(stderr, "\t%s-axis tics are %s, \
 \tmajor ticscale is %g and minor ticscale is %g\n",
-	    axis_defaults[axis].name,
+	    axis_name(axis),
 	    (axis_array[axis].tic_in ? "IN" : "OUT"),
 	    axis_array[axis].ticscale, axis_array[axis].miniticscale);
 
-    fprintf(stderr, "\t%s-axis tics:\t", axis_defaults[axis].name);
+    fprintf(stderr, "\t%s-axis tics:\t", axis_name(axis));
     switch (axis_array[axis].ticmode & TICS_MASK) {
     case NO_TICS:
 	fputs("OFF\n", stderr);
@@ -3223,9 +3361,15 @@ show_ticdef(AXIS_INDEX axis)
 		break;
 	    }
     	}
-    } else 
-        fputs("justified automatically, ", stderr);    
+    } else
+        fputs("justified automatically, ", stderr);
     fprintf(stderr, "format \"%s\"", ticfmt);
+    fprintf(stderr, "%s", 
+	axis_array[axis].tictype == DT_DMS ? " geographic" :
+	axis_array[axis].tictype == DT_TIMEDATE ? " timedate" :
+	"");
+    if (axis_array[axis].ticdef.enhanced == FALSE)
+	fprintf(stderr,"  noenhanced");
     if (axis_array[axis].tic_rotate) {
 	fprintf(stderr," rotated");
 	fprintf(stderr," by %d",axis_array[axis].tic_rotate);
@@ -3303,55 +3447,7 @@ show_ticdef(AXIS_INDEX axis)
 void
 disp_value(FILE *fp, struct value *val, TBOOLEAN need_quotes)
 {
-    switch (val->type) {
-    case INTGR:
-	fprintf(fp, "%d", val->v.int_val);
-	break;
-    case CMPLX:
-	if (isnan(val->v.cmplx_val.real))
-	    fprintf(fp, "NaN");
-	else if (val->v.cmplx_val.imag != 0.0)
-	    fprintf(fp, "{%s, %s}",
-		    num_to_str(val->v.cmplx_val.real),
-		    num_to_str(val->v.cmplx_val.imag));
-	else
-	    fprintf(fp, "%s",
-		    num_to_str(val->v.cmplx_val.real));
-	break;
-    case STRING:
-    	if (val->v.string_val) {
-	    if (need_quotes)
-		fprintf(fp, "\"%s\"", conv_text(val->v.string_val));
-	    else
-		fprintf(fp, "%s", val->v.string_val);
-	}
-	break;
-    default:
-	int_error(NO_CARET, "unknown type in disp_value()");
-    }
-}
-
-/* Helper for disp_value(): display a single number in decimal
- * format. Rotates through 4 buffers 's[j]', and returns pointers to
- * them, to avoid execution ordering problems if this function is
- * called more than once between sequence points. */
-static char *
-num_to_str(double r)
-{
-    static int i = 0;
-    static char s[4][25];
-    int j = i++;
-
-    if (i > 3)
-	i = 0;
-
-    sprintf(s[j], "%.15g", r);
-    if (strchr(s[j], '.') == NULL &&
-	strchr(s[j], 'e') == NULL &&
-	strchr(s[j], 'E') == NULL)
-	strcat(s[j], ".0");
-
-    return s[j];
+    fprintf(fp, "%s", value_to_str(val, need_quotes));
 }
 
 
@@ -3359,9 +3455,10 @@ num_to_str(double r)
 char *
 conv_text(const char *t)
 {
+    static char *empty = "";
     static char *r = NULL, *s;
 
-    if (t==NULL) return NULL;
+    if (t==NULL) return empty;
 
     /* is this enough? */
     r = gp_realloc(r, 4 * (strlen(t) + 1), "conv_text buffer");

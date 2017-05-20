@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: win.trm,v 1.107.2.1 2012/07/18 08:28:42 markisch Exp $
+ * $Id: win.trm,v 1.126.2.6 2014/12/18 14:57:26 broeker Exp $
  */
 
 /* GNUPLOT - win.trm */
@@ -73,6 +73,7 @@ TERM_PUBLIC void WIN_graphics __PROTO((void));
 TERM_PUBLIC void WIN_move __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void WIN_vector __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void WIN_linetype __PROTO((int lt));
+TERM_PUBLIC void WIN_dashtype(int type, t_dashtype *custom_dash_pattern);
 TERM_PUBLIC void WIN_put_text __PROTO((unsigned int x, unsigned int y, const char *str));
 TERM_PUBLIC int WIN_justify_text __PROTO((enum JUSTIFY mode));
 TERM_PUBLIC int WIN_text_angle __PROTO((int ang));
@@ -86,7 +87,7 @@ TERM_PUBLIC void WIN_set_cursor __PROTO((int, int, int));
 TERM_PUBLIC void WIN_put_tmptext __PROTO((int, const char str[]));
 TERM_PUBLIC void WIN_set_clipboard __PROTO((const char[]));
 # ifdef WGP_CONSOLE
-TERM_PUBLIC int WIN_waitforinput __PROTO((void));
+TERM_PUBLIC int WIN_waitforinput __PROTO((int));
 # endif
 #endif
 TERM_PUBLIC int WIN_make_palette __PROTO((t_sm_palette *palette));
@@ -95,11 +96,12 @@ TERM_PUBLIC void WIN_filled_polygon __PROTO((int points, gpiPoint *corners));
 TERM_PUBLIC void WIN_boxfill __PROTO((int, unsigned int, unsigned int, unsigned int, unsigned int));
 TERM_PUBLIC int WIN_set_font __PROTO((const char *font));
 TERM_PUBLIC void WIN_enhanced_open __PROTO((char * fontname, double fontsize,
-	    		double base, TBOOLEAN widthflag, TBOOLEAN showflag,
-			int overprint));
+					double base, TBOOLEAN widthflag, TBOOLEAN showflag, int overprint));
 TERM_PUBLIC void WIN_enhanced_flush __PROTO((void));
 TERM_PUBLIC void WIN_image __PROTO((unsigned int, unsigned int, coordval *, gpiPoint *, t_imagecolor));
 TERM_PUBLIC void WIN_layer __PROTO((t_termlayer syncpoint));
+TERM_PUBLIC void WIN_hypertext __PROTO((int type, const char * text));
+TERM_PUBLIC void WIN_modify_plots __PROTO((unsigned int operations, int plotno));
 
 /* Initialization values - guess now, scale later */
 #define WIN_XMAX (24000)
@@ -116,16 +118,14 @@ TERM_PUBLIC void WIN_layer __PROTO((t_termlayer syncpoint));
 #include <windows.h>
 #include "win/winmain.h"
 
-#ifdef __MSC__
-#include <io.h>			/* for mktemp() */
-#endif
 
 /* Interface routines - create list of actions for Windows */
 
 enum WIN_id { WIN_DEFAULT, WIN_MONOCHROME, WIN_COLOR, WIN_GTITLE,
-	      WIN_ENHANCED, WIN_NOENHANCED, WIN_FONT, WIN_SIZE,
+	      WIN_ENHANCED, WIN_NOENHANCED, WIN_FONT, WIN_SIZE, WIN_WSIZE,
 	      WIN_POSITION, WIN_CLOSE, WIN_BACKGROUND, WIN_FONTSCALE,
-	      WIN_LINEWIDTH, WIN_SOLID, WIN_DASHED, WIN_OTHER };
+	      WIN_LINEWIDTH, WIN_SOLID, WIN_DASHED, WIN_ROUND, WIN_BUTT,
+	      WIN_OTHER };
 
 static struct gen_table WIN_opts[] =
 {
@@ -136,6 +136,8 @@ static struct gen_table WIN_opts[] =
     { "backg$round", WIN_BACKGROUND },
     { "solid", WIN_SOLID },
     { "dash$ed", WIN_DASHED },
+    { "round$ed", WIN_ROUND },
+    { "butt", WIN_BUTT },
     { "enh$anced", WIN_ENHANCED },
     { "noenh$anced", WIN_NOENHANCED },
     { "font", WIN_FONT },
@@ -144,6 +146,7 @@ static struct gen_table WIN_opts[] =
     { "lw", WIN_LINEWIDTH },
     { "ti$tle", WIN_GTITLE },
     { "siz$e", WIN_SIZE },
+    { "ws$ize", WIN_WSIZE },
     { "pos$ition", WIN_POSITION },
     { "cl$ose", WIN_CLOSE },
     { NULL, WIN_OTHER }
@@ -164,7 +167,8 @@ WIN_options()
 	TBOOLEAN set_background = FALSE, set_fontscale = FALSE;
 	TBOOLEAN set_linewidth = FALSE, set_size = FALSE;
 	TBOOLEAN set_position = FALSE, set_number = FALSE;
-	TBOOLEAN color, dashed;
+	TBOOLEAN set_wsize = FALSE, set_rounded = FALSE;
+	TBOOLEAN color, dashed, rounded;
 	COLORREF background;
 	double fontscale, linewidth;
 	int win_x = 0;
@@ -177,16 +181,18 @@ WIN_options()
 	int window_number;
 
 	while (!END_OF_COMMAND) {
-		switch(lookup_table(&WIN_opts[0],c_token)) {
+		switch (lookup_table(&WIN_opts[0], c_token)) {
 		case WIN_DEFAULT:
 			color = TRUE;
 			dashed = FALSE;
+			rounded = FALSE;
 			strcpy(fontname, WIN_inifontname);
 			fontsize = WIN_inifontsize;
 			fontscale = linewidth = 1;
 			set_color = set_dashed = TRUE;
 			set_font = set_fontsize = TRUE;
 			set_fontscale = set_linewidth = TRUE;
+			set_rounded = TRUE;
 			c_token++;
 			break;
 		case WIN_COLOR:
@@ -243,8 +249,20 @@ WIN_options()
 			dashed = TRUE;
 			set_dashed = TRUE;
 			break;
+		case WIN_BUTT:
+			c_token++;
+			rounded = FALSE;
+			set_rounded = TRUE;
+			break;
+		case WIN_ROUND:
+			c_token++;
+			rounded = TRUE;
+			set_rounded = TRUE;
+			break;
 		case WIN_SIZE: {
 			c_token++;
+			if (set_wsize)
+				int_error(c_token, "conflicting size options");
 			if (END_OF_COMMAND)
 				int_error(c_token,"size requires 'width,heigth'");
 			win_width = real_expression();
@@ -254,6 +272,21 @@ WIN_options()
 			if (win_width < 1 || win_height < 1)
 				int_error(c_token, "size is out of range");
 			set_size = TRUE;
+			break;
+		}
+		case WIN_WSIZE: {
+			c_token++;
+			if (set_size)
+				int_error(c_token, "conflicting size options");
+			if (END_OF_COMMAND)
+				int_error(c_token,"windowsize requires 'width,heigth'");
+			win_width = real_expression();
+			if (!equals(c_token++,","))
+				int_error(c_token,"windowsize requires 'width,heigth'");
+			win_height = real_expression();
+			if (win_width < 1 || win_height < 1)
+				int_error(c_token, "windowsize canvas size is out of range");
+			set_wsize = TRUE;
 			break;
 		}
 		case WIN_POSITION: {
@@ -272,6 +305,10 @@ WIN_options()
 		case WIN_GTITLE:
 			c_token++;
 			title = try_to_get_string();
+			if (title == NULL)
+				int_error(c_token, "expecting string argument");
+			if (strcmp(title, "") == 0)
+				title = NULL;
 			set_title = TRUE;
 			break;
 		case WIN_CLOSE:
@@ -294,7 +331,7 @@ WIN_options()
 				}
 				if (*s) {
 					set_font = TRUE;
-					strncpy(fontname, s, MAXFONTNAME);
+					safe_strncpy(fontname, s, MAXFONTNAME);
 					free(s);
 				}
 			} else {
@@ -326,11 +363,13 @@ WIN_options()
 			lpgw = lpgw->next;
 			lpgw->Id = window_number;
 		}
+#ifdef USE_MOUSE
 		/* set status line of previous graph window */
 		sprintf(status, "(inactive, window number %i)", graphwin->Id);
 		Graph_put_tmptext(graphwin, 0, status);
 		/* reset status text */
 		Graph_put_tmptext(lpgw, 0, "");
+#endif
 		graphwin = lpgw;
 	}
 
@@ -338,35 +377,41 @@ WIN_options()
 	GraphInitStruct(graphwin);
 	if (set_color) {
 		graphwin->color = color;
-		if (color)
-			term->flags &= ~TERM_MONOCHROME;
-		else
-			term->flags |= TERM_MONOCHROME;
+		/* Note: We no longer set TERM_MONOCHROME here, since colors
+		and grayscale conversion are fully handled by drawgraph() */
 		if (!set_dashed)
 			graphwin->dashed = !color;
 	}
 	if (set_dashed)
 		graphwin->dashed = dashed;
+	if (set_rounded)
+		graphwin->rounded = rounded;
 	if (set_background)
 		graphwin->background = background;
 	if (set_fontscale)
 		graphwin->fontscale = fontscale;
 	if (set_linewidth)
 		graphwin->linewidth = linewidth;
-	if (set_size) {
+	if (set_size || set_wsize) {
 		graphwin->Size.x = win_width;
-		graphwin->Size.y = win_height + graphwin->StatusHeight;
+		graphwin->Size.y = win_height;
+	}
+	if (set_size) {
+		graphwin->Canvas.x = win_width;
+		graphwin->Canvas.y = win_height;
+	}
+	if (set_wsize) {
+		graphwin->Canvas.x = 0;
+		graphwin->Canvas.y = 0;
 	}
 	if (set_position) {
 		graphwin->Origin.x = win_x;
 		graphwin->Origin.y = win_y;
-		/* TODO: apply now */
 	}
 	if (set_title) {
 		free (graphwin->Title);
 		graphwin->Title = (title) ?  title : strdup(WINGRAPHTITLE);
 		GraphChangeTitle(graphwin);
-		/* TODO: apply now */
 	}
 	if (set_fontsize)
 		graphwin->deffontsize = graphwin->fontsize = fontsize;
@@ -385,6 +430,8 @@ WIN_options()
 	}
 
 	/* update graph window */
+	if ((set_position || set_size || set_wsize) && GraphHasWindow(graphwin))
+		GraphUpdateWindowPosSize(graphwin);
 	if (GraphHasWindow(graphwin) && IsIconic(graphwin->hWndGraph))
 		ShowWindow(graphwin->hWndGraph, SW_SHOWNORMAL);
 	GraphRedraw(graphwin);
@@ -397,10 +444,11 @@ WIN_update_options()
 	TBOOLEAN set_font = FALSE, set_fontsize = FALSE;
 
 	/* update term_options */
-	sprintf(term_options, "%i %s %s %s",
+	sprintf(term_options, "%i %s %s %s %s",
 		graphwin->Id,
 		graphwin->color ? "color" : "monochrome",
 		graphwin->dashed ? "dashed" : "solid",
+		graphwin->rounded ? "rounded" : "butt",
 		term->flags & TERM_ENHANCED_TEXT ? "enhanced" : "noenhanced");
 
 	set_fontsize = (graphwin->deffontsize != WIN_inifontsize);
@@ -428,6 +476,13 @@ WIN_update_options()
 	if (graphwin->linewidth != 1)
 		sprintf(&(term_options[strlen(term_options)]),
 			" linewidth %.1f", graphwin->linewidth);
+
+	if (graphwin->Canvas.x != 0)
+		sprintf(&(term_options[strlen(term_options)]),
+			" size %i,%i", graphwin->Canvas.x, graphwin->Canvas.y);
+	else if (graphwin->Size.x != CW_USEDEFAULT)
+		sprintf(&(term_options[strlen(term_options)]),
+			" wsize %i,%i", graphwin->Size.x, graphwin->Size.y);
 }
 
 
@@ -462,13 +517,13 @@ WIN_text()
 TERM_PUBLIC void
 WIN_graphics()
 {
-    GraphStart(graphwin, pointsize);
-    /* Fix up the text size if the user has resized the window. */
-    term->h_char = graphwin->hchar;
-    term->v_char = graphwin->vchar;
-    term->h_tic = graphwin->htic;
-    term->v_tic = graphwin->vtic;
-    WIN_last_linetype = LT_NODRAW;		/* HBB 20000813: linetype caching */
+	GraphStart(graphwin, pointsize);
+	/* Fix up the text size if the user has resized the window. */
+	term->h_char = graphwin->hchar;
+	term->v_char = graphwin->vchar;
+	term->h_tic = graphwin->htic;
+	term->v_tic = graphwin->vtic;
+	WIN_last_linetype = LT_NODRAW;		/* HBB 20000813: linetype caching */
 
 	/* Save current text encoding */
 	GraphOp(graphwin, W_text_encoding, encoding, 0, NULL);
@@ -478,14 +533,14 @@ WIN_graphics()
 TERM_PUBLIC void
 WIN_move(unsigned int x, unsigned int y)
 {
-    GraphOp(graphwin, W_move, x, y, NULL);
+	GraphOp(graphwin, W_move, x, y, NULL);
 }
 
 
 TERM_PUBLIC void
 WIN_vector(unsigned int x, unsigned int y)
 {
-    GraphOp(graphwin, W_vect, x, y, NULL);
+	GraphOp(graphwin, W_vect, x, y, NULL);
 }
 
 
@@ -496,6 +551,13 @@ WIN_linetype(int lt)
 		GraphOp(graphwin, W_line_type, lt, 0, NULL);
 		WIN_last_linetype = lt;
 	}
+}
+
+
+TERM_PUBLIC void
+WIN_dashtype(int dt, t_dashtype *custom_dash_pattern)
+{
+	GraphOpSize(graphwin, W_dash_type, dt, 0, (char *) custom_dash_pattern, sizeof(t_dashtype));
 }
 
 
@@ -547,25 +609,24 @@ WIN_point(unsigned int x, unsigned int y, int number)
 TERM_PUBLIC void
 WIN_resume()
 {
-    GraphResume(graphwin);
+	GraphResume(graphwin);
 }
 
 
 TERM_PUBLIC void
 WIN_set_pointsize(double s)
 {
-    if (s < 0) s = 1;
-    /* Pass the scale as a scaled-up integer. */
-    GraphOp(graphwin, W_pointsize, (int) 100 * s, 0, NULL);
+	if (s < 0) s = 1;
+	/* Pass the scale as a scaled-up integer. */
+	GraphOp(graphwin, W_pointsize, (int) 100 * s, 0, NULL);
 }
 
 
 TERM_PUBLIC void
 WIN_linewidth(double linewidth)
 {
-    /* HBB 20000813: New routine */
-    WIN_last_linetype = LT_NODRAW;        /* invalidate cached linetype */
-    GraphOp(graphwin, W_line_width, (int) 100 * linewidth, 0, NULL);
+	WIN_last_linetype = LT_NODRAW;        /* invalidate cached linetype */
+	GraphOp(graphwin, W_line_width, (int) 100 * linewidth, 0, NULL);
 }
 
 
@@ -597,7 +658,7 @@ WIN_set_cursor(int c, int x, int y)
 
 
 TERM_PUBLIC void
-WIN_set_clipboard (const char s[])
+WIN_set_clipboard(const char s[])
 {
 	Graph_set_clipboard(graphwin, s);
 }
@@ -606,9 +667,13 @@ WIN_set_clipboard (const char s[])
 #ifdef WGP_CONSOLE
 
 TERM_PUBLIC int
-WIN_waitforinput()
+WIN_waitforinput(int options)
 {
-    return ConsoleGetch();
+	/* Not required: message handling already done elsewhere. */
+	if (options == TERM_ONLY_CHECK_MOUSING)
+		return NUL;
+
+	return ConsoleGetch();
 }
 
 #endif /* WGP_CONSOLE */
@@ -622,28 +687,31 @@ TERM_PUBLIC void
 WIN_image(unsigned int M, unsigned int N, coordval *image,
 	  gpiPoint *corner, t_imagecolor color_mode)
 {
-    PBYTE rgb_image;
-    unsigned int image_size;
-    unsigned int pad_bytes;
+	PBYTE rgb_image;
+	unsigned int image_size;
+	unsigned int pad_bytes;
 
-    /* BM: IC_PALETTE, IC_RGB and IC_RGBA images are converted to a format
-       suitable for Windows:
-        - sequence of lines is reversed
-        - each line starts at a 4 byte boundary
-        - 24bits RGB  for IC_PALETTE and IC_RGB
-        - 32bits RGBA for IC_RGBA
-    */
-    if ((color_mode == IC_PALETTE) || (color_mode == IC_RGB)) {
+	/* BM: IC_PALETTE, IC_RGB and IC_RGBA images are converted to a format
+	   suitable for Windows:
+	    - sequence of lines is reversed
+	    - each line starts at a 4 byte boundary
+	    - 24bits RGB  for IC_PALETTE and IC_RGB
+	    - 32bits RGBA for IC_RGBA
+	*/
+	if ((color_mode == IC_PALETTE) || (color_mode == IC_RGB)) {
 		pad_bytes = (4 - (3 * M) % 4) % 4; /* scan lines start on ULONG boundaries */
 		image_size = (3 * M + pad_bytes) * N;
-    } else if (color_mode == IC_RGBA) {
+	} else if (color_mode == IC_RGBA) {
 		pad_bytes = 0;
 		image_size = M * N * 4;
-    }
-    rgb_image = (PBYTE) gp_alloc(image_size, "WIN RGB image");
+	} else {
+		int_warn(NO_CARET, "Unknown color mode in WIN_image");
+		return;
+	}
+	rgb_image = (PBYTE) gp_alloc(image_size, "WIN RGB image");
 
-    if (color_mode == IC_PALETTE) {
-    	unsigned int x, y;
+	if (color_mode == IC_PALETTE) {
+		unsigned int x, y;
 
 		rgb_image += N * (3 * M + pad_bytes);
 		for (y=0; y<N; y++) {
@@ -657,8 +725,8 @@ WIN_image(unsigned int M, unsigned int N, coordval *image,
 			}
 			rgb_image -= 3 * M;
 		}
-    } else if (color_mode == IC_RGB) {
-    	unsigned int x, y;
+	} else if (color_mode == IC_RGB) {
+		unsigned int x, y;
 
 		rgb_image += N * (3 * M + pad_bytes);
 		for (y=0; y<N; y++) {
@@ -674,8 +742,8 @@ WIN_image(unsigned int M, unsigned int N, coordval *image,
 			}
 			rgb_image -= 3 * M;
 		}
-    } else if (color_mode == IC_RGBA) {
-    	unsigned int x, y;
+	} else if (color_mode == IC_RGBA) {
+		unsigned int x, y;
 
 		rgb_image += M * N * 4;
 		for (y=0; y<N; y++) {
@@ -714,13 +782,13 @@ WIN_image(unsigned int M, unsigned int N, coordval *image,
 TERM_PUBLIC int
 WIN_make_palette(t_sm_palette *palette)
 {
-    /* Win can do continuous colors. However, we round them only to WIN_PAL_COLORS levels
-     * in order to pass an integer to GraphOp; it also reasonably limits
-     * the number of colors if "copy to clipboard" is used.
-     * EAM: Would it be better to use the approximate_palette() mechanism instead,
-     * like the x11 terminal?
-     */
-    return WIN_PAL_COLORS;
+	/* Win can do continuous colors. However, we round them only to WIN_PAL_COLORS levels
+	    * in order to pass an integer to GraphOp; it also reasonably limits
+	    * the number of colors if "copy to clipboard" is used.
+	    * EAM: Would it be better to use the approximate_palette() mechanism instead,
+	    * like the x11 terminal?
+	    */
+	return WIN_PAL_COLORS;
 }
 
 
@@ -732,17 +800,15 @@ WIN_set_color(t_colorspec *colorspec)
 			/* Immediately translate palette index to RGB colour */
 			rgb255_color rgb255;
 			rgb255maxcolors_from_gray(colorspec->value, &rgb255);
-			GraphOp(graphwin, W_setcolor, (rgb255.g << 8) | rgb255.b, 0xff00 | (rgb255.r), NULL);
-			/*
-			GraphOp(graphwin, W_setcolor, (int)(WIN_PAL_COLORS*colorspec->value), 0, NULL);
-			*/
+			GraphOp(graphwin, W_setcolor, (rgb255.g << 8) | rgb255.b, (rgb255.r), NULL);
 			break;
 		}
 		case TC_RGB:
-			GraphOp(graphwin, W_setcolor, (colorspec->lt) & 0xffff, 0xff00 | ((colorspec->lt >> 16) & 0x00ff), NULL);
+			/* highest byte of colorspec->lt contains alpha */
+			GraphOp(graphwin, W_setcolor, (colorspec->lt) & 0xffff, (colorspec->lt >> 16) & 0xffff, NULL);
 			break;
 		case TC_LT:
-			GraphOp(graphwin, W_setcolor, colorspec->lt, TC_LT << 8, NULL);
+			GraphOp(graphwin, W_setcolor, colorspec->lt, 0, (void *) &WIN_set_color);
 			break;
 	}
 	WIN_last_linetype = LT_NODRAW;
@@ -753,22 +819,18 @@ TERM_PUBLIC void
 WIN_filled_polygon(int points, gpiPoint *corners)
 {
 	GraphOp(graphwin, W_fillstyle, corners->style, 0, NULL);
-	if ((points == 4) &&
-		(((corners[0].x == corners[3].x) && (corners[0].y == corners[1].y) &&
-		  (corners[2].x == corners[1].x) && (corners[2].y == corners[3].y)) ||
-		 ((corners[0].x == corners[1].x) && (corners[0].y == corners[3].y) &&
-		  (corners[2].x == corners[3].x) && (corners[2].y == corners[1].y)))) {
-		/* The polygon describes a rectangle. Thus we use boxfill, which
-		   is more efficient. */
-		GraphOp(graphwin, W_move, corners[0].x, corners[0].y, NULL);
-		GraphOp(graphwin, W_boxfill, corners[2].x, corners[2].y, NULL);
-	} else {
+
+	/* Eliminate duplicate polygon points. */
+	if ((corners[0].x == corners[points - 1].x) &&
+	    (corners[0].y == corners[points - 1].y))
+		points--;
+
+	{
 		int i;
 		for (i = 0; i < points; i++)
 			GraphOp(graphwin, W_filled_polygon_pt, corners[i].x, corners[i].y, NULL);
 		GraphOp(graphwin, W_filled_polygon_draw, points, 0, NULL);
 	}
-
 }
 
 
@@ -778,10 +840,10 @@ WIN_boxfill(
     unsigned int xleft, unsigned int ybottom,
     unsigned int width, unsigned int height)
 {
-    /* split into multiple commands to squeeze through all the necessary info */
-    GraphOp(graphwin, W_fillstyle, style, 0, NULL);
-    GraphOp(graphwin, W_move, xleft, ybottom, NULL);
-    GraphOp(graphwin, W_boxfill, xleft + width, ybottom + height, NULL);
+	/* split into multiple commands to squeeze through all the necessary info */
+	GraphOp(graphwin, W_fillstyle, style, 0, NULL);
+	GraphOp(graphwin, W_move, xleft, ybottom, NULL);
+	GraphOp(graphwin, W_boxfill, xleft + width, ybottom + height, NULL);
 }
 
 
@@ -808,8 +870,8 @@ WIN_set_font(const char *font)
 		} else {
 			/* full font information supplied */
 			char fontname[MAXFONTNAME];
-			strncpy(fontname, font, size - font);
-			fontname[size - font] = '\0';
+			memcpy(fontname, font, size - font);
+			fontname[size-font] = '\0';
 			sscanf(size + 1, "%i", &fontsize);
 			GraphOp(graphwin, W_font, fontsize, 0, fontname);
 		}
@@ -841,9 +903,41 @@ WIN_enhanced_flush()
 
 
 TERM_PUBLIC void
-WIN_layer (t_termlayer syncpoint)
+WIN_layer(t_termlayer syncpoint)
 {
+	/* ignore LAYER_RESET in multiplot mode */
+    if (((syncpoint == TERM_LAYER_RESET) ||
+	     (syncpoint == TERM_LAYER_RESET_PLOTNO)) &&
+		multiplot)
+				return;
 	GraphOp(graphwin, W_layer, syncpoint, 0, NULL);
+}
+
+
+TERM_PUBLIC void
+WIN_hypertext(int type, const char * text)
+{
+	GraphOp(graphwin, W_hypertext, type, 0, text);
+}
+
+
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void
+WIN_boxed_text(unsigned int x, unsigned int y, int option)
+{
+	GraphOp(graphwin, W_boxedtext, option, 0, NULL);
+	GraphOp(graphwin, W_boxedtext, x, y, NULL);
+}
+#endif
+
+
+TERM_PUBLIC void
+WIN_modify_plots(unsigned int operations, int plotno)
+{
+	/* Not implemented yet */
+	if (plotno >= 0) return;
+
+	GraphModifyPlots(graphwin, operations);
 }
 
 #endif /* TERM_BODY */
@@ -857,7 +951,9 @@ TERM_TABLE_START(win_driver)
     WIN_text, null_scale, WIN_graphics, WIN_move, WIN_vector,
     WIN_linetype, WIN_put_text, WIN_text_angle,
     WIN_justify_text, WIN_point, do_arrow, WIN_set_font,
-    WIN_set_pointsize, TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_ALPHA_CHANNEL|TERM_CAN_DASH|TERM_LINEWIDTH|TERM_FONTSCALE,
+    WIN_set_pointsize,
+    TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_ALPHA_CHANNEL|TERM_CAN_DASH
+        |TERM_LINEWIDTH|TERM_FONTSCALE | TERM_ENHANCED_TEXT,
     WIN_text /* suspend */ , WIN_resume,
     WIN_boxfill, WIN_linewidth,
 #ifdef USE_MOUSE
@@ -872,7 +968,14 @@ TERM_TABLE_START(win_driver)
     WIN_set_color, WIN_filled_polygon,
     WIN_image,
     WIN_enhanced_open, WIN_enhanced_flush, do_enh_writec,
-    WIN_layer
+    WIN_layer,
+    0, /* no term->path */
+    0.0, /* Scale (unused) */
+    WIN_hypertext
+#ifdef EAM_BOXED_TEXT
+    , WIN_boxed_text
+#endif
+    , WIN_modify_plots, WIN_dashtype
 TERM_TABLE_END(win_driver)
 
 #undef LAST_TERM
@@ -898,13 +1001,14 @@ START_HELP(windows)
 "       set terminal windows {<n>}",
 "                            {color | monochrome}",
 "                            {solid | dashed}",
+"                            {rounded | butt}",
 "                            {enhanced | noenhanced}",
 "                            {font <fontspec>}",
 "                            {fontscale <scale>}",
 "                            {linewdith <scale>}",
 "                            {background <rgb color>}",
 "                            {title \"Plot Window Title\"}",
-"                            {size <width>,<height>}",
+"                            {{size | wsize} <width>,<height>}",
 "                            {position <x>,<y>}",
 "                            {close}",
 "",
@@ -914,6 +1018,8 @@ START_HELP(windows)
 " `color` and `monochrome` select colored or mono output,",
 " `dashed` and `solid` select dashed or solid lines. Note that `color`",
 " defaults to `solid`, whereas `monochrome` defaults to `dashed`.",
+" `rounded` sets line caps and line joins to be rounded; `butt` is the",
+" default, butt caps and mitered joins.",
 " `enhanced` enables enhanced text mode features (subscripts,",
 " superscripts and mixed fonts, see `enhanced text` for more information).",
 " `<fontspec>` is in the format \"<fontface>,<fontsize>\", where \"<fontface>\"",
@@ -925,7 +1031,8 @@ START_HELP(windows)
 " `linewidth` and `fontscale` can be used to scale the width of lines and",
 " the size of text.",
 " `title` changes the title of the graph window.",
-" `size` defines the width and height of the window in pixel and `position`",
+" `size` defines the width and height of the window's drawing area in pixels,",
+" `wsize` defines the actual size of the window itself and `position` defines",
 " the origin of the window i.e. the position of the top left corner on the",
 " screen (again in pixel). These options override any default settings",
 " from the `wgnuplot.ini` file.",
@@ -985,16 +1092,21 @@ START_HELP(windows)
 " `Antialiasing` selects smoothing of lines and edges. Note that this slows",
 " down drawing.",
 "",
+" `Fast rotation` switches antialiasing temporarily off while rotating the",
+" graph with the mouse. This speeds up drawing considerably at the expense",
+" of an additional redraw after releasing the mouse button.",
+"",
 " `Background...` sets the window background color.",
 "",
 " `Choose Font...` selects the font used in the graphics window.",
 "",
+#ifdef WIN_CUSTOM_PENS
 " `Line Styles...` allows customization of the line colors and styles.",
 "",
+#endif
 " `Update wgnuplot.ini` saves the current window locations, window sizes, text",
 " window font, text window font size, graph window font, graph window font",
-" size, background color and linestyles to the initialization file",
-" `wgnuplot.ini`.",
+" size, background color to the initialization file `wgnuplot.ini`.",
 "",
 "^<HR align=\"left\" width=\"100\">",
 " (*) Note that this menu is only available by pressing the right mouse button",
@@ -1110,7 +1222,9 @@ START_HELP(windows)
 "       GraphDoublebuffer=1",
 "       GraphOversampling=0",
 "       GraphAntialiasing=1",
+"       GraphFastRotation=1",
 "       GraphBackground=255 255 255",
+#ifdef WIN_CUSTOM_PENS
 "       Border=0 0 0 0 0",
 "       Axis=192 192 192 2 2",
 "       Line1=0 0 255 0 0",
@@ -1118,6 +1232,7 @@ START_HELP(windows)
 "       Line3=255 0 0 0 2",
 "       Line4=255 0 255 0 3",
 "       Line5=0 0 128 0 4",
+#endif
 "",
 "^ <h3>Text window options</h3> ",
 "",
@@ -1139,6 +1254,7 @@ START_HELP(windows)
 "^ <h3>Graph window options</h3>",
 "",
 " The `GraphFont` entry specifies the font name and size in points.",
+#ifdef WIN_CUSTOM_PENS
 "",
 " The five",
 " numbers given in the `Border`, `Axis` and `Line` entries are the `Red`",
@@ -1149,6 +1265,7 @@ START_HELP(windows)
 " line width is 1 pixel.  If `Linestyle` is negative, it specifies the width of",
 " a SOLID line in pixels.  Line1 and any linestyle used with the `points` style",
 " must be SOLID with unit width.",
+#endif
 "",
 " See `graph-menu`."
 END_HELP(windows)

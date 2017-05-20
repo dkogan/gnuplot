@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: canvas.trm,v 1.56.2.3 2012/08/03 05:15:11 sfeam Exp $
+ * $Id: canvas.trm,v 1.77 2014/05/05 22:19:22 sfeam Exp $
  *
  */
 
@@ -39,6 +39,8 @@
  *	Optional explicit background
  *	Wrap each plot in a test for gnuplot.hide_plot_N
  *	Handle image data by storing it in a parallel PNG file
+ *   Ethan A Merritt, Mar 2012
+ *	Hypertext
  *
  * send your comments or suggestions to (gnuplot-info@lists.sourceforge.net).
  *
@@ -57,6 +59,7 @@ TERM_PUBLIC int CANVAS_justify_text __PROTO((enum JUSTIFY mode));
 TERM_PUBLIC void CANVAS_text __PROTO((void));
 TERM_PUBLIC void CANVAS_reset __PROTO((void));
 TERM_PUBLIC void CANVAS_linetype __PROTO((int linetype));
+TERM_PUBLIC void CANVAS_dashtype __PROTO((int type, t_dashtype *custom_dash_type));
 TERM_PUBLIC void CANVAS_fillbox __PROTO((int style, unsigned int x1, unsigned int y1,
 					unsigned int width, unsigned int height));
 TERM_PUBLIC void CANVAS_linewidth __PROTO((double linewidth));
@@ -72,6 +75,8 @@ TERM_PUBLIC void CANVAS_set_color __PROTO((t_colorspec *colorspec));
 TERM_PUBLIC int CANVAS_make_palette __PROTO((t_sm_palette *palette));
 TERM_PUBLIC void CANVAS_layer __PROTO((t_termlayer));
 TERM_PUBLIC void CANVAS_path __PROTO((int));
+TERM_PUBLIC void CANVAS_hypertext __PROTO((int, const char *));
+TERM_PUBLIC int CANVAS_set_font __PROTO((const char *));
 
 TERM_PUBLIC void ENHCANVAS_OPEN __PROTO((char *, double, double, TBOOLEAN, TBOOLEAN, int));
 TERM_PUBLIC void ENHCANVAS_FLUSH __PROTO((void));
@@ -97,9 +102,11 @@ static int canvas_y = -1;	/* current Y position */
 static int canvas_xmax = CANVAS_XMAX;
 static int canvas_ymax = CANVAS_YMAX;
 static int canvas_line_type = LT_UNDEFINED;
+static int canvas_dash_type = DASHTYPE_SOLID;
 static double canvas_linewidth = 1.0;
 static double canvas_dashlength_factor = 1.0;
 static double CANVAS_ps = 1;	/* pointsize multiplier */
+static double CANVAS_default_fsize = 10;
 static double canvas_font_size = 10;
 static double canvas_fontscale = 1.0;
 static char * canvas_font_name = NULL;
@@ -107,14 +114,15 @@ static char *canvas_justify = "";
 static int canvas_text_angle = 0;
 static int canvas_in_a_path = FALSE;
 static int already_closed = FALSE;
-static TBOOLEAN canvas_dashed = FALSE;
-static TBOOLEAN canvas_rounded = FALSE;
+static TBOOLEAN canvas_dashed = TRUE;		/* Version 5: dashes always enabled */
+static t_linecap canvas_linecap = ROUNDED;
 static TBOOLEAN CANVAS_mouseable = FALSE;
 static TBOOLEAN CANVAS_standalone = TRUE;
 static char CANVAS_background[18] = {'\0'};
 static char *CANVAS_name = NULL;
 static char *CANVAS_scriptdir = NULL;
 static char *CANVAS_title = NULL;
+static char *CANVAS_hypertext_text = NULL;
 
 /*
  * Stuff for tracking images stored in separate files
@@ -130,6 +138,7 @@ static canvas_imagefile *imagelist = NULL;
 
 static struct {
     int  previous_linewidth;
+    double alpha;		/* alpha channel */
     char color[18];		/* rgb(rrr,ggg,bbb) */
     char previous_color[18];	/* rgb(rrr,ggg,bbb) */
     char previous_fill[24];	/* rgba(rrr,ggg,bbb,aaaa) */
@@ -141,7 +150,7 @@ enum CANVAS_case {
     CANVAS_NAME, CANVAS_STANDALONE, CANVAS_TITLE,
     CANVAS_LINEWIDTH, CANVAS_MOUSING, CANVAS_JSDIR, CANVAS_ENH, CANVAS_NOENH,
     CANVAS_FONTSCALE, CANVAS_SOLID, CANVAS_DASHED, CANVAS_DASHLENGTH,
-    CANVAS_ROUNDED, CANVAS_BUTT, CANVAS_BACKGROUND, CANVAS_OTHER
+    CANVAS_ROUNDED, CANVAS_BUTT, CANVAS_SQUARE, CANVAS_BACKGROUND, CANVAS_OTHER
 };
 
 static struct gen_table CANVAS_opts[] =
@@ -166,9 +175,16 @@ static struct gen_table CANVAS_opts[] =
     { "dl", CANVAS_DASHLENGTH },
     { "round$ed", CANVAS_ROUNDED },
     { "butt", CANVAS_BUTT },
+    { "square", CANVAS_SQUARE },
     { "backg$round", CANVAS_BACKGROUND },
     { NULL, CANVAS_OTHER }
 };
+
+/* Fill patterns */
+#define PATTERN1 "tile.moveTo(0,0); tile.lineTo(32,32); tile.moveTo(0,16); tile.lineTo(16,32); tile.moveTo(16,0); tile.lineTo(32,16);"
+#define PATTERN2 "tile.moveTo(0,32); tile.lineTo(32,0); tile.moveTo(0,16); tile.lineTo(16,0); tile.moveTo(16,32); tile.lineTo(32,16);"
+#define PATTERN3 "tile.moveTo(8,0); tile.lineTo(32,24); tile.moveTo(0,8); tile.lineTo(24,32); tile.moveTo(24,0); tile.lineTo(32,8); tile.moveTo(0,24); tile.lineTo(8,32); tile.moveTo(8,32); tile.lineTo(32,8); tile.moveTo(0,24); tile.lineTo(24,0); tile.moveTo(24,32); tile.lineTo(32,24); tile.moveTo(0,8); tile.lineTo(8,0);"
+
 
 static void
 CANVAS_start (void)
@@ -197,13 +213,10 @@ TERM_PUBLIC void
 CANVAS_options()
 {
     int canvas_background = 0;
-    int sep;
 
-    /* (c_token == 2) only in the case of 'set termoption'	*/
-    /* which is after we have already initialized everything.	*/
-    if (c_token != 2) {
+    if (!almost_equals(c_token-1, "termopt$ion")) {
 	/* Re-initialize a few things */
-	canvas_font_size = 10;
+	canvas_font_size = CANVAS_default_fsize = 10;
 	canvas_fontscale = 1.0;
 	CANVAS_standalone = TRUE;
 	CANVAS_mouseable = FALSE;
@@ -214,9 +227,12 @@ CANVAS_options()
 	free(CANVAS_scriptdir);
 	CANVAS_scriptdir = NULL;
 	canvas_linewidth = 1.0;
-	canvas_dashed = FALSE;
+	canvas_dashed = TRUE;
 	canvas_dashlength_factor = 1.0;
 	CANVAS_background[0] = '\0';
+	/* Default to enhanced text mode */
+	term->put_text = ENHCANVAS_put_text;
+	term->flags |= TERM_ENHANCED_TEXT;
     }
 
     while (!END_OF_COMMAND) {
@@ -261,30 +277,18 @@ CANVAS_options()
 	    break;
 
 	case CANVAS_FONT:
-	/* FIXME: The HTML5 canvas element did not originally provide any	*/
-	/* support for text output, let alone fonts.There are now text routines	*/
-	/* in the HTML5 draft spec, but they are not yet widely supported.	*/
-	/* So for now we will accept a font request, but ignore it.		*/
-	/* Eventually the text calls will look something like			*/
-	/*	ctx.font = "12pt Times";					*/
-	/*	ctx.textAlign = "center";					*/
-	/*	ctx.fillText( "Oh goody, text support.", x, y );		*/
-	/*									*/
+	/* FIXME: See note at CANVAS_set_font() */ 
 	    free(canvas_font_name);
 	    if (!(canvas_font_name = try_to_get_string()))
 		int_error(c_token,"font: expecting string");
-	    sep = strcspn(canvas_font_name,",");
-	    if (canvas_font_name[sep] == ',') {
-		sscanf(&(canvas_font_name[sep+1]), "%lf", &canvas_font_size);
-		if (canvas_font_size <= 0)
-		    canvas_font_size = 10;
-	    }
+	    CANVAS_set_font(canvas_font_name);
 	    break;
 
 	case CANVAS_FSIZE:
-	    canvas_font_size = real_expression();
-	    if (canvas_font_size <= 0)
-		canvas_font_size = 10;
+	    CANVAS_default_fsize = real_expression();
+	    if (CANVAS_default_fsize <= 0)
+		CANVAS_default_fsize = 10;
+	    canvas_font_size = CANVAS_default_fsize;
 	    break;
 
 	case CANVAS_MOUSING:
@@ -318,10 +322,8 @@ CANVAS_options()
 	    break;
 
 	case CANVAS_SOLID:
-	    canvas_dashed = FALSE;
-	    break;
-
 	case CANVAS_DASHED:
+	    /* Version 5 always allows dashes */
 	    canvas_dashed = TRUE;
 	    break;
 
@@ -332,11 +334,15 @@ CANVAS_options()
 	    break;
 
 	case CANVAS_ROUNDED:
-	    canvas_rounded = TRUE;
+	    canvas_linecap = ROUNDED;
 	    break;
 
 	case CANVAS_BUTT:
-	    canvas_rounded = FALSE;
+	    canvas_linecap = BUTT;
+	    break;
+
+	case CANVAS_SQUARE:
+	    canvas_linecap = SQUARE;
 	    break;
 
 	case CANVAS_BACKGROUND:
@@ -356,10 +362,11 @@ CANVAS_options()
     term->v_char = canvas_font_size * canvas_fontscale * CANVAS_OVERSAMPLE;
     term->h_char = canvas_font_size * canvas_fontscale * 0.8 * CANVAS_OVERSAMPLE;
 
-    sprintf(term_options, canvas_dashed ? " dashed" : " solid");
-    if (canvas_dashed && canvas_dashlength_factor != 1.0)
+    if (canvas_dashlength_factor != 1.0)
 	sprintf(term_options + strlen(term_options), " dashlength %3.1f", canvas_dashlength_factor);
-    sprintf(term_options + strlen(term_options), canvas_rounded ? " rounded" : " butt");
+    sprintf(term_options + strlen(term_options), 
+	canvas_linecap == ROUNDED ? " rounded" : 
+	canvas_linecap == SQUARE ? " square" : " butt");
     sprintf(term_options + strlen(term_options), " size %d,%d", (int)(term->xmax/CANVAS_OVERSAMPLE), (int)(term->ymax/CANVAS_OVERSAMPLE));
     sprintf(term_options + strlen(term_options), "%s fsize %g lw %g", 
 	term->put_text == ENHCANVAS_put_text ? " enhanced" : "",
@@ -503,6 +510,11 @@ CANVAS_graphics()
 		CANVAS_name, CANVAS_name
 	);
 	fprintf(gpoutfile,
+	    "// Suppress refresh on mouseover if this was the plot we just left\n"
+	    "if ((gnuplot.active_plot == %s && gnuplot.display_is_uptodate)) return;\n"
+	    "else gnuplot.display_is_uptodate = true;\n",
+	    CANVAS_name);
+	fprintf(gpoutfile,
 	    "// Reinitialize mouse tracking and zoom for this particular plot\n"
 	    "if ((typeof(gnuplot.active_plot) == \"undefined\" || gnuplot.active_plot != %s)  &&  typeof(gnuplot.mouse_update) != \"undefined\") {\n"
 	    "  gnuplot.active_plot_name = \"%s\";\n"
@@ -543,16 +555,23 @@ CANVAS_graphics()
 	"function cfsp() {gnuplot.cfsp();};\n"
 	"\n"
     );
-    if (canvas_dashed)
-	fprintf(gpoutfile,
-	    "gnuplot.dashlength = %d;\n",
-	    (int)(200 * canvas_dashlength_factor)
-	);
+    fprintf(gpoutfile,
+	"gnuplot.hypertext_list = [];\n"
+	"gnuplot.on_hypertext = -1;\n"
+	"function Hypertext(x,y,w,text) {\n"
+	"    newtext = {x:x, y:y, w:w, text:text};\n"
+	"    gnuplot.hypertext_list.push(newtext);\n"
+	"}\n"
+    );
+    fprintf(gpoutfile,
+	"gnuplot.dashlength = %d;\n",
+	(int)(400 * canvas_dashlength_factor)
+    );
 
     fprintf(gpoutfile,
 	"ctx.lineCap = \"%s\"; ctx.lineJoin = \"%s\";\n",
-	canvas_rounded ? "round" : "butt",
-	canvas_rounded ? "round" : "miter"
+	canvas_linecap == ROUNDED ? "round" : canvas_linecap == SQUARE ? "square" : "butt",
+	canvas_linecap == ROUNDED ? "round" : "miter"
     );
 
     if (*CANVAS_background) {
@@ -607,8 +626,14 @@ CANVAS_text()
 	    MOUSE_PARAM("GPVAL_X_MIN", "gnuplot.plot_axis_xmin");
 	    MOUSE_PARAM("GPVAL_X_MAX", "gnuplot.plot_axis_xmax");
 	}
-	MOUSE_PARAM("GPVAL_Y_MIN", "gnuplot.plot_axis_ymin");
-	MOUSE_PARAM("GPVAL_Y_MAX", "gnuplot.plot_axis_ymax");
+	/* FIXME: Should this inversion be done at a higher level? */
+	if (is_3d_plot && splot_map) { 
+	    MOUSE_PARAM("GPVAL_Y_MAX", "gnuplot.plot_axis_ymin");
+	    MOUSE_PARAM("GPVAL_Y_MIN", "gnuplot.plot_axis_ymax");
+	} else {
+	    MOUSE_PARAM("GPVAL_Y_MIN", "gnuplot.plot_axis_ymin");
+	    MOUSE_PARAM("GPVAL_Y_MAX", "gnuplot.plot_axis_ymax");
+	}
 
 	if (polar)
 	    fprintf(gpoutfile, "gnuplot.plot_axis_rmin = %g;\n",
@@ -619,11 +644,23 @@ CANVAS_text()
 	    MOUSE_PARAM("GPVAL_X2_MAX", "gnuplot.plot_axis_x2max");
 	} else
 	    fprintf(gpoutfile, "gnuplot.plot_axis_x2min = \"none\"\n");
+	if (axis_array[SECOND_X_AXIS].linked_to_primary 
+	&&  axis_array[FIRST_X_AXIS].link_udf->at) {
+	    fprintf(gpoutfile, "gnuplot.x2_mapping = function(x) { return x; };");
+	    fprintf(gpoutfile, "  // replace returned value with %s\n",
+			axis_array[FIRST_X_AXIS].link_udf->definition);
+	}
 	if ((axis_array[SECOND_Y_AXIS].ticmode & TICS_MASK) != NO_TICS) {
 	    MOUSE_PARAM("GPVAL_Y2_MIN", "gnuplot.plot_axis_y2min");
 	    MOUSE_PARAM("GPVAL_Y2_MAX", "gnuplot.plot_axis_y2max");
 	} else
 	    fprintf(gpoutfile, "gnuplot.plot_axis_y2min = \"none\"\n");
+	if (axis_array[SECOND_Y_AXIS].linked_to_primary 
+	&&  axis_array[FIRST_Y_AXIS].link_udf->at) {
+	    fprintf(gpoutfile, "gnuplot.y2_mapping = function(y) { return y; };");
+	    fprintf(gpoutfile, "  // replace returned value with %s\n",
+			axis_array[FIRST_Y_AXIS].link_udf->definition);
+	}
 #undef MOUSE_PARAM
 
 	fprintf(gpoutfile, "gnuplot.plot_logaxis_x = %d;\n",
@@ -655,8 +692,16 @@ CANVAS_text()
 		: (mouse_mode == 5) ? "Time"
 		: "DateTime"
 		);
+	} else if (axis_array[FIRST_X_AXIS].datatype == DT_DMS) {
+	    fprintf(gpoutfile, "gnuplot.plot_timeaxis_x = \"%s\";\n",
+		(mouse_alt_string) ? mouse_alt_string : "DMS");
 	} else
 	    fprintf(gpoutfile, "gnuplot.plot_timeaxis_x = \"\";\n");
+	if (axis_array[FIRST_Y_AXIS].datatype == DT_DMS) {
+	    fprintf(gpoutfile, "gnuplot.plot_timeaxis_y = \"%s\";\n",
+		(mouse_alt_string) ? mouse_alt_string : "DMS");
+	} else
+	    fprintf(gpoutfile, "gnuplot.plot_timeaxis_y = \"\";\n");
 
     } /* End of section writing out variables for mousing */
 
@@ -693,6 +738,11 @@ CANVAS_text()
 		"<div class=\"gnuplot\">\n",
 			CANVAS_scriptdir ? CANVAS_scriptdir : ""
 	);
+	/* Pattern-fill requires having a canvas element to hold a template
+	 * pattern tile.  Define it here but try to hide it (may not work in IE?)
+	 */
+	fprintf(gpoutfile,
+	    "<canvas id=\"Tile\" width=\"32\" height=\"32\" hidden></canvas>\n");
 
 	/* The format of the plot box and in particular the mouse tracking box
 	 * are determined by the CSS specs in customizable file gnuplot_mouse.css
@@ -828,8 +878,9 @@ CANVAS_linetype(int linetype)
 	"rgb(171,214,000)", /* green yellow*/
     };
 
-    if (linetype == canvas_line_type)
-	return;
+    // FIXME
+    // if (linetype == canvas_line_type) return;
+
     canvas_line_type = linetype;
     CANVAS_finish();
 
@@ -845,14 +896,49 @@ CANVAS_linetype(int linetype)
 	fprintf(gpoutfile, "ctx.strokeStyle = \"%s\";\n", canvas_state.color);
 	strcpy(canvas_state.previous_color, canvas_state.color);
     }
-    if (canvas_dashed) {
-	if (0 < linetype && linetype < 5)
-	    fprintf(gpoutfile, "DT(gnuplot.dashpattern%1d);\n",linetype+1);
-	else
-	    fprintf(gpoutfile, "DT(gnuplot.solid);\n");
-    }
 }
 
+TERM_PUBLIC void
+CANVAS_dashtype(int type, t_dashtype *custom_dash_type)
+{
+    if (canvas_line_type == LT_AXIS)
+	type = DASHTYPE_AXIS;
+
+    switch (type) {
+
+    case DASHTYPE_AXIS:
+	fprintf(gpoutfile, "DT(gnuplot.dashpattern3);\n");
+	break;
+
+    case DASHTYPE_SOLID:
+	if (canvas_dash_type != DASHTYPE_SOLID)
+	    fprintf(gpoutfile, "DT(gnuplot.solid);\n");
+	break;
+
+    default:
+	type = type % 5;
+	if (canvas_dash_type != type)
+	    fprintf(gpoutfile, "DT(gnuplot.dashpattern%1d);\n", type + 1);
+	break;
+
+    case DASHTYPE_CUSTOM:
+	if (custom_dash_type) {
+	    double length = 0;
+	    double cumulative = 0;
+	    int i;
+	    for (i = 0; i < DASHPATTERN_LENGTH && custom_dash_type->pattern[i] > 0; i++)
+		length += custom_dash_type->pattern[i];
+	    fprintf(gpoutfile, "DT([");
+	    for (i = 0; i < DASHPATTERN_LENGTH && custom_dash_type->pattern[i] > 0; i++) {
+		cumulative += custom_dash_type->pattern[i];
+		fprintf(gpoutfile, " %4.2f,", cumulative / length);
+	    }
+	    fprintf(gpoutfile, " 0]);\n");
+	}
+	break;
+    }
+    canvas_dash_type = type;
+}
 
 TERM_PUBLIC void
 CANVAS_move(unsigned int arg_x, unsigned int arg_y)
@@ -941,6 +1027,17 @@ CANVAS_point(unsigned int x, unsigned int y, int number)
 		x, (canvas_ymax-y), width);
 	break;
     }
+
+    /* Hypertext support */
+    if (CANVAS_hypertext_text) {
+	/* EAM DEBUG: embedded \n produce illegal javascript output */
+	while (strchr(CANVAS_hypertext_text,'\n'))
+		*strchr(CANVAS_hypertext_text,'\n') = '\v';
+	fprintf(gpoutfile, "Hypertext(%d,%d,%.1f,\"%s\");\n",
+		x, (canvas_ymax-y), width, CANVAS_hypertext_text);
+	free(CANVAS_hypertext_text);
+	CANVAS_hypertext_text = NULL;
+    }
 }
 
 TERM_PUBLIC void
@@ -968,6 +1065,13 @@ CANVAS_put_text(unsigned int x, unsigned int y, const char *str)
 	return;
 
     CANVAS_finish();
+
+    /* ctx.fillText uses fillStyle rather than strokeStyle */
+    if (strcmp(canvas_state.previous_fill, canvas_state.color)) {
+	fprintf(gpoutfile, "ctx.fillStyle = \"%s\";\n", canvas_state.color);
+	strcpy(canvas_state.previous_fill, canvas_state.color);
+    }
+
     if (0 != canvas_text_angle) {
 	fprintf(gpoutfile,
 		"TR(%d,%d,%d,%.1f,\"%s\",\"",
@@ -1004,6 +1108,7 @@ TERM_PUBLIC void
 CANVAS_set_color(t_colorspec *colorspec)
 {
     rgb255_color rgb255;
+    canvas_state.alpha = 0.0;
 
     if (colorspec->type == TC_LT) {
 	CANVAS_linetype(colorspec->lt);
@@ -1012,6 +1117,7 @@ CANVAS_set_color(t_colorspec *colorspec)
 	rgb255.r = (colorspec->lt >> 16) & 0xff;
 	rgb255.g = (colorspec->lt >> 8) & 0xff;
 	rgb255.b = colorspec->lt & 0xff;
+	canvas_state.alpha = (double)((colorspec->lt >> 24) & 0xff)/255.;
     } else if (colorspec->type == TC_FRAC) {
 	rgb255maxcolors_from_gray(colorspec->value, &rgb255);
     } else
@@ -1022,7 +1128,11 @@ CANVAS_set_color(t_colorspec *colorspec)
 
     sprintf(canvas_state.color,"rgb(%03d,%03d,%03d)", rgb255.r, rgb255.g, rgb255.b);
     if (strcmp(canvas_state.color, canvas_state.previous_color)) {
-	fprintf(gpoutfile, "ctx.strokeStyle = \"%s\";\n", canvas_state.color);
+	if (canvas_state.alpha > 0)
+	    fprintf(gpoutfile, "ctx.strokeStyle = \"rgba(%11.11s,%4.2f)\";\n",
+			&canvas_state.color[4], 1.0 - canvas_state.alpha);
+	else
+	    fprintf(gpoutfile, "ctx.strokeStyle = \"%s\";\n", canvas_state.color);
 	strcpy(canvas_state.previous_color, canvas_state.color);
     }
     canvas_line_type = LT_UNDEFINED;
@@ -1039,6 +1149,8 @@ static char *
 CANVAS_fillstyle(int style)
 {
     float density = (float)(style >> 4) / 100.;
+    int pattern = style >> 4;
+    TBOOLEAN transparent_pattern = TRUE;
     static char fillcolor[24];
 
     switch (style & 0xf) {
@@ -1050,17 +1162,43 @@ CANVAS_fillstyle(int style)
 		strcpy(fillcolor,"rgba(255,255,255,0.00)");
 		break;
 	case FS_PATTERN:
+		transparent_pattern = FALSE;
 	case FS_TRANSPARENT_PATTERN:
-		/* Patterns are possible, but not yet implemented */
-		switch ((style >> 4) % 5) {
-			case 0: density = 0.00; break;
-			case 1: density = 1.00; break;
-			case 2: density = 0.25; break;
-			case 3: density = 0.75; break;
-			case 4: density = 0.50; break;
-		}	/* fall through */
+		if (pattern%6 == 3) {
+			strcpy(fillcolor,canvas_state.color);
+			strcpy(canvas_state.previous_fill, "");
+			break;
+		}
+		/* Write one copy of the pattern into the Tile element. */
+		fprintf(gpoutfile,
+			"var template = document.getElementById('Tile');\n"
+			"var tile = template.getContext('2d');\n"
+			"tile.clearRect(0,0,32,32);\n");
+		if (!transparent_pattern)
+			fprintf(gpoutfile, "tile.fillStyle = \"%s\"; tile.fillRect(0,0,32,32);\n",
+				(*CANVAS_background) ? CANVAS_background : "white");
+		fprintf(gpoutfile,
+			"tile.beginPath();\n");
+		switch(pattern%6) {
+			case 1: fprintf(gpoutfile,"%s %s\n",PATTERN1,PATTERN2); break;
+			case 2: fprintf(gpoutfile,"%s %s %s\n",PATTERN1,PATTERN2,PATTERN3); break;
+			case 4: fprintf(gpoutfile,"%s\n",PATTERN1); break;
+			case 5: fprintf(gpoutfile,"%s\n",PATTERN2); break;
+			default: break;
+		}
+		fprintf(gpoutfile,
+			"tile.strokeStyle=\"%s\"; tile.lineWidth=\"2\"; tile.stroke();\n",
+			canvas_state.color);
+		/* Then load it as a fill style */
+		fprintf(gpoutfile,
+			"ctx.fillStyle = ctx.createPattern(template,\"repeat\");\n");
+		strcpy(fillcolor,"pattern");
+		break;
 	case FS_SOLID:
-		if (density == 1) {
+		if (canvas_state.alpha > 0) {
+		    sprintf(fillcolor,"rgba(%11.11s,%4.2f)%c",
+			&canvas_state.color[4], 1.0 - canvas_state.alpha, '\0');
+		} else if (density == 1) {
 		    strcpy(fillcolor,canvas_state.color);
 		} else {
 		    int r = atoi(&canvas_state.color[4]);
@@ -1087,8 +1225,16 @@ CANVAS_filled_polygon(int points, gpiPoint *corners)
 
     CANVAS_finish();
 
+    /* FIXME: I do not understand why this is necessary, but without it */
+    /*        a dashed line followed by a filled area fails to fill.    */
+    if (canvas_dashed) {
+	fprintf(gpoutfile, "DT(gnuplot.solid);\n");
+	canvas_line_type = LT_UNDEFINED;
+    }
+
     if (corners->style != FS_OPAQUE && corners->style != FS_DEFAULT) {
 	char *fillcolor = CANVAS_fillstyle(corners->style);
+	if (strcmp(fillcolor,"pattern"))
 	if (strcmp(canvas_state.previous_fill, fillcolor)) {
 	    fprintf(gpoutfile, "ctx.fillStyle = \"%s\";\n", fillcolor);
 	    strcpy(canvas_state.previous_fill, fillcolor);
@@ -1118,8 +1264,16 @@ CANVAS_fillbox(int style, unsigned int x1, unsigned int y1, unsigned int width, 
 {
     char *fillcolor = CANVAS_fillstyle(style);
 
+    /* FIXME: I do not understand why this is necessary, but without it */
+    /*        a dashed line followed by a filled area fails to fill.    */
+	if (canvas_dashed) {
+	    fprintf(gpoutfile, "DT(gnuplot.solid);\n");
+	    canvas_line_type = LT_UNDEFINED;
+	}
+
     /* Since filled-rectangle is a primitive operation for the canvas element */
     /* it's worth making this a special case rather than using filled_polygon */
+	if (strcmp(fillcolor,"pattern"))
 	if (strcmp(canvas_state.previous_fill, fillcolor)) {
 	    fprintf(gpoutfile, "ctx.fillStyle = \"%s\";\n", fillcolor);
 	    strcpy(canvas_state.previous_fill, fillcolor);
@@ -1149,6 +1303,7 @@ CANVAS_layer(t_termlayer layer)
 	    CANVAS_finish();
 	    fprintf(gpoutfile,"} // End %s_plot_%d \n", basename, canvas_state.plotno);
 	    canvas_line_type = LT_UNDEFINED;
+	    canvas_dash_type = LT_UNDEFINED;
 	    canvas_state.previous_linewidth = -1;
 	    canvas_state.previous_color[0] = '\0';
 	    canvas_state.previous_fill[0] = '\0';
@@ -1188,6 +1343,52 @@ CANVAS_path(int p)
 		break;
     }
 }
+
+TERM_PUBLIC void
+CANVAS_hypertext(int type, const char *hypertext)
+{
+    if (type != TERM_HYPERTEXT_TOOLTIP)
+	return;
+
+    free(CANVAS_hypertext_text);
+    if (hypertext)
+	CANVAS_hypertext_text = gp_strdup(hypertext);
+    else
+	CANVAS_hypertext_text = NULL;
+}
+
+/* FIXME: The HTML5 canvas element did not originally provide any	*/
+/* support for text output, let alone fonts.There are now text routines	*/
+/* in the HTML5 draft spec, but they are not yet widely supported.	*/
+/* So for now we will accept a font request, but ignore it except for	*/
+/* the size.								*/
+/* Eventually the text calls will look something like			*/
+/*	ctx.font = "12pt Times";					*/
+/*	ctx.textAlign = "center";					*/
+/*	ctx.fillText( "Oh goody, text support.", x, y );		*/
+/*									*/
+TERM_PUBLIC int
+CANVAS_set_font(const char *newfont)
+{
+    int sep;
+
+	if (!newfont || !(*newfont))
+	    canvas_font_size = CANVAS_default_fsize;
+	else {
+	    sep = strcspn(newfont,",");
+	    if (newfont[sep] == ',') {
+		sscanf(&(newfont[sep+1]), "%lf", &canvas_font_size);
+		if (canvas_font_size <= 0)
+		    canvas_font_size = CANVAS_default_fsize;
+	    }
+	}
+
+	term->v_char = canvas_font_size * canvas_fontscale * CANVAS_OVERSAMPLE;
+	term->h_char = canvas_font_size * canvas_fontscale * 0.8 * CANVAS_OVERSAMPLE;
+
+    return 1;
+}
+
 
 /* Enhanced text mode support starts here */
 
@@ -1318,6 +1519,12 @@ ENHCANVAS_put_text(unsigned int x, unsigned int y, const char *str)
 	return;
     }
 
+    /* ctx.fillText uses fillStyle rather than strokeStyle */
+    if (strcmp(canvas_state.previous_fill, canvas_state.color)) {
+	fprintf(gpoutfile, "ctx.fillStyle = \"%s\";\n", canvas_state.color);
+	strcpy(canvas_state.previous_fill, canvas_state.color);
+    }
+
     CANVAS_move(x,y);
 
     /* Set up global variables needed by enhanced_recursion() */
@@ -1403,7 +1610,7 @@ TERM_TABLE_START(canvas_driver)
     CANVAS_text, null_scale, CANVAS_graphics, CANVAS_move, CANVAS_vector,
     CANVAS_linetype, CANVAS_put_text, CANVAS_text_angle,
     CANVAS_justify_text, CANVAS_point, do_arrow, 
-    set_font_null,
+    CANVAS_set_font,
     CANVAS_pointsize,
     TERM_CAN_MULTIPLOT|TERM_ALPHA_CHANNEL|TERM_LINEWIDTH|TERM_CAN_DASH,
     NULL, NULL, CANVAS_fillbox, CANVAS_linewidth
@@ -1420,6 +1627,13 @@ TERM_TABLE_START(canvas_driver)
     , ENHCANVAS_OPEN, ENHCANVAS_FLUSH, do_enh_writec
     , CANVAS_layer
     , CANVAS_path		/* path */
+    , 1.0			/* Should this be CANVAS_OVERSAMPLE? */
+    , CANVAS_hypertext
+#ifdef EAM_BOXED_TEXT
+    , NULL			/* boxed text */
+#endif 
+    , NULL			/* modify_plots */
+    , CANVAS_dashtype
 TERM_TABLE_END(canvas_driver)
 
 #undef LAST_TERM
@@ -1442,8 +1656,8 @@ START_HELP(canvas)
 "       set terminal canvas {size <xsize>, <ysize>} {background <rgb_color>}",
 "                           {font {<fontname>}{,<fontsize>}} | {fsize <fontsize>}",
 "                           {{no}enhanced} {linewidth <lw>}",
-"                           {rounded | butt}",
-"                           {solid | dashed {dashlength <dl>}}",
+"                           {rounded | butt | square}",
+"                           {dashlength <dl>}",
 "                           {standalone {mousing} | name '<funcname>'}",
 "                           {jsdir 'URL/for/javascripts'}",
 "                           {title '<some string>'}",

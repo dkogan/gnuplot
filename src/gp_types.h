@@ -1,5 +1,5 @@
 /*
- * $Id: gp_types.h,v 1.50 2011/04/16 04:55:26 sfeam Exp $
+ * $Id: gp_types.h,v 1.63.2.1 2014/12/05 18:09:34 sfeam Exp $
  */
 
 /* GNUPLOT - gp_types.h */
@@ -47,8 +47,11 @@
 /* type_udv() will return 0 rather than type if udv does not exist */
 enum DATA_TYPES {
 	INTGR=1,
-	CMPLX
-	, STRING
+	CMPLX,
+	STRING,
+	DATABLOCK,
+	INVALID_VALUE,	/* used only for error return by external functions */
+	INVALID_NAME	/* used only to trap errors in linked axis function definition */
 };
 
 enum MODE_PLOT_TYPE {
@@ -71,7 +74,7 @@ typedef enum e_PLOT_STYLE_FLAGS {
     PLOT_STYLE_HAS_LINE      = (1<<0),
     PLOT_STYLE_HAS_POINT     = (1<<1),
     PLOT_STYLE_HAS_ERRORBAR  = (1<<2),
-    PLOT_STYLE_HAS_FILL     = (1<<3),
+    PLOT_STYLE_HAS_FILL      = (1<<3),
     PLOT_STYLE_BITS          = (1<<4)
 } PLOT_STYLE_FLAGS;
 
@@ -96,17 +99,21 @@ typedef enum PLOT_STYLE {
     FINANCEBARS  = 16*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE,
     XERRORLINES  = 17*PLOT_STYLE_BITS + (PLOT_STYLE_HAS_LINE | PLOT_STYLE_HAS_POINT | PLOT_STYLE_HAS_ERRORBAR),
     YERRORLINES  = 18*PLOT_STYLE_BITS + (PLOT_STYLE_HAS_LINE | PLOT_STYLE_HAS_POINT | PLOT_STYLE_HAS_ERRORBAR),
-    XYERRORLINES = 19*PLOT_STYLE_BITS + (PLOT_STYLE_HAS_LINE | PLOT_STYLE_HAS_POINT | PLOT_STYLE_HAS_ERRORBAR)
-    , FILLEDCURVES = 21*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL
-    , PM3DSURFACE  = 22*PLOT_STYLE_BITS + 0
-    , LABELPOINTS  = 23*PLOT_STYLE_BITS + 0
-    , HISTOGRAMS   = 24*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL
-    , IMAGE        = 25*PLOT_STYLE_BITS + 0
-    , RGBIMAGE     = 26*PLOT_STYLE_BITS + 0
-    , RGBA_IMAGE   = 27*PLOT_STYLE_BITS + 0
-    , CIRCLES      = 28*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL
-    , BOXPLOT      = 29*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL + PLOT_STYLE_HAS_POINT
-    , ELLIPSES     = 30*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL
+    XYERRORLINES = 19*PLOT_STYLE_BITS + (PLOT_STYLE_HAS_LINE | PLOT_STYLE_HAS_POINT | PLOT_STYLE_HAS_ERRORBAR),
+    FILLEDCURVES = 21*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL,
+    PM3DSURFACE  = 22*PLOT_STYLE_BITS + 0,
+    LABELPOINTS  = 23*PLOT_STYLE_BITS + 0,
+    HISTOGRAMS   = 24*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL,
+    IMAGE        = 25*PLOT_STYLE_BITS + 0,
+    RGBIMAGE     = 26*PLOT_STYLE_BITS + 0,
+    RGBA_IMAGE   = 27*PLOT_STYLE_BITS + 0,
+    CIRCLES      = 28*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL,
+    BOXPLOT      = 29*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL + PLOT_STYLE_HAS_POINT,
+    ELLIPSES     = 30*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL,
+    SURFACEGRID  = 31*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE,
+    PARALLELPLOT = 32*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE,
+    TABLESTYLE   = 33*PLOT_STYLE_BITS,
+    PLOT_STYLE_NONE = -1
 } PLOT_STYLE;
 
 typedef enum PLOT_SMOOTH {
@@ -116,10 +123,12 @@ typedef enum PLOT_SMOOTH {
     SMOOTH_CSPLINES,
     SMOOTH_SBEZIER,
     SMOOTH_UNIQUE,
+    SMOOTH_UNWRAP,
     SMOOTH_FREQUENCY,
     SMOOTH_CUMULATIVE,
     SMOOTH_KDENSITY,
-    SMOOTH_CUMULATIVE_NORMALISED
+    SMOOTH_CUMULATIVE_NORMALISED,
+    SMOOTH_MONOTONE_CSPLINE
 } PLOT_SMOOTH;
 
 /* FIXME HBB 20000521: 'struct value' and its part, 'cmplx', should go
@@ -136,6 +145,7 @@ typedef struct value {
 	int int_val;
 	struct cmplx cmplx_val;
 	char *string_val;
+	char **data_array;
     } v;
 } t_value;
 
@@ -144,14 +154,16 @@ typedef struct value {
 typedef enum coord_type {
     INRANGE,			/* inside plot boundary */
     OUTRANGE,			/* outside plot boundary, but defined */
-    UNDEFINED			/* not defined at all */
+    UNDEFINED,			/* not defined at all */
+    EXCLUDEDRANGE		/* would be inside plot, but excluded for other reasons */
+				/* e.g. in polar mode and outside of trange[tmin:tmax] */
 } coord_type;
 
 
 /* These fields of 'struct coordinate' used for storing the color of 3D data
  * points (if requested by NEED_PALETTE(this_plot), for instance).
  */
-#define CRD_COLOR ylow
+#define CRD_COLOR yhigh
 #define CRD_R yhigh
 #define CRD_G xlow
 #define CRD_B xhigh
@@ -168,5 +180,12 @@ typedef struct coordinate {
     coordval ylow, yhigh;	/* ignored in 3d */
     coordval xlow, xhigh;	/* also ignored in 3d */
 } coordinate;
+
+typedef enum lp_class {
+	LP_TYPE   = 0,	/* lp_style_type defined by 'set linetype' */
+	LP_STYLE  = 1,	/* lp_style_type defined by 'set style line' */
+	LP_ADHOC  = 2,	/* lp_style_type used for single purpose */
+	LP_NOFILL = 3	/* special treatment of fillcolor */
+} lp_class;
 
 #endif /* GNUPLOT_GPTYPES_H */

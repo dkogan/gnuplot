@@ -181,7 +181,7 @@ diff -rc docs/tex2ja.awk.ORG docs/tex2ja.awk
 *** 0 ****
 --- 1,54 ----
 + #
-+ # $Id: term-ja.diff,v 1.32.2.2 2012/09/05 05:53:26 sfeam Exp $
++ # $Id: term-ja.diff,v 1.48.2.3 2014/12/10 23:48:59 sfeam Exp $
 + # doc2tex ¤Î½ÐÎÏ¤Î¸å½èÍý¥¹¥¯¥ê¥×¥È
 + # tex2ja.awk
 + # 06/20 2008
@@ -234,52 +234,12 @@ diff -rc docs/tex2ja.awk.ORG docs/tex2ja.awk
 +     printf "%s",s;
 + }
 + 
-diff -rc term/aed.trm.ORG term/aed.trm
-*** term/aed.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/aed.trm	2012-01-22 14:37:58.000000000 +0900
-***************
-*** 203,208 ****
---- 203,209 ----
-  
-  #ifdef TERM_HELP
-  START_HELP(aed767)
-+ #ifndef JAPANESE_DOC
-  "1 aed767",
-  "?commands set terminal aed767",
-  "?set terminal aed767",
-***************
-*** 220,224 ****
---- 221,244 ----
-  " The two drivers differ only in their horizontal ranges, which are 512 and",
-  " 768 pixels, respectively.  Their vertical range is 575 pixels.  There are",
-  " no options for these drivers."
-+ #else /* JAPANESE_DOC */
-+ "1 aed767",
-+ "?commands set terminal aed767",
-+ "?set terminal aed767",
-+ "?set term aed767",
-+ "?terminal aed767",
-+ "?term aed767",
-+ "?aed767",
-+ "?commands set terminal aed512",
-+ "?set terminal aed512",
-+ "?set term aed512",
-+ "?terminal aed512",
-+ "?term aed512",
-+ "?aed512",
-+ " ½ÐÎÏ¥É¥é¥¤¥Ð `aed512` ¤È `aed767` ¤Ï AED ¥°¥é¥Õ¥£¥Ã¥¯Ã¼Ëö¤ò¥µ¥Ý¡¼¥È¤·",
-+ " ¤Þ¤¹¡£¤³¤Î 2 ¤Ä¤Î¥É¥é¥¤¥Ð¤Ï¡¢¿åÊ¿Êý¸þ¤ÎÈÏ°Ï¤Î¤ß¤¬°ã¤Ã¤Æ¤¤¤Æ¡¢¤½¤ì¤¾¤ì",
-+ " 512 ¥Ô¥¯¥»¥ë¤È 767 ¥Ô¥¯¥»¥ë¤Ç¤¹¡£¿âÄ¾Êý¸þ¤Ï¤¤¤º¤ì¤â 575 ¥Ô¥¯¥»¥ë¤Ç¤¹¡£",
-+ " ¤³¤ì¤é¤Î¥É¥é¥¤¥Ð¤Ë¤Ï¥ª¥×¥·¥ç¥ó¤Ï¤¢¤ê¤Þ¤»¤ó¡£"
-+ #endif /* JAPANESE_DOC */
-  END_HELP(aed767)
-  #endif
 diff -rc term/ai.trm.ORG term/ai.trm
-*** term/ai.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/ai.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/ai.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/ai.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 528,533 ****
---- 528,534 ----
+*** 529,534 ****
+--- 529,535 ----
   
   #ifdef TERM_HELP
   START_HELP(aifm)
@@ -288,8 +248,8 @@ diff -rc term/ai.trm.ORG term/ai.trm
   "?commands set terminal aifm",
   "?set terminal aifm",
 ***************
-*** 543,547 ****
---- 544,565 ----
+*** 544,548 ****
+--- 545,566 ----
   " Syntax:",
   "       set terminal aifm {color|monochrome} {\"<fontname>\"} {<fontsize>}",
   ""
@@ -313,11 +273,11 @@ diff -rc term/ai.trm.ORG term/ai.trm
   END_HELP(ai)
   #endif /* TERM_HELP */
 diff -rc term/aquaterm.trm.ORG term/aquaterm.trm
-*** term/aquaterm.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/aquaterm.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/aquaterm.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/aquaterm.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 903,908 ****
---- 903,909 ----
+*** 933,938 ****
+--- 933,939 ----
   
   #ifdef TERM_HELP
   START_HELP(aqua)
@@ -326,8 +286,8 @@ diff -rc term/aquaterm.trm.ORG term/aquaterm.trm
   "?commands set terminal aqua",
   "?set terminal aqua",
 ***************
-*** 933,938 ****
---- 934,972 ----
+*** 963,968 ****
+--- 964,1002 ----
   " Lines can be drawn either solid or dashed, (default is solid) and the dash",
   " spacing can be modified by <dashlength> which is a multiplier > 0.",
   ""
@@ -368,8 +328,8 @@ diff -rc term/aquaterm.trm.ORG term/aquaterm.trm
   #endif /* TERM_HELP */
   
 diff -rc term/be.trm.ORG term/be.trm
-*** term/be.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/be.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/be.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/be.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 390,395 ****
 --- 390,396 ----
@@ -684,12 +644,218 @@ diff -rc term/be.trm.ORG term/be.trm
 + #endif /* JAPANESE_DOC */
   END_HELP(be)
   #endif /* TERM_HELP */
-diff -rc term/cairo.trm.ORG term/cairo.trm
-*** term/cairo.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/cairo.trm	2012-01-22 14:37:58.000000000 +0900
+diff -rc term/caca.trm.ORG term/caca.trm
+*** term/caca.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/caca.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1334,1339 ****
---- 1334,1340 ----
+*** 1204,1210 ****
+  	if (CACA_charset == CACA_ASCII)
+  		symbol = (point <= -1) ? L'.' : point % 26 + 'A';
+  	else
+! 		symbol = (point < -1) ? 0x2219 /* L'âˆ™' */ : usymbol[(point + 1) % nsymbols];
+  	caca_put_char(CACA_cv, x, CACA_ymax - y, symbol);
+  
+  	/* update last hypertext label */
+--- 1204,1210 ----
+  	if (CACA_charset == CACA_ASCII)
+  		symbol = (point <= -1) ? L'.' : point % 26 + 'A';
+  	else
+! 		symbol = (point < -1) ? 0x2219 /* L'¡¦' */ : usymbol[(point + 1) % nsymbols];
+  	caca_put_char(CACA_cv, x, CACA_ymax - y, symbol);
+  
+  	/* update last hypertext label */
+***************
+*** 1636,1651 ****
+  			default : {
+  				const wchar_t block_arrows[] = {
+  					0x2192, 0x2192, 0x2191, 0x2191, 0x2190, 0x2190, 0x2193, 0x2193
+! 				}; /*  L"â†’â†’â†‘â†‘â†â†â†“â†“" */
+  				heads = block_arrows;
+  				break;
+  			}
+  #ifndef WIN32
+  			case CACA_UNICODE: {
+! 				/* Windows: 45Â° arrows are not available in Lucida Console nor Consolas. */
+   				const wchar_t unicode_arrows[] = {
+  					0x2192, 0x2197, 0x2191, 0x2196, 0x2190, 0x2199, 0x2193, 0x2198
+! 				}; /*  L"â†’â†—â†‘â†–â†â†™â†“â†˜" */
+  				heads = unicode_arrows; /* unicode simple arrows */
+  				break;
+  			}
+--- 1636,1651 ----
+  			default : {
+  				const wchar_t block_arrows[] = {
+  					0x2192, 0x2192, 0x2191, 0x2191, 0x2190, 0x2190, 0x2193, 0x2193
+! 				}; /*  L"¢ª¢ª¢¬¢¬¢«¢«¢­¢­" */
+  				heads = block_arrows;
+  				break;
+  			}
+  #ifndef WIN32
+  			case CACA_UNICODE: {
+! 				/* Windows: 45¡ë arrows are not available in Lucida Console nor Consolas. */
+   				const wchar_t unicode_arrows[] = {
+  					0x2192, 0x2197, 0x2191, 0x2196, 0x2190, 0x2199, 0x2193, 0x2198
+! 				}; /*  L"¢ª[±¦¾åÌð°õ]¢¬[º¸¾åÌð°õ]¢«[º¸²¼Ìð°õ]¢­[±¦²¼Ìð°õ]" */
+  				heads = unicode_arrows; /* unicode simple arrows */
+  				break;
+  			}
+***************
+*** 3148,3154 ****
+  {
+      static uint32_t const cp437_chars[] =
+      {
+!         /* â”€ â”‚ â”Œ â”” â” â”˜ */
+          0x2500, 0x2502, 0x250c, 0x2514, 0x2510, 0x2518
+      };
+  
+--- 3148,3154 ----
+  {
+      static uint32_t const cp437_chars[] =
+      {
+!         /* ¨¡ ¨¢ ¨£ ¨¦ ¨¤ ¨¥ */
+          0x2500, 0x2502, 0x250c, 0x2514, 0x2510, 0x2518
+      };
+  
+***************
+*** 3316,3321 ****
+--- 3316,3322 ----
+  
+  #ifdef TERM_HELP
+  START_HELP(caca)
++ #ifndef JAPANESE_DOC
+  "1 caca",
+  "?commands set terminal caca",
+  "?set terminal caca",
+***************
+*** 3423,3428 ****
+--- 3424,3544 ----
+  " Resizing of x11 windows does not work on some systems.",
+  " Changing the input focus to the text input window when pressing <space> does",
+  " not work reliably in wgnuplot."
++ #else /* JAPANESE_DOC */
++ "1 caca",
++ "?commands set terminal caca",
++ "?set terminal caca",
++ "?set term caca",
++ "?terminal caca",
++ "?term caca",
++ "?caca",
++ " `caca` ½ÐÎÏ¥É¥é¥¤¥Ð¤Ï¡¢`libcaca` ¤ò»È¤Ã¤Æ¥¢¥¹¥­¡¼Ê¸»ú¤Ë¤è¤ë¥°¥é¥Õ¤òÉÁ¤­",
++ " ¤Þ¤¹¡£`dumb` ½ÐÎÏ·Á¼°¤ÈÈæ¤Ù¤ë¤È¡¢¤³¤Á¤é¤Ï¤¹¤Ù¤Æ¤Îµ¡Ç½¤ò»ý¤Ä½ÐÎÏ·Á¼°¤Ç¡¢",
++ " ¿§ (RGB)¡¢È¢¤ÎÅÉ¤êÄÙ¤·¡¢²èÁü¡¢Ê¸»úÎó¤Î²óÅ¾¡¢Â¿³Ñ·Á¤ÎÅÉ¤êÄÙ¤·¡¢Unicode",
++ " Ê¸»ú¥¨¥ó¥³¡¼¥Ç¥£¥ó¥°¡¢¥Þ¥¦¥¹Áàºî¤â¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤¹¡£",
++ "",
++ " ½ñ¼°:",
++ "       set terminal caca {{driver | format} {default | <driver> | list}}",
++ "                         {color | monochrome}",
++ "                         {{no}inverted}",
++ "                         {enhanced | noenhanced}",
++ "                         {background <rgb color>}",
++ "                         {title \"<plot window title>\"}",
++ "                         {size <width>,<height>}",
++ "                         {charset ascii|blocks|unicode}",
++ "",
++ " ¥ª¥×¥·¥ç¥ó `driver` (¤Þ¤¿¤Ï `format`) ¤Ï¡¢É½¼¨¥É¥é¥¤¥Ð¤È¤·¤Æ `libcaca`",
++ " ¤òÁªÂò¤¹¤ë¤«¡¢¤Þ¤¿¤Ï½ÐÎÏ¥É¥é¥¤¥Ð¤òÁªÂò¤·¤Þ¤¹¡£",
++ " `default` ¤Ï¡¢`libcaca` ¤Ë¤½¤Î´Ä¶­¤Î¥Ç¥Õ¥©¥ë¥È¤Î¥Ç¥£¥¹¥×¥ì¥¤¥É¥é¥¤¥Ð¤ò",
++ " ÁªÂò¤µ¤»¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Î¥É¥é¥¤¥Ð¤Ï¡¢`gnuplot` ¤Îµ¯Æ°Á°¤Ë´Ä¶­ÊÑ¿ô",
++ " CACA_DRIVER ¤òÀßÄê¤·¤Æ¤ª¤¯¤³¤È¤ÇÊÑ¹¹¤Ç¤­¤Þ¤¹¡£",
++ " `set term caca driver list` ¤ò»ÈÍÑ¤¹¤ë¤È¡¢¥µ¥Ý¡¼¥È¤¹¤ë½ÐÎÏ¥â¡¼¥É¤Î°ìÍ÷",
++ " ¤òÉ½¼¨¤·¤Þ¤¹¡£",
++ "",
++ " ¥ª¥×¥·¥ç¥ó `color` ¤È `monochrome` ¤Ï¡¢¥«¥é¡¼¤«Çò¹õ½ÐÎÏ¤òÁªÂò¤·¤Þ¤¹¡£",
++ " ¤³¤ì¤Ï¡¢Àþ¤Îµ­¹æ¤âÊÑ¹¹¤¹¤ë¤³¤È¤ËÃí°Õ¤·¤Æ¤¯¤À¤µ¤¤¡£",
++ " ¥Ç¥Õ¥©¥ë¥È¤ÎÇòÇØ·Ê¤ò¹õÇØ·Ê¤Ë¤·¤¿¤¤¾ì¹ç¤Ï¡¢¥ª¥×¥·¥ç¥ó `inverted` ¤ò»È¤Ã",
++ " ¤Æ¤¯¤À¤µ¤¤¡£¤³¤ì¤Ï¡¢¥Ç¥Õ¥©¥ë¥È¤ÎÀþ¼ï¤Î¹õ¤òÇò¤Ë¤âÊÑ¤¨¤Þ¤¹¡£",
++ "",
++ " ³ÈÄ¥Ê¸»úÎó½èÍý¤Ï¡¢¥ª¥×¥·¥ç¥ó `enhanced` ¤ò»È¤¦¤³¤È¤ÇÍ­¸ú¤Ë¤Ê¤ê¤Þ¤¹¡£°Ê",
++ " ²¼»²¾È `enhanced text`¡£",
++ "",
++ " ½ÐÎÏ¥¦¥£¥ó¥É¥¦¤Î¥¿¥¤¥È¥ë¤Ï¡¢`libcaca` ¥É¥é¥¤¥Ð¤¬¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤ì¤Ð¡¢¥ª",
++ " ¥×¥·¥ç¥ó `title` ¤ÇÊÑ¹¹¤Ç¤­¤Þ¤¹¡£",
++ "",
++ " ¥ª¥×¥·¥ç¥ó `size` ¤Ï¡¢¥­¥ã¥ó¥Ð¥¹¤Î¥µ¥¤¥º¤òÊ¸»úÃ±°Ì¤ÇÁªÂò¤·¤Þ¤¹¡£¥Ç¥Õ¥©",
++ " ¥ë¥È¤Ï 80 x 25 ¤Ç¤¹¡£¥Ð¥Ã¥¯¥¨¥ó¥É¤¬¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤ì¤Ð¡¢¥­¥ã¥ó¥Ð¥¹¥µ¥¤¥º",
++ " ¤Ï¡¢¸½ºß¤Î¥¦¥£¥ó¥É¥¦/¥¿¡¼¥ß¥Ê¥ë¤Î¥µ¥¤¥º¤Ë¼«Æ°Åª¤Ë¹ç¤¤¤Þ¤¹¡£\"x11\" ¤È",
++ " \"gl\" ¥¦¥£¥ó¥É¥¦¤Î¥Ç¥Õ¥©¥ë¥È¤Î¥µ¥¤¥º¤Ï¡¢´Ä¶­ÊÑ¿ô CACA_GEOMETRY ¤ÇÀ©¸æ",
++ " ¤Ç¤­¤Þ¤¹¡£\"win32\" ¥É¥é¥¤¥Ð¤Ç¤Î¥¦¥£¥ó¥É¥¦¤Î°ÌÃÖ¡¦¥µ¥¤¥º¾ðÊó¤Ï¡¢¥¢¥×¥ê",
++ " ¥±¡¼¥·¥ç¥ó¥á¥Ë¥å¡¼¤ÇÀ©¸æ¡¢µÚ¤Ó¹±¾ïÅª¤ÊÊÑ¹¹¤¬¹Ô¤¨¤Þ¤¹¡£",
++ "",
++ " ¥ª¥×¥·¥ç¥ó `charset` ¤Ï¡¢¶ÊÀþ¡¢ÅÀ¡¢Â¿³Ñ·Á¤äÄ¹Êý·Á¤ÎÅÉ¤êÄÙ¤·¡¢²èÁü¤ÎÃæ´Ö",
++ " ¿§É½¸½¤Ê¤É¤Ç»È¤ï¤ì¤ëÊ¸»ú½¸¹ç¤òÁªÂò¤·¤Þ¤¹¡£¥Ð¥Ã¥¯¥¨¥ó¥É¤È¥¿¡¼¥ß¥Ê¥ë¤È¥Õ",
++ " ¥©¥ó¥È¤ÎÁÈ¤ß¹ç¤ï¤»¤Ë¤è¤Ã¤Æ¤Ï¡¢`blocks` ¤« `unicode` ¤ÎÊ¸»ú½¸¹ç¤Ï¥µ¥Ý¡¼",
++ " ¥È¤·¤Ê¤¤²ÄÇ½À­¤â¤¢¤ë¤³¤È¤ËÃí°Õ¤·¤Æ¤¯¤À¤µ¤¤¡£ÆÃ¤Ë Windows ¤Ç¤Ï¡¢",
++ " \"Lucida Console\" ¤ä \"Consolas\" ¤Î¤è¤¦¤ÊÈó¥é¥¹¥¿¥Õ¥©¥ó¥È¤Î»ÈÍÑ¤ò´«¤á",
++ " ¤Þ¤¹¡£",
++ "",
++ " caca ½ÐÎÏ·Á¼°¤Ï¡¢¥Þ¥¦¥¹Áàºî¤ò¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤¹¡£`libcaca` ¤Î¤¤¤¯¤Ä¤«¤Î",
++ " ¥Ð¥Ã¥¯¥¨¥ó¥É (Îã¤¨¤Ð slang ¤ä ncurses) ¤Ï¥Þ¥¦¥¹¥¯¥ê¥Ã¥¯¤·¤¿¥Þ¥¦¥¹¤Î°ÌÃÖ",
++ " ¤·¤«¹¹¿·¤·¤Ê¤¤¤³¤È¤ËÃí°Õ¤·¤Æ¤¯¤À¤µ¤¤¡£½¤¾þ¥­¡¼ (Ctrl, Alt, Shift) ¤Ï¡¢",
++ " `libcaca` ¤Ç¤Ï¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Ê¤¤¤Î¤Ç¡¢ÍøÍÑ¤Ç¤­¤Þ¤»¤ó¡£",
++ "",
++ " `caca` ½ÐÎÏ·Á¼°¤Î¥Ç¥Õ¥©¥ë¥È¤Î `encoding` ¤Ï utf8 ¤Ç¤¹¡£cp437 `encoding`",
++ " ¤â¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤¹¡£\"x11\" ¥Ð¥Ã¥¯¥¨¥ó¥É¤Ï¡¢libcaca ¤Î¥Ð¡¼¥¸¥ç¥ó",
++ " 0.99.beta17 ¤«¤é unicode ¤ò¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤¹¡£`libcaca` ¤Î¥Ð¡¼¥¸¥ç¥ó¤Ë",
++ " ¤è¤Ã¤Æ¤Ï¡¢ÉÔÀµ¤Ê 8 bit Îó¤òÍ¿¤¨¤ë¤ÈÌµ¸Â¥ë¡¼¥×¤Ë´Ù¤ë¥Ð¥°¤¬¤¢¤ë¤³¤È¤ËÃí°Õ",
++ " ¤·¤Æ¤¯¤À¤µ¤¤¡£",
++ "",
++ " `libcaca` ¤Î¥µ¥Ý¡¼¥È¤¹¤ë¿§¤Î¿ô¤Ï¡¢¥Ð¥Ã¥¯¥¨¥ó¥É¤Ë¤è¤ê°Û¤Ê¤ê¤Þ¤¹¡£¤¿¤¤¤Æ",
++ " ¤¤¤Î¥Ð¥Ã¥¯¥¨¥ó¥É¤Ï¡¢16 ¿§¤ÎÁ°·Ê¿§¤È 16 ¿§¤ÎÇØ·Ê¿§¤Î¤ß¤ò¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ",
++ " ¤¹¤¬¡¢Îã¤¨¤Ð \"x11\" ¥Ð¥Ã¥¯¥¨¥ó¥É¤Ï¡¢Truecolor ¤ò¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤¹¡£",
++ "",
++ " ½ÐÎÏ·Á¼°¤È `libcaca` ¥Ð¥Ã¥¯¥¨¥ó¥É¤Ë¤è¤Ã¤Æ¤Ï¡¢ÇØ·Ê¿§ 8 ¿§¤·¤«¥µ¥Ý¡¼¥È¤µ",
++ " ¤Ê¤¤¾ì¹ç¤â¤¢¤ê¤Þ¤¹¡£ÌÀ¿§ (ÇØ·Ê¿§¤ÎÃæ¤ÇºÇ¤â½ÅÍ×) ¤Ï¡¢Ê¸»ú¤òµ±¤«¤»¤Æ¤¤¤ë",
++ " ¤È²ò¼á¤µ¤ì¤Þ¤¹¡£¤³¤Î¾ì¹ç¡¢`background rgb \"gray\"` ¤ò»ÈÍÑ¤·¤Æ¤ß¤Æ¤¯¤À",
++ " ¤µ¤¤¡£",
++ "",
++ " °Ê²¼¤Î libcaca Web ¥µ¥¤¥È",
++ "^ <a href=\"http://caca.zoy.org/wiki/libcaca\">",
++ "           http://caca.zoy.org/wiki/libcaca",
++ "^ </a>",
++ " ¤ª¤è¤Ó libcaca ´Ä¶­ÊÑ¿ô¤Ë´Ø¤¹¤ëÀâÌÀ",
++ "^ <a href=\"http://caca.zoy.org/doxygen/libcaca/libcaca-env.html\">",
++ "           http://caca.zoy.org/doxygen/libcaca/libcaca-env.html",
++ "^ </a>",
++ " ¤â»²¾È¤·¤Æ¤ß¤Æ¤¯¤À¤µ¤¤¡£",
++ ""
++ "2 caca limitations and bugs",
++ "?terminal caca limitations",
++ "?terminal caca bugs",
++ "?term caca limitations",
++ "?term caca bugs",
++ "?caca limitations",
++ "?caca bugs",
++ " `caca` ½ÐÎÏ·Á¼°¤Ë¤Ï¡¢´ûÃÎ¤Î¥Ð¥°¤ÈÀ©¸Â¤¬¤¢¤ê¤Þ¤¹:",
++ "",
++ " Unicode ¤Î¥µ¥Ý¡¼¥È¤Ï¡¢¥É¥é¥¤¥Ð¤È½ÐÎÏ·Á¼°°ÍÂ¸¤Ç¤¹¡£ÌÀ¤ë¤¤ÇØ·Ê¿§¤ÏÅÀÌÇ¤·",
++ " ¤Þ¤¹¡£¥Þ¥¦¥¹Áàºî¤Ç¤Ï½¤¾þ¥­¡¼¤Ï¥µ¥Ý¡¼¥È¤·¤Þ¤»¤ó¡£°Ê²¼»²¾È: `term caca`",
++ "",
++ " ³ÈÄ¥Ê¸»úÎó¤Î²óÅ¾¡¢¤ª¤è¤ÓÆ©ÌÀ²½¤Ï¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤»¤ó¡£`size` ¥ª¥×¥·¥ç¥ó",
++ " ¤Ï¡¢¥ª¥ó¥¹¥¯¥ê¡¼¥ó¥Ç¥£¥¹¥×¥ì¥¤¤Ç¤Ï¹ÍÎ¸¤µ¤ì¤Þ¤»¤ó¡£",
++ "",
++ " ËÞÎã (key) ¤ÎÈ¢¤òÀµ¤·¤¯ÉÁ¤¯¤Ë¤Ï¡¢°Ê²¼¤Î¤è¤¦¤Ë¤·¤Æ¤¯¤À¤µ¤¤:",
++ "",
++ "       set key width 1 height 1",
++ "",
++ " ³ÈÄ¥Ê¸»úÎó¤Î°ÌÃÖ¹ç¤ï¤»¤Ï¡¢UTF-8 Ê¸»úÎó¤¬´Þ¤Þ¤ì¤Æ¤¤¤ë¾ì¹ç¤Ï¤¦¤Þ¤¯¤¤¤­¤Þ",
++ " ¤»¤ó¡£",
++ " \"ncurses\" ¥É¥é¥¤¥Ð¤ò»È¤Ã¤Æ¤¤¤ë¾ì¹ç¡¢¥¹¥¯¥ê¥×¥È¤Ç gnuplot ¤ò¼Â¹Ô¤¹¤ë¤È",
++ " gnuplot ¤¬»à¤Ë¤Þ¤¹¡£",
++ " ÉÔÀµ¤Ê UTF-8 Îó¤Ï¡¢`libcaca` (¸½ºßºÇ¿·ÈÇ¤Ç¤Ï½¤ÀµºÑ¤ß) ¤ÎÌµ¸Â¥ë¡¼¥×¤ò°ú",
++ " ¤­µ¯¤³¤¹¾ì¹ç¤¬¤¢¤ê¤Þ¤¹",
++ " x11 ¥¦¥£¥ó¥É¥¦¤Î¥ê¥µ¥¤¥º¤Ï¡¢¥·¥¹¥Æ¥à¤Ë¤è¤Ã¤Æ¤Ï¸ú¤­¤Þ¤»¤ó¡£",
++ " <space> ÂÇ¤Á¤Ë¤è¤ë¥Æ¥­¥¹¥ÈÆþÎÏ¥¦¥£¥ó¥É¥¦¤Ø¤ÎÆþÎÏ¥Õ¥©¡¼¥«¥¹¤ÎÊÑ¹¹¤Ï¡¢",
++ " wgnuplot ¤Ç¤Ï³Î¼Â¤ËÆ°ºî¤·¤Þ¤»¤ó¡£"
++ #endif /* JAPANESE_DOC */
+  END_HELP(caca)
+  #endif /* TERM_HELP */
+  
+diff -rc term/cairo.trm.ORG term/cairo.trm
+*** term/cairo.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/cairo.trm	2014-12-09 12:02:43.000000000 +0900
+***************
+*** 1387,1392 ****
+--- 1387,1393 ----
   
   #ifdef TERM_HELP
   START_HELP(epscairo)
@@ -698,8 +864,8 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
   "?set terminal epscairo",
   "?terminal epscairo",
 ***************
-*** 1345,1355 ****
---- 1346,1371 ----
+*** 1398,1408 ****
+--- 1399,1424 ----
   "",
   " Please read the help for the `pdfcairo` terminal."
   ""
@@ -727,8 +893,8 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
   "?set terminal cairolatex",
   "?terminal cairolatex",
 ***************
-*** 1507,1517 ****
---- 1523,1695 ----
+*** 1560,1570 ****
+--- 1576,1748 ----
   " by the `header` command.  Thus, you can use `header` to overwrite some of",
   " settings performed using \"gnuplot.cfg\"",
   ""
@@ -749,10 +915,10 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
 + "                      {standalone | input}",
 + "                      {blacktext | colortext | colourtext}",
 + "                      {header <header> | noheader}",
-+ "                      {mono|color} {solid|dashed}",
++ "                      {mono|color}",
 + "                      {{no}transparent} {{no}crop} {background <rgbcolor>}",
 + "                      {font <font>} {fontscale <scale>}",
-+ "                      {linewidth <lw>} {rounded|butt} {dashlength <dl>}",
++ "                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
 + "                      {size <XX>{unit},<YY>{unit}}",
 + "",
 + " cairolatex ½ÐÎÏ·Á¼°¤Ï¡¢epscairo ½ÐÎÏ·Á¼° (`termnal epscairo`) ¤ä",
@@ -903,8 +1069,8 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
   "?set terminal pdfcairo",
   "?terminal pdfcairo",
 ***************
-*** 1594,1604 ****
---- 1772,1870 ----
+*** 1648,1658 ****
+--- 1826,1924 ----
   " so that gnuplot can draw a line from non-integer coordinates. This avoids",
   " wobbling effects on diagonal lines ('plot x' for example).",
   ""
@@ -921,10 +1087,10 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
 + "",
 + " ½ñ¼°:",
 + "         set term pdfcairo",
-+ "                      {{no}enhanced} {mono|color} {solid|dashed}",
-+ "                      {background <rgbcolor>",
++ "                      {{no}enhanced} {mono|color}",
 + "                      {font <font>} {fontscale <scale>}",
-+ "                      {linewidth <lw>} {rounded|butt} {dashlength <dl>}",
++ "                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
++ "                      {background <rgbcolor>",
 + "                      {size <XX>{unit},<YY>{unit}}",
 + "",
 + " ¤³¤Î½ÐÎÏ·Á¼°¤Ï¡¢³ÈÄ¥Ê¸»úÎó½èÍý¥â¡¼¥É (enhanced text mode) ¤ò¥µ¥Ý¡¼¥È¤·",
@@ -936,8 +1102,8 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
 + " ¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤ÎÀþÉý¤Ï 0.25 ¥Ý¥¤¥ó¥È¤Ç¤¹¡£(1 \"PostScript\" ¥Ý¥¤¥ó¥È",
 + " = 1/72 ¥¤¥ó¥Á = 0.353 mm)",
 + "",
-+ " `rounded` ¤Ï¡¢Àþ¤ÎÃ¼¤äÀÜ¹çÉô¤ò´Ý¤¯¤·¡¢¥Ç¥Õ¥©¥ë¥È¤Î `butt` ¤ÏÀí¤Ã¤¿Ã¼¤È",
-+ " ³ÑÄ¥¤Ã¤¿ÀÜ¹çÉô¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
++ " `rounded` ¤Ï¡¢Àþ¤ÎÃ¼¤äÀÜ¹çÉô¤ò´Ý¤¯¤·¤Þ¤¹¡£",
++ " ¥Ç¥Õ¥©¥ë¥È¤Î `butt` ¤ÏÀí¤Ã¤¿Ã¼¤È³ÑÄ¥¤Ã¤¿ÀÜ¹çÉô¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
 + "",
 + " PDF ½ÐÎÏ¤Î¥Ç¥Õ¥©¥ë¥È¤Î¥µ¥¤¥º¤Ï¡¢5inch x 3inch ¤Ç¤¹¡£¥ª¥×¥·¥ç¥ó `size` ",
 + " ¤Ï¡¢¤³¤ì¤ò¥æ¡¼¥¶¤Î»ØÄê¤¹¤ë¤â¤Î¤ØÊÑ¹¹¤·¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Î X, Y ¥µ¥¤¥º¤Î",
@@ -1005,8 +1171,8 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
   "?set terminal pngcairo",
   "?terminal pngcairo",
 ***************
-*** 1678,1683 ****
---- 1944,2033 ----
+*** 1732,1737 ****
+--- 1998,2087 ----
   " so that gnuplot can draw a line from non-integer coordinates. This avoids",
   " wobbling effects on diagonal lines ('plot x' for example).",
   ""
@@ -1023,10 +1189,10 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
 + "",
 + " ½ñ¼°:",
 + "         set term pngcairo",
-+ "                      {{no}enhanced} {mono|color} {solid|dashed}",
++ "                      {{no}enhanced} {mono|color}",
 + "                      {{no}transparent} {{no}crop} {background <rgbcolor>",
 + "                      {font <font>} {fontscale <scale>}",
-+ "                      {linewidth <lw>} {rounded|butt} {dashlength <dl>}",
++ "                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
 + "                      {size <XX>{unit},<YY>{unit}}",
 + "",
 + " ¤³¤Î½ÐÎÏ·Á¼°¤Ï¡¢³ÈÄ¥Ê¸»úÎó½èÍý¥â¡¼¥É (enhanced text mode) ¤ò¥µ¥Ý¡¼¥È¤·",
@@ -1036,8 +1202,8 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
 + "",
 + " ÉÁ²è¤Ë¤ª¤±¤ëÁ´¤Æ¤ÎÀþ¤ÎÉý¤Ï¡¢°ø»Ò <lw> ¤ÇÊÑ¹¹¤Ç¤­¤Þ¤¹¡£",
 + "",
-+ " `rounded` ¤Ï¡¢Àþ¤ÎÃ¼¤äÀÜ¹çÉô¤ò´Ý¤¯¤·¡¢¥Ç¥Õ¥©¥ë¥È¤Î `butt` ¤ÏÀí¤Ã¤¿Ã¼¤È",
-+ " ³ÑÄ¥¤Ã¤¿ÀÜ¹çÉô¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
++ " `rounded` ¤Ï¡¢Àþ¤ÎÃ¼¤äÀÜ¹çÉô¤ò´Ý¤¯¤·¤Þ¤¹¡£",
++ " ¥Ç¥Õ¥©¥ë¥È¤Î `butt` ¤ÏÀí¤Ã¤¿Ã¼¤È³ÑÄ¥¤Ã¤¿ÀÜ¹çÉô¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
 + "",
 + " PNG ½ÐÎÏ¤Î¥Ç¥Õ¥©¥ë¥È¤Î¥µ¥¤¥º¤Ï¡¢640 x 480 ¥Ô¥¯¥»¥ë¤Ç¤¹¡£¥ª¥×¥·¥ç¥ó",
 + " `size` ¤Ï¡¢¤³¤ì¤ò¥æ¡¼¥¶¤Î»ØÄê¤¹¤ë¤â¤Î¤ØÊÑ¹¹¤·¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Î X, Y",
@@ -1098,11 +1264,11 @@ diff -rc term/cairo.trm.ORG term/cairo.trm
   #endif /* TERM_HELP */
   
 diff -rc term/canvas.trm.ORG term/canvas.trm
-*** term/canvas.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/canvas.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/canvas.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/canvas.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1421,1426 ****
---- 1421,1427 ----
+*** 1643,1648 ****
+--- 1643,1649 ----
   
   #ifdef TERM_HELP
   START_HELP(canvas)
@@ -1111,8 +1277,8 @@ diff -rc term/canvas.trm.ORG term/canvas.trm
   "?commands set terminal canvas",
   "?set terminal canvas",
 ***************
-*** 1494,1498 ****
---- 1495,1578 ----
+*** 1716,1720 ****
+--- 1717,1800 ----
   " fishplot_plot_2, and so on. These can be referenced by external javascript",
   " routines, for example gnuplot.toggle_visibility(\"fishplot_plot_2\").",
   ""
@@ -1129,8 +1295,8 @@ diff -rc term/canvas.trm.ORG term/canvas.trm
 + " ½ñ¼°:",
 + "       set terminal canvas {size <xsize>, <ysize>} {background <rgb_color>}",
 + "                           {font {<fontname>}{,<fontsize>}} | {fsize <fontsize>}","                           {{no}enhanced} {linewidth <lw>}",
-+ "                           {rounded | butt}",
-+ "                           {solid | dashed {dashlength <dl>}}",
++ "                           {rounded | butt | square}",
++ "                           {dashlength <dl>}",
 + "                           {standalone {mousing} | name '<funcname>'}",
 + "                           {jsdir 'URL/for/javascripts'}",
 + "                           {title '<some string>'}",
@@ -1197,53 +1363,12 @@ diff -rc term/canvas.trm.ORG term/canvas.trm
 + #endif /* JAPANESE_DOC */
   END_HELP(canvas)
   #endif /* TERM_HELP */
-diff -rc term/cgi.trm.ORG term/cgi.trm
-*** term/cgi.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/cgi.trm	2012-01-22 14:37:58.000000000 +0900
-***************
-*** 319,324 ****
---- 319,325 ----
-  
-  #ifdef TERM_HELP
-  START_HELP(cgi)
-+ #ifndef JAPANESE_DOC
-  "1 cgi",
-  "?commands set terminal cgi",
-  "?set terminal cgi",
-***************
-*** 336,340 ****
---- 337,361 ----
-  " printers; the environment variable CGIPRNT must be set.  `cgi` may be used",
-  " for either a display or hardcopy; the environment variable CGIDISP is checked,",
-  " first, then CGIPRNT.  These terminals have no options."
-+ #else /* JAPANESE_DOC */
-+ "1 cgi",
-+ "?commands set terminal cgi",
-+ "?set terminal cgi",
-+ "?set term cgi",
-+ "?terminal cgi",
-+ "?term cgi",
-+ "?cgi",
-+ "?commands set terminal hcgi",
-+ "?set terminal hcgi",
-+ "?set term hcgi",
-+ "?terminal hcgi",
-+ "?term hcgi",
-+ "?hcgi",
-+ " `cgi` ¤È `hcgi` ½ÐÎÏ¥É¥é¥¤¥Ð¤Ï SCO CGI ¥É¥é¥¤¥Ð¤ò¥µ¥Ý¡¼¥È¤·¤Þ¤¹¡£`hcgi`",
-+ " ¤Ï¥×¥ê¥ó¥¿ÍÑ¤Ç¡¢´Ä¶­ÊÑ¿ô CGIPRNT ¤¬ÀßÄê¤µ¤ì¤Æ¤¤¤ëÉ¬Í×¤¬¤¢¤ê¤Þ¤¹¡£`cgi`",
-+ " ¤Ï¥Ç¥£¥¹¥×¥ì¥¤¡¢¤Þ¤¿¤Ï¥Ï¡¼¥É¥³¥Ô¡¼¤Ë»È¤¨¤Þ¤¹: ´Ä¶­ÊÑ¿ô CGIDISP ¤ò¤Þ¤º",
-+ " ¥Á¥§¥Ã¥¯¤·¡¢¼¡¤Ë CGIPRNT ¤òÄ´¤Ù¤Þ¤¹¡£¤³¤ì¤é¤Î½ÐÎÏ¥É¥é¥¤¥Ð¤Ë¤Ï¥ª¥×¥·¥ç",
-+ " ¥ó¤Ï¤¢¤ê¤Þ¤»¤ó¡£"
-+ #endif /* JAPANESE_DOC */
-  END_HELP(cgi)
-  #endif
 diff -rc term/cgm.trm.ORG term/cgm.trm
-*** term/cgm.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/cgm.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/cgm.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/cgm.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1750,1755 ****
---- 1750,1756 ----
+*** 1757,1762 ****
+--- 1757,1763 ----
   
   #ifdef TERM_HELP
   START_HELP(cgm)
@@ -1252,8 +1377,8 @@ diff -rc term/cgm.trm.ORG term/cgm.trm
   "?commands set terminal cgm",
   "?set terminal cgm",
 ***************
-*** 2019,2024 ****
---- 2020,2301 ----
+*** 2026,2031 ****
+--- 2027,2308 ----
   " which should get you the first entry in your application's default font",
   " table. 'Helvetica Bold' will give you its second entry, etc.",
   ""
@@ -1537,11 +1662,11 @@ diff -rc term/cgm.trm.ORG term/cgm.trm
   END_HELP(cgm)
   #endif /* TERM_HELP */
 diff -rc term/context.trm.ORG term/context.trm
-*** term/context.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/context.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/context.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/context.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1965,1970 ****
---- 1965,1971 ----
+*** 1974,1979 ****
+--- 1974,1980 ----
   
   #ifdef TERM_HELP
   START_HELP(context)
@@ -1550,8 +1675,8 @@ diff -rc term/context.trm.ORG term/context.trm
   "?commands set terminal context",
   "?set terminal context",
 ***************
-*** 2106,2111 ****
---- 2107,2262 ----
+*** 2117,2122 ****
+--- 2118,2275 ----
   "      \\useGNUPLOTgraphic[sin]",
   "      \\stoptext",
   " This will run gnuplot automatically and include the resulting figure in the document."
@@ -1560,6 +1685,8 @@ diff -rc term/context.trm.ORG term/context.trm
 + "?commands set terminal context",
 + "?set terminal context",
 + "?terminal context",
++ "?set term context",
++ "?term context",
 + "?context",
 + " ConTeXt ¤Ï (³¨¤ÎÉÁ²è¤Î¤¿¤á¤Ë) Metapost ¤È¹âÅÙ¤ËÍ»¹ç¤·¡¢¹âÉÊ¼Á¤Ê PDF Ê¸",
 + " ½ñ¤òÀ¸À®¤¹¤ë¤¿¤á¤Î TeX ¤Î¥Þ¥¯¥í¥Ñ¥Ã¥±¡¼¥¸¤Ç¤¹¡£¤³¤Î½ÐÎÏ·Á¼°¤Ï¡¢Metafun",
@@ -1709,8 +1836,8 @@ diff -rc term/context.trm.ORG term/context.trm
   #endif /* TERM_HELP */
   
 diff -rc term/corel.trm.ORG term/corel.trm
-*** term/corel.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/corel.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/corel.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/corel.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 431,436 ****
 --- 431,437 ----
@@ -1750,11 +1877,11 @@ diff -rc term/corel.trm.ORG term/corel.trm
   END_HELP(corel)
   #endif /* TERM_HELP */
 diff -rc term/debug.trm.ORG term/debug.trm
-*** term/debug.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/debug.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/debug.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/debug.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 309,314 ****
---- 309,315 ----
+*** 375,380 ****
+--- 375,381 ----
   
   #ifdef TERM_HELP
   START_HELP(debug)
@@ -1763,8 +1890,8 @@ diff -rc term/debug.trm.ORG term/debug.trm
   "?commands set terminal debug",
   "?set terminal debug",
 ***************
-*** 318,322 ****
---- 319,334 ----
+*** 384,388 ****
+--- 385,400 ----
   "?debug",
   " This terminal is provided to allow for the debugging of `gnuplot`.  It is",
   " likely to be of use only for users who are modifying the source code."
@@ -1782,11 +1909,11 @@ diff -rc term/debug.trm.ORG term/debug.trm
   END_HELP(debug)
   #endif
 diff -rc term/djsvga.trm.ORG term/djsvga.trm
-*** term/djsvga.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/djsvga.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/djsvga.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/djsvga.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 471,476 ****
---- 471,477 ----
+*** 473,478 ****
+--- 473,479 ----
   */
   #ifdef TERM_HELP
   START_HELP(svga)
@@ -1795,8 +1922,8 @@ diff -rc term/djsvga.trm.ORG term/djsvga.trm
   "?commands set terminal svga",
   "?set terminal svga",
 ***************
-*** 483,487 ****
---- 484,503 ----
+*** 485,489 ****
+--- 486,505 ----
   "",
   " Syntax:",
   "       set terminal svga {\"<fontname>\"}"
@@ -1818,11 +1945,11 @@ diff -rc term/djsvga.trm.ORG term/djsvga.trm
   END_HELP(svga)
   #endif /* TERM_HELP */
 diff -rc term/dumb.trm.ORG term/dumb.trm
-*** term/dumb.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/dumb.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/dumb.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/dumb.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 564,569 ****
---- 564,570 ----
+*** 580,585 ****
+--- 580,586 ----
   
   #ifdef TERM_HELP
   START_HELP(dumb)
@@ -1831,11 +1958,11 @@ diff -rc term/dumb.trm.ORG term/dumb.trm
   "?commands set terminal dumb",
   "?set terminal dumb",
 ***************
-*** 599,603 ****
---- 600,642 ----
-  "         -0.8 +   +       ++||||+   +       +        ++||||+  + |",
-  "           -1 +---+--------+--------+-------+--------+--------+-+",
-  "                 -4       -2        0       2        4        6  "
+*** 622,626 ****
+--- 623,672 ----
+  "        -0.8 +           ++||||+                    ++||||+    |",
+  "          -1 +---+--------+--------+-------+--------+--------+-+",
+  "                -4       -2        0       2        4        6  "
 + #else /* JAPANESE_DOC */
 + "1 dumb",
 + "?commands set terminal dumb",
@@ -1849,6 +1976,7 @@ diff -rc term/dumb.trm.ORG term/dumb.trm
 + "",
 + " ½ñ¼°:",
 + "       set terminal dumb {size <xchars>,<ychars>} {[no]feed}",
++ "                         {aspect <htic>{,<vtic>}}",
 + #ifndef NO_DUMB_ENHANCED_SUPPORT
 + "                         {[no]enhanced}",
 + #endif
@@ -1857,28 +1985,34 @@ diff -rc term/dumb.trm.ORG term/dumb.trm
 + " ¤È¤Ê¤Ã¤Æ¤¤¤Þ¤¹¡£ºÇ¸å¤Î²þ¹Ô¤Ï¡¢`feed` ¥ª¥×¥·¥ç¥ó¤¬ÀßÄê¤µ¤ì¤Æ¤¤¤ë¾ì¹ç¤Î¤ß",
 + " ½ÐÎÏ¤µ¤ì¤Þ¤¹¡£",
 + "",
-+ " Îã:",
-+ "       set term dumb size 60,15",
-+ "       plot [-5:6.5] sin(x) with impulse",
++ " ¥ª¥×¥·¥ç¥ó `aspect` ¤Ï¡¢¥°¥é¥Õ¤Î¥¢¥¹¥Ú¥¯¥ÈÈæ¤ÎÀ©¸æ¤Ë»ÈÍÑ¤·¤Þ¤¹¡£¤³¤ì¤Ï",
++ " ¿åÊ¿¼´¡¢¿âÄ¾¼´¤ÎÌÜÀ¹¤ê¹ï¤ß¤ÎÄ¹¤µ¤òÀßÄê¤·¤Þ¤¹¡£À°¿ô¤Î»ØÄê¤Î¤ß¤¬µö¤µ¤ì¤Æ",
++ " ¤¤¤Æ¡¢¥Ç¥Õ¥©¥ë¥È¤Ï 2,1 ¤Ç¡¢¤³¤ì¤Ï¶¦ÄÌ¤Î¥¹¥¯¥ê¡¼¥ó¥Õ¥©¥ó¥È¤Î¥¢¥¹¥Ú¥¯¥ÈÈæ",
++ " ¤ËÂÐ±þ¤·¤Þ¤¹¡£",
 + "",
-+ "            1 +-------------------------------------------------+",
-+ "          0.8 +|||++                   ++||||++   sin(x) +----+ |",
-+ "          0.6 +|||||+                 ++|||||||+                |",
-+ "          0.4 +||||||+               ++|||||||||+               |",
-+ "          0.2 +|||||||+             ++|||||||||||+             +|",
-+ "            0 ++++++++++++++++++++++++++++++++++++++++++++++++++|",
-+ "         -0.2 +        +|||||||||||+              +|||||||||||+ |",
-+ "         -0.4 +         +|||||||||+                +|||||||||+  |",
-+ "         -0.6 +          +|||||||+                  +|||||||+   |",
-+ "         -0.8 +   +       ++||||+   +       +        ++||||+  + |",
-+ "           -1 +---+--------+--------+-------+--------+--------+-+",
-+ "                 -4       -2        0       2        4        6  "
++ " Îã:",
++ "       set term dumb size 60,15 aspect 1",
++ "       set tics nomirror scale 0.5",
++ "       plot [-5:6.5] sin(x) with impulse ls -1",
++ "",
++ "           1 +-------------------------------------------------+",
++ "         0.8 +|||++                   ++||||++                 |",
++ "         0.6 +|||||+                 ++|||||||+  sin(x) +----+ |",
++ "         0.4 +||||||+               ++|||||||||+               |",
++ "         0.2 +|||||||+             ++|||||||||||+             +|",
++ "           0 ++++++++++++++++++++++++++++++++++++++++++++++++++|",
++ "        -0.2 +        +|||||||||||+              +|||||||||||+ |",
++ "        -0.4 +         +|||||||||+                +|||||||||+  |",
++ "        -0.6 +          +|||||||+                  +|||||||+   |",
++ "        -0.8 +           ++||||+                    ++||||+    |",
++ "          -1 +---+--------+--------+-------+--------+--------+-+",
++ "                -4       -2        0       2        4        6  "
 + #endif /* JAPANESE_DOC */
   END_HELP(dumb)
   #endif /* TERM_HELP */
 diff -rc term/dxf.trm.ORG term/dxf.trm
-*** term/dxf.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/dxf.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/dxf.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/dxf.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 404,409 ****
 --- 404,410 ----
@@ -1915,8 +2049,8 @@ diff -rc term/dxf.trm.ORG term/dxf.trm
   END_HELP(dxf)
   #endif /* TERM_HELP */
 diff -rc term/dxy.trm.ORG term/dxy.trm
-*** term/dxy.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/dxy.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/dxy.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/dxy.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 191,196 ****
 --- 191,197 ----
@@ -1947,8 +2081,8 @@ diff -rc term/dxy.trm.ORG term/dxy.trm
   END_HELP(dxy800a)
   #endif
 diff -rc term/eepic.trm.ORG term/eepic.trm
-*** term/eepic.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/eepic.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/eepic.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/eepic.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 577,582 ****
 --- 577,583 ----
@@ -2056,11 +2190,11 @@ diff -rc term/eepic.trm.ORG term/eepic.trm
   END_HELP(eepic)
   #endif /* TERM_HELP */
 diff -rc term/emf.trm.ORG term/emf.trm
-*** term/emf.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/emf.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/emf.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/emf.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1771,1776 ****
---- 1771,1777 ----
+*** 1957,1962 ****
+--- 1957,1963 ----
   
   #ifdef TERM_HELP
   START_HELP(emf)
@@ -2069,11 +2203,11 @@ diff -rc term/emf.trm.ORG term/emf.trm
   "?commands set terminal emf",
   "?set terminal emf",
 ***************
-*** 1812,1816 ****
---- 1813,1862 ----
+*** 1994,1998 ****
+--- 1995,2040 ----
+  "",
   " Examples:",
-  "       set terminal emf 'Times Roman Italic, 12'",
-  "       set terminal emf dashed    # otherwise all lines are solid"
+  "       set terminal emf 'Times Roman Italic, 12'"
 + #else /* JAPANESE_DOC */
 + "1 emf",
 + "?commands set terminal emf",
@@ -2086,7 +2220,7 @@ diff -rc term/emf.trm.ORG term/emf.trm
 + " ¤³¤Î·Á¼°¤Î¥Õ¥¡¥¤¥ë¤ÏÂ¿¤¯¤Î MS-Windows ¥¢¥×¥ê¥±¡¼¥·¥ç¥ó¤ÇÇ§¼±¤Ç¤­¤Þ¤¹¡£",
 + "",
 + " ½ñ¼°:",
-+ "       set terminal emf {color | monochrome} {solid | dashed}",
++ "       set terminal emf {color | monochrome}",
 + "                        {enhanced {noproportional}}",
 + "                        {rounded | butt}",
 + "                        {linewidth <LW>} {dashlength <DL>}",
@@ -2095,9 +2229,6 @@ diff -rc term/emf.trm.ORG term/emf.trm
 + "                        {fontscale <scale>}",
 + "",
 + " `monochorome` ¥â¡¼¥É¤ÏÀÞ¤ìÀþ¤òÅÀÀþ¤Î¥Ñ¥¿¡¼¥ó¤ò½Û´Ä¤µ¤»¤ÆÂÇ¤Á½Ð¤·¤Þ¤¹¡£",
-+ " `color` ¥â¡¼¥É¤ÏÀÞ¤ìÀþ¤ò¤¤¤¯¤Ä¤«¤Î¿§¤ÇÂÇ¤Á½Ð¤·¡¢¤¹¤Ù¤Æ¤Î 8 ¤Ä¤Î¥Ç¥Õ¥©",
-+ " ¥ë¥È¿§¤ò»È¤¤¤Ä¤¯¤·¤¿¸å¤Ë¤Î¤ßÅÀÀþ¥Ñ¥¿¡¼¥ó¤òÊÑ²½¤µ¤»¤Þ¤¹¡£",
-+ " `solid` ¤ÏÁ´¤Æ¤ÎÀþ¤ò¼ÂÀþ¤Ç½ñ¤­¡¢ÅÀÀþ¤Î¥Ñ¥¿¡¼¥ó¤ÏÅÉ¤ê¤Ä¤Ö¤·¤Þ¤¹¡£",
 + " `linewidth <factor>` ¤ÏÁ´¤Æ¤ÎÀþÉý¤ò¤³¤³¤Ç»ØÄê¤¹¤ëÃÍÇÜ¤Ë¤·¤Þ¤¹¡£",
 + " `dashlength <factor>` ¤Ï¡¢ÂÀ¤¤Àþ¤Ë¤ÏÊØÍø¤Ç¤·¤ç¤¦¡£",
 + " `<fontname>` ¤Ï¥Õ¥©¥ó¥ÈÌ¾¡¢",
@@ -2112,18 +2243,17 @@ diff -rc term/emf.trm.ORG term/emf.trm
 + " ¤ò¹¥¤Þ¤Ê¤¤¾ì¹ç¡¢¥ª¥×¥·¥ç¥ó `noproportional` ¤ò»È¤¦¤³¤È¤Ç¤³¤ÎÊäÀµ¤ò¥ª¥Õ",
 + " ¤Ë¤Ç¤­¤Þ¤¹¡£",
 + "",
-+ " ¥Ç¥Õ¥©¥ë¥È¤ÎÀßÄê¤Ï¡¢`color dashed font \"Arial,12\" size 1024,768` ¤Ç¡¢",
++ " ¥Ç¥Õ¥©¥ë¥È¤ÎÀßÄê¤Ï¡¢`color font \"Arial,12\" size 1024,768` ¤Ç¡¢",
 + " `default` ¤òÁªÂò¤¹¤ë¤ÈÁ´¤Æ¤Î¥ª¥×¥·¥ç¥ó¤¬¤½¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÃÍ¤Ë¤Ê¤ê¤Þ¤¹¡£",
 + "",
 + " Îã:",
-+ "       set terminal emf 'Times Roman Italic, 12'",
-+ "       set terminal emf color solid    # ÌÌÅÝ¤ÊÅÀÀþ¤Ê¤É¾Ã¤¨¤Æ¤·¤Þ¤¨ !"
++ "       set terminal emf 'Times Roman Italic, 12'"
 + #endif /* JAPANESE_DOC */
   END_HELP(emf)
   #endif /* TERM_HELP */
 diff -rc term/emxvga.trm.ORG term/emxvga.trm
-*** term/emxvga.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/emxvga.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/emxvga.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/emxvga.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 475,480 ****
 --- 475,481 ----
@@ -2178,8 +2308,8 @@ diff -rc term/emxvga.trm.ORG term/emxvga.trm
   END_HELP(emxvga)
   #endif /* TERM_HELP */
 diff -rc term/epson.trm.ORG term/epson.trm
-*** term/epson.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/epson.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/epson.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/epson.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 1090,1095 ****
 --- 1090,1096 ----
@@ -2292,8 +2422,8 @@ diff -rc term/epson.trm.ORG term/epson.trm
   END_HELP(epson_180dpi)
   #endif /* TERM_HELP */
 diff -rc term/excl.trm.ORG term/excl.trm
-*** term/excl.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/excl.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/excl.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/excl.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 273,278 ****
 --- 273,279 ----
@@ -2324,8 +2454,8 @@ diff -rc term/excl.trm.ORG term/excl.trm
   END_HELP(excl)
   #endif
 diff -rc term/fig.trm.ORG term/fig.trm
-*** term/fig.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/fig.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/fig.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/fig.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 1290,1295 ****
 --- 1290,1296 ----
@@ -2441,11 +2571,11 @@ diff -rc term/fig.trm.ORG term/fig.trm
   #endif /* TERM_HELP */
   
 diff -rc term/gd.trm.ORG term/gd.trm
-*** term/gd.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/gd.trm	2012-01-22 14:37:58.000000000 +0900
+*** term/gd.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/gd.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 2343,2348 ****
---- 2343,2349 ----
+*** 2416,2421 ****
+--- 2416,2422 ----
   #ifndef JPEG_HELP_ONLY
   #ifdef TERM_HELP
   START_HELP(png)
@@ -2454,8 +2584,8 @@ diff -rc term/gd.trm.ORG term/gd.trm
   "?commands set terminal png",
   "?set terminal png",
 ***************
-*** 2424,2429 ****
---- 2425,2515 ----
+*** 2492,2497 ****
+--- 2493,2580 ----
   " Use 24 bits of color information per pixel, with a transparent background.",
   " Use the `enhanced text` mode to control the layout of strings to be printed.",
   ""
@@ -2521,16 +2651,13 @@ diff -rc term/gd.trm.ORG term/gd.trm
 + " ÉÁ²è½ªÎ»¸å¤ÎÃ¼¤ÎÍ¾Çò¤Ï¡¢¥ª¥×¥·¥ç¥ó `crop` ¤Ç¼è¤ê½ü¤¯¤³¤È¤¬¤Ç¤­¡¢¤½¤Î·ë",
 + " ²Ì¤È¤·¤Æ¤½¤Î²èÁü¥µ¥¤¥º¤Ï¾®¤µ¤¯¤Ê¤ê¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Ï `nocrop` ¤Ç¤¹¡£",
 + "",
-+ " ÇØ·Ê¿§¤Ï 'xrrggbb' ¤Î·Á¼°¤Ç»ØÄê¤·¤Þ¤¹¡£¤³¤³¤Ç¡¢x ¤Ï¤½¤Î¤Þ¤ÞÊ¸»ú 'x' ¤ò",
-+ " °ÕÌ£¤·¡¢'rrggbb' ¤ÏÀÖ¡¢ÎÐ¡¢ÀÄ¤Î 16 ¿Ê¿ô¤Ç¤ÎÀ®Ê¬¤Ç¤¹¡£Îã¤¨¤Ð 'x00ff00'",
-+ " ¤ÏÎÐ¤òÉ½¤·¤Þ¤¹¡£ÇØ·Ê¿§°Ê³°¤ÎÄÉ²Ã¤Î¿§»ØÄê¤ÏÈó¿ä¾©¤Ç¤¹¡£",
-+ "",
 + "2 Îã",
 + "?set term png examples",
-+ "       set terminal png medium size 640,480 xffffff",
++ "       set terminal png medium size 640,480 background '#ffffff'",
 + "",
 + " ¤³¤ÎÎã¤Ï medium ¥µ¥¤¥º¤Î¡¢Âç¤­¤µÊÑ¹¹ÉÔÇ½¤Ç²óÅ¾¤Ç¤­¤Ê¤¤ÁÈ¤ß¹þ¤ß¥Õ¥©¥ó¥È",
-+ " ¤ò»ÈÍÑ¤·¡¢Æ©ÌÀ²½¤µ¤ì¤Ê¤¤ÇØ·Ê¿§¤È¤·¤ÆÇò (xffffff) ¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
++ " ¤ò»ÈÍÑ¤·¡¢Æ©ÌÀ²½¤µ¤ì¤Ê¤¤ÇØ·Ê¿§¤È¤·¤ÆÇò (16 ¿Ê¿ô¤Î 24bit RGB) ¤ò»ÈÍÑ¤·¤Þ",
++ " ¤¹¡£",
 + "",
 + "       set terminal png font arial 14 size 800,600",
 + "",
@@ -2548,8 +2675,8 @@ diff -rc term/gd.trm.ORG term/gd.trm
   #endif /* TERM_HELP */
   #endif /* JPEG_HELP_ONLY */
 ***************
-*** 2499,2504 ****
---- 2585,2591 ----
+*** 2574,2579 ****
+--- 2657,2663 ----
   
   #ifdef TERM_HELP
   START_HELP(jpeg)
@@ -2558,10 +2685,10 @@ diff -rc term/gd.trm.ORG term/gd.trm
   "?commands set terminal jpeg",
   "?set terminal jpeg",
 ***************
-*** 2551,2556 ****
---- 2638,2696 ----
-  " in hexadecimal.  For example, 'x00ff00' is green.  The specification of",
-  " additional colors other than the background is deprecated.",
+*** 2621,2626 ****
+--- 2705,2759 ----
+  " Blank space at the edges of the finished plot may be trimmed using the `crop`",
+  " option, resulting in a smaller final image size. Default is `nocrop`.",
   ""
 + #else /* JAPANESE_DOC */
 + "1 jpeg",
@@ -2610,18 +2737,14 @@ diff -rc term/gd.trm.ORG term/gd.trm
 + " ¤¹¡£°Ê²¼¤â»²¾È: `canvas`, `set size`¡£",
 + " ÉÁ²è½ªÎ»¸å¤ÎÃ¼¤ÎÍ¾Çò¤Ï¡¢¥ª¥×¥·¥ç¥ó `crop` ¤Ç¼è¤ê½ü¤¯¤³¤È¤¬¤Ç¤­¡¢¤½¤Î·ë",
 + " ²Ì¤È¤·¤Æ¤½¤Î²èÁü¥µ¥¤¥º¤Ï¾®¤µ¤¯¤Ê¤ê¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Ï `nocrop` ¤Ç¤¹¡£",
-+ "",
-+ " ÇØ·Ê¿§¤Ï 'xrrggbb' ¤Î·Á¼°¤Ç»ØÄê¤·¤Þ¤¹¡£¤³¤³¤Ç¡¢x ¤Ï¤½¤Î¤Þ¤ÞÊ¸»ú 'x' ¤ò",
-+ " °ÕÌ£¤·¡¢'rrggbb' ¤ÏÀÖ¡¢ÎÐ¡¢ÀÄ¤Î 16 ¿Ê¿ô¤Ç¤ÎÀ®Ê¬¤Ç¤¹¡£Îã¤¨¤Ð 'x00ff00'",
-+ " ¤ÏÎÐ¤òÉ½¤·¤Þ¤¹¡£ÇØ·Ê¿§°Ê³°¤ÎÄÉ²Ã¤Î¿§»ØÄê¤ÏÈó¿ä¾©¤Ç¤¹¡£",
 + ""
 + #endif /* JAPANESE_DOC */
   END_HELP(jpeg)
   #endif /* TERM_HELP */
   #endif /* HAVE_GD_JPEG */
 ***************
-*** 2653,2658 ****
---- 2793,2799 ----
+*** 2730,2735 ****
+--- 2863,2869 ----
   
   #ifdef TERM_HELP
   START_HELP(gif)
@@ -2630,8 +2753,8 @@ diff -rc term/gd.trm.ORG term/gd.trm
   "?commands set terminal gif",
   "?set terminal gif",
 ***************
-*** 2754,2759 ****
---- 2895,3008 ----
+*** 2826,2831 ****
+--- 2960,3070 ----
   " frames of the animation sequence are created by the script file animate2.dem",
   " from the standard collection of demos.",
   ""
@@ -2717,16 +2840,13 @@ diff -rc term/gd.trm.ORG term/gd.trm
 + " ÉÁ²è½ªÎ»¸å¤ÎÃ¼¤ÎÍ¾Çò¤Ï¡¢¥ª¥×¥·¥ç¥ó `crop` ¤Ç¼è¤ê½ü¤¯¤³¤È¤¬¤Ç¤­¡¢¤½¤Î·ë",
 + " ²Ì¤È¤·¤Æ¤½¤Î²èÁü¥µ¥¤¥º¤Ï¾®¤µ¤¯¤Ê¤ê¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Ï `nocrop` ¤Ç¤¹¡£",
 + "",
-+ " ÇØ·Ê¿§¤Ï 'xrrggbb' ¤Î·Á¼°¤Ç»ØÄê¤·¤Þ¤¹¡£¤³¤³¤Ç¡¢x ¤Ï¤½¤Î¤Þ¤ÞÊ¸»ú 'x' ¤ò",
-+ " °ÕÌ£¤·¡¢'rrggbb' ¤ÏÀÖ¡¢ÎÐ¡¢ÀÄ¤Î 16 ¿Ê¿ô¤Ç¤ÎÀ®Ê¬¤Ç¤¹¡£Îã¤¨¤Ð 'x00ff00'",
-+ " ¤ÏÎÐ¤òÉ½¤·¤Þ¤¹¡£ÇØ·Ê¿§°Ê³°¤ÎÄÉ²Ã¤Î¿§»ØÄê¤ÏÈó¿ä¾©¤Ç¤¹¡£",
-+ "",
 + "2 Îã",
 + "?set term gif examples",
-+ "       set terminal gif medium size 640,480 xffffff",
++ "       set terminal gif medium size 640,480 background '#ffffff'",
 + "",
 + " ¤³¤ÎÎã¤Ï medium ¥µ¥¤¥º¤Î¡¢Âç¤­¤µÊÑ¹¹ÉÔÇ½¤Ç²óÅ¾¤Ç¤­¤Ê¤¤ÁÈ¤ß¹þ¤ß¥Õ¥©¥ó¥È",
-+ " ¤ò»ÈÍÑ¤·¡¢Æ©ÌÀ²½¤µ¤ì¤Ê¤¤ÇØ·Ê¿§¤È¤·¤ÆÇò (xffffff) ¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
++ " ¤ò»ÈÍÑ¤·¡¢Æ©ÌÀ²½¤µ¤ì¤Ê¤¤ÇØ·Ê¿§¤È¤·¤ÆÇò (16 ¿Ê¿ô¤Î 24bit RGB) ¤ò»ÈÍÑ¤·¤Þ",
++ " ¤¹¡£",
 + "",
 + "       set terminal gif font arial 14 enhanced",
 + "",
@@ -2735,7 +2855,7 @@ diff -rc term/gd.trm.ORG term/gd.trm
 + " ¤¤¤Æ¤Ï°Ê²¼»²¾È: `fonts`¡£¤³¤ì¤Ï¥¹¥±¡¼¥é¥Ö¥ë¥Õ¥©¥ó¥È¤Ê¤Î¤Ç¡¢³ÈÄ¥Ê¸»úÎó",
 + " ½èÍý¥â¡¼¥É¤¬»ÈÍÑ¤Ç¤­¤Þ¤¹¡£",
 + "",
-+ "       set term gif animate transparent opt delay 10 size 200,200 x000000",
++ "       set term gif animate transparent opt delay 10 size 200,200",
 + "       load \"animate2.dem\"",
 + "",
 + " ¤³¤ì¤Ï¡¢¥¢¥Ë¥á¡¼¥·¥ç¥ó GIF ¥Õ¥¡¥¤¥ë¤ÎºîÀ®ÍÑ¤Ë gif ½ÐÎÏ·Á¼°¤ò³«¤­¤Þ¤¹¡£",
@@ -2747,11 +2867,11 @@ diff -rc term/gd.trm.ORG term/gd.trm
   #endif /* TERM_HELP */
   #endif /* HAVE_GD_GIF */
 diff -rc term/ggi.trm.ORG term/ggi.trm
-*** term/ggi.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/ggi.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/ggi.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/ggi.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1504,1509 ****
---- 1504,1510 ----
+*** 1510,1515 ****
+--- 1510,1516 ----
   
   #ifdef TERM_HELP
   START_HELP(ggi)
@@ -2760,8 +2880,8 @@ diff -rc term/ggi.trm.ORG term/ggi.trm
   "?commands set terminal ggi",
   "?set terminal ggi",
 ***************
-*** 1537,1541 ****
---- 1538,1578 ----
+*** 1543,1547 ****
+--- 1544,1584 ----
   "    set term ggi acc 10",
   "    set term ggi acc 1 mode V1024x768",
   "    set term ggi V1024x768"
@@ -2804,8 +2924,8 @@ diff -rc term/ggi.trm.ORG term/ggi.trm
   END_HELP(ggi)
   #endif
 diff -rc term/gpic.trm.ORG term/gpic.trm
-*** term/gpic.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/gpic.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/gpic.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/gpic.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 294,299 ****
 --- 294,300 ----
@@ -2817,11 +2937,11 @@ diff -rc term/gpic.trm.ORG term/gpic.trm
   "?commands set terminal gpic",
   "?set terminal gpic",
 ***************
-*** 355,359 ****
---- 356,425 ----
-  "       .PS 6.0",
-  "       copy \"trig.pic\"",
-  "       .PE"
+*** 350,354 ****
+--- 351,415 ----
+  "",
+  "       set terminal gpic x y",
+  ""
 + #else /* JAPANESE_DOC */
 + "1 gpic",
 + "?commands set terminal gpic",
@@ -2877,21 +2997,16 @@ diff -rc term/gpic.trm.ORG term/gpic.trm
 + " ¤³¤ì¤Ï¡¢²£¤Ë 2 ¤Ä¡¢½Ä¤Ë 2 ¤Ä¤º¤ÄÊÂ¤ó¤À 4 ¤Ä¤Î¥°¥é¥Õ¤«¤é¤Ê¤ë¡¢8 ¥¤¥ó¥Á",
 + " ¤Î¹­¤µ¤Î¿Þ¤òÀ¸À®¤·¤Þ¤¹¡£",
 + "",
-+ " °Ê²¼¤Î¥³¥Þ¥ó¥É¤Ç¤âÆ±¤¸¤³¤È¤¬¤Ç¤­¤Þ¤¹¡£",
++ " °Ê²¼¤Î¤è¤¦¤Ë x, y ¤ò»ØÄê¤¹¤ë¤³¤È¤Ç¤âÆ±¤¸¤³¤È¤¬¤Ç¤­¤Þ¤¹¡£",
 + "",
 + "       set terminal gpic x y",
-+ "",
-+ " ¤³¤ì¤òÎã¤¨¤Ð°Ê²¼¤Î¤è¤¦¤Ë»È¤¤¤Þ¤¹¡£",
-+ "",
-+ "       .PS 6.0",
-+ "       copy \"trig.pic\"",
-+ "       .PE"
++ ""
 + #endif /* JAPANESE_DOC */
   END_HELP(gpic)
   #endif /* TERM_HELP */
 diff -rc term/grass.trm.ORG term/grass.trm
-*** term/grass.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/grass.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/grass.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/grass.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 624,629 ****
 --- 624,630 ----
@@ -2924,8 +3039,8 @@ diff -rc term/grass.trm.ORG term/grass.trm
   END_HELP(grass)
   #endif
 diff -rc term/hp26.trm.ORG term/hp26.trm
-*** term/hp26.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/hp26.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/hp26.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/hp26.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 691,696 ****
 --- 691,697 ----
@@ -2956,8 +3071,8 @@ diff -rc term/hp26.trm.ORG term/hp26.trm
   END_HELP(hp2623a)
   #endif
 diff -rc term/hp2648.trm.ORG term/hp2648.trm
-*** term/hp2648.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/hp2648.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/hp2648.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/hp2648.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 188,193 ****
 --- 188,194 ----
@@ -2988,8 +3103,8 @@ diff -rc term/hp2648.trm.ORG term/hp2648.trm
   END_HELP(hp2648)
   #endif
 diff -rc term/hp500c.trm.ORG term/hp500c.trm
-*** term/hp500c.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/hp500c.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/hp500c.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/hp500c.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 527,532 ****
 --- 527,533 ----
@@ -3029,11 +3144,11 @@ diff -rc term/hp500c.trm.ORG term/hp500c.trm
   END_HELP(hp500c)
   #endif /* TERM_HELP */
 diff -rc term/hpgl.trm.ORG term/hpgl.trm
-*** term/hpgl.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/hpgl.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/hpgl.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/hpgl.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 2611,2616 ****
---- 2611,2617 ----
+*** 2610,2615 ****
+--- 2610,2616 ----
   #endif /* TERM_PROTO_ONLY */
   #ifdef TERM_HELP
   START_HELP(hpgl)
@@ -3042,8 +3157,8 @@ diff -rc term/hpgl.trm.ORG term/hpgl.trm
   "?commands set terminal hpgl",
   "?set terminal hpgl",
 ***************
-*** 2688,2692 ****
---- 2689,2774 ----
+*** 2687,2691 ****
+--- 2688,2773 ----
   " to bother with `set encoding`.",
   "",
   " HPGL graphics can be imported by many software packages."
@@ -3131,8 +3246,8 @@ diff -rc term/hpgl.trm.ORG term/hpgl.trm
   END_HELP(hpgl)
   #endif /* TERM_HELP */
 diff -rc term/hpljii.trm.ORG term/hpljii.trm
-*** term/hpljii.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/hpljii.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/hpljii.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/hpljii.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 401,406 ****
 --- 401,407 ----
@@ -3180,8 +3295,8 @@ diff -rc term/hpljii.trm.ORG term/hpljii.trm
   END_HELP(hpljii)
   #endif /* TERM_HELP */
 diff -rc term/hppj.trm.ORG term/hppj.trm
-*** term/hppj.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/hppj.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/hppj.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/hppj.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 273,278 ****
 --- 273,279 ----
@@ -3217,8 +3332,8 @@ diff -rc term/hppj.trm.ORG term/hppj.trm
   END_HELP(hppj)
   #endif
 diff -rc term/imagen.trm.ORG term/imagen.trm
-*** term/imagen.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/imagen.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/imagen.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/imagen.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 886,891 ****
 --- 886,892 ----
@@ -3263,8 +3378,8 @@ diff -rc term/imagen.trm.ORG term/imagen.trm
   END_HELP(imagen)
   #endif
 diff -rc term/kyo.trm.ORG term/kyo.trm
-*** term/kyo.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/kyo.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/kyo.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/kyo.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 204,209 ****
 --- 204,210 ----
@@ -3303,8 +3418,8 @@ diff -rc term/kyo.trm.ORG term/kyo.trm
   END_HELP(kyo)
   #endif
 diff -rc term/latex.trm.ORG term/latex.trm
-*** term/latex.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/latex.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/latex.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/latex.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 950,955 ****
 --- 950,956 ----
@@ -3386,11 +3501,11 @@ diff -rc term/latex.trm.ORG term/latex.trm
   END_HELP(latex)
   #endif /* TERM_TABLE */
 diff -rc term/linux.trm.ORG term/linux.trm
-*** term/linux.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/linux.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/linux.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/linux.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 336,341 ****
---- 336,342 ----
+*** 451,456 ****
+--- 451,457 ----
   
   #ifdef TERM_HELP
   START_HELP(linux)
@@ -3399,8 +3514,8 @@ diff -rc term/linux.trm.ORG term/linux.trm
   "?commands set terminal linux",
   "?set terminal linux",
 ***************
-*** 347,351 ****
---- 348,365 ----
+*** 462,466 ****
+--- 463,480 ----
   " environment variable GSVGAMODE for the default mode; if not set, it uses",
   " 1024x768x256 as default mode or, if that is not possible, 640x480x16",
   " (standard VGA)."
@@ -3420,8 +3535,8 @@ diff -rc term/linux.trm.ORG term/linux.trm
   END_HELP(linux)
   #endif
 diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
-*** term/lua/gnuplot-tikz.help.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/lua/gnuplot-tikz.help	2012-01-22 14:46:46.000000000 +0900
+*** term/lua/gnuplot-tikz.help.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/lua/gnuplot-tikz.help	2014-12-09 12:13:30.000000000 +0900
 ***************
 *** 1,3 ****
 --- 1,4 ----
@@ -3430,8 +3545,8 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
   "?set terminal lua tikz",
   "?set term lua tikz",
 ***************
-*** 165,167 ****
---- 166,340 ----
+*** 168,170 ****
+--- 169,346 ----
   " Strings have to be put in single or double quotes. Double quoted",
   " strings may contain special characters like newlines '\\n' etc.",
   ""
@@ -3448,7 +3563,6 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
 + "",
 + "      {latex | tex | context}",
 + "      {color | monochrome}",
-+ "      {dashed | solid}",
 + "      {nooriginreset | originreset}",
 + "      {nogparrows | gparrows}",
 + "      {nogppoints | gppoints}",
@@ -3462,6 +3576,8 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
 + "      {charsize <x>{unit},<y>{unit}}",
 + "      {font \"<fontdesc>\"}",
 + "      {{fontscale | textscale} <scale>}",
++ "      {dashlength | dl <DL>}",
++ "      {linewidth | lw <LW>}",
 + "      {nofulldoc | nostandalone | fulldoc | standalone}",
 + "      {{preamble | header} \"<preamble_string>\"}",
 + "      {tikzplot <ltn>,...}",
@@ -3484,8 +3600,6 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
 + " 'monochrome' ¤Ï¡¢Àþ¤Î¿§ÉÕ¤±¤òÌµ¸ú¤Ë¤·¡¢ÅÉ¤êÄÙ¤·¤ò³¥¿§³¬Ä´¤ËÀÚ¤êÂØ¤¨¤Þ",
 + " ¤¹¡£",
 + "",
-+ " 'solid' ¤Ï¡¢¼ÂÀþ¤Î¤ß¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
-+ "",
 + " 'originreset' ¤Ï¡¢TikZ ²è¤Î¸¶ÅÀ¤ò¡¢ÉÁ²è¤Îº¸²¼³Ñ¤Ø°ÜÆ°¤·¤Þ¤¹¡£¤³¤ì¤Ï¤¤",
 + " ¤¯¤Ä¤«¤ÎÉÁ²è¤ò°ì¤Ä¤Î tikzpicture ´Ä¶­Æâ¤ËÀ°Îó¤¹¤ë¤Î¤Ë»ÈÍÑ¤Ç¤­¤Þ¤¹¡£¤³",
 + " ¤ì¤Ï¡¢multiplot¡¢pm3d ÉÁ²è¤Ç¤Ï½½Ê¬¤Ë¤Ï¥Æ¥¹¥È¤µ¤ì¤Æ¤¤¤Þ¤»¤ó¡£",
@@ -3505,8 +3619,8 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
 + " Äê¤·¤Þ¤¹¡£¥ª¥×¥·¥ç¥ó 'plotsize' ¤« 'tightboundingbox' ¤ò»ÈÍÑ¤·¤¿¾ì¹ç¤Ï",
 + " ¶ë·Á³°ÏÈ¤â¥¯¥ê¥Ã¥Ô¥ó¥°¤ÎÈ¢¤â¤¤¤º¤ì¤âÀßÄê¤·¤Þ¤»¤ó¡£",
 + "",
-+ " 'tightboundingbox' ¤ò¥»¥Ã¥È¤¹¤ë¤È¡¢¥ª¥×¥·¥ç¥ó 'clip' ¤ÏÌµ»ë¤µ¤ì¡¢ºÇ½ªÅª",
-+ " ¤Ê¶ë·Á³°ÏÈ¤Ï tikz ¤¬·×»»¤¹¤ë¼«Á³¤Ê¶ë·Á³°ÏÈ¤Ë¤Ê¤ê¤Þ¤¹¡£",
++ " 'tightboundingbox' ¤òÀßÄê¤¹¤ë¤È¡¢¥ª¥×¥·¥ç¥ó 'clip' ¤ÏÌµ»ë¤µ¤ì¡¢ºÇ½ªÅª¤Ê",
++ " ¶ë·Á³°ÏÈ¤Ï tikz ¤¬·×»»¤¹¤ë¼«Á³¤Ê³°ÏÈ¤Ë¤Ê¤ê¤Þ¤¹¡£",
 + "",
 + " 'background' ¤Ï¡¢ÇØ·Ê¿§¤ò°ú¿ô <colorspec> ¤Ç»ØÄê¤·¤¿ÃÍ¤ËÀßÄê¤·¤Þ¤¹¡£",
 + " <colorspec> ¤ÏÍ­¸ú¤Ê¿§Ì¾¤«¡¢'#' ¤Î¸å¤Ë 16 ¿Ê¿ô¤òÃÖ¤¯ 3 ¥Ð¥¤¥È¤Î RGB ¥³",
@@ -3533,6 +3647,10 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
 + "",
 + " ¥ª¥×¥·¥ç¥ó 'fontscale', 'textscale' ¤Ë¤Ï¡¢½Ì¼ÜÈæ¥Ñ¥é¥á¡¼¥¿¤¬É¬Í×¤Ç¤¹¡£",
 + " ¥°¥é¥ÕÆâ¤Î¤¹¤Ù¤Æ¤ÎÊ¸»úÎó¤¬¤½¤Î½Ì¼ÜÈæ¤Ç¿­½Ì¤µ¤ì¤Þ¤¹¡£",
++ "",
++ " ¥ª¥×¥·¥ç¥ó 'dashlength' ¤Þ¤¿¤Ï 'dl' ¤Ï¡¢ÅÀÀþ-ÇËÀþÉôÊ¬¤ÎÄ¹¤µ¤ò <DL> ÇÜ¤·",
++ " ¤Þ¤¹¤¬¡¢¤³¤ì¤ÏÀµ¤Î¼Â¿ô¤Ç¤¹¡£'linewidth' ¤Þ¤¿¤Ï 'lw' ¤Ï¡¢¤¹¤Ù¤Æ¤ÎÀþÉý¤ò",
++ " <LW> ÇÜ¤·¤Þ¤¹¡£",
 + "",
 + " ¥ª¥×¥·¥ç¥ó 'tex', 'latex', 'context' ¤Ï¡¢TeX ½ÐÎÏ·Á¼°¤ÎÁªÂò¤Ç¤¹¡£¥Ç¥Õ¥©",
 + " ¥ë¥È¤Ï LaTeX ¤Ç¤¹¡£¤½¤Î¥¹¥¿¥¤¥ë¥Õ¥¡¥¤¥ë¤òÆÉ¤ß¹þ¤à¤Ë¤Ï¡¢¤¢¤Ê¤¿¤ÎÊ¸½ñ¥Õ¥¡",
@@ -3608,11 +3726,11 @@ diff -rc term/lua/gnuplot-tikz.help.ORG term/lua/gnuplot-tikz.help
 + ""
 + #endif /* JAPANESE_DOC */
 diff -rc term/lua.trm.ORG term/lua.trm
-*** term/lua.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/lua.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/lua.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/lua.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1342,1347 ****
---- 1342,1348 ----
+*** 1481,1486 ****
+--- 1481,1487 ----
   
   #ifdef TERM_HELP
   START_HELP(lua)
@@ -3621,8 +3739,8 @@ diff -rc term/lua.trm.ORG term/lua.trm
   "?commands set terminal lua",
   "?set terminal lua",
 ***************
-*** 1368,1377 ****
---- 1369,1407 ----
+*** 1507,1516 ****
+--- 1508,1546 ----
   " All arguments will be provided to the selected script for further",
   " evaluation. E.g. 'set term lua tikz help' will cause the script itself",
   " to print additional help on options and choices for the script.",
@@ -3663,8 +3781,8 @@ diff -rc term/lua.trm.ORG term/lua.trm
   "?commands set terminal tikz",
   "?set terminal tikz",
 ***************
-*** 1384,1388 ****
---- 1414,1432 ----
+*** 1523,1527 ****
+--- 1553,1571 ----
   " `set term tikz` is a short form of the command `set term lua tikz`.",
   " See `term lua` for more information.  Use the command `set term tikz help`",
   " to print terminal options."
@@ -3684,64 +3802,9 @@ diff -rc term/lua.trm.ORG term/lua.trm
 + #endif
   END_HELP(tikz)
   #endif /* TERM_HELP */
-diff -rc term/mac.trm.ORG term/mac.trm
-*** term/mac.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/mac.trm	2012-01-22 14:49:13.000000000 +0900
-***************
-*** 137,142 ****
---- 137,143 ----
-  
-  #ifdef TERM_HELP
-  START_HELP(mac)
-+ #ifndef JAPANESE_DOC
-  "1 macintosh",
-  "?set terminal macintosh",
-  "?set term macintosh",
-***************
-*** 167,171 ****
---- 168,206 ----
-  " to multiwin, generate some graphs, and then switch to singlewin again, the",
-  " orginal 'singlewin' window will be resused if it is still open. Otherwise",
-  " a new 'singlewin' window will be created. The 'singlewin' window is not numbered."
-+ #else /* JAPANESE_DOC */
-+ "1 macintosh",
-+ "?set terminal macintosh",
-+ "?set term macintosh",
-+ "?terminal macintosh",
-+ "?term macintosh",
-+ "?macintosh",
-+ " ½ñ¼°:",
-+ "      set terminal macintosh {singlewin | multiwin} {vertical | novertical}",
-+ "                             {size <width>, <height> | default}",
-+ "",
-+ " 'singlewin' ¤ÏÃ±°ì¥¦¥£¥ó¥É¥¦¤Ø¤ÎÀ©¸Â¤Ç¤¢¤ê¡¢¥¢¥Ë¥á¡¼¥·¥ç¥óÍÑ¤ËÍ­ÍÑ¤Ç¤¹¡£",
-+ " 'multiwin' ¤ÏÊ£¿ô¤Î¥¦¥£¥ó¥É¥¦¤¬»È¤¨¤ë¤è¤¦¤Ë¤Ê¤ê¤Þ¤¹¡£",
-+ " 'vertical' ¤Ï gx ¥ª¥×¥·¥ç¥ó¤Î¸µ¤Ç¤Î¤ßÍ­¸ú¤Ç¤¹¡£¤³¤Î¥ª¥×¥·¥ç¥ó¤Ç¤Ï²óÅ¾",
-+ " ¤·¤¿Ê¸»úÎó¤ò¿âÄ¾Êý¸þ¤Ë½ñ¤­¤Þ¤¹¡£novertical ¤Ï¤³¤Î¥ª¥×¥·¥ç¥ó¤òÌµ¸ú¤Ë¤·",
-+ " ¤Þ¤¹¡£",
-+ " size <width>, <height> ¤Ï preferences dialog ¤ÇÀßÄê¤µ¤ì¤¿¥°¥é¥Õ¥µ¥¤¥º",
-+ " ¤ò½ñ¤­´¹¤¨¡¢'set term mac size default' ¤« 'set term mac default' ¤¬»Ø",
-+ " Äê¤µ¤ì¤ë¤Þ¤Ç¤½¤ÎÃÍ¤ÏÊÝ»ý¤µ¤ì¤Þ¤¹¡£",
-+ "",
-+ " 'set term mac size default' ¤Ï¥¦¥£¥ó¥É¥¦¥µ¥¤¥º¤ÎÀßÄê¤ò preferences",
-+ " dialog ¤ÇÀßÄê¤·¤¿¤â¤Î¤Ë¤·¤Þ¤¹¡£",
-+ "",
-+ " 'set term mac default' ¤ÏÁ´¤Æ¤Î¥ª¥×¥·¥ç¥ó¤ò¥Ç¥Õ¥©¥ë¥È¤ÎÃÍ¤ËÀßÄê¤·¤Þ¤¹¡£",
-+ " ¥Ç¥Õ¥©¥ë¥ÈÃÍ¤Ï nogx, multiwin, novertical ¤Ç¤¹¡£",
-+ "",
-+ " multiwin ¥ª¥×¥·¥ç¥ó¤Î¸µ¤Ç¥°¥é¥Õ¤òºîÀ®¤·¡¢¤½¤Î¸å singlewin ¤Ë¥¹¥¤¥Ã¥Á¤·",
-+ " ¤¿¾ì¹ç¡¢¼¡¤Î plot ¥³¥Þ¥ó¥É¤Ç¤Ï¹¹¤Ë°ì¤Ä¥¦¥£¥ó¥É¥¦¤¬ºî¤é¤ì¡¢¤³¤Î¿·¤·¤¤¥¦",
-+ " ¥£¥ó¥É¥¦¤Ç¤Ï singlewin ¤¬Í­¸ú¤Ê´Ö»ÈÍÑ¤µ¤ì¤Þ¤¹¡£¤½¤·¤Æ multiwin ¤ËÌá¤ê¡¢",
-+ " ¤¤¤¯¤Ä¤«¤Î¥°¥é¥Õ¤òÀ¸À®¤·¡¢¤Þ¤¿ºÆ¤Ó singlewin ¤Ë¥¹¥¤¥Ã¥Á¤¹¤ë¤È¡¢¤â¤·¸µ",
-+ " ¤Î 'singlewin' ¥¦¥£¥ó¥É¥¦¤¬¤Þ¤À³«¤¤¤Æ¤¤¤ì¤Ð¤½¤ì¤¬»È¤ï¤ì¡¢¤½¤¦¤Ç¤Ê¤±¤ì",
-+ " ¤Ð¿·¤·¤¤ 'singlewin' ¥¦¥£¥ó¥É¥¦¤¬ºî¤é¤ì¤Þ¤¹¡£'singlewin' ¥¦¥£¥ó¥É¥¦¤Ï",
-+ " ÈÖ¹æÉÕ¤±¤Ï¤µ¤ì¤Þ¤»¤ó¡£"
-+ #endif /* JAPANESE_DOC */
-  END_HELP(mac)
-  #endif /* TERM_HELP */
 diff -rc term/metafont.trm.ORG term/metafont.trm
-*** term/metafont.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/metafont.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/metafont.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/metafont.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 540,545 ****
 --- 540,546 ----
@@ -3859,8 +3922,8 @@ diff -rc term/metafont.trm.ORG term/metafont.trm
   END_HELP(mf)
   #endif /* TERM_HELP */
 diff -rc term/metapost.trm.ORG term/metapost.trm
-*** term/metapost.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/metapost.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/metapost.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/metapost.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 993,998 ****
 --- 993,999 ----
@@ -4075,8 +4138,8 @@ diff -rc term/metapost.trm.ORG term/metapost.trm
   END_HELP(mp)
   #endif				/* TERM_HELP */
 diff -rc term/mif.trm.ORG term/mif.trm
-*** term/mif.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/mif.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/mif.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/mif.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 965,970 ****
 --- 965,971 ----
@@ -4130,8 +4193,8 @@ diff -rc term/mif.trm.ORG term/mif.trm
   END_HELP(mif)
   #endif /* TERM_HELP */
 diff -rc term/next.trm.ORG term/next.trm
-*** term/next.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/next.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/next.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/next.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 1501,1506 ****
 --- 1501,1507 ----
@@ -4185,8 +4248,8 @@ diff -rc term/next.trm.ORG term/next.trm
   #endif /* TERM_HELP */
   
 diff -rc term/openstep.trm.ORG term/openstep.trm
-*** term/openstep.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/openstep.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/openstep.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/openstep.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 1373,1378 ****
 --- 1373,1379 ----
@@ -4247,8 +4310,8 @@ diff -rc term/openstep.trm.ORG term/openstep.trm
   #endif /* TERM_HELP */
   
 diff -rc term/pbm.trm.ORG term/pbm.trm
-*** term/pbm.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/pbm.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/pbm.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/pbm.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 483,488 ****
 --- 483,489 ----
@@ -4301,8 +4364,8 @@ diff -rc term/pbm.trm.ORG term/pbm.trm
   END_HELP(pbm)
   #endif /* TERM_HELP */
 diff -rc term/pc.trm.ORG term/pc.trm
-*** term/pc.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/pc.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/pc.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/pc.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 546,551 ****
 --- 546,552 ----
@@ -4334,11 +4397,11 @@ diff -rc term/pc.trm.ORG term/pc.trm
   END_HELP(dospc)
   #endif /* TERM_HELP */
 diff -rc term/pdf.trm.ORG term/pdf.trm
-*** term/pdf.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/pdf.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/pdf.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/pdf.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1715,1720 ****
---- 1715,1721 ----
+*** 1718,1723 ****
+--- 1718,1724 ----
   
   #ifdef TERM_HELP
   START_HELP(pdf)
@@ -4347,8 +4410,8 @@ diff -rc term/pdf.trm.ORG term/pdf.trm
   "?commands set terminal pdf",
   "?set terminal pdf",
 ***************
-*** 1758,1762 ****
---- 1759,1809 ----
+*** 1760,1764 ****
+--- 1761,1810 ----
   " changes this to whatever the user requests. By default the X and Y sizes",
   " are taken to be in inches, but other units are possible (currently only cm).",
   ""
@@ -4369,13 +4432,12 @@ diff -rc term/pdf.trm.ORG term/pdf.trm
 + "                        {fname \"<font>\"} {fsize <fontsize>}",
 + "                        {font \"<fontname>{,<fontsize>}\"} {fontscale <scale>}",
 + "                        {linewidth <lw>} {rounded|butt}",
-+ "                        {solid|dashed} {dl <dashlength>}}",
++ "                        {dl <dashlength>}",
 + "                        {size <XX>{unit},<YY>{unit}}",
 + "",
 + " ¥Ç¥Õ¥©¥ë¥È¤Ç¤Ï¡¢¸Ä¡¹¤ÎÀþ¼ï¤ËÂÐ¤·¤Æ°Û¤Ê¤ë¿§¤òÍÑ¤¤¤Þ¤¹¡£`monochrome` ¤òÁª",
-+ " Âò¤¹¤ë¤ÈÁ´¤Æ¤ÎÀþ¼ï¤ò¹õ¤ÇÉÁ¤­¤Þ¤¹¤Î¤Ç¡¢Àþ¼ï¤ò¶èÊÌ¤¹¤ë¤¿¤á¤Ë `dashed` ¤ò",
-+ " »È¤¦¤ÈÎÉ¤¤¤Ç¤·¤ç¤¦¡£¥â¥Î¥¯¥í¥â¡¼¥É¤Ç¤âÅÉ¤ê¤Ä¤Ö¤·ÎÎ°è¤ä¥é¥¤¥ó¥¹¥¿¥¤¥ë¤Ç",
-+ " ¤ÏÌÀ¼¨Åª¤Ë¿§¤ò»ÈÍÑ¤¹¤ë¤³¤È¤¬¤Ç¤­¤Þ¤¹¡£",
++ " Âò¤¹¤ë¤ÈÁ´¤Æ¤ÎÀþ¼ï¤ò¹õ¤ÇÉÁ¤­¤Þ¤¹¤¬¡¢¥â¥Î¥¯¥í¥â¡¼¥É¤Ç¤âÅÉ¤ê¤Ä¤Ö¤·ÎÎ°è¤ä",
++ " ¥é¥¤¥ó¥¹¥¿¥¤¥ë¤Ç¤ÏÌÀ¼¨Åª¤Ë¿§¤ò»ÈÍÑ¤¹¤ë¤³¤È¤¬¤Ç¤­¤Þ¤¹¡£",
 + "",
 + " <font> ¤Ï¥Ç¥Õ¥©¥ë¥È¤Ç»È¤ï¤ì¤ë¥Õ¥©¥ó¥ÈÌ¾ (¥Ç¥Õ¥©¥ë¥È¤Ç¤Ï Helvetica) ¤Ç",
 + " <fontsize> ¤Ï¥Ý¥¤¥ó¥ÈÃ±°Ì¤Ç¤Î¥Õ¥©¥ó¥È¥µ¥¤¥º (¥Ç¥Õ¥©¥ë¥È¤Ç¤Ï 12) ¤Ç¤¹¡£",
@@ -4401,8 +4463,8 @@ diff -rc term/pdf.trm.ORG term/pdf.trm
   END_HELP(pdf)
   #endif
 diff -rc term/pm.trm.ORG term/pm.trm
-*** term/pm.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/pm.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/pm.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/pm.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 1247,1252 ****
 --- 1247,1253 ----
@@ -4458,30 +4520,29 @@ diff -rc term/pm.trm.ORG term/pm.trm
   END_HELP(pm)
   #endif /* TERM_HELP */
 diff -rc term/post.trm.ORG term/post.trm
-*** term/post.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/post.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/post.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/post.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 3821,3826 ****
---- 3821,3827 ----
+*** 4346,4351 ****
+--- 4346,4352 ----
    * of "text" that is necessary to avoid errors.
    */
   START_HELP(00psglobal)
 + #ifndef JAPANESE_DOC
   #define PS_COMMON_OPTS1 \
-  "                               {level1 | leveldefault}",\
+  "                               {level1 | leveldefault | level3}",\
   "                               {color | colour | monochrome}",\
 ***************
-*** 3893,3901 ****
---- 3894,3979 ----
+*** 4417,4425 ****
+--- 4418,4502 ----
   " actual limits of the plot.",\
   "",
   ""
 + #else /* JAPANESE_DOC */
 + #define PS_COMMON_OPTS1 \
-+ "                               {level1 | leveldefault}",\
++ "                               {level1 | leveldefault | level3}",\
 + "                               {color | colour | monochrome}",\
 + "                               {background <rgbcolor> | nobackground}",\
-+ "                               {solid | dashed}",\
 + "                               {dashlength | dl <DL>}",\
 + "                               {linewidth | lw <LW>}",\
 + "                               {rounded | butt}",\
@@ -4502,7 +4563,6 @@ diff -rc term/post.trm.ORG term/post.trm
 + " ÉÁ²è¤·¤Þ¤¹¡£¤µ¤é¤Ë¡¢`monochrome` ¤Ï³¥¿§¤Î `palette` ¤â»ÈÍÑ¤·¤Þ¤¹¤¬¡¢",\
 + " ¤³¤ì¤Ï¡¢ÌÀ¼¨Åª¤Ë `colorspec` ¤Ç»ØÄê¤µ¤ì¤¿ÉôÉÊ¤Î¿§¤òÊÑ¹¹¤·¤Þ¤»¤ó¡£",\
 + "",\
-+ " `solid` ¤ÏÁ´¤Æ¤Î¥°¥é¥Õ¤ÎÅÀÀþ¤Î¥Ñ¥¿¡¼¥ó¤ò¼ÂÀþ¤Ç¾å½ñ¤­¤·¤Þ¤¹¡£",\
 + " `dashlength` ¤Þ¤¿¤Ï `dl` ¤ÏÅÀÀþ¤ÎÀþÊ¬¤ÎÄ¹¤µ¤ò <DL> (0 ¤è¤êÂç¤­¤¤¼Â¿ô)",\
 + " ¤ËÀßÄê¤·¡¢",\
 + " `linewidth` ¤Þ¤¿¤Ï `lw` ¤ÏÁ´¤Æ¤ÎÀþ¤ÎÉý¤ò <LW> ¤ËÀßÄê¤·¤Þ¤¹¡£",\
@@ -4521,7 +4581,8 @@ diff -rc term/post.trm.ORG term/post.trm
 + " 2 ¤Î¥³¡¼¥É¤¬´Þ¤Þ¤ì¤Æ¤¤¤ë¾ì¹ç¡¢¾å¤Îµ¡Ç½¤Ï¸½¤ï¤ì¤Ê¤¤¤«¡¢¤³¤Î¥Õ¥é¥°¤¬¥»",\
 + " ¥Ã¥È¤µ¤ì¤¿¾ì¹ç¡¢¤¢¤ë¤¤¤Ï PostScript ¥¤¥ó¥¿¥×¥ê¥¿¥×¥í¥°¥é¥à¤¬ level 2",\
 + " °Ê¾å¤Î PostScript ¤ò²ò¼á¤¹¤ë¤È¤Ï¸À¤ï¤Ê¤«¤Ã¤¿¾ì¹ç¤Ë·Ù¹ðÊ¸¤ËÃÖ¤­´¹¤ï¤ê",\
-+ " ¤Þ¤¹¡£",\
++ " ¤Þ¤¹¡£`level3` ¥ª¥×¥·¥ç¥ó¤Ï¡¢¥Ó¥Ã¥È¥Þ¥Ã¥×²èÁü¤Î PNG ²½¤Îµ¡Ç½¤òÍ­¸ú¤Ë" ,\
++ " ¤·¤Þ¤¹¡£¤½¤ì¤Ë¤è¤ê½ÐÎÏ¥µ¥¤¥º¤ò¤«¤Ê¤êºï¸º¤Ç¤­¤Þ¤¹¡£",\
 + "",\
 + " `rounded` ¤Ï¡¢Àþ¤ÎÃ¼¤äÀÜ¹çÉô¤ò´Ý¤¯¤·¡¢¥Ç¥Õ¥©¥ë¥È¤Î `butt` ¤ÏÀí¤Ã¤¿Ã¼¤È",\
 + " ³ÑÄ¥¤Ã¤¿ÀÜ¹çÉô¤ò»ÈÍÑ¤·¤Þ¤¹¡£",\
@@ -4560,8 +4621,8 @@ diff -rc term/post.trm.ORG term/post.trm
   "?commands set terminal epslatex",
   "?set terminal epslatex",
 ***************
-*** 4063,4071 ****
---- 4141,4324 ----
+*** 4587,4595 ****
+--- 4664,4847 ----
   " by the `header` command.  Thus, you can use `header` to overwrite some of",
   " settings performed using \"gnuplot.cfg\"",
   ""
@@ -4747,8 +4808,8 @@ diff -rc term/post.trm.ORG term/post.trm
   "?commands set terminal pslatex",
   "?set terminal pslatex",
 ***************
-*** 4145,4153 ****
---- 4398,4486 ----
+*** 4669,4677 ****
+--- 4921,5009 ----
   "",
   " Linewidths and pointsizes may be changed with `set style line`."
   ""
@@ -4814,7 +4875,7 @@ diff -rc term/post.trm.ORG term/post.trm
 + " ¤¹¤Î¤Ç¡¢¤½¤ì¤é¤¬²¿¤ò¹Ô¤Ê¤¦¤Î¤«¤òÃÎ¤ê¤¿¤±¤ì¤Ð¤½¤Á¤é¤ò»²¾È¤·¤Æ¤¯¤À¤µ¤¤¡£",
 + "",
 + " Îã:",
-+ "       set term pslatex monochrome dashed rotate       # ¥Ç¥Õ¥©¥ë¥È¤ËÀßÄê",
++ "       set term pslatex monochrome rotate       # ¥Ç¥Õ¥©¥ë¥È¤ËÀßÄê",
 + " PostScript ¥³¥Þ¥ó¥É¤ò \"foo.ps\" ¤Ë½ñ¤­½Ð¤¹:",
 + "       set term pslatex auxfile",
 + "       set output \"foo.tex\"; plot ...; set output",
@@ -4839,8 +4900,8 @@ diff -rc term/post.trm.ORG term/post.trm
   "?commands set terminal postscript",
   "?set terminal postscript",
 ***************
-*** 4410,4414 ****
---- 4743,5009 ----
+*** 4934,4938 ****
+--- 5266,5532 ----
   " other fonts you may have to try both settings.  See also `fontfile`.",
   "",
   ""
@@ -4889,8 +4950,8 @@ diff -rc term/post.trm.ORG term/post.trm
 + " Symbol ¥Õ¥©¥ó¥È (\"Symbol-Oblique\") ¤¬ÄêµÁ¤µ¤ì¤Æ¤¤¤Þ¤¹¡£",
 + "",
 + " `default` ¤ÏÁ´¤Æ¤Î¥ª¥×¥·¥ç¥ó¤ò°Ê²¼¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÃÍ¤ËÀßÄê¤·¤Þ¤¹:",
-+ " `landscape`, `monochrome`, `dashed`, `dl 1.0`, `lw 1.0`, `defaultplex`,",
-+ " `noenhanced`, \"Helvetica\", 14pt¡£PostScript ¤Î¥°¥é¥Õ¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÂç¤­",
++ " `landscape`, `monochrome`, `dl 1.0`, `lw 1.0`, `defaultplex`,",
++ " `enhanced`, \"Helvetica\", 14pt¡£PostScript ¤Î¥°¥é¥Õ¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÂç¤­",
 + " ¤µ¤Ï¡¢10 ¥¤¥ó¥Á¤ÎÉý¤Ç 7 ¥¤¥ó¥Á¤Î¹â¤µ¤Ç¤¹¡£",
 + PS_COMMON_DOC1
 + " `fontfile` ¤ä `fontfile add` ¤Ç»ØÄê¤µ¤ì¤¿¥Õ¥©¥ó¥È¤Ï¡¢¤½¤Î¥Õ¥©¥ó¥È¤Î¥Õ",
@@ -5109,11 +5170,11 @@ diff -rc term/post.trm.ORG term/post.trm
   END_HELP(post)
   #endif /* TERM_HELP */
 diff -rc term/pstricks.trm.ORG term/pstricks.trm
-*** term/pstricks.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/pstricks.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/pstricks.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/pstricks.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 673,678 ****
---- 673,679 ----
+*** 674,679 ****
+--- 674,680 ----
   
   #ifdef TERM_HELP
   START_HELP(pstricks)
@@ -5122,8 +5183,8 @@ diff -rc term/pstricks.trm.ORG term/pstricks.trm
   "?commands set terminal pstricks",
   "?set terminal pstricks",
 ***************
-*** 694,698 ****
---- 695,723 ----
+*** 695,699 ****
+--- 696,724 ----
   "",
   " The first option invokes an ugly hack that gives nicer numbers; the second",
   " has to do with plot scaling.  The defaults are `hacktext` and `nounit`."
@@ -5154,8 +5215,8 @@ diff -rc term/pstricks.trm.ORG term/pstricks.trm
   END_HELP(pstricks)
   #endif /* TERM_HELP */
 diff -rc term/qms.trm.ORG term/qms.trm
-*** term/qms.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/qms.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/qms.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/qms.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 225,230 ****
 --- 225,231 ----
@@ -5186,11 +5247,11 @@ diff -rc term/qms.trm.ORG term/qms.trm
   END_HELP(qms)
   #endif
 diff -rc term/qt.trm.ORG term/qt.trm
-*** term/qt.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/qt.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/qt.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/qt.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 73,78 ****
---- 73,79 ----
+*** 80,85 ****
+--- 80,86 ----
   
   #ifdef TERM_HELP
   START_HELP(qt)
@@ -5199,8 +5260,8 @@ diff -rc term/qt.trm.ORG term/qt.trm
   "?set terminal qt",
   "?terminal qt",
 ***************
-*** 162,166 ****
---- 163,260 ----
+*** 175,179 ****
+--- 176,279 ----
   " chosen when the program is compiled.  You can override that by defining",
   " the environment variable GNUPLOT_DRIVER_DIR to point to a different",
   " location."
@@ -5216,12 +5277,11 @@ diff -rc term/qt.trm.ORG term/qt.trm
 + " ½ñ¼°:",
 + "         set term qt {<n>}",
 + "                     {size <width>,<height>}",
-+ "                     {{no}enhanced}",
-+ "                     {font <font>}",
++ "                     {position <x>,<y>}",
 + "                     {title \"title\"}",
-+ "                     {{no}persist}",
-+ "                     {{no}raise}",
-+ "                     {{no}ctrl}",
++ "                     {font <font>} {{no}enhanced}",
++ "                     {dashlength <dl>}",
++ "                     {{no}persist} {{no}raise} {{no}ctrl}",
 + "                     {close}",
 + "                     {widget <id>}",
 + "",
@@ -5248,6 +5308,10 @@ diff -rc term/qt.trm.ORG term/qt.trm
 + " ¤Ç¤Ï´°Á´¤Ë¤½¤Î¥¦¥£¥ó¥É¥¦¤Ë¹ç¤ï¤»¤é¤ì¤Þ¤¹¤¬¡¢¥Õ¥©¥ó¥È¥µ¥¤¥º¤äÀþÉý¤Ï¤½¤ì"
 + " ¤¾¤ì¤Î¥Ç¥Õ¥©¥ë¥È¤Ë¥ê¥»¥Ã¥È¤µ¤ì¤Þ¤¹¡£",
 + "",
++ " position ¥ª¥×¥·¥ç¥ó¤ÏÉÁ²è¥¦¥£¥ó¥É¥¦¤Î°ÌÃÖ¤òÀßÄê¤¹¤ë¤Î¤Ë»È¤¨¤Þ¤¹¡£¤³¤ì¤Ï",
++ " ¥³¥Þ¥ó¥É `set term` ¸å¤ÎºÇ½é¤ÎÉÁ²è¤Ë¤Î¤ßÅ¬ÍÑ¤µ¤ì¤Þ¤¹¡£",
++ "",
++ "",
 + " ¸½ºß¤ÎÉÁ²è¥¦¥£¥ó¥É¥¦ (`set term qt <n>` ¤ÇÁªÂò¤µ¤ì¤¿¤â¤Î) ¤ÏÂÐÏÃ·¿¤Ç¡¢",
 + " ¤½¤ÎµóÆ°¤Ï¡¢Â¾¤Î½ÐÎÏ·Á¼°¤È¶¦ÄÌ¤Ç¤¹¡£¾ÜºÙ¤Ï¡¢°Ê²¼»²¾È: `mouse`¡£¤½¤ì¤Ë¤Ï",
 + " ÄÉ²Ã¤Î¥¢¥¤¥³¥ó¤â¤¤¤¯¤Ä¤«¤Ä¤¤¤Æ¤¤¤Þ¤¹¤¬¡¢¤½¤ì¤é¤Ï¤½¤ì¼«ÂÎ¤¬ÀâÌÀÅª¤Ê¤â¤Î",
@@ -5268,6 +5332,9 @@ diff -rc term/qt.trm.ORG term/qt.trm
 + "       set term qt font \"Arial\" # ¥Õ¥©¥ó¥ÈÌ¾¤Î¤ßÊÑ¹¹",
 + "       set term qt font \",12\" # ¥Õ¥©¥ó¥È¥µ¥¤¥º¤Î¤ßÊÑ¹¹",
 + "       set term qt font \"\" # ¥Õ¥©¥ó¥ÈÌ¾¡¢¡¢¥Õ¥©¥ó¥È¥µ¥¤¥º¤ò¥ê¥»¥Ã¥È",
++ "",
++ " dashlength ¤Ï¡¢ÅÀÀþ/ÇËÀþ¥Ñ¥¿¡¼¥ó¤Î¥æ¡¼¥¶ÄêµÁ¤Ë¤Î¤ß±Æ¶Á¤òÍ¿¤¨¡¢Qt ¤¬ÆâÉô",
++ " ¤Ë»ý¤Ã¤Æ¤¤¤ë¥Ñ¥¿¡¼¥ó¤Ë¤Ï±Æ¶Á¤òÍ¿¤¨¤Þ¤»¤ó¡£",
 + "",
 + " Qt ¤Î¥ì¥ó¥À¥ê¥ó¥°Â®ÅÙ¤Ï¡¢»ÈÍÑ¤¹¤ë¥ì¥ó¥À¥ê¥ó¥°¥â¡¼¥É¤Ë¤è¤Ã¤ÆÂç¤­¤¯ÊÑ¤ï¤ê",
 + " ¤Þ¤¹¡£Qt ¥Ð¡¼¥¸¥ç¥ó 4.7 °Ê¹ß¤Ç¤Ï¡¢¤³¤ì¤Ï´Ä¶­ÊÑ¿ô QT_GRAPHICSSYSTEM ¤ÇÀ©",
@@ -5300,8 +5367,8 @@ diff -rc term/qt.trm.ORG term/qt.trm
   END_HELP(qt)
   #endif /* TERM_HELP */
 diff -rc term/regis.trm.ORG term/regis.trm
-*** term/regis.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/regis.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/regis.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/regis.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 258,263 ****
 --- 258,264 ----
@@ -5336,8 +5403,8 @@ diff -rc term/regis.trm.ORG term/regis.trm
   END_HELP(regis)
   #endif
 diff -rc term/sun.trm.ORG term/sun.trm
-*** term/sun.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/sun.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/sun.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/sun.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 360,365 ****
 --- 360,366 ----
@@ -5368,11 +5435,11 @@ diff -rc term/sun.trm.ORG term/sun.trm
   END_HELP(sun)
   #endif
 diff -rc term/svg.trm.ORG term/svg.trm
-*** term/svg.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/svg.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/svg.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/svg.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1943,1948 ****
---- 1943,1949 ----
+*** 2204,2209 ****
+--- 2204,2210 ----
   
   #ifdef TERM_HELP
   START_HELP(svg)
@@ -5381,8 +5448,8 @@ diff -rc term/svg.trm.ORG term/svg.trm
   "?commands set terminal svg",
   "?set terminal svg",
 ***************
-*** 1994,1998 ****
---- 1995,2055 ----
+*** 2264,2268 ****
+--- 2265,2334 ----
   " the desired font. Gnuplot will look for the requested file using the",
   " directory list in the GNUPLOT_FONTPATH environmental variable.",
   " NB: You must embed an svg font, not a TrueType or PostScript font."
@@ -5401,10 +5468,11 @@ diff -rc term/svg.trm.ORG term/svg.trm
 + "       set terminal svg {size <x>,<y> {|fixed|dynamic}}",
 + "                        {{no}enhanced}",
 + "                        {fname \"<font>\"} {fsize <fontsize>}",
-+ "                        {mouse} {jsdir <dirname>} {name <plotname>}",
++ "                        {mouse} {standalone | jsdir <dirname>}",
++ "                        {name <plotname>}",
 + "                        {font \"<fontname>{,<fontsize>}\"}",
 + "                        {fontfile <filename>}",
-+ "                        {rounded|butt} {solid|dashed} {linewidth <lw>}",
++ "                        {rounded|butt|square} {solid|dashed} {linewidth <lw>}",
 + "                        {background <rgb_color>}",
 + "",
 + " ¤³¤³¤Ç <x> ¤È <y> ¤ÏÀ¸À®¤µ¤ì¤ë SVG ¥°¥é¥Õ¤Î¥µ¥¤¥º¤Ç¤¹¤¬¡¢`dynamic` ¤Ï",
@@ -5424,13 +5492,21 @@ diff -rc term/svg.trm.ORG term/svg.trm
 + " Ç½¤Ë¤·¤Þ¤¹¡£³ÈÄ¥Ê¸»úÎó½èÍý¥â¡¼¥É¤Î½ñ¼°»ØÄê¤ÏÂ¾¤Î½ÐÎÏ·Á¼°¤Î¾ì¹ç¤ÈÆ±¤¸¤Ç",
 + " ¤¹¡£¾ÜºÙ¤Ï¡¢°Ê²¼»²¾È: `enhanced`¡£",
 + "",
-+ " ¥ª¥×¥·¥ç¥ó `mouse` ¤Ï¡¢ÂÐ±þ¤¹¤ë key ¾å¤Ç¥¯¥ê¥Ã¥¯¤¹¤ë¤³¤È¤Ç¤½¤ì¤¾¤ì¤Î¥°",
-+ " ¤ÎÉÁ²è¤ò On/Off ¤Ë¤¹¤ëµ¡Ç½¤ò¥µ¥Ý¡¼¥È¤¹¤ë javascript ¥â¥¸¥å¡¼¥ë¤Ø¤Î¥ê¥ó",
-+ " ¥¯¤ò¼è¤ê¹þ¤à¤³¤È¤ò gnuplot ¤Ë»Ø¼¨¤·¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Ç¤Ï¡¢¤³¤Î¥¹¥¯¥ê¥×¥È",
-+ " ¤Ï¥í¡¼¥«¥ë¥Ç¥£¥ì¥¯¥È¥ê¡¢ÉáÄÌ¤Ï /usr/local/share/gnuplot/<version>/js ¤«",
-+ " ¤é¼èÆÀ¤·¤Þ¤¹¤¬¡¢¥ª¥×¥·¥ç¥ó `jsdir` ¤ËÊÌ¤Î¥í¡¼¥«¥ë¥Ç¥£¥ì¥¯¥È¥ê¤«¡¢ÄÌ¾ï¤Î",
-+ " URL ¤ò»ØÄê¤¹¤ë¤³¤È¤Ç¤³¤ì¤ÏÊÑ¹¹¤Ç¤­¤Þ¤¹¡£SVG ²èÁü¤ò Web ¥Ú¡¼¥¸¤ËÆþ¤ì¤ë¤Î",
-+ " ¤Ç¤¢¤ì¤Ð¡¢ÉáÄÌ¤Ï¸å¼Ô¤Î URL ¤ÎÊý¤ò»ØÄê¤·¤Þ¤¹¡£",
++ " ¥ª¥×¥·¥ç¥ó `mouse` ¤Ï¡¢¥Þ¥¦¥¹¥È¥é¥Ã¥­¥ó¥°µ¡Ç½¤È¡¢ÂÐ±þ¤¹¤ë key ¾å¤Ç¥¯¥ê",
++ " ¥Ã¥¯¤¹¤ë¤³¤È¤Ç¤½¤ì¤¾¤ì¤Î¥°¥é¥Õ¤ÎÉÁ²è¤ò On/Off ¤Ë¤¹¤ëµ¡Ç½¤ò¥µ¥Ý¡¼¥È¤òÄÉ",
++ " ²Ã¤¹¤ë¤³¤È¤ò gnuplot ¤Ë»Ø¼¨¤·¤Þ¤¹¡£¥Ç¥Õ¥©¥ë¥È¤Ç¤Ï¥í¡¼¥«¥ë¥Ç¥£¥ì¥¯¥È¥ê¡¢",
++ " ÄÌ¾ï¤Ï /usr/local/share/gnuplot/<version>/js Æâ¤Î¤¢¤ë¥¹¥¯¥ê¥×¥È¤ò»Ø¤¹¥ê",
++ " ¥ó¥¯¤ò¼è¤ê¹þ¤à¤³¤È¤Ç¹Ô¤ï¤ì¤Þ¤¹¤¬¡¢¥ª¥×¥·¥ç¥ó `jsdir` ¤ËÊÌ¤Î¥í¡¼¥«¥ë¥Ç¥£",
++ " ¥ì¥¯¥È¥ê¤«¡¢ÄÌ¾ï¤Î URL ¤ò»ØÄê¤¹¤ë¤³¤È¤Ç¤³¤ì¤ÏÊÑ¹¹¤Ç¤­¤Þ¤¹¡£SVG ²èÁü¤ò",
++ " Web ¥Ú¡¼¥¸¤ËÆþ¤ì¤ë¤Î¤Ç¤¢¤ì¤Ð¡¢ÉáÄÌ¤Ï¸å¼Ô¤Î URL ¤ÎÊý¤ò»ØÄê¤·¤Þ¤¹¡£°ìÊý¤Ç",
++ " ¥ª¥×¥·¥ç¥ó `standalone` ¤Ï¡¢¥Þ¥¦¥¹Áàºî¥×¥í¥°¥é¥à¤ò SVG Ê¸½ñ¼«ÂÎ¤ËËä¤á¹þ",
++ " ¤ß¡¢³°Éô¥ê¥½¡¼¥¹¤Ø¤Î¥ê¥ó¥¯¤Ï¹Ô¤¤¤Þ¤»¤ó¡£",
++ "",
++ " SVG ¥Õ¥¡¥¤¥ë¤ò²¿¤«¤Î³°Éô¥Õ¥¡¥¤¥ë¤ÈÁÈ¤ß¹ç¤ï¤»¤ÆÍøÍÑ¤·¤¿¤¤¾ì¹ç¡¢Îã¤¨¤Ð¤½",
++ " ¤ì¤¬ PNG ²èÁü¤òÆâÉô¤Ë»ý¤Ã¤Æ¤¤¤¿¤ê¡¢¤¢¤ë Web ¥Ú¡¼¥¸¤ä¤½¤ì¤¬Ëä¤á¹þ¤ó¤Ç¤¤",
++ " ¤ëÊ¸½ñ¤Î javascript¥³¡¼¥É¤«¤é»²¾È¤µ¤ì¤Æ¤¤¤ë¤è¤¦¤Ê¾ì¹ç¡¢Â¾¤Î SVG ¥°¥é¥Õ",
++ " ¤Ø¤Î»²¾È¤È¤Î¾×ÆÍ¤òÈò¤±¤ë¤¿¤á¤Ë°ì°ÕÅª¤ÊÌ¾Á°¤¬É¬Í×¤Ë¤Ê¤ê¤Þ¤¹¡£¤½¤Î¾ì¹ç¤Ï",
++ " ¥ª¥×¥·¥ç¥ó `name` ¤ò»È¤Ã¤Æ¸ÇÍ­¤ÎÌ¾Á°¤ò³ÎÊÝ¤·¤Æ¤¯¤À¤µ¤¤¡£",
 + "",
 + " SVG ¤Ç¤Ï¡¢SVG Ê¸½ñÃæ¤Ë¥Õ¥©¥ó¥È¤òÄ¾ÀÜËä¤á¹þ¤à¤³¤È¤â¤Ç¤­¤Þ¤¹¤·¡¢¹¥¤­¤Ê¥Õ",
 + " ¥©¥ó¥È¤Ø¤Î¥Ï¥¤¥Ñ¡¼¥ê¥ó¥¯¤òÍ¿¤¨¤ë¤³¤È¤â¤Ç¤­¤Þ¤¹¡£`fontfile` ¥ª¥×¥·¥ç¥ó",
@@ -5445,8 +5521,8 @@ diff -rc term/svg.trm.ORG term/svg.trm
   END_HELP(svg)
   #endif
 diff -rc term/t410x.trm.ORG term/t410x.trm
-*** term/t410x.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/t410x.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/t410x.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/t410x.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 315,320 ****
 --- 315,321 ----
@@ -5477,11 +5553,11 @@ diff -rc term/t410x.trm.ORG term/t410x.trm
   END_HELP(tek410x)
   #endif
 diff -rc term/tek.trm.ORG term/tek.trm
-*** term/tek.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/tek.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/tek.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/tek.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 798,803 ****
---- 798,804 ----
+*** 1399,1404 ****
+--- 1399,1405 ----
   
   #ifdef TERM_HELP
   START_HELP(tek40)
@@ -5490,8 +5566,8 @@ diff -rc term/tek.trm.ORG term/tek.trm
   "?commands set terminal tek40xx",
   "?set terminal tek40xx",
 ***************
-*** 855,859 ****
---- 856,920 ----
+*** 1472,1476 ****
+--- 1473,1554 ----
   " `km-tek40xx` supports them in monochrome. `selanar` supports Selanar graphics.",
   " `bitgraph` supports BBN Bitgraph terminals.",
   " None have any options."
@@ -5537,6 +5613,23 @@ diff -rc term/tek.trm.ORG term/tek.trm
 + "?term selanar",
 + "?selanar",
 + #endif
++ #ifdef SIXEL
++ "?commands set terminal sixel",
++ "?set terminal sixel",
++ "?set term sixel",
++ "?terminal sixel",
++ "?term sixel",
++ "?sixel",
++ " ½ñ¼°:",
++ "    set terminal sixel {<fontsize>} {<mode>} {size <x>,<y>}",
++ "",
++ " `sixel` ½ÐÎÏ·Á¼°¤Ï¡¢¸µ¤Ï DEC ¥¿¡¼¥ß¥Ê¥ë¡¢¥×¥ê¥ó¥¿¤Ç»È¤ï¤ì¤Æ¤¤¤Þ¤·¤¿¡£",
++ " xterm ¥¨¥ß¥å¥ì¡¼¥·¥ç¥ó¤ÇÍøÍÑ¤¹¤ë¾ì¹ç¡¢\"--enable-sixel-graphics\" ÉÕ¤­",
++ " ¤Ç xterm ¤¬ configure/¥³¥ó¥Ñ¥¤¥ë¤µ¤ì¤Æ¤¤¤Æ¡¢¤«¤Ä \"-ti 340\" ¤ò¤Ä¤±¤Æµ¯",
++ " Æ°¤¹¤ëÉ¬Í×¤¬¤¢¤ê¤Þ¤¹¡£",
++ " ¤µ¤é¤Ë¡¢¥á¥Ë¥å¡¼¥ª¥×¥·¥ç¥ó \"sixelScrolling\" ¤ÇÁ°·Ê¿§¤¬¹õ¤ÇÇØ·Ê¤¬Çò¤Ç",
++ " ¤¢¤ë¤³¤È¤ò³ÎÇ§¤¹¤ëÉ¬Í×¤¬¤¢¤ê¤Þ¤¹¡£",
++ #endif
 + #ifdef BITGRAPH
 + "?commands set terminal bitgraph",
 + "?set terminal bitgraph",
@@ -5558,8 +5651,8 @@ diff -rc term/tek.trm.ORG term/tek.trm
   END_HELP(tek40)
   #endif /* TERM_HELP */
 diff -rc term/texdraw.trm.ORG term/texdraw.trm
-*** term/texdraw.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/texdraw.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/texdraw.trm.ORG	2014-12-09 12:00:22.000000000 +0900
+--- term/texdraw.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 368,373 ****
 --- 368,374 ----
@@ -5599,11 +5692,11 @@ diff -rc term/texdraw.trm.ORG term/texdraw.trm
   END_HELP(texdraw)
   #endif /* TERM_HELP */
 diff -rc term/tgif.trm.ORG term/tgif.trm
-*** term/tgif.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/tgif.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/tgif.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/tgif.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
-*** 1714,1719 ****
---- 1714,1720 ----
+*** 1716,1721 ****
+--- 1716,1722 ----
   
   #ifdef TERM_HELP
   START_HELP(tgif)
@@ -5613,7 +5706,7 @@ diff -rc term/tgif.trm.ORG term/tgif.trm
   "?set terminal tgif",
 ***************
 *** 1784,1789 ****
---- 1785,1863 ----
+--- 1785,1861 ----
   "                                         # and 2 in the y-direction",
   "       set terminal tgif landscape [3,3] # landscape; 3 plots in both",
   "                                         # directions"
@@ -5628,10 +5721,8 @@ diff -rc term/tgif.trm.ORG term/tgif.trm
 + " Tgif ¤Ï X11 ¥Ù¡¼¥¹¤Î¥É¥í¡¼¥Ä¡¼¥ë¤Ç¤¹ --- ¤¿¤À¤·¡¢¤³¤ì¤Ï GIF ¤Ë´Ø¤·¤Æ²¿",
 + " ¤«¤¹¤ë¤ï¤±¤Ç¤Ï¤¢¤ê¤Þ¤»¤ó¡£",
 + "",
-+ " `tgif` ¥É¥é¥¤¥Ð¤ÏÊ£¿ô¤ÎÅÀ¤ÎÂç¤­¤µ (`set pointsize` ¤Ç)¡¢Ê£¿ô¤Î¸«½Ð¤·ÍÑ",
-+ " ¤Î¥Õ¥©¥ó¥È¡¢¥Õ¥©¥ó¥È¥µ¥¤¥º (Îã¤¨¤Ð `set label \"Hallo\" at x,y font",
-+ " \"Helvetica,34\"`)¡¢¤½¤·¤Æ 1 ¥Ú¡¼¥¸Æâ¤ÎÊ£¿ô¤Î¥°¥é¥ÕÉÁ²è¤ò¥µ¥Ý¡¼¥È¤·¤Þ¤¹¡£",
-+ " ¼´¤ÎÈæÎ¨¤ÏÊÑ¹¹¤µ¤ì¤Þ¤»¤ó¡£",
++ " `tgif` ¥É¥é¥¤¥Ð¤Ï¡¢¥Õ¥©¥ó¥È»ØÄê¡¢¥Õ¥©¥ó¥È¥µ¥¤¥º»ØÄê¡¢1 ¥Ú¡¼¥¸Æâ¤ÎÊ£¿ô¤Î",
++ " ¥°¥é¥ÕÉÁ²è¤ò¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤Þ¤¹¡£¼´¤ÎÈæÎ¨¤ÏÊÑ¹¹¤µ¤ì¤Þ¤»¤ó¡£",
 + "",
 + " ½ñ¼°:",
 + "       set terminal tgif {portrait | landscape | default} {<[x,y]>}",
@@ -5694,8 +5785,8 @@ diff -rc term/tgif.trm.ORG term/tgif.trm
   #endif
   /*{{{}}}*/
 diff -rc term/tkcanvas.trm.ORG term/tkcanvas.trm
-*** term/tkcanvas.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/tkcanvas.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/tkcanvas.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/tkcanvas.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 611,616 ****
 --- 611,617 ----
@@ -5769,8 +5860,8 @@ diff -rc term/tkcanvas.trm.ORG term/tkcanvas.trm
   END_HELP(tkcanvas)
   #endif
 diff -rc term/tpic.trm.ORG term/tpic.trm
-*** term/tpic.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/tpic.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/tpic.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/tpic.trm	2014-12-09 12:02:43.000000000 +0900
 ***************
 *** 928,933 ****
 --- 928,934 ----
@@ -5828,76 +5919,12 @@ diff -rc term/tpic.trm.ORG term/tpic.trm
 + #endif /* JAPANESE_DOC */
   END_HELP(tpic)
   #endif /* TERM_TABLE */
-diff -rc term/unixpc.trm.ORG term/unixpc.trm
-*** term/unixpc.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/unixpc.trm	2012-01-22 14:37:59.000000000 +0900
-***************
-*** 615,620 ****
---- 615,621 ----
-  
-  #ifdef TERM_HELP
-  START_HELP(unixpc)
-+ #ifndef JAPANESE_DOC
-  "1 unixpc",
-  "?commands set terminal unixpc",
-  "?set terminal unixpc",
-***************
-*** 624,628 ****
---- 625,640 ----
-  "?unixpc",
-  " The `unixpc` terminal driver supports AT&T 3b1 and AT&T 7300 Unix PC.  It has",
-  " no options."
-+ #else /* JAPANESE_DOC */
-+ "1 unixpc",
-+ "?commands set terminal unixpc",
-+ "?set terminal unixpc",
-+ "?set term unixpc",
-+ "?terminal unixpc",
-+ "?term unixpc",
-+ "?unixpc",
-+ " `unixpc` ¥É¥é¥¤¥Ð¤Ï AT&T 3b1 ¤È AT&T 7300 Unix PC ¤ò¥µ¥Ý¡¼¥È¤·¤Þ¤¹¡£¥ª",
-+ " ¥×¥·¥ç¥ó¤Ï¤¢¤ê¤Þ¤»¤ó¡£"
-+ #endif /* JAPANESE_DOC */
-  END_HELP(unixpc)
-  #endif /* TERM_HELP */
-diff -rc term/v384.trm.ORG term/v384.trm
-*** term/v384.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/v384.trm	2012-01-22 14:37:59.000000000 +0900
-***************
-*** 194,199 ****
---- 194,200 ----
-  
-  #ifdef TERM_HELP
-  START_HELP(vx384)
-+ #ifndef JAPANESE_DOC
-  "1 vx384",
-  "?commands set terminal vx384",
-  "?set terminal vx384",
-***************
-*** 203,207 ****
---- 204,219 ----
-  "?vx384",
-  " The `vx384` terminal driver supports the Vectrix 384 and Tandy color",
-  " printers.  It has no options."
-+ #else /* JAPANESE_DOC */
-+ "1 vx384",
-+ "?commands set terminal vx384",
-+ "?set terminal vx384",
-+ "?set term vx384",
-+ "?terminal vx384",
-+ "?term vx384",
-+ "?vx384",
-+ " `vx384` ¥É¥é¥¤¥Ð¤Ï Vectrix 384 ¤È Tandy ¥«¥é¡¼¥×¥ê¥ó¥¿¤ò¥µ¥Ý¡¼¥È¤·¤Þ",
-+ " ¤¹¡£¥ª¥×¥·¥ç¥ó¤Ï¤¢¤ê¤Þ¤»¤ó¡£"
-+ #endif /* JAPANESE_DOC */
-  END_HELP(vx384)
-  #endif
 diff -rc term/vgagl.trm.ORG term/vgagl.trm
-*** term/vgagl.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/vgagl.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/vgagl.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/vgagl.trm	2014-12-09 12:02:45.000000000 +0900
 ***************
-*** 1550,1555 ****
---- 1550,1556 ----
+*** 1543,1548 ****
+--- 1543,1549 ----
   
   #ifdef TERM_HELP
   START_HELP(vgagl)
@@ -5906,8 +5933,8 @@ diff -rc term/vgagl.trm.ORG term/vgagl.trm
   "?commands set terminal vgagl",
   "?set terminal vgagl",
 ***************
-*** 1606,1611 ****
---- 1607,1670 ----
+*** 1599,1604 ****
+--- 1600,1663 ----
   "  - G1360x768x256",
   "  - G1600x1200x256",
   ""
@@ -5973,8 +6000,8 @@ diff -rc term/vgagl.trm.ORG term/vgagl.trm
   #endif
   #endif /* defined(USE_MOUSE) */
 diff -rc term/vws.trm.ORG term/vws.trm
-*** term/vws.trm.ORG	2012-01-22 14:36:37.000000000 +0900
---- term/vws.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/vws.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/vws.trm	2014-12-09 12:02:45.000000000 +0900
 ***************
 *** 477,482 ****
 --- 477,483 ----
@@ -6006,11 +6033,11 @@ diff -rc term/vws.trm.ORG term/vws.trm
   END_HELP(VWS)
   #endif /* TERM_HELP */
 diff -rc term/win.trm.ORG term/win.trm
-*** term/win.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/win.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/win.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/win.trm	2014-12-09 12:21:27.000000000 +0900
 ***************
-*** 883,888 ****
---- 883,889 ----
+*** 985,990 ****
+--- 985,991 ----
   
   #ifdef TERM_HELP
   START_HELP(windows)
@@ -6019,9 +6046,9 @@ diff -rc term/win.trm.ORG term/win.trm
   "?commands set terminal windows",
   "?set terminal windows",
 ***************
-*** 1151,1155 ****
---- 1152,1424 ----
-  " must be SOLID with unit width.",
+*** 1267,1271 ****
+--- 1268,1553 ----
+  #endif
   "",
   " See `graph-menu`."
 + #else /* JAPANESE_DOC */
@@ -6040,6 +6067,7 @@ diff -rc term/win.trm.ORG term/win.trm
 + "       set terminal windows {<n>}",
 + "                            {color | monochrome}",
 + "                            {solid | dashed}",
++ "                            {rounded | butt}",
 + "                            {enhanced | noenhanced}",
 + "                            {font <fontspec>}",
 + "                            {linewdith <scale>}",
@@ -6047,7 +6075,7 @@ diff -rc term/win.trm.ORG term/win.trm
 + "                            {linewdith <scale>}",
 + "                            {background <rgb color>}",
 + "                            {title \"Plot Window Title\"}",
-+ "                            {size <width>,<height>}",
++ "                            {{size | wsize} <width>,<height>}",
 + "                            {position <x>,<y>}",
 + "                            {close}",
 + "",
@@ -6057,6 +6085,8 @@ diff -rc term/win.trm.ORG term/win.trm
 + " `color`, `monochrome` ¤Ï¡¢¥«¥é¡¼½ÐÎÏ¤«Çò¹õ½ÐÎÏ¤«¤ÎÁªÂò¤Ç¡¢",
 + " `dashed` ¤È `solid` ¤Ï¡¢ÅÀÀþ¤È¼ÂÀþ¤ÎÁªÂò¤Ç¤¹¡£`color` ¤Ç¤Ï `solid` ¤¬",
 + " ¥Ç¥Õ¥©¥ë¥È¤Ç¡¢`monochrome` ¤Ç¤Ï `dashed` ¤¬¥Ç¥Õ¥©¥ë¥È¤Ç¤¹¡£",
++ " `rounded` ¤Ï¡¢Àþ¤ÎÃ¼¤äÀÜ¹çÉô¤ò´Ý¤¯¤·¡¢¥Ç¥Õ¥©¥ë¥È¤Î `butt` ¤ÏÀí¤Ã¤¿Ã¼¤È",
++ " ³ÑÄ¥¤Ã¤¿ÀÜ¹çÉô¤ò»ÈÍÑ¤·¤Þ¤¹¡£",
 + " `enhanced` ¤Ï³ÈÄ¥Ê¸»úÎó½èÍý (enhanced text mode) ¤Îµ¡Ç½ (¾åÉÕ¡¢²¼ÉÕÊ¸»ú",
 + " ¤ä¥Õ¥©¥ó¥È¤Îº®ºß) ¤òÍ­¸ú¤Ë¤·¤Þ¤¹¡£¾ÜºÙ¤Ï°Ê²¼»²¾È: `enhanced text`¡£",
 + " `<fontspec>` ¤Ï \"<fontface>,<fontsize>\" ¤Î·Á¼°¤Ç¡¢\"<fontface>\" ¤ÏÍ­",
@@ -6067,10 +6097,10 @@ diff -rc term/win.trm.ORG term/win.trm
 + " ¤¤¤Þ¤»¤ó¤Î¤ÇÃí°Õ¤·¤Æ¤¯¤À¤µ¤¤¡£",
 + " `linewidth` ¤È `fontscale` ¤ÇÀþ¤ÎÉý¤ÈÊ¸»ú¥µ¥¤¥º¤ò¿­½Ì¤Ç¤­¤Þ¤¹¡£",
 + " `title` ¤Ï¡¢¥°¥é¥Õ¥¦¥£¥ó¥É¥¦¤Î¥¿¥¤¥È¥ë¤òÊÑ¹¹¤·¤Þ¤¹¡£",
-+ " `size` ¤Ï¥¦¥£¥ó¥É¥¦¤Î¥Ô¥¯¥»¥ëÃ±°Ì¤Ç¤ÎÉý¤È¹â¤µ¤ò¡¢`position` ¤Ï¥¦¥£¥ó¥É",
-+ " ¥¦¤Î¸¶ÅÀ¡¢¤¹¤Ê¤ï¤Áº¸¾å³Ñ¤Î¥¹¥¯¥ê¡¼¥ó¾å¤Î¥Ô¥¯¥»¥ëÃ±°Ì¤Ç¤Î°ÌÃÖ¤òÄêµÁ¤·¤Þ",
-+ " ¤¹¡£¤³¤ì¤é¤Î¥ª¥×¥·¥ç¥ó¤Ï¡¢¥Õ¥¡¥¤¥ë `wgnuplot.ini` ¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÀßÄê¤ò",
-+ " ¾å½ñ¤­¤·¤Þ¤¹¡£", 
++ " `size` ¤Ï¥¦¥£¥ó¥É¥¦¤ÎÉÁ²èÎÎ°è¤Î¥Ô¥¯¥»¥ëÃ±°Ì¤Ç¤ÎÉý¤È¹â¤µ¤ò¡¢`wsize` ¤Ï¥¦",
++ " ¥£¥ó¥É¥¦¼«¿È¤Î¼ÂºÝ¤Î¥µ¥¤¥º¤ò¡¢¤½¤·¤Æ `position` ¤Ï¥¦¥£¥ó¥É¥¦¤Î¸¶ÅÀ¡¢¤¹",
++ " ¤Ê¤ï¤Áº¸¾å³Ñ¤Î¥¹¥¯¥ê¡¼¥ó¾å¤Î¥Ô¥¯¥»¥ëÃ±°Ì¤Ç¤Î°ÌÃÖ¤òÄêµÁ¤·¤Þ¤¹¡£¤³¤ì¤é¤Î",
++ " ¥ª¥×¥·¥ç¥ó¤Ï¡¢¥Õ¥¡¥¤¥ë `wgnuplot.ini` ¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÀßÄê¤ò¾å½ñ¤­¤·¤Þ¤¹¡£", 
 + "",
 + " Â¾¤Î¥ª¥×¥·¥ç¥ó¤â¥°¥é¥Õ¥á¥Ë¥å¡¼¤ä½é´ü²½¥Õ¥¡¥¤¥ë `wgnuplot.ini` ¤ÇÊÑ¹¹¤Ç",
 + " ¤­¤Þ¤¹¡£",
@@ -6129,16 +6159,21 @@ diff -rc term/win.trm.ORG term/win.trm
 + " `Antialiasing` ÀÞ¤ìÀþ¤äÀþ¤ÎÃ¼¤ÎÊ¿³ê²½¤òÁªÂò¤·¤Þ¤¹¡£¤³¤ì¤ÏÉÁ²è¤òî¯¤¯¤¹¤ë",
 + " ¤³¤È¤ËÃí°Õ¤·¤Æ¤¯¤À¤µ¤¤¡£",
 + "",
++ " `Fast rotation` ¥°¥é¥Õ¥¦¥£¥ó¥É¥¦¤ò¥Þ¥¦¥¹¤Ç²óÅ¾¤·¤Æ¤¤¤ëºÝ¤Ë¥¢¥ó¥Á¥¨¥¤¥ê",
++ " ¥¢¥¹¤ò°ì»þÅª¤Ë¥ª¥Õ¤Ë¤·¤Þ¤¹¡£¤³¤ì¤Ï¡¢¥Þ¥¦¥¹¥Ü¥¿¥ó¤òÎ¥¤·¤¿¸å¤ËÄÉ²Ã¤ÎºÆÉÁ",
++ " ²è¤¬¹Ô¤ï¤ì¤Þ¤¹¤¬¡¢ÁêÅö¤ËÉÁ²è¤òÁá¤¯¤·¤Æ¤¯¤ì¤Þ¤¹¡£",
++ "",
 + " `Background...` ¥¦¥£¥ó¥É¥¦ÇØ·Ê¿§¤ÎÀßÄê",
 + "",
 + " `Choose Font...` ¥°¥é¥Õ¥£¥Ã¥¯¥¦¥£¥ó¥É¥¦¤Ç»È¤¦¥Õ¥©¥ó¥È¤ÎÁªÂò",
 + "",
++ #ifdef WIN_CUSTOM_PENS
 + " `Line Styles...` Àþ¤Î¿§¤ä¼ïÎà¤Î¥«¥¹¥¿¥Þ¥¤¥º",
 + "",
++ #endif
 + " `Update wgnuplot.ini` ¸½ºß¤Î¥¦¥£¥ó¥É¥¦¤Î°ÌÃÖ¡¢¥¦¥£¥ó¥É¥¦¤ÎÂç¤­¤µ¡¢¥Æ¥­",
 + " ¥¹¥È¥¦¥£¥ó¥É¥¦¤Î¥Õ¥©¥ó¥È¤È¤½¤Î¥Õ¥©¥ó¥È¥µ¥¤¥º¡¢¥°¥é¥Õ¥¦¥£¥ó¥É¥¦¤Î¥Õ¥©¥ó",
-+ " ¥È¤È¤½¤Î¥Õ¥©¥ó¥È¥µ¥¤¥º¡¢ÇØ·Ê¿§¡¢Àþ¼ï¤ò½é´ü²½¥Õ¥¡¥¤¥ë `wgnuplot.ini` ¤Ë",
-+ " ÊÝÂ¸",
++ " ¥È¤È¤½¤Î¥Õ¥©¥ó¥È¥µ¥¤¥º¡¢ÇØ·Ê¿§¤ò½é´ü²½¥Õ¥¡¥¤¥ë `wgnuplot.ini` ¤ËÊÝÂ¸",
 + "",
 + "^<HR align=\"left\" width=\"100\">",
 + " (*) ¤³¤Î¥á¥Ë¥å¡¼¤Ï¡¢`unset mouse` ¤Ë¤è¤Ã¤Æ±¦¥Þ¥¦¥¹¥Ü¥¿¥ó²¡¤·¤·¤«»È¤¨¤Ê",
@@ -6251,7 +6286,9 @@ diff -rc term/win.trm.ORG term/win.trm
 + "       GraphDoublebuffer=1",
 + "       GraphOversampling=0",
 + "       GraphAntialiasing=1",
++ "       GraphFastRotation=1",
 + "       GraphBackground=255 255 255",
++ #ifdef WIN_CUSTOM_PENS
 + "       Border=0 0 0 0 0",
 + "       Axis=192 192 192 2 2",
 + "       Line1=0 0 255 0 0",
@@ -6259,6 +6296,7 @@ diff -rc term/win.trm.ORG term/win.trm
 + "       Line3=255 0 0 0 2",
 + "       Line4=255 0 255 0 3",
 + "       Line5=0 0 128 0 4",
++ #endif
 + "",
 + "^ <h3>¥Æ¥­¥¹¥È¥¦¥£¥ó¥É¥¦¥ª¥×¥·¥ç¥ó</h3> ",
 + "",
@@ -6280,6 +6318,7 @@ diff -rc term/win.trm.ORG term/win.trm
 + "^ <h3>¥°¥é¥Õ¥¦¥£¥ó¥É¥¦¥ª¥×¥·¥ç¥ó</h3>",
 + "",
 + " `GraphFont` ¤Ï¡¢¥Õ¥©¥ó¥ÈÌ¾¤È¥Ý¥¤¥ó¥ÈÃ±°Ì¤Î¥Õ¥©¥ó¥È¥µ¥¤¥º¤Î»ØÄê¤Ç¤¹¡£",
++ #ifdef WIN_CUSTOM_PENS
 + "",
 + " `Border`, `Axis`, `Line` ¤Ë¤Ï¡¢ÀÖ¤Î¶¯ÅÙ (0--255)¡¢ÎÐ¤Î¶¯ÅÙ¡¢ÀÄ¤Î¶¯ÅÙ¡¢",
 + " ¥«¥é¡¼¤ÎÀþ¼ï¡¢Çò¹õ¤ÎÀþ¼ï¤Î 5 ¤Ä¤Î¿ô»ú¤ò»ØÄê¤·¤Þ¤¹¡£¤³¤ÎÀþ¼ï",
@@ -6289,17 +6328,18 @@ diff -rc term/win.trm.ORG term/win.trm
 + " Àþ¼ï¤¬Éé¤ÎÃÍ¤Î¾ì¹ç¡¢¤½¤ÎÀäÂÐÃÍ¤¬¥Ô¥¯¥»¥ëÃ±°Ì¤Ç¤ÎÀþÉý¤Ç¤¢¤ë¼ÂÀþ¤ò°ÕÌ£¤·",
 + " ¤Þ¤¹¡£Line1 ¤È `points` ¥¹¥¿¥¤¥ë¤Ç»È¤ï¤ì¤ëÀþ¼ï¤Ï 1 ¥Ô¥¯¥»¥ëÉý¤Î¼ÂÀþ¤Ç¤Ê",
 + " ¤±¤ì¤Ð¤Ê¤ê¤Þ¤»¤ó¡£",
++ #endif
 + "",
 + " °Ê²¼»²¾È: `graph-menu`¡£"
 + #endif /* JAPANESE_DOC */
   END_HELP(windows)
   #endif /* TERM_HELP */
 diff -rc term/wxt.trm.ORG term/wxt.trm
-*** term/wxt.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/wxt.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/wxt.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/wxt.trm	2014-12-09 12:02:45.000000000 +0900
 ***************
-*** 442,447 ****
---- 442,448 ----
+*** 500,505 ****
+--- 500,506 ----
   
   #ifdef TERM_HELP
   START_HELP(wxt)
@@ -6308,8 +6348,8 @@ diff -rc term/wxt.trm.ORG term/wxt.trm
   "?set terminal wxt",
   "?terminal wxt",
 ***************
-*** 555,559 ****
---- 556,680 ----
+*** 619,623 ****
+--- 620,749 ----
   " bindings by <ctrl>+<space> and <ctrl>+'q', respectively.",
   " These three keywords (raise, persist and ctrl) can also be set and remembered",
   " between sessions through the configuration dialog."
@@ -6327,11 +6367,13 @@ diff -rc term/wxt.trm.ORG term/wxt.trm
 + "",
 + " ½ñ¼°:",
 + "         set term wxt {<n>}",
-+ "                      {size <width>,<height>} {background <rgb_color>}",
++ "                      {size <width>,<height>} {position <x>,<y>}",
++ "                      {background <rgb_color>}",
 + "                      {{no}enhanced}",
 + "                      {font <font>} {fontscale <scale>}",
 + "                      {title \"title\"}",
-+ "                      {dashed|solid} {dashlength <dl>}",
++ "                      {linewidth <lw>}",
++ "                      {dashlength <dl>}",
 + "                      {{no}persist}",
 + "                      {{no}raise}",
 + "                      {{no}ctrl}",
@@ -6359,6 +6401,9 @@ diff -rc term/wxt.trm.ORG term/wxt.trm
 + " ¿·¤¿¤Ë `plot` ¥³¥Þ¥ó¥É¤òÆþÎÏ¤¹¤ë¤È¡¢¤½¤Î¿·¤·¤¤ÉÁ²è¤Ç¤Ï´°Á´¤Ë¤½¤Î¥¦¥£¥ó",
 + " ¥É¥¦¤Ë¹ç¤ï¤»¤é¤ì¤Þ¤¹¤¬¡¢¥Õ¥©¥ó¥È¥µ¥¤¥º¤äÀþÉý¤Ï¤½¤ì¤¾¤ì¤Î¥Ç¥Õ¥©¥ë¥È¤Ë¥ê",
 + " ¥»¥Ã¥È¤µ¤ì¤Þ¤¹¡£",
++ "",
++ " position ¥ª¥×¥·¥ç¥ó¤ÏÉÁ²è¥¦¥£¥ó¥É¥¦¤Î°ÌÃÖ¤òÀßÄê¤¹¤ë¤Î¤Ë»È¤¨¤Þ¤¹¡£¤³¤ì¤Ï",
++ " ¥³¥Þ¥ó¥É `set term` ¸å¤ÎºÇ½é¤ÎÉÁ²è¤Ë¤Î¤ßÅ¬ÍÑ¤µ¤ì¤Þ¤¹¡£",
 + "",
 + " ¸½ºß¤ÎÉÁ²è¥¦¥£¥ó¥É¥¦ (`set term wxt <n>` ¤ÇÁªÂò¤µ¤ì¤¿¤â¤Î) ¤ÏÂÐÏÃÅª¤Ç",
 + " ¤½¤ÎµóÆ°¤Ï¡¢Â¾¤Î½ÐÎÏ·Á¼°¤È¶¦ÄÌ¤Ç¤¹¡£¾ÜºÙ¤Ï¡¢°Ê²¼»²¾È: `mouse`¡£¤½¤ì¤Ë",
@@ -6436,11 +6481,11 @@ diff -rc term/wxt.trm.ORG term/wxt.trm
   END_HELP(wxt)
   #endif /* TERM_HELP */
 diff -rc term/x11.trm.ORG term/x11.trm
-*** term/x11.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/x11.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/x11.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/x11.trm	2014-12-09 12:02:45.000000000 +0900
 ***************
-*** 2115,2120 ****
---- 2115,2121 ----
+*** 2350,2355 ****
+--- 2350,2356 ----
   
   #ifdef TERM_HELP
   START_HELP(x11)
@@ -6449,8 +6494,8 @@ diff -rc term/x11.trm.ORG term/x11.trm
   "?commands set terminal x11",
   "?set terminal x11",
 ***************
-*** 2668,2673 ****
---- 2669,3231 ----
+*** 2901,2906 ****
+--- 2902,3463 ----
   "%@gnuplot*fastrotate:  on",
   "%@gnuplot*ctrlq:  off",
   "@end table"
@@ -6468,8 +6513,9 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "    set terminal x11 {<n> | window \"<string>\"}",
 + "                     {title \"<string>\"}",
 + "                     {{no}enhanced} {font <fontspec>}",
-+ "                     {linewidth LW} {solid|dashed}",
++ "                     {linewidth LW}",
 + "                     {{no}persist} {{no}raise} {{no}ctrlq}",
++ "                     {{no}replotonresize}",
 + "                     {close}",
 + "                     {size XX,YY} {position XX,YY}",
 + "    set terminal x11 {reset}",
@@ -6528,6 +6574,15 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + " ¤³¤ì¤é¤Î¥ª¥×¥·¥ç¥ó¤ÎÀßÄê¤ÏÄ¾¤Á¤Ë¸úÎÏ¤ò»ý¤Á¤Þ¤¹¤Î¤Ç¡¢´û¤Ëµ¯Æ°¤·¤Æ¤¤¤ë¥É",
 + " ¥é¥¤¥Ð¤ÎµóÆ°¤ÏÊÑ¹¹¤µ¤ì¤Þ¤¹¡£¥¦¥£¥ó¥É¥¦¤òÁ°ÌÌ¤Ë½Ð¤»¤Ê¤¤¾ì¹ç¤Ï¡¢°Ê²¼»²¾È:",
 + " `raise`¡£",
++ "",
++ " ¥ª¥×¥·¥ç¥ó `replotonresize` (¥Ç¥Õ¥©¥ë¥È¤ÇÍ­¸ú) ¤Ï¡¢ÉÁ²è¥¦¥£¥ó¥É¥¦¤Î¥ê",
++ " ¥µ¥¤¥º»þ¤Ë¥Ç¡¼¥¿¤òºÆÉÁ²è¤·¤Þ¤¹¡£¤³¤Î¥ª¥×¥·¥ç¥ó¤Ê¤·¤À¤È¡¢¥¢¥¹¥Ú¥¯¥ÈÈæ¤Î",
++ " ÊÑ¤ï¤é¤Ê¤¤³ÈÂç¤Ç¤¢¤Ã¤Æ¤â¡¢¥ê¥µ¥¤¥º¸å¤Ë¥¦¥£¥ó¥É¥¦¤Î°ìÉôÊ¬¤Ë¤·¤«ÉÁ²è¤µ¤ì",
++ " ¤Ê¤¤²ÄÇ½À­¤¬¤¢¤ê¤Þ¤¹¡£¤³¤Î¥ª¥×¥·¥ç¥ó¤ò»È¤¨¤Ð¡¢gnuplot ¤Ï³Æ¥ê¥µ¥¤¥º¥¤¥Ù",
++ " ¥ó¥ÈËè¤Ë´°Á´¤ÊºÆÉÁ²è¤ò¹Ô¤¤¤Þ¤¹¤Î¤Ç¡¢ÏÈÆâ¤ò¤è¤êåºÎï¤Ë»È¤Ã¤Æ¤¯¤ì¤Þ¤¹¡£¥ê",
++ " ¥µ¥¤¥º¤Î´Ö¤ÎºÆÉÁ²è¤Ë¤è¤ëÀøºßÅª¤Ê CPU ¤Ø¤ÎÉé²Ù¤¬¿´ÇÛ¤Ç¤Ê¤¤¾ì¹ç¡¢¤³¤Î¥ª",
++ " ¥×¥·¥ç¥ó¤ÏÉáÄÌ¤ÏË¾¤Þ¤·¤¤¤â¤Î¤Ç¤¹¡£ºÆÉÁ²è¤Ï¡¢¥Û¥Ã¥È¥­¡¼ 'e' ¤ä 'replot'",
++ " ¥³¥Þ¥ó¥É¤Ç¼êÆ°¤Ç¼Â¹Ô¤¹¤ë¤³¤È¤â²ÄÇ½¤Ç¤¹¡£",
 + "",
 + " ¥ª¥×¥·¥ç¥ó `title \"<title name>\"` ¤Ï¸½ºß¤ÎÉÁ²è¥¦¥£¥ó¥É¥¦¤Ë¡¢¤Þ¤¿¤ÏÈÖ¹æ",
 + " ¤ò»ØÄê¤¹¤ì¤Ð¤½¤ÎÈÖ¹æ¤ÎÉÁ²è¥¦¥£¥ó¥É¥¦¤ËÂÐ¤¹¤ë¥¦¥£¥ó¥É¥¦¥¿¥¤¥È¥ëÌ¾¤ò¤Ä¤±",
@@ -6640,7 +6695,6 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "  `-raise`    ³ÆÉÁ²è¸å¤ËÉÁ²è¥¦¥£¥ó¥É¥¦¤òºÇÁ°ÌÌ¤Ø½Ð¤¹",
 + "  `-noraise`  ³ÆÉÁ²è¸å¤ËÉÁ²è¥¦¥£¥ó¥É¥¦¤òºÇÁ°ÌÌ¤Ø½Ð¤¹¤³¤È¤Ï¤·¤Ê¤¤",
 + #ifdef USE_MOUSE
-+ "  `-noevents` ¥Þ¥¦¥¹¡¢¥­¡¼¤ÎÆþÎÏ¤ò½èÍý¤·¤Ê¤¤",
 + "  `-ctrlq   ` ¥¦¥£¥ó¥É¥¦¤ò q ¤Ç¤Ê¤¯ ctrl-q ¤ÇÊÄ¤¸¤ë",
 + #endif
 + "  `-persist`  gnuplot ¥×¥í¥°¥é¥à½ªÎ»¸å¤âÉÁ²è¥¦¥£¥ó¥É¥¦¤ò»Ä¤¹",
@@ -6653,9 +6707,6 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "#                 & ¸½ºß¤ÎÉ½¼¨ÉôÊ¬¤ËÂÐ¤¹¤ëÁêÂÐÅª¤Ê°ÌÃÖ¤Ë¤¹¤ë\\\\",
 + "#`-raise`    & ³ÆÉÁ²è¸å¤ËÉÁ²è¥¦¥£¥ó¥É¥¦¤òºÇÁ°ÌÌ¤Ø½Ð¤¹\\\\",
 + "#`-noraise`  & ³ÆÉÁ²è¸å¤ËÉÁ²è¥¦¥£¥ó¥É¥¦¤òºÇÁ°ÌÌ¤Ø½Ð¤¹¤³¤È¤Ï¤·¤Ê¤¤\\\\",
-+ #ifdef USE_MOUSE
-+ "#`-noevents` & ¥Þ¥¦¥¹¡¢¥­¡¼¤ÎÆþÎÏ¤ò½èÍý¤·¤Ê¤¤\\\\",
-+ #endif
 + "#`-persist`  & gnuplot ¥×¥í¥°¥é¥à½ªÎ»¸å¤âÉÁ²è¥¦¥£¥ó¥É¥¦¤ò»Ä¤¹\\\\",
 + "%c l .",
 + "%`-mono`@¥«¥é¡¼¥Ç¥£¥¹¥×¥ì¥¤¾å¤Ç¶¯À©Åª¤ËÇò¹õÉÁ²è",
@@ -6685,10 +6736,6 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + " (0 < v <= 10) ¤Ç¡¢Îã¤¨¤Ð `-pointsize 2` ¤Ï¥Ç¥Õ¥©¥ë¥È¤Î¥µ¥¤¥º¤Î 2 ÇÜ¡¢",
 + " `-pointsize 0.5` ¤ÏÉáÄÌ¤Î¥µ¥¤¥º¤ÎÈ¾Ê¬¤ÎÅÀ¤¬»È¤ï¤ì¤Þ¤¹¡£",
 + "",
-+ " `-noevents` ¤Ï¥Þ¥¦¥¹¡¢¥­¡¼¤ÎÁ´¤Æ¤ÎÆþÎÏ¤Î½èÍý¤òÌµ¸ú¤Ë¤·¤Þ¤¹ (`q` ¤È",
-+ " `<space>` ¤Ë¤è¤ë¥¦¥£¥ó¥É¥¦¤Î½ªÎ»¤ò½ü¤¤¤Æ)¡£¤³¤ì¤Ï¡¢gnuplot ¤Î¥á¥¤¥ó¥×",
-+ " ¥í¥°¥é¥à¤È¤ÏÆÈÎ©¤·¤¿·Á¤Ç x11 ¥É¥é¥¤¥Ð¤òÍøÍÑ¤¹¤ë¥×¥í¥°¥é¥à¤ËÍ­ÍÑ¤Ç¤¹¡£",
-+ "",
 + " `-ctrlq` ¥¹¥£¥Ã¥Á¤Ï¡¢ÉÁ²è¥¦¥£¥ó¥É¥¦¤òÊÄ¤¸¤ë¥Û¥Ã¥È¥­¡¼¤ò `q` ¤«¤é",
 + " `<ctrl>q` ¤ËÊÑ¹¹¤·¤Þ¤¹¡£¤³¤ì¤Ï¡¢`pause mouse keystroke` ¤Ë¤è¤ë¥­¡¼¥¹¥È",
 + " ¥í¡¼¥¯¤ÎÊÝÂ¸µ¡Ç½¤ò»È¤Ã¤Æ¤¤¤ë¾ì¹ç¤Ë¤Ï¡¢Â¾¤Î¥¢¥ë¥Õ¥¡¥Ù¥Ã¥ÈÊ¸»ú¤ÈÆ±ÍÍ¤Ë",
@@ -6707,12 +6754,11 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + " ¤ä `gnuplot*reverseVideo: on` ¤Î¾ì¹ç¤Ë¤ÏÇØ·Ê¤¬¹õ¤ÇÉÁ²è¤ÏÇò¤Ë¤Ê¤ê¤Þ¤¹¡£",
 + "",
 + "2 ¥«¥é¡¼¥ê¥½¡¼¥¹ (color_resources)",
-+ "?commands set terminal x11 color_resources",
 + "?set terminal x11 color_resources",
 + "?set term x11 color_resources",
 + "?x11 color_resources",
-+ "?color_resources",
 + "=X resources",
++ " Ãí°Õ: ¤³¤Î¥»¥¯¥·¥ç¥ó¤Ï¡¢gnuplot ¥Ð¡¼¥¸¥ç¥ó 5 ¤È¤ÏÂç¤­¤¯¤º¤ì¤Æ¤¤¤Þ¤¹¡£",
 + " x11 ½ÐÎÏ·Á¼°¤Ï°Ê²¼¤Î¥ê¥½¡¼¥¹ (¤³¤³¤Ç¤Ï¤½¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÃÍ¤ò¼¨¤·¤Þ¤¹)¡¢",
 + " ¤Þ¤¿¤ÏÇò¹õ³¬Ä´ (greyscale) ¤Î¥ê¥½¡¼¥¹¤ò»²¾È¤·¤Þ¤¹¡£¥ê¥½¡¼¥¹¤ÎÃÍ¤Ï¥·¥¹",
 + " ¥Æ¥à¾å¤Î X11 rgb.txt ¥Õ¥¡¥¤¥ë¤Ë½ñ¤«¤ì¤Æ¤¤¤ë¿§Ì¾¡¢¤Þ¤¿¤Ï 16 ¿Ê¤Î¿§»ØÄê",
@@ -6825,18 +6871,17 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "@end table",
 + "",
 + "2 ÀþÉÁ²è¥ê¥½¡¼¥¹ (line_resources)",
-+ "?commands set terminal x11 line_resources",
 + "?set terminal x11 line_resources",
 + "?set term x11 line_resources",
 + "?x11 line_resources",
-+ "?line_resources",
 + "=X resources",
++ " Ãí°Õ: ¤³¤Î¥»¥¯¥·¥ç¥ó¤Ï¡¢gnuplot ¥Ð¡¼¥¸¥ç¥ó 5 ¤È¤ÏÂç¤­¤¯¤º¤ì¤Æ¤¤¤Þ¤¹¡£",
 + " `gnuplot` ¤ÏÉÁ²è¤ÎÀþ¤ÎÉý (¥Ô¥¯¥»¥ëÃ±°Ì) ¤ÎÀßÄê¤Î¤¿¤á¤Ë°Ê²¼¤Î¥ê¥½¡¼¥¹¤ò",
 + " »²¾È¤·¤Þ¤¹ (¤³¤³¤Ç¤Ï¤½¤Î¥Ç¥Õ¥©¥ë¥È¤ÎÃÍ¤ò¼¨¤·¤Þ¤¹)¡£0 ¤Þ¤¿¤Ï 1 ¤ÏºÇ¾®¤Î",
 + " ÀþÉý¤Î 1 ¥Ô¥¯¥»¥ëÉý¤ò°ÕÌ£¤·¤Þ¤¹¡£2 ¤Þ¤¿¤Ï 3 ¤ÎÃÍ¤Ë¤è¤Ã¤Æ¥°¥é¥Õ¤Î³°´Ñ¤ò",
 + " ²þÁ±¤Ç¤­¤ë¾ì¹ç¤â¤¢¤ë¤Ç¤·¤ç¤¦¡£",
 + "@start table - ¤Þ¤º¤ÏÂÐÏÃ·¿¥Æ¥­¥¹¥È·Á¼°",
-+ "  gnuplot*borderWidth: 2",
++ "  gnuplot*borderWidth: 1",
 + "  gnuplot*axisWidth:   0",
 + "  gnuplot*line1Width:  0",
 + "  gnuplot*line2Width:  0",
@@ -6847,7 +6892,7 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "  gnuplot*line7Width:  0",
 + "  gnuplot*line8Width:  0",
 + "#\\begin{tabular}{|cl|} \\hline",
-+ "#&gnuplot*borderWidth: 2\\\\",
++ "#&gnuplot*borderWidth: 1\\\\",
 + "#&gnuplot*axisWidth: 0\\\\",
 + "#&gnuplot*line1Width: 0\\\\",
 + "#&gnuplot*line2Width: 0\\\\",
@@ -6858,7 +6903,7 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "#&gnuplot*line7Width: 0\\\\",
 + "#&gnuplot*line8Width: 0\\\\",
 + "%c l .",
-+ "%@gnuplot*borderWidth: 2",
++ "%@gnuplot*borderWidth: 1",
 + "%@gnuplot*axisWidth: 0",
 + "%@gnuplot*line1Width: 0",
 + "%@gnuplot*line2Width: 0",
@@ -6920,13 +6965,12 @@ diff -rc term/x11.trm.ORG term/x11.trm
 + "@end table"
 + , "",
 + "2 X11 pm3d ¥ê¥½¡¼¥¹ (pm3d_resources)",
-+ "?commands set terminal x11 pm3d_resources",
 + "?set terminal x11 pm3d_resources",
 + "?set term x11 pm3d_resources",
 + "?x11 pm3d_resources",
-+ "?pm3d_resources",
 + "?x11 pm3d",
 + "=X resources",
++ " Ãí°Õ: ¤³¤Î¥»¥¯¥·¥ç¥ó¤Ï¡¢gnuplot ¥Ð¡¼¥¸¥ç¥ó 5 ¤È¤ÏÂç¤­¤¯¤º¤ì¤Æ¤¤¤Þ¤¹¡£",
 + " Å¬ÀÚ¤Ê visual ¥¯¥é¥¹¤È¿§¿ô¤òÁªÂò¤¹¤ë¤Î¤Ï¡¢X11 ¥¢¥×¥ê¥±¡¼¥·¥ç¥ó¤Ë¤È¤Ã¤Æ",
 + " ¶ì¤·¤¯¡¢¤Á¤ç¤Ã¤ÈÌñ²ð¤Ê¤³¤È¤Ç¤¹¡£¤½¤ì¤Ï X11 ¤¬°Û¤Ê¤ë¿¼ÅÙ (depth) ¤Î 6",
 + " ¤Ä¤Î visual ·¿¤ò¥µ¥Ý¡¼¥È¤·¤Æ¤¤¤ë¤«¤é¤Ç¤¹¡£",
@@ -7015,11 +7059,11 @@ diff -rc term/x11.trm.ORG term/x11.trm
   END_HELP(x11)
   #endif				/* TERM_HELP */
 diff -rc term/xlib.trm.ORG term/xlib.trm
-*** term/xlib.trm.ORG	2012-01-22 14:36:36.000000000 +0900
---- term/xlib.trm	2012-01-22 14:37:59.000000000 +0900
+*** term/xlib.trm.ORG	2014-12-09 12:00:21.000000000 +0900
+--- term/xlib.trm	2014-12-09 12:02:45.000000000 +0900
 ***************
-*** 89,94 ****
---- 89,95 ----
+*** 100,105 ****
+--- 100,106 ----
   
   #ifdef TERM_HELP
   START_HELP(xlib)
@@ -7028,8 +7072,8 @@ diff -rc term/xlib.trm.ORG term/xlib.trm
   "?commands set terminal xlib",
   "?set terminal xlib",
 ***************
-*** 101,105 ****
---- 102,120 ----
+*** 112,116 ****
+--- 113,131 ----
   " `set output '<filename>'`. `set term x11` is equivalent to",
   " `set output \"|gnuplot_x11 -noevents\"; set term xlib`.",
   " `xlib` takes the same set of options as `x11`."

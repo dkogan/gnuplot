@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.253.2.6 2012/09/20 19:56:45 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.311.2.15 2016/09/14 03:54:17 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graph3d.c */
@@ -54,6 +54,7 @@ static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.253.2.6 2012/09/20 19:56
 
 #include "alloc.h"
 #include "axis.h"
+#include "command.h"
 #include "gadgets.h"
 #include "hidden3d.h"
 #include "misc.h"
@@ -67,24 +68,21 @@ static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.253.2.6 2012/09/20 19:56
 
 #include "plot.h"
 
-/* HBB NEW 20040311: PM3D did already split up grid drawing into two
- * parts, one before, the other after drawing the main surfaces, as a
- * poor-man's depth-sorting algorithm.  Make this independent of
- * PM3D. Turn the new option on by default. */
-#define USE_GRID_LAYERS 1
-
-
-static int p_height;
-static int p_width;		/* pointsize * t->h_tic */
-static int key_entry_height;	/* bigger of t->v_size, pointsize*t->v_tick */
+static int key_entry_height;	/* bigger of t->v_char, pointsize*t->v_tick */
+static int key_title_height;
+static int key_title_extra;	/* allow room for subscript/superscript */
 
 /* is contouring wanted ? */
 t_contour_placement draw_contour = CONTOUR_NONE;
-/* different linestyles are used for contours when set */
-TBOOLEAN label_contours = TRUE;
+TBOOLEAN clabel_onecolor = FALSE;	/* use same linetype for all contours */
+int clabel_interval = 20;		/* label every 20th contour segment */
+int clabel_start = 5;			/*       starting with the 5th */
+char *clabel_font = NULL;		/* default to current font */
 
-/* Want to draw surfaces? FALSE mainly useful in contouring mode */
+/* Draw the surface at all? (FALSE if only contours are wanted) */
 TBOOLEAN draw_surface = TRUE;
+/* Always create a gridded surface when lines are read from a data file */
+TBOOLEAN implicit_surface = TRUE;
 
 /* Was hidden3d display selected by user? */
 TBOOLEAN hidden3d = FALSE;
@@ -96,6 +94,7 @@ float surface_rot_x = 60.0;
 float surface_scale = 1.0;
 float surface_zscale = 1.0;
 float surface_lscale = 0.0;
+float mapview_scale = 1.0;
 
 /* Set by 'set view map': */
 int splot_map = FALSE;
@@ -114,9 +113,10 @@ double zcenter3d = 0.0;
 
 typedef enum { ALLGRID, FRONTGRID, BACKGRID, BORDERONLY } WHICHGRID;
 
+static void do_3dkey_layout __PROTO((legend_key *key, int *xinkey, int *yinkey));
 static void plot3d_impulses __PROTO((struct surface_points * plot));
 static void plot3d_lines __PROTO((struct surface_points * plot));
-static void plot3d_points __PROTO((struct surface_points * plot, /* FIXME PM3D: */ int p_type));
+static void plot3d_points __PROTO((struct surface_points * plot));
 static void plot3d_vectors __PROTO((struct surface_points * plot));
 /* no pm3d for impulses */
 static void plot3d_lines_pm3d __PROTO((struct surface_points * plot));
@@ -125,11 +125,10 @@ static void cntr3d_impulses __PROTO((struct gnuplot_contours * cntr,
 				     struct lp_style_type * lp));
 static void cntr3d_lines __PROTO((struct gnuplot_contours * cntr,
 				  struct lp_style_type * lp));
-/* HBB UNUSED 20031219 */
-/* static void cntr3d_linespoints __PROTO((struct gnuplot_contours * cntr, */
-/* 					struct lp_style_type * lp)); */
 static void cntr3d_points __PROTO((struct gnuplot_contours * cntr,
 				   struct lp_style_type * lp));
+static void cntr3d_labels __PROTO((struct gnuplot_contours * cntr, char * leveltext,
+				   struct text_label * label));
 static void check_corner_height __PROTO((struct coordinate GPHUGE * point,
 					 double height[2][2], double depth[2][2]));
 static void setup_3d_box_corners __PROTO((void));
@@ -137,11 +136,11 @@ static void draw_3d_graphbox __PROTO((struct surface_points * plot,
 				      int plot_count,
 				      WHICHGRID whichgrid, int current_layer));
 /* HBB 20010118: these should be static, but can't --- HP-UX assembler bug */
-void xtick_callback __PROTO((AXIS_INDEX, double place, char *text,
+void xtick_callback __PROTO((AXIS_INDEX, double place, char *text, int ticlevel,
 			     struct lp_style_type grid, struct ticmark *userlabels));
-void ytick_callback __PROTO((AXIS_INDEX, double place, char *text,
+void ytick_callback __PROTO((AXIS_INDEX, double place, char *text, int ticlevel,
 			     struct lp_style_type grid, struct ticmark *userlabels));
-void ztick_callback __PROTO((AXIS_INDEX, double place, char *text,
+void ztick_callback __PROTO((AXIS_INDEX, double place, char *text, int ticlevel,
 			     struct lp_style_type grid, struct ticmark *userlabels));
 
 static int find_maxl_cntr __PROTO((struct gnuplot_contours * contours, int *count));
@@ -155,7 +154,7 @@ static void key_sample_line_pm3d __PROTO((struct surface_points *plot, int xl, i
 static void key_sample_point_pm3d __PROTO((struct surface_points *plot, int xl, int yl, int pointtype));
 static TBOOLEAN can_pm3d = FALSE;
 static void key_text __PROTO((int xl, int yl, char *text));
-static void check_for_variable_color __PROTO((struct surface_points *plot, struct coordinate *point));
+static void check3d_for_variable_color __PROTO((struct surface_points *plot, struct coordinate *point));
 
 static TBOOLEAN get_arrow3d __PROTO((struct arrow_def*, int*, int*, int*, int*));
 static void place_arrows3d __PROTO((int));
@@ -240,7 +239,7 @@ find_maxl_keys3d(struct surface_points *plots, int count, int *kcnt)
     for (surf = 0; surf < count; this_plot = this_plot->next_sp, surf++) {
 
 	/* we draw a main entry if there is one, and we are
-	 * drawing either surface, or unlabelled contours
+	 * drawing either surface, or unlabeled contours
 	 */
 	if (this_plot->title && *this_plot->title && !this_plot->title_is_suppressed) {
 	    ++cnt;
@@ -248,7 +247,8 @@ find_maxl_keys3d(struct surface_points *plots, int count, int *kcnt)
 	    if (len > mlen)
 		mlen = len;
 	}
-	if (draw_contour && label_contours && this_plot->contours != NULL) {
+	if (draw_contour && !clabel_onecolor && this_plot->contours != NULL
+	&&  this_plot->plot_style != LABELPOINTS) {
 	    len = find_maxl_cntr(this_plot->contours, &cnt);
 	    if (len > mlen)
 		mlen = len;
@@ -269,7 +269,7 @@ find_maxl_cntr(struct gnuplot_contours *contours, int *count)
 
     mlen = cnt = 0;
     while (cntrs) {
-	if (label_contours && cntrs->isNewLevel) {
+	if (cntrs->isNewLevel) {
 	    len = estimate_strlen(cntrs->label)
 		- strspn(cntrs->label," ");
 	    if (len)
@@ -295,20 +295,18 @@ boundary3d(struct surface_points *plots, int count)
 
     titlelin = 0;
 
-    p_height = pointsize * t->v_tic;
-    p_width = pointsize * t->h_tic;
     if (key->swidth >= 0)
-	key_sample_width = key->swidth * t->h_char + pointsize * t->h_tic;
+	key_sample_width = key->swidth * t->h_char + t->h_tic;
     else
 	key_sample_width = 0;
-    key_entry_height = pointsize * t->v_tic * 1.25 * key->vert_factor;
+    key_entry_height = t->v_tic * 1.25 * key->vert_factor;
     if (key_entry_height < t->v_char) {
 	/* is this reasonable ? */
 	key_entry_height = t->v_char * key->vert_factor;
     }
     /* count max_len key and number keys (plot-titles and contour labels) with len > 0 */
     max_ptitl_len = find_maxl_keys3d(plots, count, &ptitl_cnt);
-    ytlen = label_width(key->title, &i) - (key->swidth + 2);
+    ytlen = label_width(key->title.text, &i) - (key->swidth + 2);
     ktitle_lines = i;
     if (ytlen > max_ptitl_len)
 	max_ptitl_len = ytlen;
@@ -333,13 +331,12 @@ boundary3d(struct surface_points *plots, int count)
 	key_cols = (ptitl_cnt - 1)/key_rows + 1;
     }
 
-
     if (key->visible)
     if ((key->region == GPKEY_AUTO_EXTERIOR_MARGIN || key->region == GPKEY_AUTO_EXTERIOR_LRTBC)
 	&& key->margin == GPKEY_BMARGIN) {
 	if (ptitl_cnt > 0) {
 	    /* calculate max no cols, limited by label-length */
-	    key_cols = (int) (plot_bounds.xright - plot_bounds.xleft) 
+	    key_cols = (int) (plot_bounds.xright - plot_bounds.xleft)
 		     / ((max_ptitl_len + 4) * t->h_char + key_sample_width);
 	    /* HBB 991019: fix division by zero problem */
 	    if (key_cols == 0)
@@ -355,6 +352,15 @@ boundary3d(struct surface_points *plots, int count)
 	    key_rows = key_cols = key_col_wth = 0;
 	}
     }
+
+    /* Sanity check top and bottom margins, in case the user got confused */
+    if (bmargin.scalex == screen && tmargin.scalex == screen)
+	if (bmargin.x > tmargin.x) {
+	    double tmp = bmargin.x;
+	    bmargin.x = tmargin.x;
+	    tmargin.x = tmp;
+	}
+
     /* this should also consider the view and number of lines in
      * xformat || yformat || xlabel || ylabel */
 
@@ -439,7 +445,7 @@ boundary3d(struct surface_points *plots, int count)
     xmiddle = (plot_bounds.xright + plot_bounds.xleft) / 2;
     ymiddle = (plot_bounds.ytop + plot_bounds.ybot) / 2;
 
-    
+
     /* HBB: Magic number alert! */
     xscaler = ((plot_bounds.xright - plot_bounds.xleft) * 4L) / 7L;
     yscaler = ((plot_bounds.ytop - plot_bounds.ybot) * 4L) / 7L;
@@ -496,10 +502,25 @@ get_arrow3d(
 {
     map3d_position(&(arrow->start), sx, sy, "arrow");
 
-    if (arrow->relative) {
+    if (arrow->type == arrow_end_relative) {
 	map3d_position_r(&(arrow->end), ex, ey, "arrow");
 	*ex += *sx;
 	*ey += *sy;
+    } else if (arrow->type == arrow_end_oriented) {
+	double aspect = (double)term->v_tic / (double)term->h_tic;
+	double radius;
+	int junkw, junkh;
+
+#ifdef WIN32
+	if (strcmp(term->name, "windows") == 0)
+	    aspect = 1.;
+#endif
+	if (arrow->end.scalex != screen && arrow->end.scalex != character && !splot_map)
+	    return FALSE;
+	map3d_position_r(&arrow->end, &junkw, &junkh, "arrow");
+	radius = junkw;
+	*ex = *sx + cos(DEG2RAD * arrow->angle) * radius;
+	*ey = *sy + sin(DEG2RAD * arrow->angle) * radius * aspect;
     } else {
 	map3d_position(&(arrow->end), ex, ey, "arrow");
     }
@@ -513,8 +534,7 @@ place_labels3d(struct text_label *listhead, int layer)
     struct text_label *this_label;
     int x, y;
 
-    if (term->pointsize)
-	(*term->pointsize)(pointsize);
+    term->pointsize(pointsize);
 
     for (this_label = listhead;
 	 this_label != NULL;
@@ -523,16 +543,13 @@ place_labels3d(struct text_label *listhead, int layer)
 	if (this_label->layer != layer)
 	    continue;
 
-	/* HBB FIXME 20050428: conflicting types for &x,&y in these
-	 * two routines.  One takes pointers to unsigned, the other to
-	 * signed ints. */
 	if (layer == LAYER_PLOTLABELS) {
 	    double xx, yy;
 	    map3d_xy_double(this_label->place.x, this_label->place.y,
 		     this_label->place.z, &xx, &yy);
 	    x = xx;
 	    y = yy;
-	    /* Only clip in 2D.   EAM - why? */
+	    /* Only clip in 2D */
 	    if (splot_map && clip_point(x, y))
 		continue;
 	} else
@@ -593,12 +610,16 @@ do_3dplot(
     int surface;
     struct surface_points *this_plot = NULL;
     int xl, yl;
+    int xl_save, yl_save;
     transform_matrix mat;
     int key_count;
+    TBOOLEAN key_pass = FALSE;
     legend_key *key = &keyT;
     TBOOLEAN pm3d_order_depth = 0;
 
     /* Initiate transformation matrix using the global view variables. */
+    if (splot_map)
+	splot_map_activate();
     mat_rot_z(surface_rot_z, trans_mat);
     mat_rot_x(surface_rot_x, mat);
     mat_mult(trans_mat, trans_mat, mat);
@@ -627,8 +648,8 @@ do_3dplot(
 	base_z = Z_AXIS.min - (Z_AXIS.max - Z_AXIS.min) * xyplane.z;
 
     /* If we are to draw the bottom grid make sure zmin is updated properly. */
-    if (X_AXIS.ticmode || Y_AXIS.ticmode || some_grid_selected()) {
-	if (Z_AXIS.range_flags & RANGE_REVERSE) {
+    if (X_AXIS.ticmode || Y_AXIS.ticmode || (draw_border & 0x00f)) {
+	if (Z_AXIS.min > Z_AXIS.max) {
 	    floor_z = GPMAX(Z_AXIS.min, base_z);
 	    ceiling_z = GPMIN(Z_AXIS.max, base_z);
 	} else {
@@ -685,13 +706,31 @@ do_3dplot(
 	    zscale3d = xscale3d;
     }
 
+    /* Without this the rotation center would be located at */
+    /* the bottom of the plot. This places it in the middle.*/
+    zcenter3d =  -(ceiling_z - floor_z) / 2.0 * zscale3d + 1;
+
+    /* Needed for mousing by outboard terminal drivers */
+    if (splot_map) {
+	AXIS *X = &axis_array[FIRST_X_AXIS];
+	AXIS *Y = &axis_array[FIRST_Y_AXIS];
+	int xl, xr, yb, yt;
+	map3d_xy(X->min, Y->min, 0.0, &xl, &yb);
+	map3d_xy(X->max, Y->max, 0.0, &xr, &yt);
+	AXIS_SETSCALE(FIRST_X_AXIS, xl, xr);
+	AXIS_SETSCALE(FIRST_Y_AXIS, yb, yt);
+	axis_set_graphical_range(FIRST_X_AXIS, xl, xr);
+	axis_set_graphical_range(FIRST_Y_AXIS, yb, yt);
+    }
+
     /* Initialize palette */
     if (!quick) {
-	can_pm3d = is_plot_with_palette() && !make_palette() && term->set_color;
+	can_pm3d = is_plot_with_palette() && !make_palette()
+		   && ((term->flags & TERM_NULL_SET_COLOR) == 0);
     }
 
     /* Give a chance for rectangles to be behind everything else */
-    place_objects( first_object, -1, 3);
+    place_objects( first_object, LAYER_BEHIND, 3);
 
     term_apply_lp_properties(&border_lp);	/* border linetype */
 
@@ -701,18 +740,20 @@ do_3dplot(
     /* DRAW GRID AND BORDER */
     /* Original behaviour: draw entire grid in back, if 'set grid back': */
     /* HBB 20040331: but not if in hidden3d mode */
-    if (!hidden3d && grid_layer == 0)
-	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_BACK);
-    else if (splot_map && border_layer == 0)
+    if (splot_map && border_layer != LAYER_FRONT)
 	draw_3d_graphbox(plots, pcount, BORDERONLY, LAYER_BACK);
 
-#ifdef USE_GRID_LAYERS
-    if (!hidden3d && (grid_layer == -1))
+    else if (!hidden3d && (grid_layer == LAYER_BACK))
+	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_BACK);
+
+    else if (!hidden3d && (grid_layer == LAYER_BEHIND))
 	/* Default layering mode.  Draw the back part now, but not if
 	 * hidden3d is in use, because that relies on all isolated
 	 * lines being output after all surfaces have been defined. */
 	draw_3d_graphbox(plots, pcount, BACKGRID, LAYER_BACK);
-#endif /* USE_GRID_LAYERS */
+
+    else if (hidden3d && border_layer == LAYER_BEHIND)
+	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_BACK);
 
     /* Clipping in 'set view map' mode should be like 2D clipping */
     if (splot_map) {
@@ -814,13 +855,13 @@ do_3dplot(
 	draw_color_smooth_box(MODE_SPLOT);
 
     /* Add 'back' rectangles */
-    place_objects(first_object, 0, 3);
+    place_objects(first_object, LAYER_BACK, 3);
 
     /* PLACE LABELS */
-    place_labels3d(first_label, 0);
+    place_labels3d(first_label, LAYER_BACK);
 
     /* PLACE ARROWS */
-    place_arrows3d(0);
+    place_arrows3d(LAYER_BACK);
 
     /* Sync point for epslatex text positioning */
     (term->layer)(TERM_LAYER_FRONTTEXT);
@@ -830,135 +871,66 @@ do_3dplot(
 	reset_hidden_line_removal();
     }
 
-    /* WORK OUT KEY SETTINGS AND DO KEY TITLE / BOX */
+    /* WORK OUT KEY POSITION AND SIZE */
+    do_3dkey_layout(key, &xl, &yl);
 
-    if (key->reverse) {
-	key_sample_left = -key_sample_width;
-	key_sample_right = 0;
-	key_text_left = t->h_char;
-	key_text_right = t->h_char * (max_ptitl_len + 1);
-	key_size_right = t->h_char * (max_ptitl_len + 2 + key->width_fix);
-	key_size_left = t->h_char + key_sample_width;
-    } else {
-	key_sample_left = 0;
-	key_sample_right = key_sample_width;
-	key_text_left = -(int) (t->h_char * (max_ptitl_len + 1));
-	key_text_right = -(int) t->h_char;
-	key_size_left = t->h_char * (max_ptitl_len + 2 + key->width_fix);
-	key_size_right = t->h_char + key_sample_width;
-    }
-    key_point_offset = (key_sample_left + key_sample_right) / 2;
-    xl = key_size_left; /* FIXME: not correct, but otherwise some code paths fail to initialize it! */
+    /* "set key opaque" requires two passes, with the key drawn in the second pass */
+    xl_save = xl; yl_save = yl;
+    SECOND_KEY_PASS:
 
-    if (key->visible && (key->region != GPKEY_USER_PLACEMENT)) {
-	if (key->region != GPKEY_AUTO_INTERIOR_LRTBC && key->margin == GPKEY_BMARGIN) {
-	    /* HBB 19990608: why calculate these again? boundary3d has already
-	     * done it... */
-	    if (ptitl_cnt > 0) {
-		/* maximise no cols, limited by label-length */
-		key_cols = (int) (plot_bounds.xright - plot_bounds.xleft) / key_col_wth;
-		if (key_cols < 1) key_cols = 1;
-		key_rows = (int) (ptitl_cnt + key_cols - 1) / key_cols;
-		if (key_rows > key->maxrows && key->maxrows > 0)
-		    key_rows = key->maxrows;
-		/* now calculate actual no cols depending on no rows */
-		key_cols = (int) (ptitl_cnt + key_rows - 1) / key_rows;
-		key_col_wth = (int) (plot_bounds.xright - plot_bounds.xleft) / key_cols;
-		/* we divide into columns, then centre in column by considering
-		 * ratio of key_left_size to key_right_size
-		 * key_size_left/(key_size_left+key_size_right) 
-		 *  * (plot_bounds.xright-plot_bounds.xleft)/key_cols
-		 * do one integer division to maximise accuracy (hope we dont
-		 * overflow !)
-		 */
-		xl = plot_bounds.xleft
-		   + ((plot_bounds.xright - plot_bounds.xleft) * key_size_left) 
-		   / (key_cols * (key_size_left + key_size_right));
-		yl = yoffset * t->ymax + (key_rows) * key_entry_height 
-		   + (ktitle_lines + 2) * t->v_char;
-	    }
-
-	} else {
-	    if (key->vpos == JUST_TOP) {
-		yl = plot_bounds.ytop - t->v_tic - t->v_char;
-	    } else {
-		yl = plot_bounds.ybot + t->v_tic + key_entry_height * key_rows + ktitle_lines * t->v_char;
-	    }
-	    if (key->region != GPKEY_AUTO_INTERIOR_LRTBC && key->margin == GPKEY_RMARGIN) {
-		/* keys outside plot border (right) */
-		xl = plot_bounds.xright + t->h_tic + key_size_left;
-	    } else if (key->region != GPKEY_AUTO_INTERIOR_LRTBC && key->margin == GPKEY_LMARGIN) {
-		/* keys outside plot border (left) */
-		xl = key_size_left + 2 * t->h_char;
-	    } else if (key->hpos == LEFT) {
-		xl = plot_bounds.xleft + t->h_tic + key_size_left;
-	    } else if (rmargin.scalex == screen 
-		   && (key->region == GPKEY_AUTO_EXTERIOR_LRTBC 
-			|| key->region == GPKEY_AUTO_EXTERIOR_MARGIN)) {
-		xl = plot_bounds.xright - key_size_right + key_col_wth - 2 * t->h_char;
-	    } else {
-		xl = plot_bounds.xright - key_size_right - key_col_wth * (key_cols - 1);
-	    }
-	}
-	yl_ref = yl - ktitle_lines * t->v_char;
-    }
-    if (key->region == GPKEY_USER_PLACEMENT) {
-	map3d_position(&key->user_pos, &xl, &yl, "key");
-    }
-   
-    /* Key bounds */
-	key->bounds.xright = xl + key_col_wth * (key_cols - 1) + key_size_right;
-	key->bounds.xleft = xl - key_size_left;
-	key->bounds.ytop = yl + t->v_char * ktitle_lines;
-	key->bounds.ybot = yl - key_entry_height * key_rows;
-
-	if (key->bounds.xleft < 0)
-	    key->bounds.xleft = 0;
-
-    /* Key title */
-    if (key->visible && (*key->title)) {
-	int center = (key->bounds.xright + key->bounds.xleft) / 2;
-	double extra_height = 0.0;
-
-	if (key->textcolor.type == TC_RGB && key->textcolor.value < 0)
-	    apply_pm3dcolor(&(key->box.pm3d_color), t);
-	else
-	    apply_pm3dcolor(&(key->textcolor), t);
-	if ((t->flags & TERM_ENHANCED_TEXT) && strchr(key->title,'^'))
-	    extra_height += 0.51;
-	write_multiline(center, key->bounds.ytop - (0.5 + extra_height/2.0) * t->v_char,
-			key->title, CENTRE, JUST_TOP, 0, key->font);
-	if ((t->flags & TERM_ENHANCED_TEXT) && strchr(key->title,'_'))
-	    extra_height += 0.3;
-	ktitle_lines += extra_height;
-	yl -= t->v_char * extra_height;
-	key->bounds.ybot -= t->v_char * extra_height;
-	(*t->linetype)(LT_BLACK);
-    }
+    /* This tells the canvas, qt, and svg terminals to restart the plot   */
+    /* count so that key titles are in sync with the plots they describe. */
+    (*t->layer)(TERM_LAYER_RESET_PLOTNO);
 
     /* Key box */
-    if (key->visible && key->box.l_type > LT_NODRAW) {
-	int tmp = (int)(0.5 * key->height_fix * t->v_char);
-	key->bounds.ybot -= 2*tmp;
-	yl -= tmp;
+    if (key->visible) {
 
-	term_apply_lp_properties(&key->box);
-	newpath();
-	(*t->move) (key->bounds.xleft, key->bounds.ybot);
-	(*t->vector) (key->bounds.xleft, key->bounds.ytop);
-	(*t->vector) (key->bounds.xright, key->bounds.ytop);
-	(*t->vector) (key->bounds.xright, key->bounds.ybot);
-	(*t->vector) (key->bounds.xleft, key->bounds.ybot);
-	closepath();
+	/* In two-pass mode, we blank out the key area after the graph	*/
+	/* is drawn and then redo the key in the blank area.		*/
+	if (key_pass && t->fillbox && !(t->flags & TERM_NULL_SET_COLOR)) {
+	    t_colorspec background_fill = BACKGROUND_COLORSPEC;
+	    (*t->set_color)(&background_fill);
+	    (*t->fillbox)(FS_OPAQUE, key->bounds.xleft, key->bounds.ybot,
+		    key->bounds.xright - key->bounds.xleft,
+		    key->bounds.ytop - key->bounds.ybot);
+	}
 
-	/* draw a horizontal line between key title and first entry  JFi */
-	(*t->move) (key->bounds.xleft, key->bounds.ytop - (ktitle_lines) * t->v_char);
-	(*t->vector) (key->bounds.xright, key->bounds.ytop - (ktitle_lines) * t->v_char);
+	if (key->box.l_type > LT_NODRAW
+	&&  key->bounds.ytop != key->bounds.ybot) {
+	    term_apply_lp_properties(&key->box);
+	    newpath();
+	    clip_move(key->bounds.xleft, key->bounds.ybot);
+	    clip_vector(key->bounds.xleft, key->bounds.ytop);
+	    clip_vector(key->bounds.xright, key->bounds.ytop);
+	    clip_vector(key->bounds.xright, key->bounds.ybot);
+	    clip_vector(key->bounds.xleft, key->bounds.ybot);
+	    closepath();
+
+	    /* draw a horizontal line between key title and first entry  JFi */
+	    clip_move(key->bounds.xleft,
+			key->bounds.ytop - key_title_height - key_title_extra);
+	    clip_vector(key->bounds.xright,
+			key->bounds.ytop - key_title_height - key_title_extra);
+	}
+
+	if (key->title.text) {
+	    int center = (key->bounds.xright + key->bounds.xleft) / 2;
+
+	    if (key->textcolor.type == TC_RGB && key->textcolor.value < 0)
+		apply_pm3dcolor(&(key->box.pm3d_color), t);
+	    else
+		apply_pm3dcolor(&(key->textcolor), t);
+	    write_multiline(center, key->bounds.ytop - (key_title_extra + t->v_char)/2,
+			    key->title.text, CENTRE, JUST_TOP, 0, 
+			    key->title.font ? key->title.font : key->font);
+	    (*t->linetype)(LT_BLACK);
+	}
     }
 
 
     /* DRAW SURFACES AND CONTOURS */
 
+    if (!key_pass)
     if (hidden3d && (hidden3d_layer == LAYER_BACK) && draw_surface && !quick) {
 	(term->layer)(TERM_LAYER_BEFORE_PLOT);
 	plot3d_hidden(plots, pcount);
@@ -999,8 +971,7 @@ do_3dplot(
 	     surface < pcount;
 	     this_plot = this_plot->next_sp, surface++) {
 	    /* just an abbreviation */
-	    TBOOLEAN use_palette = can_pm3d && this_plot->lp_properties.use_palette;
-	    TBOOLEAN lkey;
+	    TBOOLEAN lkey, draw_this_surface;
 
 	    /* Skip over abortive data structures */
 	    if (this_plot->plot_type == NODATA)
@@ -1009,11 +980,13 @@ do_3dplot(
 	    /* Sync point for start of new curve (used by svg, post, ...) */
 	    (term->layer)(TERM_LAYER_BEFORE_PLOT);
 
+	    if (!key_pass)
 	    if (can_pm3d && PM3D_IMPLICIT == pm3d.implicit)
 		pm3d_draw_one(this_plot);
 
 	    lkey = (key->visible && this_plot->title && this_plot->title[0]
 				 && !this_plot->title_is_suppressed);
+	    draw_this_surface = (draw_surface && !this_plot->opt_out_of_surface);
 
 	    if (lkey) {
 		if (key->textcolor.type != TC_DEFAULT)
@@ -1028,36 +1001,24 @@ do_3dplot(
 	    }
 	    term_apply_lp_properties(&(this_plot->lp_properties));
 
+	    /* First draw the graph plot itself */
+	    if (!key_pass)
 	    switch (this_plot->plot_style) {
 	    case BOXES:	/* can't do boxes in 3d yet so use impulses */
 	    case FILLEDCURVES:
 	    case IMPULSES:
-		{
-		    if (lkey) {
-			key_sample_line(xl, yl);
-		    }
-		    if (!(hidden3d && draw_surface && !this_plot->opt_out_of_surface))
-			plot3d_impulses(this_plot);
-		    break;
-		}
+		if (!(hidden3d && draw_this_surface))
+		    plot3d_impulses(this_plot);
+		break;
 	    case STEPS:	/* HBB: I think these should be here */
 	    case FILLSTEPS:
 	    case FSTEPS:
 	    case HISTEPS:
+	    case SURFACEGRID:
 	    case LINES:
-		if (draw_surface && !this_plot->opt_out_of_surface) {
-		    if (lkey) {
-			if (this_plot->lp_properties.use_palette)
-			    key_sample_line_pm3d(this_plot, xl, yl);
-			else
-			    key_sample_line(xl, yl);
-		    }
-		    if (!hidden3d || this_plot->opt_out_of_hidden3d) {
-			if (use_palette)
-			    plot3d_lines_pm3d(this_plot);
-			else
-			    plot3d_lines(this_plot);
-		    }
+		if (draw_this_surface) {
+		    if (!hidden3d || this_plot->opt_out_of_hidden3d)
+			plot3d_lines_pm3d(this_plot);
 		}
 		break;
 	    case YERRORLINES:	/* ignored; treat like points */
@@ -1076,78 +1037,29 @@ do_3dplot(
 	    case ELLIPSES:
 #endif
 	    case POINTSTYLE:
-		if (draw_surface && !this_plot->opt_out_of_surface) {
-		    if (lkey) {
-			if (this_plot->lp_properties.use_palette)
-			    key_sample_point_pm3d(this_plot, xl, yl, this_plot->lp_properties.p_type);
-			else
-			    key_sample_point(xl, yl, this_plot->lp_properties.p_type);
-		    }
+	    case DOTS:
+		if (draw_this_surface) {
 		    if (!hidden3d || this_plot->opt_out_of_hidden3d)
-			plot3d_points(this_plot, this_plot->lp_properties.p_type);
+			plot3d_points(this_plot);
 		}
 		break;
 
 	    case LINESPOINTS:
-		if (draw_surface && !this_plot->opt_out_of_surface) {
-
-		    /* put lines */
-		    if (lkey) {
-			if (this_plot->lp_properties.use_palette)
-			    key_sample_line_pm3d(this_plot, xl, yl);
-			else
-			    key_sample_line(xl, yl);
-		    }
-
+		if (draw_this_surface) {
 		    if (!hidden3d || this_plot->opt_out_of_hidden3d) {
-			if (use_palette)
-			    plot3d_lines_pm3d(this_plot);
-			else
-			    plot3d_lines(this_plot);
+			plot3d_lines_pm3d(this_plot);
+			plot3d_points(this_plot);
 		    }
-
-		    /* put points */
-		    if (lkey) {
-			if (this_plot->lp_properties.use_palette)
-			    key_sample_point_pm3d(this_plot, xl, yl, this_plot->lp_properties.p_type);
-			else
-			    key_sample_point(xl, yl, this_plot->lp_properties.p_type);
-		     }
-
-		    if (!hidden3d || this_plot->opt_out_of_hidden3d)
-			plot3d_points(this_plot, this_plot->lp_properties.p_type);
-
-		}
-		break;
-
-	    case DOTS:
-		if (draw_surface && !this_plot->opt_out_of_surface) {
-		    this_plot->lp_properties.p_type = -1;
-		    this_plot->lp_properties.pointflag = TRUE;
-		    if (lkey) {
-			if (this_plot->lp_properties.use_palette)
-			    key_sample_point_pm3d(this_plot, xl, yl, -1);
-			else
-			    key_sample_point(xl, yl, -1);
-		    }
-		    if (!hidden3d || this_plot->opt_out_of_hidden3d)
-			plot3d_points(this_plot, -1);
 		}
 		break;
 
 	    case VECTOR:
-		if (lkey) {
-		    if (this_plot->lp_properties.use_palette)
-			key_sample_line_pm3d(this_plot, xl, yl);
-		    else
-			key_sample_line(xl, yl);
-		}
 		if (!hidden3d || this_plot->opt_out_of_hidden3d)
 		    plot3d_vectors(this_plot);
 		break;
 
 	    case PM3DSURFACE:
-		if (draw_surface && !this_plot->opt_out_of_surface) {
+		if (draw_this_surface) {
 		    if (can_pm3d && PM3D_IMPLICIT != pm3d.implicit) {
 			pm3d_draw_one(this_plot);
 			if (!pm3d_order_depth)
@@ -1157,8 +1069,10 @@ do_3dplot(
 		break;
 
 	    case LABELPOINTS:
-		if (!hidden3d || this_plot->opt_out_of_hidden3d)
-		    place_labels3d(this_plot->labels->next, LAYER_PLOTLABELS);
+		if (draw_this_surface) {
+		    if (!hidden3d || this_plot->opt_out_of_hidden3d)
+			place_labels3d(this_plot->labels->next, LAYER_PLOTLABELS);
+		}
 		break;
 
 	    case HISTOGRAMS: /* Cannot happen */
@@ -1181,101 +1095,139 @@ do_3dplot(
 		plot_image_or_update_axes(this_plot, FALSE);
 		break;
 
-	    }			/* switch(plot-style) */
+	    case PARALLELPLOT:
+		int_error(NO_CARET, "plot style parallelaxes not supported in 3D");
+		break;
 
-	    /* move key on a line */
+	    case PLOT_STYLE_NONE:
+	    case TABLESTYLE:
+		/* cannot happen */
+		break;
+	    }			/* switch(plot-style) plot proper */
+
+	    /* Next draw the key sample */
+	    if (lkey)
+	    switch (this_plot->plot_style) {
+	    case BOXES:	/* can't do boxes in 3d yet so use impulses */
+	    case FILLEDCURVES:
+	    case IMPULSES:
+		if (!(hidden3d && draw_this_surface))
+		    key_sample_line(xl, yl);
+		break;
+	    case STEPS:	/* HBB: I think these should be here */
+	    case FILLSTEPS:
+	    case FSTEPS:
+	    case HISTEPS:
+	    case SURFACEGRID:
+	    case LINES:
+		/* Normal case (surface) */
+		if (draw_this_surface)
+		    key_sample_line_pm3d(this_plot, xl, yl);
+		/* Contour plot with no surface, all contours use the same linetype */
+		else if (this_plot->contours != NULL && clabel_onecolor) {
+		    key_sample_line(xl, yl);
+		}
+		break;
+	    case YERRORLINES:	/* ignored; treat like points */
+	    case XERRORLINES:	/* ignored; treat like points */
+	    case XYERRORLINES:	/* ignored; treat like points */
+	    case YERRORBARS:	/* ignored; treat like points */
+	    case XERRORBARS:	/* ignored; treat like points */
+	    case XYERRORBARS:	/* ignored; treat like points */
+	    case BOXXYERROR:	/* HBB: ignore these as well */
+	    case BOXERROR:
+	    case CANDLESTICKS:	/* HBB: ditto */
+	    case BOXPLOT:
+	    case FINANCEBARS:
+#ifdef EAM_OBJECTS
+	    case CIRCLES:
+	    case ELLIPSES:
+#endif
+	    case POINTSTYLE:
+		if (draw_this_surface)
+		    key_sample_point_pm3d(this_plot, xl, yl, this_plot->lp_properties.p_type);
+		break;
+
+	    case LINESPOINTS:
+		if (draw_this_surface) {
+		    if (this_plot->lp_properties.l_type != LT_NODRAW)
+			key_sample_line_pm3d(this_plot, xl, yl);
+		    key_sample_point_pm3d(this_plot, xl, yl, this_plot->lp_properties.p_type);
+		}
+		break;
+
+	    case DOTS:
+		if (draw_this_surface)
+		    key_sample_point_pm3d(this_plot, xl, yl, -1);
+		break;
+
+	    case VECTOR:
+		key_sample_line_pm3d(this_plot, xl, yl);
+		break;
+
+	    case PLOT_STYLE_NONE:
+		/* cannot happen */
+	    default:
+		break;
+
+	    }			/* switch(plot-style) key sample */
+
+	    /* move down one line in the key */
 	    if (lkey)
 		NEXT_KEY_LINE();
 
+	    /* Draw contours for previous surface */
 	    if (draw_contour && this_plot->contours != NULL) {
 		struct gnuplot_contours *cntrs = this_plot->contours;
-		struct lp_style_type thiscontour_lp_properties =
-		    this_plot->lp_properties;
+		struct lp_style_type thiscontour_lp_properties;
+		static char *thiscontour_label = NULL;
+		int ic = 1;	/* ic will index the contour linetypes */
 
-		thiscontour_lp_properties.l_type += (hidden3d ? 1 : 0);
+		thiscontour_lp_properties = this_plot->lp_properties;
+		/* EAM April 2015 - Disabled this, but I'm not really sure */
+		/* Maybe this is now a dashtype correction?                */
+		/* thiscontour_lp_properties.l_type += (hidden3d ? 1 : 0); */
 
 		term_apply_lp_properties(&(thiscontour_lp_properties));
 
-		if (key->visible && this_plot->title && this_plot->title[0]
-		    && !this_plot->title_is_suppressed
-		    && !draw_surface && !label_contours) {
-		    /* unlabelled contours but no surface : put key entry in now */
-		    /* EAM - force key text to black, then restore */
-		    (*t->linetype)(LT_BLACK);
-		    key_text(xl, yl, this_plot->title);
-		    term_apply_lp_properties(&(thiscontour_lp_properties));
-
-		    switch (this_plot->plot_style) {
-		    case IMPULSES:
-		    case LINES:
-		    case BOXES:	/* HBB: I think these should be here... */
-		    case FILLEDCURVES:
-		    case VECTOR:
-		    case STEPS:
-		    case FSTEPS:
-		    case HISTEPS:
-			key_sample_line(xl, yl);
-			break;
-		    case YERRORLINES:	/* ignored; treat like points */
-		    case XERRORLINES:	/* ignored; treat like points */
-		    case XYERRORLINES:	/* ignored; treat like points */
-		    case YERRORBARS:	/* ignored; treat like points */
-		    case XERRORBARS:	/* ignored; treat like points */
-		    case XYERRORBARS:	/* ignored; treat like points */
-		    case BOXERROR:	/* HBB: ignore these as well */
-		    case BOXXYERROR:
-		    case CANDLESTICKS:	/* HBB: ditto */
-		    case BOXPLOT:
-		    case FINANCEBARS:
-#ifdef EAM_OBJECTS
-		    case CIRCLES:
-		    case ELLIPSES:
-#endif
-		    case POINTSTYLE:
-			key_sample_point(xl, yl, this_plot->lp_properties.p_type);
-			break;
-		    case LINESPOINTS:
-			key_sample_line(xl, yl);
-			break;
-		    case DOTS:
-			key_sample_point(xl, yl, -1);
-			break;
-
-		    default:
-			break;
-		    }
-		    NEXT_KEY_LINE();
-		}
-
 		while (cntrs) {
-		    if (label_contours && cntrs->isNewLevel) {
-			if (key->visible && !this_plot->title_is_suppressed) {
+		    if (!clabel_onecolor && cntrs->isNewLevel) {
+			if (key->visible && !this_plot->title_is_suppressed
+			&&  this_plot->plot_style != LABELPOINTS) {
 			    (*t->linetype)(LT_BLACK);
 			    key_text(xl, yl, cntrs->label);
 			}
-			if (use_palette && thiscontour_lp_properties.pm3d_color.type == TC_Z)
+			if (thiscontour_lp_properties.pm3d_color.type == TC_Z)
 			    set_color( cb2gray( z2cb(cntrs->z) ) );
 			else {
 			    struct lp_style_type ls = thiscontour_lp_properties;
 			    if (thiscontour_lp_properties.l_type == LT_COLORFROMCOLUMN) {
 		    		thiscontour_lp_properties.l_type = 0;
-				thiscontour_lp_properties.use_palette = TRUE;
 			    }
-			    if (prefer_line_styles && label_contours)
-				lp_use_properties(&ls, ++thiscontour_lp_properties.l_type+1);
-			    else
-				load_linetype(&ls, ++thiscontour_lp_properties.l_type+1);
+			    ic++;	/* Increment linetype used for contour */
+			    if (prefer_line_styles) {
+				lp_use_properties(&ls, this_plot->hidden3d_top_linetype + ic);
+			    } else {
+				/* The linetype itself is passed to hidden3d processing */
+				/* EAM Apr 2015 - not sure why this is "ic -1" but otherwise */
+				/* hidden3d contours are colored off by one (Bug #1603).     */
+				thiscontour_lp_properties.l_type = 
+					this_plot->hidden3d_top_linetype + ic -1;
+				/* otherwise the following would be sufficient */
+				load_linetype(&ls, this_plot->hidden3d_top_linetype + ic);
+			    }
 			    thiscontour_lp_properties.pm3d_color = ls.pm3d_color;
 			    term_apply_lp_properties(&thiscontour_lp_properties);
 			}
 
-			if (key->visible && !this_plot->title_is_suppressed) {
+			if (key->visible && !this_plot->title_is_suppressed
+			&& !(this_plot->plot_style == LABELPOINTS)) {
 
 			    switch (this_plot->plot_style) {
 			    case IMPULSES:
 			    case LINES:
 			    case LINESPOINTS:
-			    case BOXES:	/* HBB: these should be treated as well... */
+			    case BOXES:
 			    case FILLEDCURVES:
 			    case VECTOR:
 			    case STEPS:
@@ -1284,28 +1236,12 @@ do_3dplot(
 			    case PM3DSURFACE:
 				key_sample_line(xl, yl);
 				break;
-			    case YERRORLINES:	/* ignored; treat like points */
-			    case XERRORLINES:	/* ignored; treat like points */
-			    case XYERRORLINES:	/* ignored; treat like points */
-			    case YERRORBARS:	/* ignored; treat like points */
-			    case XERRORBARS:	/* ignored; treat like points */
-			    case XYERRORBARS:	/* ignored; treat like points */
-			    case BOXERROR:		/* HBB: treat these likewise */
-			    case BOXXYERROR:
-			    case CANDLESTICKS:	/* HBB: ditto */
-			    case BOXPLOT:
-			    case FINANCEBARS:
-#ifdef EAM_OBJECTS
-			    case CIRCLES:
-			    case ELLIPSES:
-#endif
 			    case POINTSTYLE:
-				    key_sample_point(xl, yl, this_plot->lp_properties.p_type);
+				key_sample_point(xl, yl, this_plot->lp_properties.p_type);
 				break;
 			    case DOTS:
-				    key_sample_point(xl, yl, -1);
+				key_sample_point(xl, yl, -1);
 				break;
-
 			    default:
 				break;
 			    }	/* switch */
@@ -1313,9 +1249,10 @@ do_3dplot(
 			    NEXT_KEY_LINE();
 
 			} /* key */
-		    } /* label_contours */
+		    } /* clabel_onecolor */
 
 		    /* now draw the contour */
+		    if (!key_pass)
 		    switch (this_plot->plot_style) {
 			/* treat boxes like impulses: */
 		    case BOXES:
@@ -1336,25 +1273,20 @@ do_3dplot(
 
 		    case LINESPOINTS:
 			cntr3d_lines(cntrs, &thiscontour_lp_properties);
-			/* FALLTHROUGH to draw the points */
-		    case YERRORLINES:
-		    case XERRORLINES:
-		    case XYERRORLINES:
-		    case YERRORBARS:
-		    case XERRORBARS:
-		    case XYERRORBARS:
-		    case BOXERROR:
-		    case BOXXYERROR:
-		    case CANDLESTICKS:
-		    case FINANCEBARS:
-#ifdef EAM_OBJECTS
-		    case CIRCLES:
-		    case ELLIPSES:		    
-#endif
-			/* treat all the above like points */
+			/* Fall through to draw the points */
 		    case DOTS:
 		    case POINTSTYLE:
 			cntr3d_points(cntrs, &thiscontour_lp_properties);
+			break;
+
+		    case LABELPOINTS:
+			if (cntrs->isNewLevel) {
+			    char *c = &cntrs->label[strspn(cntrs->label," ")];
+			    free(thiscontour_label);
+			    thiscontour_label = gp_strdup(c);
+			}
+			/* cntr3d_lines(cntrs, &thiscontour_lp_properties); */
+			cntr3d_labels(cntrs, thiscontour_label, this_plot->labels);
 			break;
 
 		    default:
@@ -1364,53 +1296,58 @@ do_3dplot(
 		    cntrs = cntrs->next;
 		} /* loop over contours */
 	    } /* draw contours */
-	    
+
 	    /* Sync point for end of this curve (used by svg, post, ...) */
 	    (term->layer)(TERM_LAYER_AFTER_PLOT);
 
 	} /* loop over surfaces */
 
+    if (!key_pass)
     if (pm3d_order_depth) {
 	pm3d_depth_queue_flush(); /* draw pending plots */
     }
 
+    if (!key_pass)
     if (hidden3d && (hidden3d_layer == LAYER_FRONT) && draw_surface && !quick) {
 	(term->layer)(TERM_LAYER_BEFORE_PLOT);
 	plot3d_hidden(plots, pcount);
 	(term->layer)(TERM_LAYER_AFTER_PLOT);
     }
 
-    /* DRAW GRID AND BORDER */
-#ifndef USE_GRID_LAYERS
-    /* Old behaviour: draw entire grid now, unless it was requested to
-     * be in the back. */
-    if (grid_layer != 0)
-	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_FRONT);
-#else
-    /* HBB NEW 20040311: do front part now, after surfaces have been
-     * output. If "set grid front", or hidden3d is active, must output
-     * the whole shebang now, otherwise only the front part. */
-    if (hidden3d || grid_layer == 1)
-	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_FRONT);
-    else if (grid_layer == -1)
+    /* Draw grid and border.
+     * The 1st case allows "set border behind" to override hidden3d processing.
+     * The 2nd case either leaves everything to hidden3d or forces it to the front.
+     * The 3rd case is the non-hidden3d default - draw back pieces (done earlier),
+     * then the graph, and now the front pieces.
+     */
+    if (hidden3d && border_layer == LAYER_BEHIND)
 	draw_3d_graphbox(plots, pcount, FRONTGRID, LAYER_FRONT);
-    if (splot_map && (border_layer == 1))
-	draw_3d_graphbox(plots, pcount, BORDERONLY, LAYER_FRONT);
 
-#endif /* USE_GRID_LAYERS */
+    else if (hidden3d || grid_layer == LAYER_FRONT)
+	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_FRONT);
+
+    else if (grid_layer == LAYER_BEHIND)
+	draw_3d_graphbox(plots, pcount, FRONTGRID, LAYER_FRONT);
+
+    /* Go back and draw the legend in a separate pass if "key opaque" */
+    if (key->visible && key->front && !key_pass) {
+	key_pass = TRUE;
+	xl = xl_save; yl = yl_save;
+	goto SECOND_KEY_PASS;
+    }
 
     /* Add 'front' color box */
     if (!quick && can_pm3d && is_plot_with_colorbox() && color_box.layer == LAYER_FRONT)
 	draw_color_smooth_box(MODE_SPLOT);
 
     /* Add 'front' rectangles */
-    place_objects(first_object, 1, 3);
+    place_objects(first_object, LAYER_FRONT, 3);
 
     /* PLACE LABELS */
-    place_labels3d(first_label, 1);
+    place_labels3d(first_label, LAYER_FRONT);
 
     /* PLACE ARROWS */
-    place_arrows3d(1);
+    place_arrows3d(LAYER_FRONT);
 
 #ifdef USE_MOUSE
     /* finally, store the 2d projection of the x and y axis, to enable zooming by mouse */
@@ -1436,6 +1373,8 @@ do_3dplot(
 	term_hidden_line_removal();
     }
 
+    if (splot_map)
+	splot_map_deactivate();
 }
 
 
@@ -1450,18 +1389,15 @@ plot3d_impulses(struct surface_points *plot)
     struct iso_curve *icrvs = plot->iso_crvs;
     int colortype = plot->lp_properties.pm3d_color.type;
 
-    TBOOLEAN rgb_from_column = can_pm3d && plot->pm3d_color_from_column
-			&& plot->lp_properties.pm3d_color.value < 0.0;
-
-    if (colortype == TC_RGB && !rgb_from_column)
-	set_rgbcolor(plot->lp_properties.pm3d_color.lt);
+    if (colortype == TC_RGB)
+	set_rgbcolor_const(plot->lp_properties.pm3d_color.lt);
 
     while (icrvs) {
 	struct coordinate GPHUGE *points = icrvs->points;
 
 	for (i = 0; i < icrvs->p_count; i++) {
 
-	    check_for_variable_color(plot, &points[i]);
+	    check3d_for_variable_color(plot, &points[i]);
 
 	    switch (points[i].type) {
 	    case INRANGE:
@@ -1543,11 +1479,14 @@ plot3d_lines(struct surface_points *plot)
     double clip_x, clip_y, clip_z;
     struct iso_curve *icrvs = plot->iso_crvs;
     struct coordinate GPHUGE *points;
-    double lx[2], ly[2], lz[2];	/* two edge points */
     TBOOLEAN rgb_from_column;
 
-/* These are handled elsewhere.  */
+    /* These are handled elsewhere.  */
     if (plot->has_grid_topology && hidden3d)
+	return;
+
+    /* These don't need to be drawn at all */
+    if (plot->lp_properties.l_type == LT_NODRAW)
 	return;
 
     rgb_from_column = plot->pm3d_color_from_column
@@ -1560,12 +1499,12 @@ plot3d_lines(struct surface_points *plot)
 	for (i = 0, points = icrvs->points; i < icrvs->p_count; i++) {
 
 	    if (rgb_from_column)
-		set_rgbcolor((int)points[i].CRD_COLOR);
+		set_rgbcolor_var((unsigned int)points[i].CRD_COLOR);
 	    else if (plot->lp_properties.pm3d_color.type == TC_LINESTYLE) {
 		plot->lp_properties.pm3d_color.lt = (int)(points[i].CRD_COLOR);
 		apply_pm3dcolor(&(plot->lp_properties.pm3d_color), term);
 	    }
-	
+
 	    switch (points[i].type) {
 	    case INRANGE:{
 		    map3d_xy(points[i].x, points[i].y, points[i].z, &x, &y);
@@ -1582,7 +1521,7 @@ plot3d_lines(struct surface_points *plot)
 				 * Calculate intersection point and draw
 				 * vector from there
 				 */
-				edge3d_intersect(points, i-1, i, &clip_x, &clip_y, &clip_z);
+				edge3d_intersect(&points[i-1], &points[i], &clip_x, &clip_y, &clip_z);
 
 				map3d_xy(clip_x, clip_y, clip_z, &xx0, &yy0);
 
@@ -1604,8 +1543,7 @@ plot3d_lines(struct surface_points *plot)
 			     * Calculate intersection point and draw
 			     * vector to it
 			     */
-
-			    edge3d_intersect(points, i-1, i, &clip_x, &clip_y, &clip_z);
+			    edge3d_intersect(&points[i-1], &points[i], &clip_x, &clip_y, &clip_z);
 
 			    map3d_xy(clip_x, clip_y, clip_z, &xx0, &yy0);
 
@@ -1614,16 +1552,13 @@ plot3d_lines(struct surface_points *plot)
 		    } else if (prev == OUTRANGE) {
 			/* from outrange to outrange */
 			if (clip_lines2) {
+			    double lx[2], ly[2], lz[2];	/* two edge points */
 			    /*
-			     * Calculate the two 3D intersection points
-			     * if present
+			     * Calculate the two 3D intersection points if present
 			     */
-			    if (two_edge3d_intersect(points, i-1, i, lx, ly, lz)) {
-
+			    if (two_edge3d_intersect(&points[i-1], &points[i], lx, ly, lz)) {
 				map3d_xy(lx[0], ly[0], lz[0], &x, &y);
-
 				map3d_xy(lx[1], ly[1], lz[1], &xx0, &yy0);
-
 				clip_move(x, y);
 				clip_vector(xx0, yy0);
 			    }
@@ -1663,7 +1598,6 @@ plot3d_lines_pm3d(struct surface_points *plot)
     double clip_x, clip_y, clip_z;
     struct coordinate GPHUGE *points;
     enum coord_type prev = UNDEFINED;
-    double lx[2], ly[2], lz[2];	/* two edge points */
     double z;
 
     /* just a shortcut */
@@ -1672,6 +1606,9 @@ plot3d_lines_pm3d(struct surface_points *plot)
     /* If plot really uses RGB rather than pm3d colors, let plot3d_lines take over */
     if (plot->lp_properties.pm3d_color.type == TC_RGB) {
 	apply_pm3dcolor(&(plot->lp_properties.pm3d_color), term);
+	plot3d_lines(plot);
+	return;
+    } else if (plot->lp_properties.pm3d_color.type == TC_LT) {
 	plot3d_lines(plot);
 	return;
     } else if (plot->lp_properties.pm3d_color.type == TC_LINESTYLE) {
@@ -1734,7 +1671,7 @@ plot3d_lines_pm3d(struct surface_points *plot)
 				     * Calculate intersection point and draw
 				     * vector from there
 				     */
-				    edge3d_intersect(points, i-step, i, &clip_x, &clip_y, &clip_z);
+				    edge3d_intersect(&points[i-step], &points[i], &clip_x, &clip_y, &clip_z);
 
 				    map3d_xy(clip_x, clip_y, clip_z, &xx0, &yy0);
 
@@ -1761,7 +1698,7 @@ plot3d_lines_pm3d(struct surface_points *plot)
 				 * vector to it
 				 */
 
-				edge3d_intersect(points, i-step, i, &clip_x, &clip_y, &clip_z);
+				edge3d_intersect(&points[i-step], &points[i], &clip_x, &clip_y, &clip_z);
 
 				map3d_xy(clip_x, clip_y, clip_z, &xx0, &yy0);
 
@@ -1776,13 +1713,11 @@ plot3d_lines_pm3d(struct surface_points *plot)
 			    /* from outrange to outrange */
 			    if (clip_lines2) {
 				/*
-				 * Calculate the two 3D intersection points
-				 * if present
+				 * Calculate the two 3D intersection points if present
 				 */
-				if (two_edge3d_intersect(points, i-step, i, lx, ly, lz)) {
-
+				double lx[2], ly[2], lz[2];
+				if (two_edge3d_intersect(&points[i-step], &points[i], lx, ly, lz)) {
 				    map3d_xy(lx[0], ly[0], lz[0], &x, &y);
-
 				    map3d_xy(lx[1], ly[1], lz[1], &xx0, &yy0);
 
 				    clip_move(x, y);
@@ -1820,23 +1755,28 @@ plot3d_lines_pm3d(struct surface_points *plot)
  * Plot the surfaces in POINTSTYLE style
  */
 static void
-plot3d_points(struct surface_points *plot, int p_type)
+plot3d_points(struct surface_points *plot)
 {
     int i;
     int x, y;
     struct termentry *t = term;
     struct iso_curve *icrvs = plot->iso_crvs;
 
+    /* Set whatever we can that applies to every point in the loop */
+    if (plot->lp_properties.p_type == PT_CHARACTER) {
+	ignore_enhanced(TRUE);
+	if (plot->labels->font && plot->labels->font[0])
+	    (*t->set_font) (plot->labels->font);
+	(*t->justify_text) (CENTRE);
+    }
+
     while (icrvs) {
 	struct coordinate GPHUGE *point;
 	int colortype = plot->lp_properties.pm3d_color.type;
-	TBOOLEAN rgb_from_column = plot->pm3d_color_from_column
-			&& colortype == TC_RGB
-			&& plot->lp_properties.pm3d_color.value < 0.0;
 
 	/* Apply constant color outside of the loop */
-	if (colortype == TC_RGB && !rgb_from_column)
-	    set_rgbcolor( plot->lp_properties.pm3d_color.lt );
+	if (colortype == TC_RGB)
+	    set_rgbcolor_const( plot->lp_properties.pm3d_color.lt );
 
 	for (i = 0; i < icrvs->p_count; i++) {
 	    point = &(icrvs->points[i]);
@@ -1844,17 +1784,38 @@ plot3d_points(struct surface_points *plot, int p_type)
 		map3d_xy(point->x, point->y, point->z, &x, &y);
 
 		if (!clip_point(x, y)) {
-		    check_for_variable_color(plot, point);
+		    check3d_for_variable_color(plot, point);
 
 		    if ((plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS)
 		    &&  plot->lp_properties.p_size == PTSZ_VARIABLE)
 			(*t->pointsize)(pointsize * point->CRD_PTSIZE);
-		    (*t->point) (x, y, p_type);
+
+		    /* This code is also used for "splot ... with dots" */
+		    if (plot->plot_style == DOTS)
+			(*t->point) (x, y, -1);
+
+		    /* The normal case */
+		    else if (plot->lp_properties.p_type >= 0)
+			(*t->point) (x, y, plot->lp_properties.p_type);
+
+		    /* Print special character rather than drawn symbol */
+		    else if (plot->lp_properties.p_type == PT_CHARACTER) {
+			apply_pm3dcolor(&(plot->labels->textcolor), t);
+			(*t->put_text)(x, y, (char *)(&(plot->lp_properties.p_char)));
+		    }
+
 		}
 	    }
 	}
 
 	icrvs = icrvs->next;
+    }
+
+    /* Return to initial state */
+    if (plot->lp_properties.p_type == PT_CHARACTER) {
+	if (plot->labels->font && plot->labels->font[0])
+	    (*t->set_font) ("");
+	ignore_enhanced(FALSE);
     }
 }
 
@@ -1971,6 +1932,44 @@ cntr3d_points(struct gnuplot_contours *cntr, struct lp_style_type *lp)
     }
 }
 
+/* cntr3d_labels:
+ * Place contour labels on a contour line at the base.
+ * These are the same labels that would be used in the key.
+ * The label density is controlled by the point interval property
+ *     splot FOO with labels point pi 20 nosurface
+ */
+static void
+cntr3d_labels(struct gnuplot_contours *cntr, char *level_text, struct text_label *label)
+{
+    int i;
+    int interval;
+    int x, y;
+    vertex v;
+    struct lp_style_type *lp = &(label->lp_properties);
+
+    /* Drawing a label at every point would be too crowded */
+    interval = lp->p_interval;
+    if (interval <= 0) interval = 999;	/* Place label only at start point */
+
+    if (draw_contour & CONTOUR_BASE) {
+	for (i = 0; i < cntr->num_pts; i++) {
+	    if ((i-clabel_start) % interval)	/* Offset to avoid sitting on the border */
+		continue;
+	    map3d_xy(cntr->coords[i].x, cntr->coords[i].y, base_z, &x, &y);
+	    label->text = level_text;
+	    if (hidden3d) {
+		map3d_xyz(cntr->coords[i].x, cntr->coords[i].y, base_z, &v);
+		v.real_z = cntr->coords[i].z;
+		v.label = label;
+		draw_label_hidden(&v, lp, x, y);
+	    } else {
+		write_label(x, y, label);
+	    }
+	    label->text = NULL;		/* Otherwise someone will try to free it */
+	}
+    }
+}
+
 /* map xmin | xmax to 0 | 1 and same for y
  * 0.1 avoids any rounding errors
  */
@@ -2030,7 +2029,18 @@ setup_3d_box_corners()
 	front_x  = X_AXIS.max;
     }
 
-    if (surface_rot_x > 90) {
+    quadrant = surface_rot_x / 90;
+    if ((quadrant & 2) && !splot_map) {
+	double temp;
+	temp = front_y;
+	front_y = back_y;
+	back_y = temp;
+	temp = front_x;
+	front_x = back_x;
+	back_x = temp;
+    }
+
+    if ((quadrant + 1) & 2) {
 	/* labels on the back axes */
 	yaxis_x = back_x;
 	xaxis_y = back_y;
@@ -2049,33 +2059,34 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
     struct termentry *t = term;
     BoundingBox *clip_save = clip_area;
 
+    clip_area = &canvas;
     if (draw_border && splot_map) {
 	if (border_layer == current_layer) {
 	    term_apply_lp_properties(&border_lp);
 	    if ((draw_border & 15) == 15)
 		newpath();
 	    map3d_xy(zaxis_x, zaxis_y, base_z, &x, &y);
-	    term->move(x, y);
+	    clip_move(x, y);
 	    map3d_xy(back_x , back_y , base_z, &x, &y);
 	    if (draw_border & 2)
-		term->vector(x, y);
+		clip_vector(x, y);
 	    else
-		term->move(x, y);
+		clip_move(x, y);
 	    map3d_xy(right_x, right_y, base_z, &x, &y);
 	    if (draw_border & 8)
-		term->vector(x, y);
+		clip_vector(x, y);
 	    else
-		term->move(x, y);
+		clip_move(x, y);
 	    map3d_xy(front_x, front_y, base_z, &x, &y);
 	    if (draw_border & 4)
-		term->vector(x, y);
+		clip_vector(x, y);
 	    else
-		term->move(x, y);
+		clip_move(x, y);
 	    map3d_xy(zaxis_x, zaxis_y, base_z, &x, &y);
 	    if (draw_border & 1)
-		term->vector(x, y);
+		clip_vector(x, y);
 	    else
-		term->move(x, y);
+		clip_move(x, y);
 	    if ((draw_border & 15) == 15)
 		closepath();
 	}
@@ -2093,10 +2104,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	map3d_xyz(right_x, right_y, base_z, &br);
 	map3d_xyz(front_x, front_y, base_z, &bf);
 
-#ifdef USE_GRID_LAYERS
-	if (BACKGRID != whichgrid)
-#endif
-	{
+	if (BACKGRID != whichgrid) {
 	    /* Draw front part of base grid, right to front corner: */
 	    if (draw_border & 4)
 		draw3d_line(&br, &bf, &border_lp);
@@ -2104,10 +2112,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	    if (draw_border & 1)
 		draw3d_line(&bl, &bf, &border_lp);
 	}
-#ifdef USE_GRID_LAYERS
-	if (FRONTGRID != whichgrid)
-#endif
-	{
+	if (FRONTGRID != whichgrid) {
 	    /* Draw back part of base grid: left to back corner: */
 	    if (draw_border & 2)
 		draw3d_line(&bl, &bb, &border_lp);
@@ -2137,21 +2142,18 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		/* all four verticals are drawn - save some time by
 		 * drawing them to the full height, regardless of
 		 * where the surface lies */
-#ifdef USE_GRID_LAYERS
 		if (FRONTGRID != whichgrid) {
-#endif
 		    /* Draw the back verticals floor-to-ceiling, left: */
 		    draw3d_line(&fl, &tl, &border_lp);
 		    /* ... back: */
 		    draw3d_line(&fb, &tb, &border_lp);
 		    /* ... and right */
 		    draw3d_line(&fr, &tr, &border_lp);
-#ifdef USE_GRID_LAYERS
 		}
-		if (BACKGRID != whichgrid)
-#endif
+		if (BACKGRID != whichgrid) {
 		    /* Draw the front vertical: floor-to-ceiling, front: */
 		    draw3d_line(&ff, &tf, &border_lp);
+		}
 	    } else {
 		/* find heights of surfaces at the corners of the xy
 		 * rectangle */
@@ -2198,16 +2200,16 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 #define VERTICAL(mask,x,y,i,j,bottom,top)			\
 		if (draw_border&mask) {				\
 		    draw3d_line(bottom,top, &border_lp);	\
-		} else if (height[i][j] != depth[i][j]) {	\
+		} else if (height[i][j] != depth[i][j] && 	\
+			(X_AXIS.ticmode || Y_AXIS.ticmode ||	\
+			 draw_border & 0x00f)) {		\
 		    vertex a, b;				\
 		    map3d_xyz(x,y,depth[i][j],&a);		\
 		    map3d_xyz(x,y,height[i][j],&b);		\
 		    draw3d_line(&a, &b, &border_lp);		\
 		}
 
-#ifdef USE_GRID_LAYERS
 		if (FRONTGRID != whichgrid) {
-#endif
 		    /* Draw back verticals: floor-to-ceiling left: */
 		    VERTICAL(0x10, zaxis_x, zaxis_y, zaxis_i, zaxis_j, &fl, &tl);
 		    /* ... back: */
@@ -2215,24 +2217,17 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		    /* ... and right: */
 		    VERTICAL(0x40, right_x, right_y, 1 - zaxis_i, 1 - zaxis_j,
 			     &fr, &tr);
-#ifdef USE_GRID_LAYERS
 		}
 		if (BACKGRID != whichgrid) {
-#endif
 		    /* Draw front verticals: floor-to-ceiling front */
 		    VERTICAL(0x80, front_x, front_y, 1 - back_i, 1 - back_j,
 			     &ff, &tf);
-#ifdef USE_GRID_LAYERS
 		}
-#endif
 #undef VERTICAL
 	    } /* else (all 4 verticals drawn?) */
 
 	    /* now border lines on top */
-#ifdef USE_GRID_LAYERS
-	    if (FRONTGRID != whichgrid)
-#endif
-	    {
+	    if (FRONTGRID != whichgrid) {
 		/* Draw back part of top of box: top left to back corner: */
 		if (draw_border & 0x100)
 		    draw3d_line(&tl, &tb, &border_lp);
@@ -2240,10 +2235,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		if (draw_border & 0x200)
 		    draw3d_line(&tr, &tb, &border_lp);
 	    }
-#ifdef USE_GRID_LAYERS
-	    if (BACKGRID != whichgrid)
-#endif
-	    {
+	    if (BACKGRID != whichgrid) {
 		/* Draw front part of top of box: top left to front corner: */
 		if (draw_border & 0x400)
 		    draw3d_line(&tl, &tf, &border_lp);
@@ -2260,16 +2252,11 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
     if (whichgrid == BORDERONLY)
 	return;
 
-    if (splot_map)
-	clip_area = NULL;
-
     /* Draw ticlabels and axis labels. x axis, first:*/
     if (X_AXIS.ticmode || X_AXIS.label.text) {
 	vertex v0, v1;
-	double other_end =
-	    Y_AXIS.min + Y_AXIS.max - xaxis_y;
-	double mid_x =
-	    (X_AXIS.max + X_AXIS.min) / 2;
+	double other_end = Y_AXIS.min + Y_AXIS.max - xaxis_y;
+	double mid_x     = (X_AXIS.max + X_AXIS.min) / 2;
 
 	map3d_xyz(mid_x, xaxis_y, base_z, &v0);
 	map3d_xyz(mid_x, other_end, base_z, &v1);
@@ -2278,25 +2265,23 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	tic_unity = (v1.y - v0.y) / (double)yscaler;
 	tic_unitz = (v1.z - v0.z) / (double)yscaler;
 
-#ifdef USE_GRID_LAYERS
 	/* Don't output tics and grids if this is the front part of a
 	 * two-part grid drawing process: */
 	if ((surface_rot_x <= 90 && FRONTGRID != whichgrid) ||
 	    (surface_rot_x > 90 && BACKGRID != whichgrid))
-#endif
-	if (X_AXIS.ticmode) {
+
+	if (X_AXIS.ticmode)
 	    gen_tics(FIRST_X_AXIS, xtick_callback);
-	}
 
 	if (X_AXIS.label.text) {
 	    int angle = 0;
 
 	    /* label at xaxis_y + 1/4 of (xaxis_y-other_y) */
-#ifdef USE_GRID_LAYERS /* FIXME: still needed??? what for? */
+	    /* FIXME: still needed??? what for? */
 	    if ((surface_rot_x <= 90 && BACKGRID != whichgrid) ||
 		(surface_rot_x > 90 && FRONTGRID != whichgrid) ||
 		splot_map) {
-#endif
+
 	    unsigned int x1, y1;
 	    int tmpx, tmpy;
 
@@ -2313,14 +2298,6 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		     */
 		    v2.y -= tic_unity * t->v_tic * X_AXIS.ticscale;
 		}
-#if 0
-		/* PM: correct implementation for map should probably be like this: */
-		if (X_AXIS.ticmode) {
-		    int tics_len = (int)(X_AXIS.ticscale * (X_AXIS.tic_in ? -1 : 1) * (term->v_tic));
-		    if (tics_len < 0) tics_len = 0; /* take care only about upward tics */
-		    v2.y += tics_len;
-		}
-#endif
 		TERMCOORD(&v2, x1, y1);
 		/* DEFAULT_Y_DISTANCE is with respect to baseline of tics labels */
 #define DEFAULT_Y_DISTANCE 0.5
@@ -2336,9 +2313,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		    map3d_xy_double(X_AXIS.max, xaxis_y, base_z, &angx1, &angy1);
 		    ang = atan2(angy1-angy0, angx1-angx0) / DEG2RAD;
 		    angle = (ang > 0) ? floor(ang + 0.5) : floor(ang - 0.5);
+		    if (angle < -90) angle += 180;
+		    if (angle > 90) angle -= 180;
 		    step /= 2;
-		    if (step > 0)
-			angle += 180;
 		}
 
 		if (X_AXIS.ticmode & TICS_ON_AXIS) {
@@ -2368,10 +2345,11 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	    }
 	    reset_textcolor(&(X_AXIS.label.textcolor),t);
 	    ignore_enhanced(FALSE);
-#ifdef USE_GRID_LAYERS
 	    }
-#endif
 	}
+
+	if (splot_map && axis_array[SECOND_X_AXIS].ticmode)
+	    gen_tics(SECOND_X_AXIS, xtick_callback);
     }
 
     /* y axis: */
@@ -2387,21 +2365,18 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	tic_unity = (v1.y - v0.y) / (double)xscaler;
 	tic_unitz = (v1.z - v0.z) / (double)xscaler;
 
-#ifdef USE_GRID_LAYERS
 	/* Don't output tics and grids if this is the front part of a
 	 * two-part grid drawing process: */
 	if ((surface_rot_x <= 90 && FRONTGRID != whichgrid) ||
 	    (surface_rot_x > 90 && BACKGRID != whichgrid))
-#endif
-	if (Y_AXIS.ticmode) {
+
+	if (Y_AXIS.ticmode)
 	    gen_tics(FIRST_Y_AXIS, ytick_callback);
-	}
+
 	if (Y_AXIS.label.text) {
-#ifdef USE_GRID_LAYERS
 	    if ((surface_rot_x <= 90 && BACKGRID != whichgrid) ||
 		(surface_rot_x > 90 && FRONTGRID != whichgrid) ||
 		splot_map) {
-#endif
 		unsigned int x1, y1;
 		int tmpx, tmpy;
 		int h_just, v_just;
@@ -2462,9 +2437,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 			map3d_xy_double(yaxis_x, Y_AXIS.max, base_z, &angx1, &angy1);
 			ang = atan2(angy1-angy0, angx1-angx0) / DEG2RAD;
 			angle = (ang > 0) ? floor(ang + 0.5) : floor(ang - 0.5);
+			if (angle < -90) angle += 180;
+			if (angle > 90) angle -= 180;
 			step /= 2;
-			if (step > 0)
-			    angle += 180;
 		    }
 		    if (Y_AXIS.ticmode & TICS_ON_AXIS) {
 			map3d_xyz((X_AXIS.tic_in ? -step : step)/2., mid_y, base_z, &v1);
@@ -2496,22 +2471,21 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		    write_multiline(x1, y1, Y_AXIS.label.text, h_just, v_just,
 				    0, Y_AXIS.label.font);
 		}
-		
+
 		reset_textcolor(&(Y_AXIS.label.textcolor),t);
 		ignore_enhanced(FALSE);
-#ifdef USE_GRID_LAYERS
 	    }
-#endif
 	}
+
+	if (splot_map && axis_array[SECOND_Y_AXIS].ticmode)
+	    gen_tics(SECOND_Y_AXIS, ytick_callback);
     }
 
     /* do z tics */
     if (Z_AXIS.ticmode
-#ifdef USE_GRID_LAYERS
 	/* Don't output tics and grids if this is the front part of a
 	 * two-part grid drawing process: */
 	&& (FRONTGRID != whichgrid)
-#endif
 	&& (splot_map == FALSE)
 	&& (draw_surface
 	    || (draw_contour & CONTOUR_SRF)
@@ -2520,7 +2494,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	) {
 	gen_tics(FIRST_Z_AXIS, ztick_callback);
     }
-    if ((Y_AXIS.zeroaxis.l_type > LT_NODRAW)
+    if ((Y_AXIS.zeroaxis)
 	&& !X_AXIS.log
 	&& inrange(0, X_AXIS.min, X_AXIS.max)
 	) {
@@ -2529,9 +2503,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	/* line through x=0 */
 	map3d_xyz(0.0, Y_AXIS.min, base_z, &v1);
 	map3d_xyz(0.0, Y_AXIS.max, base_z, &v2);
-	draw3d_line(&v1, &v2, &Y_AXIS.zeroaxis);
+	draw3d_line(&v1, &v2, Y_AXIS.zeroaxis);
     }
-    if ((Z_AXIS.zeroaxis.l_type > LT_NODRAW)
+    if ((Z_AXIS.zeroaxis)
 	&& !X_AXIS.log
 	&& inrange(0, X_AXIS.min, X_AXIS.max)
 	) {
@@ -2540,19 +2514,19 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	/* line through x=0 y=0 */
 	map3d_xyz(0.0, 0.0, Z_AXIS.min, &v1);
 	map3d_xyz(0.0, 0.0, Z_AXIS.max, &v2);
-	draw3d_line(&v1, &v2, &Z_AXIS.zeroaxis);
+	draw3d_line(&v1, &v2, Z_AXIS.zeroaxis);
     }
-    if ((X_AXIS.zeroaxis.l_type > LT_NODRAW)
+    if ((X_AXIS.zeroaxis)
 	&& !Y_AXIS.log
 	&& inrange(0, Y_AXIS.min, Y_AXIS.max)
 	) {
 	vertex v1, v2;
 
-	term_apply_lp_properties(&X_AXIS.zeroaxis);
+	term_apply_lp_properties(X_AXIS.zeroaxis);
 	/* line through y=0 */
 	map3d_xyz(X_AXIS.min, 0.0, base_z, &v1);
 	map3d_xyz(X_AXIS.max, 0.0, base_z, &v2);
-	draw3d_line(&v1, &v2, &X_AXIS.zeroaxis);
+	draw3d_line(&v1, &v2, X_AXIS.zeroaxis);
     }
     /* PLACE ZLABEL - along the middle grid Z axis - eh ? */
     if (Z_AXIS.label.text
@@ -2576,9 +2550,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	} else {
 	    /* December 2011 - This caused the separation between the axis and the
 	     * label to vary as the view angle changes (Bug #2879916).   Why???
-	     * It seems better to use a constant default separation.
 	     * double other_end = X_AXIS.min + X_AXIS.max - zaxis_x;
 	     * map3d_xyz(zaxis_x - (other_end - zaxis_x) / 4., zaxis_y, mid_z, &v1);
+	     * It seems better to use a constant default separation.
 	     */
 	    map3d_xyz(zaxis_x, zaxis_y, mid_z, &v1);
 	    TERMCOORD(&v1, x, y);
@@ -2592,7 +2566,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 
 	ignore_enhanced(Z_AXIS.label.noenhanced);
 	apply_pm3dcolor(&(Z_AXIS.label.textcolor),t);
-	if (Z_AXIS.label.rotate != 0 && (term->text_angle)(Z_AXIS.label.rotate)) {
+	if (Z_AXIS.label.tag == ROTATE_IN_3D_LABEL_TAG)
+	    Z_AXIS.label.rotate = TEXT_VERTICAL;
+	if (Z_AXIS.label.rotate != 0 &&  (term->text_angle)(Z_AXIS.label.rotate)) {
 	    write_multiline(x, y, Z_AXIS.label.text,
 			    h_just, v_just, Z_AXIS.label.rotate, Z_AXIS.label.font);
 	    (term->text_angle)(0);
@@ -2604,8 +2580,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	ignore_enhanced(FALSE);
     }
 
-    if (splot_map)
-	clip_area = clip_save;
+    clip_area = clip_save;
 }
 
 /* HBB 20010118: all the *_callback() functions made non-static. This
@@ -2617,23 +2592,22 @@ xtick_callback(
     AXIS_INDEX axis,
     double place,
     char *text,
+    int ticlevel,
     struct lp_style_type grid,		/* linetype or -2 for none */
     struct ticmark *userlabels)	/* currently ignored in 3D plots */
 {
-    vertex v1, v2;
-    double scale = (text ? axis_array[axis].ticscale : axis_array[axis].miniticscale) * (axis_array[axis].tic_in ? 1 : -1);
-    double other_end =
-	Y_AXIS.min + Y_AXIS.max - xaxis_y;
+    vertex v1, v2, v3, v4;
+    double scale = TIC_SCALE(ticlevel, axis) * (axis_array[axis].tic_in ? 1 : -1);
+    double other_end = Y_AXIS.min + Y_AXIS.max - xaxis_y;
     struct termentry *t = term;
 
-    (void) axis;		/* avoid -Wunused warning */
-
+    /* Draw full-length grid line */
     map3d_xyz(place, xaxis_y, base_z, &v1);
     if (grid.l_type > LT_NODRAW) {
 	(t->layer)(TERM_LAYER_BEGIN_GRID);
 	/* to save mapping twice, map non-axis y */
-	map3d_xyz(place, other_end, base_z, &v2);
-	draw3d_line(&v1, &v2, &grid);
+	map3d_xyz(place, other_end, base_z, &v3);
+	draw3d_line(&v1, &v3, &grid);
 	(t->layer)(TERM_LAYER_END_GRID);
     }
     if ((X_AXIS.ticmode & TICS_ON_AXIS)
@@ -2642,13 +2616,38 @@ xtick_callback(
 	) {
 	map3d_xyz(place, 0.0, base_z, &v1);
     }
-    v2.x = v1.x + tic_unitx * scale * t->v_tic ;
-    v2.y = v1.y + tic_unity * scale * t->v_tic ;
-    v2.z = v1.z + tic_unitz * scale * t->v_tic ;
-    v2.real_z = v1.real_z;
-    draw3d_line(&v1, &v2, &border_lp);
-    term_apply_lp_properties(&border_lp);
 
+    /* NB: secondary axis must be linked to primary */
+    if (axis == SECOND_X_AXIS
+    &&  axis_array[SECOND_X_AXIS].linked_to_primary
+    &&  axis_array[SECOND_X_AXIS].link_udf->at != NULL) {
+	place = eval_link_function(FIRST_X_AXIS, place);
+    }
+
+    /* Draw bottom tic mark */
+    if ((axis == FIRST_X_AXIS)
+    ||  (axis == SECOND_X_AXIS && (axis_array[axis].ticmode & TICS_MIRROR))) {
+	v2.x = v1.x + tic_unitx * scale * t->v_tic ;
+	v2.y = v1.y + tic_unity * scale * t->v_tic ;
+	v2.z = v1.z + tic_unitz * scale * t->v_tic ;
+	v2.real_z = v1.real_z;
+	draw3d_line(&v1, &v2, &border_lp);
+    }
+
+    /* Draw top tic mark */
+    if ((axis == SECOND_X_AXIS)
+    ||  (axis == FIRST_X_AXIS && (axis_array[axis].ticmode & TICS_MIRROR))) {
+	map3d_xyz(place, other_end, base_z, &v3);
+	v4.x = v3.x - tic_unitx * scale * t->v_tic;
+	v4.y = v3.y - tic_unity * scale * t->v_tic;
+	v4.z = v3.z - tic_unitz * scale * t->v_tic;
+	v4.real_z = v3.real_z;
+	draw3d_line(&v3, &v4, &border_lp);
+    }
+
+    // term_apply_lp_properties(&border_lp);
+
+    /* Draw tic label */
     if (text) {
 	int just;
 	unsigned int x2, y2;
@@ -2670,41 +2669,47 @@ xtick_callback(
 	/* get offset */
 	map3d_position_r(&(axis_array[axis].ticdef.offset),
 		       &offsetx, &offsety, "xtics");
-	if (tic_unitx * xscaler < -0.9)
+
+	/* allow manual justification of tick labels, but only for "set view map" */
+	if (splot_map && axis_array[axis].manual_justify)
+	    just = axis_array[axis].label.pos;
+	else if (tic_unitx * xscaler < -0.9)
 	    just = LEFT;
 	else if (tic_unitx * xscaler < 0.9)
 	    just = CENTRE;
 	else
 	    just = RIGHT;
-	/* allow manual justification of tick labels, but only for "set view map" */
-	if (splot_map && axis_array[axis].manual_justify)
-	    just = axis_array[axis].label.pos;
-	v2.x = v1.x - tic_unitx * t->h_char * 1;
-	v2.y = v1.y - tic_unity * t->v_char * 1;
-	if (!axis_array[axis].tic_in) {
-	    v2.x -= tic_unitx * t->v_tic * axis_array[axis].ticscale;
-	    v2.y -= tic_unity * t->v_tic * axis_array[axis].ticscale;
+
+	if (axis == SECOND_X_AXIS) {
+	    v4.x = v3.x + tic_unitx * t->h_char * 1;
+	    v4.y = v3.y + tic_unity * t->v_char * 1;
+	    if (!axis_array[axis].tic_in) {
+		v4.x += tic_unitx * t->v_tic * axis_array[axis].ticscale;
+		v4.y += tic_unity * t->v_tic * axis_array[axis].ticscale;
+	    }
+	    TERMCOORD(&v4, x2, y2);
+	} else {
+	    v2.x = v1.x - tic_unitx * t->h_char * 1;
+	    v2.y = v1.y - tic_unity * t->v_char * 1;
+	    if (!axis_array[axis].tic_in) {
+		v2.x -= tic_unitx * t->v_tic * axis_array[axis].ticscale;
+		v2.y -= tic_unity * t->v_tic * axis_array[axis].ticscale;
+	    }
+	    TERMCOORD(&v2, x2, y2);
 	}
-	TERMCOORD(&v2, x2, y2);
+
 	/* User-specified different color for the tics text */
 	if (axis_array[axis].ticdef.textcolor.type != TC_DEFAULT)
 	    apply_pm3dcolor(&(axis_array[axis].ticdef.textcolor), t);
 	angle = axis_array[axis].tic_rotate;
 	if (!(splot_map && angle && term->text_angle(angle)))
 	    angle = 0;
+	ignore_enhanced(!axis_array[axis].ticdef.enhanced);
 	write_multiline(x2+offsetx, y2+offsety, text, just, JUST_TOP,
 			    angle, axis_array[axis].ticdef.font);
+	ignore_enhanced(FALSE);
 	term->text_angle(0);
 	term_apply_lp_properties(&border_lp);
-    }
-
-    if (X_AXIS.ticmode & TICS_MIRROR) {
-	map3d_xyz(place, other_end, base_z, &v1);
-	v2.x = v1.x - tic_unitx * scale * t->v_tic;
-	v2.y = v1.y - tic_unity * scale * t->v_tic;
-	v2.z = v1.z - tic_unitz * scale * t->v_tic;
-	v2.real_z = v1.real_z;
-	draw3d_line(&v1, &v2, &border_lp);
     }
 }
 
@@ -2713,22 +2718,21 @@ ytick_callback(
     AXIS_INDEX axis,
     double place,
     char *text,
+    int ticlevel,
     struct lp_style_type grid,
     struct ticmark *userlabels)	/* currently ignored in 3D plots */
 {
-    vertex v1, v2;
-    double scale = (text ? axis_array[axis].ticscale : axis_array[axis].miniticscale) * (axis_array[axis].tic_in ? 1 : -1);
-    double other_end =
-	X_AXIS.min + X_AXIS.max - yaxis_x;
+    vertex v1, v2, v3, v4;
+    double scale = TIC_SCALE(ticlevel, axis) * (axis_array[axis].tic_in ? 1 : -1);
+    double other_end = X_AXIS.min + X_AXIS.max - yaxis_x;
     struct termentry *t = term;
 
-    (void) axis;		/* avoid -Wunused warning */
-
+    /* Draw full-length grid line */
     map3d_xyz(yaxis_x, place, base_z, &v1);
     if (grid.l_type > LT_NODRAW) {
 	(t->layer)(TERM_LAYER_BEGIN_GRID);
-	map3d_xyz(other_end, place, base_z, &v2);
-	draw3d_line(&v1, &v2, &grid);
+	map3d_xyz(other_end, place, base_z, &v3);
+	draw3d_line(&v1, &v3, &grid);
 	(t->layer)(TERM_LAYER_END_GRID);
     }
     if (Y_AXIS.ticmode & TICS_ON_AXIS
@@ -2738,12 +2742,35 @@ ytick_callback(
 	map3d_xyz(0.0, place, base_z, &v1);
     }
 
-    v2.x = v1.x + tic_unitx * scale * t->h_tic;
-    v2.y = v1.y + tic_unity * scale * t->h_tic;
-    v2.z = v1.z + tic_unitz * scale * t->h_tic;
-    v2.real_z = v1.real_z;
-    draw3d_line(&v1, &v2, &border_lp);
+    /* NB: secondary axis must be linked to primary */
+    if (axis == SECOND_Y_AXIS
+    &&  axis_array[SECOND_Y_AXIS].linked_to_primary
+    &&  axis_array[SECOND_Y_AXIS].link_udf->at != NULL) {
+	place = eval_link_function(FIRST_Y_AXIS, place);
+    }
 
+    /* Draw left tic mark */
+    if ((axis == FIRST_Y_AXIS)
+    ||  (axis == SECOND_Y_AXIS && (axis_array[axis].ticmode & TICS_MIRROR))) {
+	v2.x = v1.x + tic_unitx * scale * t->h_tic;
+	v2.y = v1.y + tic_unity * scale * t->h_tic;
+	v2.z = v1.z + tic_unitz * scale * t->h_tic;
+	v2.real_z = v1.real_z;
+	draw3d_line(&v1, &v2, &border_lp);
+    }
+
+    /* Draw right tic mark */
+    if ((axis == SECOND_Y_AXIS)
+    ||  (axis == FIRST_Y_AXIS && (axis_array[axis].ticmode & TICS_MIRROR))) {
+	map3d_xyz(other_end, place, base_z, &v3);
+	v4.x = v3.x - tic_unitx * scale * t->h_tic;
+	v4.y = v3.y - tic_unity * scale * t->h_tic;
+	v4.z = v3.z - tic_unitz * scale * t->h_tic;
+	v4.real_z = v3.real_z;
+	draw3d_line(&v3, &v4, &border_lp);
+    }
+
+    /* Draw tic label */
     if (text) {
 	int just;
 	unsigned int x2, y2;
@@ -2766,41 +2793,46 @@ ytick_callback(
 	map3d_position_r(&(axis_array[axis].ticdef.offset),
 		       &offsetx, &offsety, "ytics");
 
-	if (tic_unitx * xscaler < -0.9)
-	    just = LEFT;
-	else if (tic_unitx * xscaler < 0.9)
-	    just = CENTRE;
-	else
-	    just = RIGHT;
 	/* allow manual justification of tick labels, but only for "set view map" */
 	if (splot_map && axis_array[axis].manual_justify)
 	    just = axis_array[axis].label.pos;
-	v2.x = v1.x - tic_unitx * t->h_char * 1;
-	v2.y = v1.y - tic_unity * t->v_char * 1;
-	if (!axis_array[axis].tic_in) {
-	    v2.x -= tic_unitx * t->h_tic * axis_array[axis].ticscale;
-	    v2.y -= tic_unity * t->v_tic * axis_array[axis].ticscale;
+	else if (tic_unitx * xscaler < -0.9)
+	    just = (axis == FIRST_Y_AXIS) ? LEFT : RIGHT;
+	else if (tic_unitx * xscaler < 0.9)
+	    just = CENTRE;
+	else
+	    just = (axis == FIRST_Y_AXIS) ? RIGHT : LEFT;
+
+	if (axis == SECOND_Y_AXIS) {
+	    v4.x = v3.x + tic_unitx * t->h_char * 1;
+	    v4.y = v3.y + tic_unity * t->v_char * 1;
+	    if (!axis_array[axis].tic_in) {
+		v4.x += tic_unitx * t->h_tic * axis_array[axis].ticscale;
+		v4.y += tic_unity * t->v_tic * axis_array[axis].ticscale;
+	    }
+	    TERMCOORD(&v4, x2, y2);
+	} else {
+	    v2.x = v1.x - tic_unitx * t->h_char * 1;
+	    v2.y = v1.y - tic_unity * t->v_char * 1;
+	    if (!axis_array[axis].tic_in) {
+		v2.x -= tic_unitx * t->h_tic * axis_array[axis].ticscale;
+		v2.y -= tic_unity * t->v_tic * axis_array[axis].ticscale;
+	    }
+	    TERMCOORD(&v2, x2, y2);
 	}
+
 	/* User-specified different color for the tics text */
 	if (axis_array[axis].ticdef.textcolor.type != TC_DEFAULT)
 	    apply_pm3dcolor(&(axis_array[axis].ticdef.textcolor), t);
-	TERMCOORD(&v2, x2, y2);
 	angle = axis_array[axis].tic_rotate;
 	if (!(splot_map && angle && term->text_angle(angle)))
 	    angle = 0;
+	ignore_enhanced(!axis_array[axis].ticdef.enhanced);
 	write_multiline(x2+offsetx, y2+offsety, text, just, JUST_TOP,
 			angle, axis_array[axis].ticdef.font);
+	ignore_enhanced(FALSE);
 	term->text_angle(0);
 	term_apply_lp_properties(&border_lp);
-    }
-
-    if (Y_AXIS.ticmode & TICS_MIRROR) {
-	map3d_xyz(other_end, place, base_z, &v1);
-	v2.x = v1.x - tic_unitx * scale * t->h_tic;
-	v2.y = v1.y - tic_unity * scale * t->h_tic;
-	v2.z = v1.z - tic_unitz * scale * t->h_tic;
-	v2.real_z = v1.real_z;
-	draw3d_line(&v1, &v2, &border_lp);
     }
 }
 
@@ -2809,16 +2841,15 @@ ztick_callback(
     AXIS_INDEX axis,
     double place,
     char *text,
+    int ticlevel,
     struct lp_style_type grid,
     struct ticmark *userlabels)	/* currently ignored in 3D plots */
 {
     /* HBB: inserted some ()'s to shut up gcc -Wall, here and below */
-    int len = (text ? axis_array[axis].ticscale : axis_array[axis].miniticscale)
+    int len = TIC_SCALE(ticlevel, axis)
 	* (axis_array[axis].tic_in ? 1 : -1) * (term->h_tic);
     vertex v1, v2, v3;
     struct termentry *t = term;
-
-    (void) axis;		/* avoid -Wunused warning */
 
     if (axis_array[axis].ticmode & TICS_ON_AXIS)
 	map3d_xyz(0., 0., place, &v1);
@@ -2867,8 +2898,10 @@ ztick_callback(
 	    axis_array[axis].ticdef.textcolor.value = place;
 	if (axis_array[axis].ticdef.textcolor.type != TC_DEFAULT)
 	    apply_pm3dcolor(&(axis_array[axis].ticdef.textcolor), term);
+	ignore_enhanced(!axis_array[axis].ticdef.enhanced);
 	write_multiline(x1+offsetx, y1+offsety, text, RIGHT, JUST_CENTRE,
 			0, axis_array[axis].ticdef.font);
+	ignore_enhanced(FALSE);
 	term_apply_lp_properties(&border_lp);
     }
 
@@ -3018,7 +3051,7 @@ map3d_position_r(
 	if (pos->scaley == graph)
 	    ypos = (splot_map) ? Y_AXIS.max : Y_AXIS.min;
 	else
-	    ypos = (splot_map) ? Y_AXIS.max : 0;
+	    ypos = 0;
 	if (pos->scalez == graph)
 	    zpos = Z_AXIS.min;
 	else
@@ -3045,14 +3078,13 @@ key_text(int xl, int yl, char *text)
 
     (term->layer)(TERM_LAYER_BEGIN_KEYSAMPLE);
     if (key->just == GPKEY_LEFT && key->region != GPKEY_USER_PLACEMENT) {
-	(*term->justify_text) (LEFT);
-	(*term->put_text) (xl + key_text_left, yl, text);
+	write_multiline(xl + key_text_left, yl, text, LEFT, JUST_TOP, 0, key->font);
     } else {
 	if ((*term->justify_text) (RIGHT)) {
-	    (*term->put_text) (xl + key_text_right, yl, text);
+	    write_multiline(xl + key_text_right, yl, text, RIGHT, JUST_TOP, 0, key->font);
 	} else {
 	    int x = xl + key_text_right - (term->h_char) * estimate_strlen(text);
-	    (*term->put_text) (x, yl, text);
+	    write_multiline(x, yl, text, LEFT, JUST_TOP, 0, key->font);
 	}
     }
     (term->layer)(TERM_LAYER_END_KEYSAMPLE);
@@ -3135,7 +3167,6 @@ get_surface_cbminmax(struct surface_points *plot, double *cbmin, double *cbmax)
 static void
 key_sample_line_pm3d(struct surface_points *plot, int xl, int yl)
 {
-    legend_key *key = &keyT;
     int steps = GPMIN(24, abs(key_sample_right - key_sample_left));
     /* don't multiply by key->swidth --- could be >> palette.maxcolors */
     int x_to = xl + key_sample_right;
@@ -3148,8 +3179,11 @@ key_sample_line_pm3d(struct surface_points *plot, int xl, int yl)
     /* If plot uses a constant color, set it here and then let simpler routine take over */
     if ((colortype == TC_RGB && plot->lp_properties.pm3d_color.value >= 0.0)
     || (colortype == TC_LT)
-    || (colortype == TC_LINESTYLE && plot->lp_properties.l_type != LT_COLORFROMCOLUMN)) {
-	apply_pm3dcolor(&(plot->lp_properties.pm3d_color), term);
+    || (colortype == TC_LINESTYLE)) {
+	lp_style_type lptmp = plot->lp_properties;
+	if (plot->lp_properties.l_type == LT_COLORFROMCOLUMN)
+		lp_use_properties(&lptmp, (int)(plot->iso_crvs->points[0].CRD_COLOR));
+	apply_pm3dcolor(&lptmp.pm3d_color, term);
 	key_sample_line(xl,yl);
 	return;
     }
@@ -3164,21 +3198,15 @@ key_sample_line_pm3d(struct surface_points *plot, int xl, int yl)
     gray_to = cb2gray(cbmax);
     gray_step = (gray_to - gray_from)/steps;
 
-    if (key->region != GPKEY_USER_PLACEMENT)
-	(*term->move) (x1, yl);
-    else
-	clip_move(x1, yl);
+    clip_move(x1, yl);
     x2 = x1;
     while (i <= steps) {
 	/* if (i>1) set_color( i==steps ? 1 : (i-0.5)/steps ); ... range [0:1] */
 	gray = (i==steps) ? gray_to : gray_from+i*gray_step;
 	set_color(gray);
-	(*term->move) (x2, yl);
+	clip_move(x2, yl);
 	x2 = (i==steps) ? x_to : x1 + (int)(i*step+0.5);
-	if (key->region != GPKEY_USER_PLACEMENT)
-	    (*term->vector) (x2, yl);
-	else
-	    clip_vector(x2, yl);
+	clip_vector(x2, yl);
 	i++;
     }
 }
@@ -3210,8 +3238,11 @@ key_sample_point_pm3d(
     /* If plot uses a constant color, set it here and then let simpler routine take over */
     if ((colortype == TC_RGB && plot->lp_properties.pm3d_color.value >= 0.0)
     || (colortype == TC_LT)
-    || (colortype == TC_LINESTYLE && plot->lp_properties.l_type != LT_COLORFROMCOLUMN)) {
-	apply_pm3dcolor(&(plot->lp_properties.pm3d_color), term);
+    || (colortype == TC_LINESTYLE)) {
+	lp_style_type lptmp = plot->lp_properties;
+	if (plot->lp_properties.l_type == LT_COLORFROMCOLUMN)
+		lp_use_properties(&lptmp, (int)(plot->iso_crvs->points[0].CRD_COLOR));
+	apply_pm3dcolor(&lptmp.pm3d_color, term);
 	key_sample_point(xl,yl,pointtype);
 	return;
     }
@@ -3225,10 +3256,6 @@ key_sample_point_pm3d(
     gray_from = cb2gray(cbmin);
     gray_to = cb2gray(cbmax);
     gray_step = (gray_to - gray_from)/steps;
-#if 0
-    fprintf(stderr,"POINT_pm3D: cbmin=%g  cbmax=%g\n",cbmin, cbmax);
-    fprintf(stderr,"steps=%i gray_from=%g gray_to=%g gray_step=%g\n",steps,gray_from,gray_to,gray_step);
-#endif
     /* Clip to canvas */
     if (term->flags & TERM_CAN_CLIP)
 	clip_area = NULL;
@@ -3259,8 +3286,8 @@ plot3d_vectors(struct surface_points *plot)
     int i;
     double x1, y1, x2, y2;
     arrow_style_type ap;
-    struct coordinate GPHUGE *heads = plot->iso_crvs->points;
-    struct coordinate GPHUGE *tails = plot->iso_crvs->next->points;
+    struct coordinate GPHUGE *tails = plot->iso_crvs->points;
+    struct coordinate GPHUGE *heads = plot->iso_crvs->next->points;
 
     /* Only necessary once, unless variable arrow style */
     ap = plot->arrow_properties;
@@ -3268,7 +3295,7 @@ plot3d_vectors(struct surface_points *plot)
     apply_3dhead_properties(&ap);
 
     for (i = 0; i < plot->iso_crvs->p_count; i++) {
-	
+
 	if (heads[i].type == UNDEFINED || tails[i].type == UNDEFINED)
 	    continue;
 
@@ -3279,30 +3306,58 @@ plot3d_vectors(struct surface_points *plot)
 	    term_apply_lp_properties(&ap.lp_properties);
 	    apply_head_properties(&ap);
 	} else {
-	    check_for_variable_color(plot, &heads[i]);
+	    check3d_for_variable_color(plot, &heads[i]);
 	}
 
+	/* The normal case: both ends in range */
 	if (heads[i].type == INRANGE && tails[i].type == INRANGE) {
-	    map3d_xy_double(heads[i].x, heads[i].y, heads[i].z, &x1, &y1);
-	    map3d_xy_double(tails[i].x, tails[i].y, tails[i].z, &x2, &y2);
+	    map3d_xy_double(tails[i].x, tails[i].y, tails[i].z, &x1, &y1);
+	    map3d_xy_double(heads[i].x, heads[i].y, heads[i].z, &x2, &y2);
+	    draw_clip_arrow((int)x1, (int)y1, (int)x2, (int)y2, ap.head);
+
+	/* "set clip two" - both ends out of range */
+	} else if (heads[i].type != INRANGE && tails[i].type != INRANGE) {
+	    double lx[2], ly[2], lz[2];
+	    if (!clip_lines2)
+		continue;
+	    two_edge3d_intersect(&tails[i], &heads[i], lx, ly, lz);
+	    map3d_xy_double(lx[0], ly[0], lz[0], &x1, &y1);
+	    map3d_xy_double(lx[1], ly[1], lz[1], &x2, &y2);
+	    draw_clip_arrow((int)x1, (int)y1, (int)x2, (int)y2, ap.head);
+
+	/* "set clip one" - one end out of range */
+	} else if (clip_lines1) {
+	    double clip_x, clip_y, clip_z;
+	    edge3d_intersect(&heads[i], &tails[i], &clip_x, &clip_y, &clip_z);
+	    if (tails[i].type == INRANGE) {
+		map3d_xy_double(tails[i].x, tails[i].y, tails[i].z, &x1, &y1);
+		map3d_xy_double(clip_x, clip_y, clip_z, &x2, &y2);
+	    } else {
+		map3d_xy_double(clip_x, clip_y, clip_z, &x1, &y1);
+		map3d_xy_double(heads[i].x, heads[i].y, heads[i].z, &x2, &y2);
+	    }
 	    draw_clip_arrow((int)x1, (int)y1, (int)x2, (int)y2, ap.head);
 	}
     }
 }
 
 static void
-check_for_variable_color(struct surface_points *plot, struct coordinate *point)
+check3d_for_variable_color(struct surface_points *plot, struct coordinate *point)
 {
     int colortype = plot->lp_properties.pm3d_color.type;
 
+    TBOOLEAN rgb_from_column = plot->pm3d_color_from_column
+			&& plot->lp_properties.pm3d_color.type == TC_RGB
+			&& plot->lp_properties.pm3d_color.value < 0.0;
+
     switch( colortype ) {
     case TC_RGB:
-	if (plot->pm3d_color_from_column)
-	    set_rgbcolor( (int)point->CRD_COLOR );
+	if (rgb_from_column)
+	    set_rgbcolor_var( (unsigned int)point->CRD_COLOR );
 	break;
     case TC_Z:
     case TC_DEFAULT:   /* pm3d mode assumes this is default */
-	if (can_pm3d && plot->lp_properties.use_palette) {
+	if (can_pm3d) {
 	    if (plot->pm3d_color_from_column)
 		set_color( cb2gray(point->CRD_COLOR) );
 	    else
@@ -3317,4 +3372,118 @@ check_for_variable_color(struct surface_points *plot, struct coordinate *point)
 	/* The other cases were taken care of already */
 	break;
     }
+}
+
+void
+do_3dkey_layout(legend_key *key, int *xinkey, int *yinkey)
+{
+    struct termentry *t = term;
+    int key_height, key_width;
+
+    /* NOTE: All of these had better not change after being calculated here! */
+    if (key->reverse) {
+	key_sample_left = -key_sample_width;
+	key_sample_right = 0;
+	key_text_left = t->h_char;
+	key_text_right = t->h_char * (max_ptitl_len + 1);
+	key_size_right = t->h_char * (max_ptitl_len + 2 + key->width_fix);
+	key_size_left = t->h_char + key_sample_width;
+    } else {
+	key_sample_left = 0;
+	key_sample_right = key_sample_width;
+	key_text_left = -(int) (t->h_char * (max_ptitl_len + 1));
+	key_text_right = -(int) t->h_char;
+	key_size_left = t->h_char * (max_ptitl_len + 2 + key->width_fix);
+	key_size_right = t->h_char + key_sample_width;
+    }
+    key_point_offset = (key_sample_left + key_sample_right) / 2;
+
+    key_title_height = ktitle_lines * t->v_char;
+    key_title_extra = 0;
+    if ((key->title.text) && (t->flags & TERM_ENHANCED_TEXT)
+    &&  (strchr(key->title.text,'^') || strchr(key->title.text,'_')))
+	    key_title_extra = t->v_char;
+
+    key_width = key_col_wth * (key_cols - 1) + key_size_right + key_size_left;
+    key_height = key_title_height + key_title_extra
+		+ key_entry_height * key_rows + key->height_fix * t->v_char;
+
+    /* Now that we know the size of the key, we can position it as requested */
+    if (key->region == GPKEY_USER_PLACEMENT) {
+	int corner_x, corner_y;
+
+	map3d_position(&key->user_pos, &corner_x, &corner_y, "key");
+	if (key->hpos == CENTRE) {
+	    key->bounds.xleft = corner_x - key_width / 2;
+	    key->bounds.xright = corner_x + key_width / 2;
+	} else if (key->hpos == RIGHT) {
+	    key->bounds.xleft = corner_x - key_width;
+	    key->bounds.xright = corner_x;
+	} else {
+	    key->bounds.xleft = corner_x;
+	    key->bounds.xright = corner_x + key_width;
+	}
+
+	key->bounds.ytop = corner_y;
+	key->bounds.ybot = corner_y - key_height;
+
+	*xinkey = key->bounds.xleft + key_size_left;
+	*yinkey = key->bounds.ytop - key_title_height - key_title_extra;
+
+    } else {
+	if (key->region != GPKEY_AUTO_INTERIOR_LRTBC && key->margin == GPKEY_BMARGIN) {
+	    if (ptitl_cnt > 0) {
+		/* we divide into columns, then centre in column by considering
+		 * ratio of key_left_size to key_right_size
+		 * key_size_left / (key_size_left+key_size_right)
+		 *               * (plot_bounds.xright-plot_bounds.xleft)/key_cols
+		 * do one integer division to maximise accuracy (hope we dont overflow!)
+		 */
+		*xinkey = plot_bounds.xleft
+		   + ((plot_bounds.xright - plot_bounds.xleft) * key_size_left)
+		   / (key_cols * (key_size_left + key_size_right));
+		key->bounds.xleft = *xinkey - key_size_left;
+		key->bounds.xright = key->bounds.xleft + key_width;
+
+		key->bounds.ytop = plot_bounds.ybot;
+		key->bounds.ybot = plot_bounds.ybot - key_height;
+		*yinkey = key->bounds.ytop - key_title_height - key_title_extra;
+	    }
+
+	} else {
+	    if (key->vpos == JUST_TOP) {
+		key->bounds.ytop = plot_bounds.ytop - t->v_tic;
+		key->bounds.ybot = key->bounds.ytop - key_height;
+		*yinkey = key->bounds.ytop - key_title_height - key_title_extra;
+	    } else {
+		key->bounds.ybot = plot_bounds.ybot + t->v_tic;
+		key->bounds.ytop = key->bounds.ybot + key_height;
+		*yinkey = key->bounds.ytop - key_title_height - key_title_extra;
+	    }
+	    if (key->region != GPKEY_AUTO_INTERIOR_LRTBC && key->margin == GPKEY_RMARGIN) {
+		/* keys outside plot border (right) */
+		key->bounds.xleft = plot_bounds.xright + t->h_tic;
+		key->bounds.xright = key->bounds.xleft + key_width;
+		*xinkey = key->bounds.xleft + key_size_left;
+	    } else if (key->region != GPKEY_AUTO_INTERIOR_LRTBC && key->margin == GPKEY_LMARGIN) {
+		/* keys outside plot border (left) */
+		key->bounds.xright = plot_bounds.xleft - t->h_tic;
+		key->bounds.xleft = key->bounds.xright - key_width;
+		*xinkey = key->bounds.xleft + key_size_left;
+	    } else if (key->hpos == LEFT) {
+		key->bounds.xleft = plot_bounds.xleft + t->h_tic;
+		key->bounds.xright = key->bounds.xleft + key_width;
+		*xinkey = key->bounds.xleft + key_size_left;
+	    } else {
+		key->bounds.xright = plot_bounds.xright - t->h_tic;
+		key->bounds.xleft = key->bounds.xright - key_width;
+		*xinkey = key->bounds.xleft + key_size_left;
+	    }
+	}
+	yl_ref = *yinkey - key_title_height - key_title_extra;
+
+    }
+
+    /* Center the key entries vertically, allowing for requested extra space */
+    *yinkey -= (key->height_fix * t->v_char) / 2;
 }

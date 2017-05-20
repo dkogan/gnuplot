@@ -1,5 +1,5 @@
 /*
- * $Id: pm3d.h,v 1.28 2010/10/06 23:20:50 sfeam Exp $
+ * $Id: pm3d.h,v 1.31 2014/04/02 21:35:46 sfeam Exp $
  */
 
 /* GNUPLOT - pm3d.h */
@@ -87,12 +87,14 @@ typedef enum {
     PM3D_WHICHCORNER_C2 = 1, 	/* corner 2: first scan, second point  */
     PM3D_WHICHCORNER_C3 = 2, 	/* corner 3: second scan, first point  */
     PM3D_WHICHCORNER_C4 = 3,	/* corner 4: second scan, second point */
-    /* now in any order */
+    /* the rest can be in any order */
     PM3D_WHICHCORNER_MEAN    = 4, /* average z-value from all 4 corners */
     PM3D_WHICHCORNER_GEOMEAN = 5, /* geometrical mean of 4 corners */
-    PM3D_WHICHCORNER_MEDIAN  = 6, /* median of 4 corners */
-    PM3D_WHICHCORNER_MIN     = 7, /* minimum of 4 corners */
-    PM3D_WHICHCORNER_MAX     = 8  /* maximum of 4 corners */
+    PM3D_WHICHCORNER_HARMEAN = 6, /* harmonic mean of 4 corners */
+    PM3D_WHICHCORNER_MEDIAN  = 7, /* median of 4 corners */
+    PM3D_WHICHCORNER_RMS	 = 8,  /* root mean square of 4 corners*/
+    PM3D_WHICHCORNER_MIN     = 9, /* minimum of 4 corners */
+    PM3D_WHICHCORNER_MAX     = 10,  /* maximum of 4 corners */
 } PM3D_WHICH_CORNERS2COLOR;
 
 /*
@@ -105,8 +107,6 @@ typedef struct {
   char ftriangles;   	/* 0/1 (don't) draw flushing triangles */
   char direction;	/* forward, backward */
   char clip;		/* 1in, 4in */
-  int hidden3d_tag;     /* if this is > 0, pm3d hidden lines are drawn with
-			   this linestyle (which must naturally present). */
   PM3D_IMPL_MODE implicit;
 			/* 1: [default] draw ALL surfaces with pm3d
 			   0: only surfaces specified with 'with pm3d' */
@@ -114,11 +114,16 @@ typedef struct {
 			/* default: average color from all 4 points */
   int interp_i;		/* # of interpolation steps along scanline */
   int interp_j;		/* # of interpolation steps between scanlines */
+  lp_style_type border;	/* LT_NODRAW to disable.  From `set pm3d border <linespec> */
 } pm3d_struct;
 
-
 extern pm3d_struct pm3d;
-extern struct lp_style_type pm3d_border_lp;
+
+/* Used to initialize `set pm3d border` */
+extern struct lp_style_type default_pm3d_border;
+
+/* Used by routine filled_quadrangle() in color.c */
+extern struct lp_style_type pm3d_border_lp;	/* FIXME: Needed anymore? */
 
 
 

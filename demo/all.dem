@@ -1,7 +1,8 @@
 #
-# $Id: all.dem,v 1.44 2011/10/03 00:17:21 sfeam Exp $
+# $Id: all.dem,v 1.60.2.1 2016/08/04 04:27:44 sfeam Exp $
 #
-# Executes ALL demos in this directory, in functionality order.
+# Executes all demos (OK, MOST demos) in this directory.
+# This serves as a series of unit tests for non-interactive capabilities.
 #
 
 print "******************** file simple.dem ********************"
@@ -42,11 +43,20 @@ load "mgr.dem"
 reset
 
 print "******************** file fit.dem ********************"
+set fit quiet
 load "fit.dem"
+reset
+
+print "******************** file named_var.dem ********************"
+load "named_var.dem"
 reset
 
 print "******************** file param.dem ********************"
 load "param.dem"
+reset
+
+print "******************** file piecewise.dem ********************"
+load "piecewise.dem"
 reset
 
 print "******************** file polar.dem ********************"
@@ -55,6 +65,10 @@ reset
 
 print "******************** file poldat.dem ********************"
 load "poldat.dem"
+reset
+
+print "******************** file boxplot.dem ********************"
+load "boxplot.dem"
 reset
 
 print "******************** file multiplt.dem ********************"
@@ -93,6 +107,10 @@ reset
 
 print "******************** file random.dem ********************"
 load "random.dem"
+reset
+
+print "******************** file rugplot.dem ********************"
+load "rugplot.dem"
 reset
 
 print "******************** file smooth.dem ********************"
@@ -139,8 +157,9 @@ print "******************** file bivariat.dem ********************"
 load "bivariat.dem"
 reset
 
-print "******************** file timedat.dem ********************"
+print "******************** Time/Date data ********************"
 load "timedat.dem"
+load "gantt.dem"
 reset
 
 print "******************** file animate.dem ********************"
@@ -155,12 +174,20 @@ print "********************** file rgb_variable.dem *********************"
 load "rgb_variable.dem"
 reset
 
+print "********************** file varcolor.dem *********************"
+load "varcolor.dem"
+reset
+
 print "********************** file pm3d.dem *********************"
 load "pm3d.dem"
 reset
 
 print "********************** file pm3dcolors.dem *********************"
 load "pm3dcolors.dem"
+reset
+
+print "********************** file complex_trig.dem *********************"
+load "complex_trig.dem"
 reset
 
 print "********************** file heatmaps.dem *********************"
@@ -183,12 +210,20 @@ print "********************** file textrotate.dem *********************"
 load "textrotate.dem"
 reset
 
-print "********************** file enhanced_utf8.dem *********************"
-load "enhanced_utf8.dem"
+print "********************** enhanced text *********************"
+if (GPVAL_TERM eq "postscript") {
+    load "enhancedtext.dem"
+} else {
+    load "enhanced_utf8.dem"
+}
 reset
 
 print "********************** file arrowstyle.dem *********************"
 load "arrowstyle.dem"
+reset
+
+print "********************** file dashtypes.dem *********************"
+load "dashtypes.dem"
 reset
 
 print "********************** file vector.dem *********************"
@@ -199,8 +234,20 @@ print "********************** file tics.dem *********************"
 load "tics.dem"
 reset
 
+print "********************** file callargs.dem *********************"
+load "callargs.dem"
+reset
+
 print "********************** file datastrings.dem *********************"
 load "datastrings.dem"
+reset
+
+print "********************** file hypertext.dem *********************"
+load "hypertext.dem"
+reset
+
+print "********************** file rotate_labels.dem *****************"
+load "rotate_labels.dem"
 reset
 
 print "********************** file stats.dem *********************"
@@ -220,6 +267,8 @@ print "**********************    Image formats    *********************"
 load "image.dem"
 load "image2.dem"
 load "rgbalpha.dem"
+load "imageNaN.dem"
+load "barchart_art.dem"
 reset
 
 print "********************** file stringvar.dem *********************"
@@ -246,6 +295,10 @@ print "********************** file key.dem *********************"
 load "key.dem"
 reset
 
+print "********************** file nokey.dem *********************"
+load "nokey.dem"
+reset
+
 print "********************** file borders.dem *********************"
 load "borders.dem"
 reset
@@ -258,8 +311,16 @@ print "********************** file rectangle.dem *********************"
 load "rectangle.dem"
 reset
 
+print "********************** file clipobject.dem *********************"
+load "clipobject.dem"
+reset
+
 print "********************** file approximate.dem *********************"
 load "approximate.dem"
+reset
+
+print "********************** file parallel.dem *********************"
+load "parallel.dem"
 reset
 
 print "********************** file transparent.dem *********************"

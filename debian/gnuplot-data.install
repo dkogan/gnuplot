@@ -1,0 +1,3 @@
+pm3d/contrib/* usr/share/gnuplot/pm3d
+debian/tmp/QT/usr/share/gnuplot/gnuplot/ usr/share/gnuplot
+debian/tmp/QT/usr/share/texmf/tex/ usr/share/texmf/

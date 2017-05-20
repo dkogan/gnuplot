@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: save.c,v 1.197 2011/10/25 05:10:58 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: save.c,v 1.256.2.20 2016/08/27 20:50:12 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - save.c */
@@ -57,10 +57,10 @@ static char *RCSid() { return RCSid("$Id: save.c,v 1.197 2011/10/25 05:10:58 sfe
 static void save_functions__sub __PROTO((FILE *));
 static void save_variables__sub __PROTO((FILE *));
 static void save_tics __PROTO((FILE *, AXIS_INDEX));
-static void save_position __PROTO((FILE *, struct position *, TBOOLEAN offset));
 static void save_zeroaxis __PROTO((FILE *,AXIS_INDEX));
 static void save_set_all __PROTO((FILE *));
 
+static const char *coord_msg[] = {"first ", "second ", "graph ", "screen ", "character "};
 /*
  *  functions corresponding to the arguments of the GNUPLOT `save` command
  */
@@ -100,6 +100,8 @@ save_all(FILE *fp)
 	save_set_all(fp);
 	save_functions__sub(fp);
 	save_variables__sub(fp);
+	if (df_filename)
+	    fprintf(fp, "## Last datafile plotted: \"%s\"\n", df_filename);
 	fprintf(fp, "%s\n", replot_line);
 	if (wri_to_fil_last_fit_cmd(NULL)) {
 	    fputs("## ", fp);
@@ -134,8 +136,10 @@ save_variables__sub(FILE *fp)
 
     while (udv) {
 	if (!udv->udv_undef) {
-	    if (strncmp(udv->udv_name,"GPVAL_",6) 
+	    if (strncmp(udv->udv_name,"GPVAL_",6)
 	     && strncmp(udv->udv_name,"MOUSE_",6)
+	     && strncmp(udv->udv_name,"$",1)
+	     && (strncmp(udv->udv_name,"ARG",3) || (strlen(udv->udv_name) != 4))
 	     && strncmp(udv->udv_name,"NaN",4)) {
 		fprintf(fp, "%s = ", udv->udv_name);
 		disp_value(fp, &(udv->udv_value), TRUE);
@@ -173,6 +177,21 @@ save_term(FILE *fp)
 	fputs("#    EOF\n", fp);
 }
 
+static void
+save_justification(int just, FILE *fp)
+{
+    switch (just) {
+	case RIGHT:
+	    fputs(" right", fp);
+	    break;
+	case LEFT:
+	    fputs(" left", fp);
+	    break;
+	case CENTRE:
+	    fputs(" center", fp);
+	    break;
+    }
+}
 
 static void
 save_set_all(FILE *fp)
@@ -208,7 +227,8 @@ set bar %f %s\n",
 	    bar_size, (bar_layer == LAYER_BACK) ? "back" : "front");
 
     if (draw_border) {
-	fprintf(fp, "set border %d %s", draw_border, border_layer == 0 ? "back" : "front");
+	fprintf(fp, "set border %d %s", draw_border,
+	    border_layer == LAYER_BEHIND ? "behind" : border_layer == LAYER_BACK ? "back" : "front");
 	save_linetype(fp, &border_lp, FALSE);
 	fprintf(fp, "\n");
     } else
@@ -216,12 +236,10 @@ set bar %f %s\n",
 
     for (axis = FIRST_AXES; axis < LAST_REAL_AXIS; axis++) {
 	if (axis == SECOND_Z_AXIS) continue;
-	if (strlen(axis_array[axis].timefmt))
-	    fprintf(fp, "set timefmt %s \"%s\"\n", axis_defaults[axis].name,
-		conv_text(axis_array[axis].timefmt));
 	if (axis == COLOR_AXIS) continue;
-	fprintf(fp, "set %sdata %s\n", axis_defaults[axis].name,
+	fprintf(fp, "set %sdata %s\n", axis_name(axis),
 		axis_array[axis].datatype == DT_TIMEDATE ? "time" :
+		axis_array[axis].datatype == DT_DMS ? "geographic" :
 		"");
     }
 
@@ -237,12 +255,10 @@ set bar %f %s\n",
 #ifdef EAM_OBJECTS
     /* Default rectangle style */
     fprintf(fp, "set style rectangle %s fc ",
-	    default_rectangle.layer > 0 ? "front" : 
+	    default_rectangle.layer > 0 ? "front" :
 	    default_rectangle.layer < 0 ? "behind" : "back");
-    if (default_rectangle.lp_properties.use_palette)
-	save_pm3dcolor(fp, &default_rectangle.lp_properties.pm3d_color);
-    else
-	fprintf(fp, "lt %d",default_rectangle.lp_properties.l_type+1);
+    /* FIXME: broke with removal of use_palette? */
+    save_pm3dcolor(fp, &default_rectangle.lp_properties.pm3d_color);
     fprintf(fp, " fillstyle ");
     save_fillstyle(fp, &default_rectangle.fillstyle);
 
@@ -257,8 +273,8 @@ set bar %f %s\n",
     fprintf(fp, " angle %g ", default_ellipse.o.ellipse.orientation);
     fputs("units ", fp);
     switch (default_ellipse.o.ellipse.type) {
-        case ELLIPSEAXES_XY:
-            fputs("xy\n", fp);
+	case ELLIPSEAXES_XY:
+	    fputs("xy\n", fp);
 	    break;
 	case ELLIPSEAXES_XX:
 	    fputs("xx\n", fp);
@@ -272,28 +288,38 @@ set bar %f %s\n",
     if (dgrid3d) {
       if( dgrid3d_mode == DGRID3D_QNORM ) {
 	fprintf(fp, "set dgrid3d %d,%d, %d\n",
-          	dgrid3d_row_fineness,
-          	dgrid3d_col_fineness,
-          	dgrid3d_norm_value);
+	  	dgrid3d_row_fineness,
+	  	dgrid3d_col_fineness,
+	  	dgrid3d_norm_value);
       } else if( dgrid3d_mode == DGRID3D_SPLINES ) {
 	fprintf(fp, "set dgrid3d %d,%d splines\n",
-          	dgrid3d_row_fineness, dgrid3d_col_fineness );
+	  	dgrid3d_row_fineness, dgrid3d_col_fineness );
       } else {
 	fprintf(fp, "set dgrid3d %d,%d %s%s %f,%f\n",
-          	dgrid3d_row_fineness,
-          	dgrid3d_col_fineness,
+	  	dgrid3d_row_fineness,
+	  	dgrid3d_col_fineness,
 		reverse_table_lookup(dgrid3d_mode_tbl, dgrid3d_mode),
 		dgrid3d_kdensity ? " kdensity2d" : "",
-          	dgrid3d_x_scale,
-          	dgrid3d_y_scale );
+	  	dgrid3d_x_scale,
+	  	dgrid3d_y_scale );
       }
     }
 
-    fprintf(fp, "set dummy %s,%s\n", set_dummy_var[0], set_dummy_var[1]);
+    /* Dummy variable names */ 
+    fprintf(fp, "set dummy %s", set_dummy_var[0]);
+    for (axis=1; axis<MAX_NUM_VAR; axis++) {
+	if (*set_dummy_var[axis] == '\0')
+	    break;
+	fprintf(fp, ", %s", set_dummy_var[axis]);
+    }
+    fprintf(fp, "\n");
 
-#define SAVE_FORMAT(axis)						\
-    fprintf(fp, "set format %s \"%s\"\n", axis_defaults[axis].name,	\
-	    conv_text(axis_array[axis].formatstring));
+#define SAVE_FORMAT(axis)					\
+    fprintf(fp, "set format %s \"%s\" %s\n", axis_name(axis),	\
+	    conv_text(axis_array[axis].formatstring),		\
+	    axis_array[axis].tictype == DT_DMS ? "geographic" :	\
+	    axis_array[axis].tictype == DT_TIMEDATE ? "timedate" : \
+	    "");
     SAVE_FORMAT(FIRST_X_AXIS );
     SAVE_FORMAT(FIRST_Y_AXIS );
     SAVE_FORMAT(SECOND_X_AXIS);
@@ -303,27 +329,27 @@ set bar %f %s\n",
     SAVE_FORMAT(POLAR_AXIS );
 #undef SAVE_FORMAT
 
+    fprintf(fp, "set timefmt \"%s\"\n", timefmt);
+
     fprintf(fp, "set angles %s\n",
 	    (ang2rad == 1.0) ? "radians" : "degrees");
 
-    /* Grid back/front controls tics also. Make sure it is saved */
-    if (grid_layer >= 0)
-	fprintf(fp,"set tics %s\n", grid_layer == 0 ? "back" : "front");
-    
+    fprintf(fp,"set tics %s\n", grid_tics_in_front ? "front" : "back");
+
     if (! some_grid_selected())
 	fputs("unset grid\n", fp);
     else {
 	if (polar_grid_angle) 	/* set angle already output */
 	    fprintf(fp, "set grid polar %f\n", polar_grid_angle / ang2rad);
-        else
+	else
 	    fputs("set grid nopolar\n", fp);
 
 #define SAVE_GRID(axis)					\
 	fprintf(fp, " %s%stics %sm%stics",		\
 		axis_array[axis].gridmajor ? "" : "no",	\
-		axis_defaults[axis].name,		\
+		axis_name(axis),		\
 		axis_array[axis].gridminor ? "" : "no",	\
-		axis_defaults[axis].name);
+		axis_name(axis));
 	fputs("set grid", fp);
 	SAVE_GRID(FIRST_X_AXIS);
 	SAVE_GRID(FIRST_Y_AXIS);
@@ -343,11 +369,13 @@ set bar %f %s\n",
     }
     fprintf(fp, "%sset raxis\n", raxis ? "" : "un");
 
-    fprintf(fp, "set key title \"%s\"", conv_text(key->title));
-    if (key->font)
-	fprintf(fp, " font \"%s\"", key->font);
-    if (key->textcolor.type != TC_LT || key->textcolor.lt != LT_BLACK)
-	save_textcolor(fp, &key->textcolor);
+    /* Save parallel axis state */
+    save_style_parallel(fp);
+
+    fprintf(fp, "set key title \"%s\"", conv_text(key->title.text));
+    if (key->title.font)
+	fprintf(fp, " font \"%s\" ", key->title.font);
+    save_justification(key->title.pos, fp);
     fputs("\n", fp);
 
     fputs("set key ", fp);
@@ -381,17 +409,7 @@ set bar %f %s\n",
     }
     if (!(key->region == GPKEY_AUTO_EXTERIOR_MARGIN
 	      && (key->margin == GPKEY_LMARGIN || key->margin == GPKEY_RMARGIN))) {
-	switch (key->hpos) {
-	    case RIGHT:
-		fputs(" right", fp);
-		break;
-	    case LEFT:
-		fputs(" left", fp);
-		break;
-	    case CENTRE:
-		fputs(" center", fp);
-		break;
-	}
+	save_justification(key->hpos, fp);
     }
     if (!(key->region == GPKEY_AUTO_EXTERIOR_MARGIN
 	      && (key->margin == GPKEY_TMARGIN || key->margin == GPKEY_BMARGIN))) {
@@ -412,14 +430,20 @@ set bar %f %s\n",
 		key->just == GPKEY_LEFT ? "Left" : "Right",
 		key->reverse ? "" : "no",
 		key->enhanced ? "" : "no",
-		key->auto_titles == COLUMNHEAD_KEYTITLES ? "autotitles columnhead"
-		: key->auto_titles == FILENAME_KEYTITLES ? "autotitles"
-		: "noautotitles" );
+		key->auto_titles == COLUMNHEAD_KEYTITLES ? "autotitle columnhead"
+		: key->auto_titles == FILENAME_KEYTITLES ? "autotitle"
+		: "noautotitle" );
     if (key->box.l_type > LT_NODRAW) {
 	fputs("box", fp);
 	save_linetype(fp, &(key->box), FALSE);
     } else
 	fputs("nobox", fp);
+
+    /* These are for the key entries, not the key title */
+    if (key->font)
+	fprintf(fp, " font \"%s\"", key->font);
+    if (key->textcolor.type != TC_LT || key->textcolor.lt != LT_BLACK)
+	save_textcolor(fp, &key->textcolor);
 
     /* Put less common options on separate lines */
     fprintf(fp, "\nset key %sinvert samplen %g spacing %g width %g height %g ",
@@ -439,18 +463,10 @@ set bar %f %s\n",
 		this_label->tag,
 		conv_text(this_label->text));
 	save_position(fp, &this_label->place, FALSE);
+	if (this_label->hypertext)
+	    fprintf(fp, " hypertext");
 
-	switch (this_label->pos) {
-	case LEFT:
-	    fputs(" left", fp);
-	    break;
-	case CENTRE:
-	    fputs(" centre", fp);
-	    break;
-	case RIGHT:
-	    fputs(" right", fp);
-	    break;
-	}
+	save_justification(this_label->pos, fp);
 	if (this_label->rotate)
 	    fprintf(fp, " rotate by %d", this_label->rotate);
 	else
@@ -461,13 +477,17 @@ set bar %f %s\n",
 	if (this_label->noenhanced)
 	    fprintf(fp, " noenhanced");
 	save_textcolor(fp, &(this_label->textcolor));
-	if (this_label->lp_properties.pointflag == 0)
+	if ((this_label->lp_properties.flags & LP_SHOW_POINTS) == 0)
 	    fprintf(fp, " nopoint");
 	else {
 	    fprintf(fp, " point");
 	    save_linetype(fp, &(this_label->lp_properties), TRUE);
 	}
 	save_position(fp, &this_label->offset, TRUE);
+#ifdef EAM_BOXED_TEXT
+	if (this_label->boxed)
+	    fprintf(fp," boxed ");
+#endif
 	fputc('\n', fp);
     }
     fputs("unset arrow\n", fp);
@@ -475,27 +495,38 @@ set bar %f %s\n",
 	 this_arrow = this_arrow->next) {
 	fprintf(fp, "set arrow %d from ", this_arrow->tag);
 	save_position(fp, &this_arrow->start, FALSE);
-	fputs(this_arrow->relative ? " rto " : " to ", fp);
-	save_position(fp, &this_arrow->end, FALSE);
+	if (this_arrow->type == arrow_end_absolute) {
+	    fputs(" to ", fp);
+	    save_position(fp, &this_arrow->end, FALSE);
+	} else if (this_arrow->type == arrow_end_absolute) {
+	    fputs(" rto ", fp);
+	    save_position(fp, &this_arrow->end, FALSE);
+	} else { /* type arrow_end_oriented */
+	    struct position *e = &this_arrow->end;
+	    fputs(" length ", fp);
+	    fprintf(fp, "%s%g", e->scalex == first_axes ? "" : coord_msg[e->scalex], e->x);
+	    fprintf(fp, " angle %g", this_arrow->angle);
+	}
 	fprintf(fp, " %s %s %s",
 		arrow_head_names[this_arrow->arrow_properties.head],
 		(this_arrow->arrow_properties.layer==0) ? "back" : "front",
-		( (this_arrow->arrow_properties.head_filled==2) ? "filled" :
-		  ( (this_arrow->arrow_properties.head_filled==1) ? "empty" :
-		    "nofilled" )) );
+		(this_arrow->arrow_properties.headfill==AS_FILLED) ? "filled" :
+		(this_arrow->arrow_properties.headfill==AS_EMPTY) ? "empty" :
+		(this_arrow->arrow_properties.headfill==AS_NOBORDER) ? "noborder" :
+		    "nofilled");
 	save_linetype(fp, &(this_arrow->arrow_properties.lp_properties), FALSE);
 	if (this_arrow->arrow_properties.head_length > 0) {
-	    static char *msg[] = {"first", "second", "graph", "screen",
-				  "character"};
 	    fprintf(fp, " size %s %.3f,%.3f,%.3f",
-		    msg[this_arrow->arrow_properties.head_lengthunit],
+		    coord_msg[this_arrow->arrow_properties.head_lengthunit],
 		    this_arrow->arrow_properties.head_length,
 		    this_arrow->arrow_properties.head_angle,
 		    this_arrow->arrow_properties.head_backangle);
 	}
 	fprintf(fp, "\n");
     }
+#if TRUE || defined(BACKWARDS_COMPATIBLE)
     fprintf(fp, "set style increment %s\n", prefer_line_styles ? "userstyles" : "default");
+#endif
     fputs("unset style line\n", fp);
     for (this_linestyle = first_linestyle; this_linestyle != NULL;
 	 this_linestyle = this_linestyle->next) {
@@ -503,6 +534,7 @@ set bar %f %s\n",
 	save_linetype(fp, &(this_linestyle->lp_properties), TRUE);
 	fprintf(fp, "\n");
     }
+	/* TODO save "set linetype" as well, or instead */ 
     fputs("unset style arrow\n", fp);
     for (this_arrowstyle = first_arrowstyle; this_arrowstyle != NULL;
 	 this_arrowstyle = this_arrowstyle->next) {
@@ -510,46 +542,44 @@ set bar %f %s\n",
 	fprintf(fp, " %s %s %s",
 		arrow_head_names[this_arrowstyle->arrow_properties.head],
 		(this_arrowstyle->arrow_properties.layer==0)?"back":"front",
-		( (this_arrowstyle->arrow_properties.head_filled==2)?"filled":
-		  ( (this_arrowstyle->arrow_properties.head_filled==1)?"empty":
-		    "nofilled" )) );
+		(this_arrowstyle->arrow_properties.headfill==AS_FILLED)?"filled":
+		(this_arrowstyle->arrow_properties.headfill==AS_EMPTY)?"empty":
+		(this_arrowstyle->arrow_properties.headfill==AS_NOBORDER)?"noborder":
+		   "nofilled");
 	save_linetype(fp, &(this_arrowstyle->arrow_properties.lp_properties), FALSE);
 	if (this_arrowstyle->arrow_properties.head_length > 0) {
-	    static char *msg[] = {"first", "second", "graph", "screen",
-				  "character"};
 	    fprintf(fp, " size %s %.3f,%.3f,%.3f",
-		    msg[this_arrowstyle->arrow_properties.head_lengthunit],
+		    coord_msg[this_arrowstyle->arrow_properties.head_lengthunit],
 		    this_arrowstyle->arrow_properties.head_length,
 		    this_arrowstyle->arrow_properties.head_angle,
 		    this_arrowstyle->arrow_properties.head_backangle);
+	    if (this_arrowstyle->arrow_properties.head_fixedsize) {
+		fputs(" ", fp);
+		fputs(" fixed", fp);
+	    }
 	}
 	fprintf(fp, "\n");
     }
 
     fprintf(fp, "set style histogram ");
-    switch (histogram_opts.type) {
-	default:
-	case HT_CLUSTERED:
-	    fprintf(fp,"clustered gap %d ",histogram_opts.gap); break;
-	case HT_ERRORBARS:
-	    fprintf(fp,"errorbars gap %d lw %g",histogram_opts.gap,histogram_opts.bar_lw); break;
-	case HT_STACKED_IN_LAYERS:
-	    fprintf(fp,"rowstacked "); break;
-	case HT_STACKED_IN_TOWERS:
-	    fprintf(fp,"columnstacked "); break;
-    }
-    fprintf(fp,"title ");
-    save_position(fp, &histogram_opts.title.offset, TRUE);
-    fprintf(fp, "\n");
+    save_histogram_opts(fp);
 
 #ifdef EAM_OBJECTS
+    fprintf(fp, "unset object\n");
     save_object(fp, 0);
+#endif
+
+#ifdef EAM_BOXED_TEXT
+    fprintf(fp, "set style textbox %s margins %4.1f, %4.1f %s\n",
+	    textbox_opts.opaque ? "opaque": "transparent",
+	    textbox_opts.xmargin, textbox_opts.ymargin,
+	    textbox_opts.noborder ? "noborder" : "border");
 #endif
 
     fputs("unset logscale\n", fp);
 #define SAVE_LOG(axis)							\
     if (axis_array[axis].log)						\
-	fprintf(fp, "set logscale %s %g\n", axis_defaults[axis].name,	\
+	fprintf(fp, "set logscale %s %g\n", axis_name(axis),	\
 		axis_array[axis].base);
     SAVE_LOG(FIRST_X_AXIS );
     SAVE_LOG(FIRST_Y_AXIS );
@@ -579,11 +609,16 @@ set encoding %s\n\
     if (decimalsign != NULL)
 	fprintf(fp, "set decimalsign '%s'\n", decimalsign);
     if (!numeric_locale && !decimalsign)
-        fprintf(fp, "unset decimalsign\n");
+	fprintf(fp, "unset decimalsign\n");
+
+    if (use_minus_sign)
+	fprintf(fp, "set minussign\n");
+    else
+	fprintf(fp, "unset minussign\n");
 
     fputs("set view ", fp);
     if (splot_map == TRUE)
-	fputs("map", fp);
+	fprintf(fp, "map scale %g", mapview_scale);
     else {
 	fprintf(fp, "%g, %g, %g, %g",
 	    surface_rot_x, surface_rot_z, surface_scale, surface_zscale);
@@ -595,13 +630,14 @@ set encoding %s\n\
     fprintf(fp, "\n\
 set samples %d, %d\n\
 set isosamples %d, %d\n\
-%sset surface\n\
-%sset contour",
+%sset surface %s",
 	    samples_1, samples_2,
 	    iso_samples_1, iso_samples_2,
 	    (draw_surface) ? "" : "un",
-	    (draw_contour) ? "" : "un");
+	    (implicit_surface) ? "" : "explicit");
 
+    fprintf(fp, "\n\
+%sset contour", (draw_contour) ? "" : "un");
     switch (draw_contour) {
     case CONTOUR_NONE:
 	fputc('\n', fp);
@@ -616,15 +652,12 @@ set isosamples %d, %d\n\
 	fputs(" both\n", fp);
 	break;
     }
-    if (label_contours)
-	fprintf(fp, "set clabel '%s'\n", contour_format);
-    else
-	fputs("unset clabel\n", fp);
 
-#ifdef GP_MACROS
-    if (expand_macros)
-	fputs("set macros\n", fp);
-#endif
+    /* Contour label options */
+    fprintf(fp, "set cntrlabel %s format '%s' font '%s' start %d interval %d\n", 
+	clabel_onecolor ? "onecolor" : "", contour_format,
+	clabel_font ? clabel_font : "",
+	clabel_start, clabel_interval);
 
     fputs("set mapping ", fp);
     switch (mapping3d) {
@@ -642,8 +675,8 @@ set isosamples %d, %d\n\
 
     if (missing_val != NULL)
 	fprintf(fp, "set datafile missing '%s'\n", missing_val);
-    if (df_separator != '\0')
-	fprintf(fp, "set datafile separator \"%c\"\n",df_separator);
+    if (df_separators)
+	fprintf(fp, "set datafile separator \"%s\"\n",df_separators);
     else
 	fprintf(fp, "set datafile separator whitespace\n");
     if (strcmp(df_commentschars, DEFAULT_COMMENTS_CHARS))
@@ -708,21 +741,28 @@ set origin %g,%g\n",
     if (xyplane.absolute)
 	fprintf(fp, "set xyplane at %g\n", xyplane.z);
     else
-	fprintf(fp, "set ticslevel %g\n", xyplane.z);
+	fprintf(fp, "set xyplane relative %g\n", xyplane.z);
+
+    {
+    int i;
+    fprintf(fp, "set tics scale ");
+    for (i=0; i<MAX_TICLEVEL; i++)
+	fprintf(fp, " %g%c", ticscale[i], i<MAX_TICLEVEL-1 ? ',' : '\n');
+    }
 
 #define SAVE_MINI(axis)							\
     switch(axis_array[axis].minitics & TICS_MASK) {			\
     case 0:								\
-	fprintf(fp, "set nom%stics\n", axis_defaults[axis].name);	\
+	fprintf(fp, "set nom%stics\n", axis_name(axis));	\
 	break;								\
     case MINI_AUTO:							\
-	fprintf(fp, "set m%stics\n", axis_defaults[axis].name);		\
+	fprintf(fp, "set m%stics\n", axis_name(axis));		\
 	break;								\
     case MINI_DEFAULT:							\
-	fprintf(fp, "set m%stics default\n", axis_defaults[axis].name);	\
+	fprintf(fp, "set m%stics default\n", axis_name(axis));	\
 	break;								\
     case MINI_USER:							\
-	fprintf(fp, "set m%stics %f\n", axis_defaults[axis].name,	\
+	fprintf(fp, "set m%stics %f\n", axis_name(axis),	\
 		axis_array[axis].mtic_freq);				\
 	break;								\
     }
@@ -733,6 +773,7 @@ set origin %g,%g\n",
     SAVE_MINI(SECOND_X_AXIS);
     SAVE_MINI(SECOND_Y_AXIS);
     SAVE_MINI(COLOR_AXIS);
+    SAVE_MINI(POLAR_AXIS);
 #undef SAVE_MINI
 
     save_tics(fp, FIRST_X_AXIS);
@@ -742,18 +783,20 @@ set origin %g,%g\n",
     save_tics(fp, SECOND_Y_AXIS);
     save_tics(fp, COLOR_AXIS);
     save_tics(fp, POLAR_AXIS);
+    for (axis=0; axis<MAX_PARALLEL_AXES; axis++)
+	save_tics(fp, PARALLEL_AXES+axis);
 
 #define SAVE_AXISLABEL_OR_TITLE(name,suffix,lab)			 \
     {									 \
 	fprintf(fp, "set %s%s \"%s\" ",					 \
 		name, suffix, lab.text ? conv_text(lab.text) : "");	 \
 	fprintf(fp, "\nset %s%s ", name, suffix);			 \
-        save_position(fp, &(lab.offset), TRUE);				 \
+	save_position(fp, &(lab.offset), TRUE);				 \
 	fprintf(fp, " font \"%s\"", lab.font ? conv_text(lab.font) : "");\
 	save_textcolor(fp, &(lab.textcolor));				 \
 	if (lab.tag == ROTATE_IN_3D_LABEL_TAG)				 \
 	    fprintf(fp, " rotate parallel");				 \
-	if (lab.rotate)							 \
+	else if (lab.rotate)						 \
 	    fprintf(fp, " rotate by %d", lab.rotate);			 \
 	else								 \
 	    fprintf(fp, " norotate");					 \
@@ -772,7 +815,7 @@ set origin %g,%g\n",
     save_range(fp, V_AXIS);
 
 #define SAVE_AXISLABEL(axis)					\
-    SAVE_AXISLABEL_OR_TITLE(axis_defaults[axis].name,"label",	\
+    SAVE_AXISLABEL_OR_TITLE(axis_name(axis),"label",	\
 			    axis_array[axis].label)
 
     SAVE_AXISLABEL(FIRST_X_AXIS);
@@ -782,21 +825,18 @@ set origin %g,%g\n",
 
     SAVE_AXISLABEL(FIRST_Y_AXIS);
     SAVE_AXISLABEL(SECOND_Y_AXIS);
-    if (splot_map == FALSE) {
-	save_range(fp, FIRST_Y_AXIS);
-	save_range(fp, SECOND_Y_AXIS);
-    } else { /* 'set view map' uses flipped y-axes */
-	splot_map_deactivate();
-	save_range(fp, FIRST_Y_AXIS);
-	save_range(fp, SECOND_Y_AXIS);
-	splot_map_activate();
-    }
+    save_range(fp, FIRST_Y_AXIS);
+    save_range(fp, SECOND_Y_AXIS);
 
     SAVE_AXISLABEL(FIRST_Z_AXIS);
     save_range(fp, FIRST_Z_AXIS);
 
     SAVE_AXISLABEL(COLOR_AXIS);
     save_range(fp, COLOR_AXIS);
+
+    for (axis=0; axis<MAX_PARALLEL_AXES; axis++)
+	save_range(fp, PARALLEL_AXES+axis);
+
 #undef SAVE_AXISLABEL
 #undef SAVE_AXISLABEL_OR_TITLE
 
@@ -832,15 +872,22 @@ set origin %g,%g\n",
     }
     fputs((pm3d.ftriangles ? " " : " no"), fp);
     fputs("ftriangles", fp);
-    if (pm3d.hidden3d_tag > 0) fprintf(fp," hidden3d %d", pm3d.hidden3d_tag);
-	else fputs(pm3d.hidden3d_tag ? " hidden3d" : " nohidden3d", fp);
+    if (pm3d.border.l_type == LT_NODRAW) {
+	fprintf(fp," noborder");
+    } else {
+	fprintf(fp," border");
+	save_linetype(fp, &(pm3d.border), FALSE);
+    }
     fputs(" corners2color ", fp);
     switch (pm3d.which_corner_color) {
 	case PM3D_WHICHCORNER_MEAN:    fputs("mean", fp); break;
 	case PM3D_WHICHCORNER_GEOMEAN: fputs("geomean", fp); break;
+	case PM3D_WHICHCORNER_HARMEAN: fputs("harmean", fp); break;
 	case PM3D_WHICHCORNER_MEDIAN:  fputs("median", fp); break;
 	case PM3D_WHICHCORNER_MIN:     fputs("min", fp); break;
 	case PM3D_WHICHCORNER_MAX:     fputs("max", fp); break;
+	case PM3D_WHICHCORNER_RMS:     fputs("rms", fp); break;
+
 	default: /* PM3D_WHICHCORNER_C1 ... _C4 */
 	     fprintf(fp, "c%i", pm3d.which_corner_color - PM3D_WHICHCORNER_C1 + 1);
     }
@@ -861,12 +908,12 @@ set origin %g,%g\n",
     else {
       fputs( "color model ", fp );
       switch( sm_palette.cmodel ) {
-        case C_MODEL_RGB: fputs( "RGB ", fp ); break;
-        case C_MODEL_HSV: fputs( "HSV ", fp ); break;
-        case C_MODEL_CMY: fputs( "CMY ", fp ); break;
-        case C_MODEL_YIQ: fputs( "YIQ ", fp ); break;
-        case C_MODEL_XYZ: fputs( "XYZ ", fp ); break;
-        default:
+	case C_MODEL_RGB: fputs( "RGB ", fp ); break;
+	case C_MODEL_HSV: fputs( "HSV ", fp ); break;
+	case C_MODEL_CMY: fputs( "CMY ", fp ); break;
+	case C_MODEL_YIQ: fputs( "YIQ ", fp ); break;
+	case C_MODEL_XYZ: fputs( "XYZ ", fp ); break;
+	default:
 	  fprintf( stderr, "%s:%d ooops: Unknown color model '%c'.\n",
 		   __FILE__, __LINE__, (char)(sm_palette.cmodel) );
       }
@@ -916,6 +963,7 @@ set origin %g,%g\n",
     fputs(" size ", fp);
     save_position(fp, &color_box.size, FALSE);
     fprintf(fp, " %s ", color_box.layer ==  LAYER_FRONT ? "front" : "back");
+    fprintf(fp, " %sinvert ", color_box.invert ? "" : "no");
     if (color_box.border == 0) fputs("noborder", fp);
 	else if (color_box.border_lt_tag < 0) fputs("bdefault", fp);
 		 else fprintf(fp, "border %d", color_box.border_lt_tag);
@@ -925,7 +973,7 @@ set origin %g,%g\n",
     fprintf(fp, "set style boxplot %s %s %5.2f %soutliers pt %d separation %g labels %s %ssorted\n",
 		boxplot_opts.plotstyle == FINANCEBARS ? "financebars" : "candles",
 		boxplot_opts.limit_type == 1 ? "fraction" : "range",
-		boxplot_opts.limit_value, 
+		boxplot_opts.limit_value,
 		boxplot_opts.outliers ? "" : "no",
 		boxplot_opts.pointtype+1,
 		boxplot_opts.separation,
@@ -955,25 +1003,80 @@ set origin %g,%g\n",
     else
 	fprintf(fp, "set psdir\n");
 
-    /* HBB NEW 20020927: fit logfile name option */
-    fprintf(fp, "set fit %serrorvariables",
-	    fit_errorvariables ? "" : "no");
-    if (fitlogfile) {
+    fprintf(fp, "set fit");
+    if (fit_suppress_log)
+	fprintf(fp, " nologfile");
+    else if (fitlogfile)
 	fprintf(fp, " logfile \'%s\'", fitlogfile);
+    switch (fit_verbosity) {
+	case QUIET:
+	    fprintf(fp, " quiet");
+	    break;
+	case RESULTS:
+	    fprintf(fp, " results");
+	    break;
+	case BRIEF:
+	    fprintf(fp, " brief");
+	    break;
+	case VERBOSE:
+	    fprintf(fp, " verbose");
+	    break;
     }
-    fputc('\n', fp);
+    fprintf(fp, " %serrorvariables",
+	fit_errorvariables ? "" : "no");
+    fprintf(fp, " %scovariancevariables",
+	fit_covarvariables ? "" : "no");
+    fprintf(fp, " %serrorscaling",
+	fit_errorscaling ? "" : "no");
+    fprintf(fp, " %sprescale", fit_prescale ? "" : "no");
+    {
+	struct udvt_entry *v;
+	double d;
+	int i;
 
+	v = get_udv_by_name((char *)FITLIMIT);
+	d = ((v != NULL) && (!v->udv_undef)) ? real(&(v->udv_value)) : -1.0;
+	if ((d > 0.) && (d < 1.))
+	    fprintf(fp, " limit %g", d);
+
+	if (epsilon_abs > 0.)
+	    fprintf(fp, " limit_abs %g", epsilon_abs);
+
+	v = get_udv_by_name((char *)FITMAXITER);
+	i = ((v != NULL) && (!v->udv_undef)) ? real_int(&(v->udv_value)) : -1;
+	if (i > 0)
+	    fprintf(fp, " maxiter %i", i);
+
+	v = get_udv_by_name((char *)FITSTARTLAMBDA);
+	d = ((v != NULL) && (!v->udv_undef)) ? real(&(v->udv_value)) : -1.0;
+	if (d > 0.)
+	    fprintf(fp, " start_lambda %g", d);
+
+	v = get_udv_by_name((char *)FITLAMBDAFACTOR);
+	d = ((v != NULL) && (!v->udv_undef)) ? real(&(v->udv_value)) : -1.0;
+	if (d > 0.)
+	    fprintf(fp, " lambda_factor %g", d);
+    }
+    if (fit_script != NULL)
+	fprintf(fp, " script \'%s\'", fit_script);
+    if (fit_wrap != 0)
+	fprintf(fp, " wrap %i", fit_wrap);
+    else
+	fprintf(fp, " nowrap");
+    fprintf(fp, " v%i", fit_v4compatible ? 4 : 5);
+    fputc('\n', fp);
 }
+
 
 static void
 save_tics(FILE *fp, AXIS_INDEX axis)
 {
     if ((axis_array[axis].ticmode & TICS_MASK) == NO_TICS) {
-	fprintf(fp, "set no%stics\n", axis_defaults[axis].name);
+	fprintf(fp, "unset %stics\n", axis_name(axis));
 	return;
     }
     fprintf(fp, "set %stics %s %s scale %g,%g %smirror %s ",
-	    axis_defaults[axis].name,
+	    axis_name(axis),
 	    ((axis_array[axis].ticmode & TICS_MASK) == TICS_ON_AXIS)
 	    ? "axis" : "border",
 	    (axis_array[axis].tic_in) ? "in" : "out",
@@ -983,40 +1086,30 @@ save_tics(FILE *fp, AXIS_INDEX axis)
     if (axis_array[axis].tic_rotate)
     	fprintf(fp,"by %d ",axis_array[axis].tic_rotate);
     save_position(fp, &axis_array[axis].ticdef.offset, TRUE);
-    if (axis_array[axis].manual_justify) {
-    	switch (axis_array[axis].label.pos) {
-    	case LEFT:{
-		fputs(" left", fp);
-		break;
-	    }
-    	case RIGHT:{
-		fputs(" right", fp);
-		break;
-	    }
-    	case CENTRE:{
-		fputs(" center", fp);
-		break;
-	    }
-    	}
-    } else 
-        fputs(" autojustify", fp);
-    fprintf(fp, "\nset %stics ", axis_defaults[axis].name);
+    if (axis_array[axis].manual_justify)
+	save_justification(axis_array[axis].label.pos, fp);
+    else
+	fputs(" autojustify", fp);
+    fprintf(fp, "\nset %stics ", axis_name(axis));
+
+    fprintf(fp, (axis_array[axis].ticdef.rangelimited)?" rangelimit ":" norangelimit ");
+
     switch (axis_array[axis].ticdef.type) {
     case TIC_COMPUTED:{
 	    fputs("autofreq ", fp);
 	    break;
 	}
     case TIC_MONTH:{
-	    fprintf(fp, "\nset %smtics", axis_defaults[axis].name);
+	    fprintf(fp, "\nset %smtics", axis_name(axis));
 	    break;
 	}
     case TIC_DAY:{
-	    fprintf(fp, "\nset %sdtics", axis_defaults[axis].name);
+	    fprintf(fp, "\nset %sdtics", axis_name(axis));
 	    break;
 	}
     case TIC_SERIES:
 	if (axis_array[axis].ticdef.def.series.start != -VERYLARGE) {
-	    SAVE_NUM_OR_TIME(fp,
+	    save_num_or_time_input(fp,
 			     (double) axis_array[axis].ticdef.def.series.start,
 			     axis);
 	    putc(',', fp);
@@ -1024,7 +1117,7 @@ save_tics(FILE *fp, AXIS_INDEX axis)
 	fprintf(fp, "%g", axis_array[axis].ticdef.def.series.incr);
 	if (axis_array[axis].ticdef.def.series.end != VERYLARGE) {
 	    putc(',', fp);
-	    SAVE_NUM_OR_TIME(fp,
+	    save_num_or_time_input(fp,
 			     (double) axis_array[axis].ticdef.def.series.end,
 			     axis);
 	}
@@ -1033,19 +1126,20 @@ save_tics(FILE *fp, AXIS_INDEX axis)
 	break;
     }
 
-    fprintf(fp, (axis_array[axis].ticdef.rangelimited)?" rangelimit":" norangelimit");
-
     if (axis_array[axis].ticdef.font && *axis_array[axis].ticdef.font)
-        fprintf(fp, " font \"%s\"", axis_array[axis].ticdef.font);
+	fprintf(fp, " font \"%s\"", axis_array[axis].ticdef.font);
+
+    if (axis_array[axis].ticdef.enhanced == FALSE)
+	fprintf(fp, " noenhanced");
 
     if (axis_array[axis].ticdef.textcolor.type != TC_DEFAULT)
-        save_textcolor(fp, &axis_array[axis].ticdef.textcolor);
+	save_textcolor(fp, &axis_array[axis].ticdef.textcolor);
 
     putc('\n', fp);
 
-    if (axis_array[axis].ticdef.def.user) { 
+    if (axis_array[axis].ticdef.def.user) {
 	struct ticmark *t;
-	fprintf(fp, "set %stics %s ", axis_defaults[axis].name,
+	fprintf(fp, "set %stics %s ", axis_name(axis),
 		(axis_array[axis].ticdef.type == TIC_USER) ? "" : "add");
 	fputs(" (", fp);
 	for (t = axis_array[axis].ticdef.def.user; t != NULL; t = t->next) {
@@ -1053,7 +1147,7 @@ save_tics(FILE *fp, AXIS_INDEX axis)
 		continue;
 	    if (t->label)
 		fprintf(fp, "\"%s\" ", conv_text(t->label));
-	    SAVE_NUM_OR_TIME(fp, (double) t->position, axis);
+	    save_num_or_time_input(fp, (double) t->position, axis);
 	    if (t->level)
 		fprintf(fp, " %d", t->level);
 	    if (t->next) {
@@ -1065,85 +1159,157 @@ save_tics(FILE *fp, AXIS_INDEX axis)
 
 }
 
-static const char *coord_msg[] = { "first ", "second ", "graph ", "screen ",
-				 "character "};
-static void
+void
+save_num_or_time_input(FILE *fp, double x, AXIS_INDEX axis)
+{
+    if (axis_array[axis].datatype == DT_TIMEDATE) {
+	char s[80];
+
+	putc('"', fp);
+	gstrftime(s,80,timefmt,(double)(x));
+	fputs(conv_text(s), fp);
+	putc('"', fp);
+    } else {
+	fprintf(fp,"%#g",x);
+    }
+}
+
+void
+save_style_parallel(FILE *fp)
+{
+    fprintf(fp, "set style parallel %s ",
+	    parallel_axis_style.layer == LAYER_BACK ? "back" : "front");
+    save_linetype(fp, &(parallel_axis_style.lp_properties), FALSE);
+    fprintf(fp, "\n");
+}
+
+void
 save_position(FILE *fp, struct position *pos, TBOOLEAN offset)
 {
     assert(first_axes == 0 && second_axes == 1 && graph == 2 && screen == 3 &&
 	   character == 4);
 
-    if (offset)
+    if (offset) {
+	if (pos->x == 0 && pos->y == 0 && pos->z == 0)
+	    return;
 	fprintf(fp, " offset ");
+    }
 
+    /* Save in time coordinates if appropriate */
+    if (pos->scalex == first_axes) {
+	save_num_or_time_input(fp, pos->x, FIRST_X_AXIS);
+	fprintf(fp, ", ");
+    } else {
+	fprintf(fp, "%s%g, ", coord_msg[pos->scalex], pos->x);
+    }
+
+    if (pos->scaley == first_axes) {
+	if (pos->scaley != pos->scalex) fprintf(fp, "first ");
+	save_num_or_time_input(fp, pos->y, FIRST_Y_AXIS);
+	fprintf(fp, ", ");
+    } else {
+	fprintf(fp, "%s%g, ", 
+	    pos->scaley == pos->scalex ? "" : coord_msg[pos->scaley], pos->y);
+    }
+
+    if (pos->scalez == first_axes) {
+	if (pos->scalez != pos->scaley) fprintf(fp, "first ");
+	save_num_or_time_input(fp, pos->z, FIRST_Z_AXIS);
+    } else {
+	fprintf(fp, "%s%g", 
+	    pos->scalez == pos->scaley ? "" : coord_msg[pos->scalez], pos->z);
+    }
+#if (0) /* v4 code */
     fprintf(fp, "%s%g, %s%g, %s%g",
 	    pos->scalex == first_axes ? "" : coord_msg[pos->scalex], pos->x,
 	    pos->scaley == pos->scalex ? "" : coord_msg[pos->scaley], pos->y,
 	    pos->scalez == pos->scaley ? "" : coord_msg[pos->scalez], pos->z);
+#endif
 }
 
 
 void
 save_range(FILE *fp, AXIS_INDEX axis)
 {
-    fprintf(fp, "set %srange [ ", axis_defaults[axis].name);
+    if (axis_array[axis].linked_to_primary) {
+	fprintf(fp, "set link %c2 ", axis_name(axis)[0]);
+	if (axis_array[axis].link_udf->at)
+	    fprintf(fp, "via %s ", axis_array[axis].link_udf->definition);
+	if (axis_array[axis-SECOND_AXES].link_udf->at)
+	    fprintf(fp, "inverse %s ", axis_array[axis-SECOND_AXES].link_udf->definition);
+	fputs("\n\t", fp);
+    }
+
+    fprintf(fp, "set %srange [ ", axis_name(axis));
     if (axis_array[axis].set_autoscale & AUTOSCALE_MIN) {
 	if (axis_array[axis].min_constraint & CONSTRAINT_LOWER ) {
-	    SAVE_NUM_OR_TIME(fp, axis_array[axis].min_lb, axis);
+	    save_num_or_time_input(fp, axis_array[axis].min_lb, axis);
 	    fputs(" < ", fp);
 	}
 	putc('*', fp);
 	if (axis_array[axis].min_constraint & CONSTRAINT_UPPER ) {
 	    fputs(" < ", fp);
-	    SAVE_NUM_OR_TIME(fp, axis_array[axis].min_ub, axis);
+	    save_num_or_time_input(fp, axis_array[axis].min_ub, axis);
 	}
     } else {
-	SAVE_NUM_OR_TIME(fp, axis_array[axis].set_min, axis);
+	save_num_or_time_input(fp, axis_array[axis].set_min, axis);
     }
     fputs(" : ", fp);
     if (axis_array[axis].set_autoscale & AUTOSCALE_MAX) {
 	if (axis_array[axis].max_constraint & CONSTRAINT_LOWER ) {
-	    SAVE_NUM_OR_TIME(fp, axis_array[axis].max_lb, axis);
+	    save_num_or_time_input(fp, axis_array[axis].max_lb, axis);
 	    fputs(" < ", fp);
 	}
 	putc('*', fp);
 	if (axis_array[axis].max_constraint & CONSTRAINT_UPPER ) {
 	    fputs(" < ", fp);
-	    SAVE_NUM_OR_TIME(fp, axis_array[axis].max_ub, axis);
+	    save_num_or_time_input(fp, axis_array[axis].max_ub, axis);
 	}
     } else {
-	SAVE_NUM_OR_TIME(fp, axis_array[axis].set_max, axis);
+	save_num_or_time_input(fp, axis_array[axis].set_max, axis);
     }
 
     fprintf(fp, " ] %sreverse %swriteback",
-	    axis_array[axis].range_flags & RANGE_REVERSE ? "" : "no",
+	    ((axis_array[axis].range_flags & RANGE_IS_REVERSED)) ? "" : "no",
 	    axis_array[axis].range_flags & RANGE_WRITEBACK ? "" : "no");
+
+    if (axis >= PARALLEL_AXES) {
+	fprintf(fp, "\n");
+	return;
+    }
 
     if (axis_array[axis].set_autoscale && fp == stderr) {
 	/* add current (hidden) range as comments */
 	fputs("  # (currently [", fp);
 	if (axis_array[axis].set_autoscale & AUTOSCALE_MIN) {
-	    SAVE_NUM_OR_TIME(fp, axis_array[axis].min, axis);
+	    save_num_or_time_input(fp, axis_array[axis].min, axis);
 	}
 	putc(':', fp);
 	if (axis_array[axis].set_autoscale & AUTOSCALE_MAX) {
-	    SAVE_NUM_OR_TIME(fp, axis_array[axis].max, axis);
+	    save_num_or_time_input(fp, axis_array[axis].max, axis);
 	}
 	fputs("] )\n", fp);
-
-	if (axis_array[axis].set_autoscale & (AUTOSCALE_FIXMIN))
-	    fprintf(fp, "set autoscale %sfixmin\n", axis_defaults[axis].name);
-	if (axis_array[axis].set_autoscale & AUTOSCALE_FIXMAX)
-	    fprintf(fp, "set autoscale %sfixmax\n", axis_defaults[axis].name);
     } else
 	putc('\n', fp);
+
+    if (fp != stderr) {
+	if (axis_array[axis].set_autoscale & (AUTOSCALE_FIXMIN))
+	    fprintf(fp, "set autoscale %sfixmin\n", axis_name(axis));
+	if (axis_array[axis].set_autoscale & AUTOSCALE_FIXMAX)
+	    fprintf(fp, "set autoscale %sfixmax\n", axis_name(axis));
+    }
 }
 
 static void
 save_zeroaxis(FILE *fp, AXIS_INDEX axis)
 {
-    fprintf(fp, "set %szeroaxis", axis_defaults[axis].name);
-    save_linetype(fp, &(axis_array[axis].zeroaxis), FALSE);
+    if (axis_array[axis].zeroaxis == NULL) {
+	fprintf(fp, "unset %szeroaxis", axis_name(axis));
+    } else {
+	fprintf(fp, "set %szeroaxis", axis_name(axis));
+	if (axis_array[axis].zeroaxis != &default_axis_zeroaxis)
+	    save_linetype(fp, axis_array[axis].zeroaxis, FALSE);
+    }
     putc('\n', fp);
 }
 
@@ -1153,13 +1319,13 @@ save_fillstyle(FILE *fp, const struct fill_style_type *fs)
     switch(fs->fillstyle) {
     case FS_SOLID:
     case FS_TRANSPARENT_SOLID:
-	fprintf(fp, " %s solid %.2f ", 
+	fprintf(fp, " %s solid %.2f ",
 		fs->fillstyle == FS_SOLID ? "" : "transparent",
 		fs->filldensity / 100.0);
 	break;
     case FS_PATTERN:
     case FS_TRANSPARENT_PATTERN:
-	fprintf(fp, " %s pattern %d ", 
+	fprintf(fp, " %s pattern %d ",
 		fs->fillstyle == FS_PATTERN ? "" : "transparent",
 		fs->fillpattern);
 	break;
@@ -1183,8 +1349,11 @@ void
 save_textcolor(FILE *fp, const struct t_colorspec *tc)
 {
     if (tc->type) {
-    	fprintf(fp, " textcolor");
-	save_pm3dcolor(fp, tc);
+	fprintf(fp, " textcolor");
+	if (tc->type == TC_VARIABLE)
+	   fprintf(fp, " variable");
+	else
+	   save_pm3dcolor(fp, tc);
     }
 }
 
@@ -1194,7 +1363,12 @@ save_pm3dcolor(FILE *fp, const struct t_colorspec *tc)
 {
     if (tc->type) {
 	switch(tc->type) {
-	case TC_LT:   fprintf(fp," lt %d", tc->lt+1);
+	case TC_LT:   if (tc->lt == LT_NODRAW)
+			fprintf(fp," nodraw");
+		      else if (tc->lt == LT_BACKGROUND)
+			fprintf(fp," bgnd");
+		      else
+			fprintf(fp," lt %d", tc->lt+1);
 		      break;
 	case TC_LINESTYLE:   fprintf(fp," linestyle %d", tc->lt);
 		      break;
@@ -1317,17 +1491,55 @@ save_data_func_style(FILE *fp, const char *which, enum PLOT_STYLE style)
 	fputs("ellipses\n", fp);
 	break;
 #endif
+    case SURFACEGRID:
+	fputs("surfaces\n", fp);
+	break;
+    case PARALLELPLOT:
+	fputs("parallelaxes\n", fp);
+	break;
+    case PLOT_STYLE_NONE:
     default:
 	fputs("---error!---\n", fp);
+    }
+}
+
+void save_dashtype(FILE *fp, int d_type, const t_dashtype *dt)
+{
+    /* this is indicated by LT_AXIS (lt 0) instead */
+    if (d_type == DASHTYPE_AXIS)
+	return;
+
+    fprintf(fp, " dashtype");
+    if (d_type == DASHTYPE_CUSTOM) {
+	if (dt->dstring[0] != '\0')
+	    fprintf(fp, " \"%s\"", dt->dstring);
+	if (fp == stderr || dt->dstring[0] == '\0') {
+	    int i;
+	    fputs(" (", fp);
+	    for (i = 0; i < DASHPATTERN_LENGTH && dt->pattern[i] > 0; i++)
+		fprintf(fp, i ? ", %.2f" : "%.2f", dt->pattern[i]);
+	    fputs(")", fp);
+	}
+    } else if (d_type == DASHTYPE_SOLID) {
+	fprintf(fp, " solid");
+    } else {
+	fprintf(fp, " %d", d_type + 1);
     }
 }
 
 void
 save_linetype(FILE *fp, lp_style_type *lp, TBOOLEAN show_point)
 {
+    if (lp->l_type == LT_NODRAW)
+	fprintf(fp, " lt nodraw");
+    else if (lp->l_type == LT_BLACK)
+	fprintf(fp, " lt black");
+    else if (lp->l_type == LT_BACKGROUND)
+	fprintf(fp, " lt bgnd");
+    else if (lp->l_type < 0)
+	fprintf(fp, " lt %d", lp->l_type+1);
 
-    fprintf(fp, " linetype %d", lp->l_type + 1);
-    if (lp->use_palette) {
+    else if (lp->pm3d_color.type != TC_DEFAULT) {
 	fprintf(fp, " linecolor");
 	if (lp->pm3d_color.type == TC_LT)
     	    fprintf(fp, " %d", lp->pm3d_color.lt+1);
@@ -1338,8 +1550,13 @@ save_linetype(FILE *fp, lp_style_type *lp, TBOOLEAN show_point)
     }
     fprintf(fp, " linewidth %.3f", lp->l_width);
 
+    save_dashtype(fp, lp->d_type, &lp->custom_dash_pattern);
+
     if (show_point) {
-	fprintf(fp, " pointtype %d", lp->p_type + 1);
+	if (lp->p_type == PT_CHARACTER)
+	    fprintf(fp, " pointtype \"%s\"", (char *)(&lp->p_char));
+	else
+	    fprintf(fp, " pointtype %d", lp->p_type + 1);
 	if (lp->p_size == PTSZ_VARIABLE)
 	    fprintf(fp, " pointsize variable");
 	else if (lp->p_size == PTSZ_DEFAULT)
@@ -1348,7 +1565,7 @@ save_linetype(FILE *fp, lp_style_type *lp, TBOOLEAN show_point)
 	    fprintf(fp, " pointsize %.3f", lp->p_size);
 	fprintf(fp, " pointinterval %d", lp->p_interval);
     }
-	
+
 }
 
 
@@ -1360,6 +1577,30 @@ save_offsets(FILE *fp, char *lead)
 	roff.scalex == graph ? "graph " : "", roff.x,
 	toff.scaley == graph ? "graph " : "", toff.y,
 	boff.scaley == graph ? "graph " : "", boff.y);
+}
+
+void 
+save_histogram_opts (FILE *fp)
+{
+    switch (histogram_opts.type) {
+	default:
+	case HT_CLUSTERED:
+	    fprintf(fp,"clustered gap %d ",histogram_opts.gap); break;
+	case HT_ERRORBARS:
+	    fprintf(fp,"errorbars gap %d lw %g",histogram_opts.gap,histogram_opts.bar_lw); break;
+	case HT_STACKED_IN_LAYERS:
+	    fprintf(fp,"rowstacked "); break;
+	case HT_STACKED_IN_TOWERS:
+	    fprintf(fp,"columnstacked "); break;
+    }
+    if (fp == stderr)
+	fprintf(fp,"\n\t\t");
+    fprintf(fp,"title");
+    save_textcolor(fp, &histogram_opts.title.textcolor);
+    if (histogram_opts.title.font)
+	fprintf(fp, " font \"%s\" ", histogram_opts.title.font);
+    save_position(fp, &histogram_opts.title.offset, TRUE);
+    fprintf(fp, "\n");
 }
 
 #ifdef EAM_OBJECTS
@@ -1406,6 +1647,7 @@ save_object(FILE *fp, int tag)
 	    fprintf(fp, " size ");
 	    fprintf(fp, "%s%g", e->scalex == first_axes ? "" : coord_msg[e->scalex], e->x);
 	    fprintf(fp, " arc [%g:%g] ", this_circle->arc_begin, this_circle->arc_end);
+	    fprintf(fp, this_circle->wedge ? "wedge " : "nowedge");
 	}
 
 	else if ((this_object->object_type == OBJ_ELLIPSE)
@@ -1422,8 +1664,8 @@ save_object(FILE *fp, int tag)
 	    fprintf(fp, "  angle %g", this_ellipse->orientation);
 	    fputs(" units ", fp);
 	    switch (this_ellipse->type) {
-        	case ELLIPSEAXES_XY:
-        	    fputs("xy", fp);
+		case ELLIPSEAXES_XY:
+		    fputs("xy", fp);
 		    break;
 		case ELLIPSEAXES_XX:
 		    fputs("xx", fp);
@@ -1451,19 +1693,27 @@ save_object(FILE *fp, int tag)
 	}
 
 	/* Properties common to all objects */
-	fprintf(fp, "\n%sobject %2d ", (fp==stderr) ? "\t" : "set ",this_object->tag);
-	fprintf(fp, "%s ", this_object->layer > 0 ? "front" : this_object->layer < 0 ? "behind" : "back");
-	if (this_object->lp_properties.l_width)
-		fprintf(fp, "lw %.1f ",this_object->lp_properties.l_width);
-	fprintf(fp, "fc ");
-	if (this_object->lp_properties.l_type == LT_DEFAULT)
-		fprintf(fp,"default");
-	else if (this_object->lp_properties.use_palette)
-		save_pm3dcolor(fp, &this_object->lp_properties.pm3d_color);
-	else
-		fprintf(fp, "lt %d",this_object->lp_properties.l_type+1);
-	fprintf(fp, " fillstyle ");
-	save_fillstyle(fp, &this_object->fillstyle);
+	if (tag == 0 || tag == this_object->tag) {
+	    fprintf(fp, "\n%sobject %2d ", (fp==stderr) ? "\t" : "set ",this_object->tag);
+	    fprintf(fp, "%s ", this_object->layer > 0 ? "front" : this_object->layer < 0 ? "behind" : "back");
+	    if (this_object->clip == OBJ_NOCLIP)
+		fputs("noclip ", fp);
+	    else 
+		fputs("clip ", fp);
+
+	    if (this_object->lp_properties.l_width)
+		    fprintf(fp, "lw %.1f ",this_object->lp_properties.l_width);
+	    if (this_object->lp_properties.d_type)
+		    save_dashtype(fp, this_object->lp_properties.d_type,
+					&this_object->lp_properties.custom_dash_pattern);
+	    fprintf(fp, " fc ");
+	    if (this_object->lp_properties.l_type == LT_DEFAULT)
+		    fprintf(fp,"default");
+	    else /* FIXME: Broke with removal of use_palette? */
+		    save_pm3dcolor(fp, &this_object->lp_properties.pm3d_color);
+	    fprintf(fp, " fillstyle ");
+	    save_fillstyle(fp, &this_object->fillstyle);
+	}
 
     }
     if (tag > 0 && !showed)

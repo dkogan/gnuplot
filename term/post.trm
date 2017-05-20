@@ -1,5 +1,5 @@
 /* Hello, Emacs: this is -*-C-*- !
- * $Id: post.trm,v 1.267.2.3 2012/09/13 05:06:23 sfeam Exp $
+ * $Id: post.trm,v 1.288.2.3 2016/08/17 17:09:49 sfeam Exp $
  */
 
 /* GNUPLOT - post.trm */
@@ -73,6 +73,9 @@
  * Thomas Henlich Sep 2007:   Add support for UTF-8 encoding via the glyphshow
  * operator.  It supports PostScript Type1 fonts that use glyph names according
  * to the Adobe Glyph List For New Fonts.
+ *
+ * Christoph Bersch Nov 2011 (cvs Apr 2013): Add support for Level 3 /FlateDecode 
+ * filter for plotstyle 'with image'.
  */
 
 #include "driver.h"
@@ -93,6 +96,7 @@ TERM_PUBLIC void PS_graphics __PROTO((void));
 TERM_PUBLIC void PS_text __PROTO((void));
 TERM_PUBLIC void PS_reset __PROTO((void));
 TERM_PUBLIC void PS_linetype __PROTO((int linetype));
+TERM_PUBLIC void PS_dashtype __PROTO((int type, t_dashtype *custom_dash_type));
 TERM_PUBLIC void PS_move __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void PS_vector __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void PS_put_text __PROTO((unsigned int x, unsigned int y, const char *str));
@@ -129,6 +133,10 @@ static TBOOLEAN ENHps_opened_string = FALSE;  /* try to cut out empty ()'s */
 
 TERM_PUBLIC void PS_layer __PROTO((t_termlayer syncpoint));
 
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void ENHPS_boxed_text __PROTO((unsigned int, unsigned int, int));
+#endif
+
 #endif /* TERM_PROTO */
 
 #ifndef TERM_PROTO_ONLY
@@ -136,6 +144,20 @@ TERM_PUBLIC void PS_layer __PROTO((t_termlayer syncpoint));
 #ifdef TERM_BODY
 
 #include "post.h"
+
+#ifdef HAVE_GD_PNG
+
+#include "gd.h"
+#define HAVE_DEFLATE_ENCODER
+
+#else
+#ifdef HAVE_CAIROPDF
+
+#include "wxterminal/gp_cairo.h"
+#define HAVE_DEFLATE_ENCODER
+
+#endif
+#endif
 
 #define PS_FLUSH_PATH do {			\
     if (ps_path_count) {			\
@@ -170,6 +192,7 @@ typedef struct ps_params_t {
     int yoff;
     enum PS_PSFORMAT psformat;
     TBOOLEAN level1;
+    TBOOLEAN level3;
     TBOOLEAN color;
     TBOOLEAN blacktext;
     TBOOLEAN solid;
@@ -195,7 +218,7 @@ typedef struct ps_params_t {
 
 #define POST_PARAMS_DEFAULT { \
     PSTERM_POSTSCRIPT, 50, 50, \
-    PSTERM_LANDSCAPE, FALSE, FALSE, FALSE, FALSE, 1.0, 1.0, FALSE, \
+    PSTERM_LANDSCAPE, FALSE, FALSE, FALSE, FALSE, FALSE, 1.0, 1.0, FALSE, \
     FALSE, FALSE, FALSE, NULL, "Helvetica", 14., 1., FALSE, FALSE, 2000, 0.003, \
     FALSE, TRUE, FALSE, {-1.,-1.,-1.} \
 }
@@ -205,7 +228,7 @@ static const ps_params_t post_params_default = POST_PARAMS_DEFAULT;
 
 #define EPSLATEX_PARAMS_DEFAULT { \
     PSTERM_EPSLATEX, 50, 50, \
-    PSTERM_EPS, FALSE, FALSE, TRUE, FALSE, 1.0, 1.0, FALSE, \
+    PSTERM_EPS, FALSE, FALSE, FALSE, TRUE, FALSE, 1.0, 1.0, FALSE, \
     FALSE, FALSE, FALSE, NULL, "", 11., 1., TRUE, FALSE, 2000, 0.003, \
     FALSE, FALSE, FALSE, {-1.,-1.,-1.} \
 }
@@ -214,7 +237,7 @@ static const ps_params_t epslatex_params_default = EPSLATEX_PARAMS_DEFAULT;
 
 #define PSLATEX_PARAMS_DEFAULT { \
     PSTERM_PSLATEX, 0, 0, \
-    PSTERM_EPS, FALSE, FALSE, TRUE, FALSE, 1.0, 1.0, FALSE, \
+    PSTERM_EPS, FALSE, FALSE, FALSE, TRUE, FALSE, 1.0, 1.0, FALSE, \
     FALSE, FALSE, FALSE, NULL, "", 0., 1., FALSE, TRUE, 2000, 0.003, \
     FALSE, FALSE, FALSE, {-1.,-1.,-1.} \
 }
@@ -223,7 +246,7 @@ static const ps_params_t pslatex_params_default = PSLATEX_PARAMS_DEFAULT;
 
 #define PSTEX_PARAMS_DEFAULT { \
     PSTERM_PSTEX, 0, 0, \
-    PSTERM_EPS, FALSE, FALSE, TRUE, FALSE, 1.0, 1.0, FALSE, \
+    PSTERM_EPS, FALSE, FALSE, FALSE, TRUE, FALSE, 1.0, 1.0, FALSE, \
     FALSE, FALSE, FALSE, NULL, "", 0., 1., FALSE, TRUE, 2000, 0.003, \
     FALSE, FALSE, FALSE, {-1.,-1.,-1.} \
 }
@@ -240,11 +263,13 @@ static void write_gradient_definition __PROTO((gradient_struct *gradient, int cn
 static void write_color_space __PROTO((t_sm_palette *palette));
 static void make_palette_formulae __PROTO((void));
 static void PS_make_header __PROTO((t_sm_palette *palette));
+static void PS_skip_image __PROTO((int bytes, int x0, int y0, int dx, int dy));
 #ifndef GNUPLOT_PS_DIR
 static void PS_dump_header_to_file __PROTO((char *name));
 #endif
 
 static float ps_fontsize;
+static float ps_fontsize_previous;
 
 /* for enhanced mode, we keep a separate font name and size, which
  * is restored to the default value on font of ""
@@ -267,6 +292,8 @@ static TBOOLEAN ps_explicit_size = FALSE;
 static size_units ps_explicit_units = INCHES;
 static int eps_explicit_x = 0;
 static int eps_explicit_y = 0;
+
+static TBOOLEAN PS_border = FALSE;
 
 #define DOTS_PER_INCH (300)    /* resolution of printer we expect to use */
 
@@ -302,11 +329,11 @@ static const char GPFAR * GPFAR ENHPS_header[] = {
 "     { 5 get 3 eq {gsave} {grestore} ifelse }\n", /* EAM */
 "     {dup dup 0 get findfont exch 1 get scalefont setfont\n",
 "     [ currentpoint ] exch dup 2 get 0 exch R dup 5 get 2 ne {dup dup 6\n",
-"     get exch 4 get {Gshow} {stringwidth pop 0 R} ifelse }if dup 5 get 0 eq\n",
+"     get exch 4 get {textshow} {stringwidth pop 0 R} ifelse }if dup 5 get 0 eq\n",
 "     {dup 3 get {2 get neg 0 exch R pop} {pop aload pop M} ifelse} {dup 5\n",
 "     get 1 eq {dup 2 get exch dup 3 get exch 6 get stringwidth pop -2 div\n",
 "     dup 0 R} {dup 6 get stringwidth pop -2 div 0 R 6 get\n",
-"     show 2 index {aload pop M neg 3 -1 roll neg R pop pop} {pop pop pop\n",
+"     textshow 2 index {aload pop M neg 3 -1 roll neg R pop pop} {pop pop pop\n",
 "     pop aload pop M} ifelse }ifelse }ifelse }\n",
 "     ifelse }\n", /* EAM */
 "   forall} def\n",
@@ -342,6 +369,34 @@ static const char GPFAR * GPFAR ENHPS_header[] = {
 
 NULL
 };
+
+#ifdef EAM_BOXED_TEXT
+    static const char GPFAR psi4[] = "\
+%%\n\
+%% Support for boxed text - Ethan A Merritt May 2005\n%%\n\
+/InitTextBox { userdict /TBy2 3 -1 roll put userdict /TBx2 3 -1 roll put\n\
+           userdict /TBy1 3 -1 roll put userdict /TBx1 3 -1 roll put\n\
+	   /Boxing true def } def\n\
+/ExtendTextBox { Boxing\n\
+    { gsave dup false charpath pathbbox\n\
+      dup TBy2 gt {userdict /TBy2 3 -1 roll put} {pop} ifelse\n\
+      dup TBx2 gt {userdict /TBx2 3 -1 roll put} {pop} ifelse\n\
+      dup TBy1 lt {userdict /TBy1 3 -1 roll put} {pop} ifelse\n\
+      dup TBx1 lt {userdict /TBx1 3 -1 roll put} {pop} ifelse\n\
+      grestore } if } def\n\
+/PopTextBox { newpath TBx1 TBxmargin sub TBy1 TBymargin sub M\n\
+               TBx1 TBxmargin sub TBy2 TBymargin add L\n\
+	       TBx2 TBxmargin add TBy2 TBymargin add L\n\
+	       TBx2 TBxmargin add TBy1 TBymargin sub L closepath } def\n\
+/DrawTextBox { PopTextBox stroke /Boxing false def} def\n\
+/FillTextBox { gsave PopTextBox 1 1 1 setrgbcolor fill grestore /Boxing false def} def\n\
+0 0 0 0 InitTextBox\n\
+/TBxmargin 20 def\n\
+/TBymargin 20 def\n\
+/Boxing false def\n\
+/textshow { ExtendTextBox Gshow } def\n%%\n";
+#endif
+
 
 /* external/internal prologue files machinery */
 #if defined(GNUPLOT_PS_DIR)
@@ -429,6 +484,9 @@ PS_RememberFont(char *fname)
     case S_ENC_CP1251 :
 	recode = "reencodeCP1251 def\n";
 	break;
+    case S_ENC_CP1252:
+	recode = "reencodeCP1252 def\n";
+	break;
     case S_ENC_KOI8_U :
 	recode = "reencodeKOI8U def\n";
 	break;
@@ -483,7 +541,7 @@ enum PS_id {
     PS_SIMPLEX, PS_DUPLEX, PS_DEFAULTPLEX,
     PS_ROUNDED, PS_NOROUNDED, PS_CLIP, PS_NOCLIP, PS_FONTFILE, PS_NOFONTFILES,
     PS_PALFUNCPARAM,
-    PS_LEVEL1, PS_LEVELDEFAULT, PS_FONT, PS_FONTSCALE, 
+    PS_LEVEL1, PS_LEVELDEFAULT, PS_LEVEL3, PS_FONT, PS_FONTSCALE, 
     PSLATEX_ROTATE, PSLATEX_NOROTATE, PSLATEX_AUXFILE, PSLATEX_NOAUXFILE,
     PSLATEX_OLDSTYLE, PSLATEX_NEWSTYLE, EPSLATEX_HEADER, EPSLATEX_NOHEADER,
     PS_SIZE,
@@ -526,6 +584,7 @@ static struct gen_table PS_opts[] =
     { "palf$uncparam", PS_PALFUNCPARAM },
     { "level1", PS_LEVEL1 },
     { "leveldefault", PS_LEVELDEFAULT },
+    { "level3", PS_LEVEL3 },
     { "font", PS_FONT },
     { "stand$alone", EPSLATEX_STANDALONE },
     { "inp$ut", EPSLATEX_INPUT },
@@ -553,7 +612,7 @@ PS_options()
     char tmp_term_options[MAX_LINE_LEN+1] = "";
 
     TBOOLEAN set_orientation = FALSE, set_enhanced = FALSE, set_plex = FALSE;
-    TBOOLEAN set_level = FALSE, set_color = FALSE, set_dashed = FALSE;
+    TBOOLEAN set_level = FALSE, set_color = FALSE;
     TBOOLEAN set_dashlen = FALSE, set_linewidth = FALSE, set_round = FALSE;
     TBOOLEAN set_clip = FALSE, set_palfunc = FALSE, set_colortext = FALSE;
     TBOOLEAN set_standalone = FALSE, set_epslheader = FALSE;
@@ -563,24 +622,22 @@ PS_options()
 
     /* Annoying hack to handle the case of 'set termoption' after */
     /* we have already initialized the terminal.                  */
-    if (c_token != 2)
+    if (!almost_equals(c_token-1, "termopt$ion"))
 	ps_explicit_size = FALSE;
 
     if (strcmp(term->name, "pstex") == 0)
 	ps_params = &pstex_params;
     else if (strcmp(term->name, "pslatex") == 0)
 	ps_params = &pslatex_params;
-    else if (strcmp(term->name, "epslatex") == 0) {
+    else if (strcmp(term->name, "epslatex") == 0)
 	ps_params = &epslatex_params;
-    } else
+    else
 	ps_params = &post_params;
 
     if (ps_params->terminal == PSTERM_POSTSCRIPT) {
 	if (pslatex_auxname)
 	    free(pslatex_auxname);
 	pslatex_auxname = NULL;
-    } else {
-	term->set_font = PS_set_font;
     }
 
     if (!END_OF_COMMAND) {
@@ -602,12 +659,21 @@ PS_options()
 		*ps_params = pstex_params_default;
 		break;
 	    }
-	    term->flags &= ~TERM_ENHANCED_TEXT;
 	    c_token++;
 	    if (!END_OF_COMMAND) 
 		int_error(c_token,
 			  "extraneous argument in set terminal %s",term->name);
 	}
+    }
+
+    /* Default to enhanced text */
+    if (ps_params->terminal == PSTERM_POSTSCRIPT) {
+	term->put_text = ENHPS_put_text;
+	term->set_font = ENHPS_set_font;
+	term->flags |= TERM_ENHANCED_TEXT;
+    } else {
+	term->set_font = PS_set_font;
+	term->flags &= ~TERM_ENHANCED_TEXT;
     }
 
     while (!END_OF_COMMAND) {
@@ -650,6 +716,19 @@ PS_options()
 			  "extraneous argument in set terminal %s",term->name);
 	    set_level = TRUE;
 	    ps_params->level1 = FALSE;
+	    ps_params->level3 = FALSE;
+	    c_token++;
+	    break;
+	case PS_LEVEL3:
+	    if (set_level)
+		int_error(c_token,
+			  "extraneous argument in set terminal %s",term->name);
+	    set_level = TRUE;
+	    ps_params->level3 = TRUE;
+#ifndef HAVE_DEFLATE_ENCODER
+	    int_error(c_token,
+		     "level3 output requires libgd or libcairo");
+#endif
 	    c_token++;
 	    break;
 	case PS_DEFAULT:
@@ -813,18 +892,8 @@ PS_options()
 	    c_token++;
 	    break;
 	case PS_SOLIDE:
-	    if (set_dashed)
-		int_error(c_token,
-			  "extraneous argument in set terminal %s",term->name);
-	    set_dashed = TRUE;
-	    ps_params->solid = TRUE;
-	    c_token++;
-	    break;
 	case PS_DASHED:
-	    if (set_dashed)
-		int_error(c_token,
-			  "extraneous argument in set terminal %s",term->name);
-	    set_dashed = TRUE;
+	    /* Version 5 always allows dashes */
 	    ps_params->solid = FALSE;
 	    c_token++;
 	    break;
@@ -1182,11 +1251,10 @@ PS_options()
 	term_options[0] = '\0';
 
     sprintf(tmp_term_options,"   %s %s %s \\\n\
-   %s dashlength %.1f linewidth %.1f %s %s \\\n",
-	    ps_params->level1 ? "level1" : "leveldefault",
+   dashlength %.1f linewidth %.1f %s %s \\\n",
+	    ps_params->level1 ? "level1" : (ps_params->level3 ? "level3" : "leveldefault"),
 	    ps_params->color ? "color" : "monochrome",
 	    ps_params->blacktext ? "blacktext" : "colortext",
-	    ps_params->solid ? "solid" : "dashed",
 	    ps_params->dash_length,
 	    ps_params->linewidth_factor,
 	    ps_params->rounded ? "rounded" : "butt",
@@ -1219,10 +1287,6 @@ PS_options()
     if (ps_params->terminal == PSTERM_EPSLATEX) {
 	sprintf(tmp_term_options, "%s ",
 		ps_params->epslatex_standalone ? "standalone" : "input");
-	if (epslatex_header)
-	    sprintf(tmp_term_options, "header \"%s\" ", epslatex_header);
-	else
-	    sprintf(tmp_term_options, "noheader ");
 	strcat(term_options,tmp_term_options);
     }
 #endif
@@ -1329,7 +1393,7 @@ PS_load_fontfile(struct ps_fontfile_def *current_ps_fontfile, TBOOLEAN doload)
 
 	    /* make extension lowercase for comparison */
 	    for (i=0; i<3; i++)
-		ext[i] = tolower(ext[i]);
+		ext[i] = tolower((unsigned char)ext[i]);
 
 	    if (!current_ps_fontfile->fontfile_fullname)
 		int_error(NO_CARET, "Font file '%s' not found",
@@ -1545,6 +1609,7 @@ PS_common_init(
 /Dashlength %g def\n\
 /Landscape %s def\n\
 /Level1 %s def\n\
+/Level3 %s def\n\
 /Rounded %s def\n\
 /ClipToBoundingBox %s def\n\
 /SuppressPDFMark false def\n\
@@ -1556,11 +1621,11 @@ PS_common_init(
 %%\n\
 /vshift %d def\n\
 /dl1 {\n\
-  %.1f Dashlength mul mul\n\
+  %.1f Dashlength userlinewidth gnulinewidth div mul mul mul\n\
   Rounded { currentlinewidth 0.75 mul sub dup 0 le { pop 0.01 } if } if\n\
 } def\n\
 /dl2 {\n\
-  %.1f Dashlength mul mul\n\
+  %.1f Dashlength userlinewidth gnulinewidth div mul mul mul\n\
   Rounded { currentlinewidth 0.75 mul add } if\n\
 } def\n\
 /hpt_ %.1f def\n\
@@ -1645,6 +1710,7 @@ end\n\
 	    ps_params->dash_length,	/* dash length */
 	    ps_params->psformat == PSTERM_LANDSCAPE ? "true" : "false",
 	    ps_params->level1 ? "true" : "false",
+	    ps_params->level3 ? "true" : "false",
 	    ps_params->rounded ? "true" : "false",
 	    ps_params->clipped ? "true" : "false",
 	    PS_LW*ps_params->linewidth_factor,	/* line width */
@@ -1686,6 +1752,7 @@ end\n\
 	    case S_ENC_CP852:	    PS_dump_prologue_file("cp852.ps"); break;
 	    case S_ENC_CP1250:	    PS_dump_prologue_file("cp1250.ps"); break;
 	    case S_ENC_CP1251:	    PS_dump_prologue_file("cp1251.ps"); break;
+	    case S_ENC_CP1252:	    PS_dump_prologue_file("cp1252.ps"); break;
 	    case S_ENC_KOI8_R:	    PS_dump_prologue_file("koi8r.ps"); break;
 	    case S_ENC_KOI8_U:	    PS_dump_prologue_file("koi8u.ps"); break;
 	    case S_ENC_UTF8:   	    PS_dump_prologue_file("utf-8.ps");
@@ -1702,9 +1769,25 @@ end\n\
 	    fprintf(gppsfile,"%s",OldEPSL_linetypes[i]);
     }
 
-    if (ps_params->duplex_option)
-	fprintf(gppsfile, "statusdict begin %s setduplexmode end\n",
+    /* The use of statusdict and setduplexmode is not 'Standard'  */
+    /* PostScript.  This method is used in Level 1 as a means of  */
+    /* controlling device properties, and is device specific.     */
+    /* Level 2/3 PostScript performs these functions via          */
+    /* setpagedevice.  See PostScript Language Reference 3rd Ed.  */
+    /* pages 426-32 and 679-80 for details.  The code below just  */
+    /* makes the passing of _simplex_ work across levels 1-3 and  */
+    /* the matter of Duplex and Tumble is left to others.         */
+    /* Be aware that BRscript3 is not happy if presented with a   */
+    /* single page and Duplex is forced on, whereas the Xerox     */
+    /* Phaser 8560 sees there is only one page and uses simplex.  */
+
+    if (ps_params->duplex_option) {
+	if (ps_params->level1 )
+	    fprintf(gppsfile, "statusdict begin %s setduplexmode end\n",
 		ps_params->duplex_state ? "true" : "false");
+	else if (!ps_params->duplex_state) fprintf(gppsfile,
+	    "%%%%BeginFeature: *Duplex Simplex\n << /Duplex false >> setpagedevice\n%%%%EndFeature\n");
+    }
 
     if (dict)
 	while (*dict)
@@ -1740,7 +1823,21 @@ end\n\
 	    free(outstr2);
     }
 
-    fputs("end\n%%EndProlog\n", gppsfile);
+#ifdef EAM_BOXED_TEXT
+    /* Define macros supporting boxed text */
+    fprintf(gppsfile, psi4);
+#else
+    fputs("/textshow { Gshow } def\n",gppsfile);
+#endif
+
+    /* version 5.0.2:  These revised definitions are now in prologue.ps but we */
+    /* add them here also so that updating to 5.0.2 does not break previous    */
+    /* local customizations of the original version 5.0 prologue.ps. */
+    fputs("% redundant definitions for compatibility with prologue.ps older than 5.0.2\n", gppsfile);
+    fputs("/LTB {BL [] LCb DL} def\n/LTb {PL [] LCb DL} def\n", gppsfile);
+
+    fputs("end\n", gppsfile);
+    fputs("%%EndProlog\n", gppsfile);
 }
 
 /* the init fn for the postscript driver */
@@ -1861,6 +1958,7 @@ doclip\n\
     PS_taken = 0;
     PS_linetype_last = LT_UNDEFINED;
     PS_linewidth_last = PS_linewidth_current = LT_UNDEFINED;
+    ps_fontsize_previous = -1;
 
     if (ps_params->terminal != PSTERM_EPSLATEX) {
 	/* set the background only if all components are >= 0 */
@@ -1928,10 +2026,43 @@ PS_linetype(int linetype)
 
     PS_linetype_last = linetype;
     PS_linewidth_last = PS_linewidth_current;
-    fprintf(gppsfile, "LT%c\n", "wba012345678"[linetype]);
+    if (PS_border && linetype == 1)
+	fprintf(gppsfile, "LTB\n");
+    else
+	fprintf(gppsfile, "LT%c\n", "wba012345678"[linetype]);
     ps_path_count = 0;
 }
 
+TERM_PUBLIC void
+PS_dashtype(int type, t_dashtype *custom_dash_type)
+{
+    int i;
+    double empirical_scale = 0.50;
+
+    switch (type) {
+    case DASHTYPE_AXIS:
+		/* Handled by LT_AXIS */
+		break;
+    case DASHTYPE_SOLID:
+		PS_FLUSH_PATH;
+		if (PS_linetype_last != LT_SOLID+3 && PS_linetype_last != LT_AXIS+3)
+		    fprintf(gppsfile, "[] 0 setdash\n");
+		break;
+    case DASHTYPE_CUSTOM:
+		PS_FLUSH_PATH;
+		fprintf(gppsfile, "[");
+		for (i = 0; i < DASHPATTERN_LENGTH && custom_dash_type->pattern[i] > 0; i++) {
+		    fprintf(gppsfile, "%.1f dl%d ", 
+			custom_dash_type->pattern[i] * empirical_scale, i%2 + 1);
+		}
+		fprintf(gppsfile, "] 0 setdash\n");
+		break;
+    default:
+		if (type > 0)
+		    PS_linetype(type);
+		break;
+    }
+}
 
 TERM_PUBLIC void
 PS_linewidth (double linewidth)
@@ -2222,6 +2353,11 @@ PS_set_font(const char *font)
 	PS_RememberFont(name);
 	fprintf(gppsfile, "/%s findfont %g scalefont setfont\n",
 		name, size*PS_SCF);
+	/* FIXME: instead of trying to keep an approximate vshift current */
+	/*        we could modify Lshow/Rshow/Cshow to query the font.    */
+	if (size != ps_fontsize_previous)
+	    fprintf(gppsfile, "/vshift %d def\n", -(int)((size*PS_SCF)/3.));
+	ps_fontsize_previous = size;
     }
     free(name);
 
@@ -2408,8 +2544,10 @@ ENHPS_OPEN(
 	    int safelen = strlen(fontname) + 40;
 	    free(ENHps_opensequence);
 	    ENHps_opensequence = gp_alloc(safelen,"ENHPS_opensequence");
-	    /* EAM November 2007 - moved here from enhanced_recursion() */
-	    PS_RememberFont(fontname);
+	    if (!fontname || !*fontname)
+		fontname = ps_enh_font;
+	    else
+		PS_RememberFont(fontname);
 #ifdef HAVE_SNPRINTF
 	    snprintf(ENHps_opensequence, safelen, "[(%s) %.1f %.1f %s %s %d ",
 		    fontname, fontsize, base,
@@ -2671,6 +2809,33 @@ if (sm_palette.ps_allcF == 0) { /* print only those 3 used formulae */
 #undef B
 }
 
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void
+ENHPS_boxed_text __PROTO((unsigned int x, unsigned int y, int option))
+{
+    switch (option) {
+    case TEXTBOX_INIT:
+	/* Initialize bounding box for the text string */
+	fprintf(gppsfile,"%d %d %d %d InitTextBox\n",x,y,x,y);
+	break;
+    case TEXTBOX_OUTLINE:
+	/* Stroke the outline of the accumulated bounding box */
+	fputs("DrawTextBox\n", gppsfile);
+	break;
+    case TEXTBOX_BACKGROUNDFILL:
+	/* Fill bounding box with background color */
+	fputs("FillTextBox\n", gppsfile);
+	break;
+    case TEXTBOX_MARGINS:
+	/* Change text margins */
+	fprintf(gppsfile,"/TBxmargin %d def\n", (int)(20*x/100));
+	fprintf(gppsfile,"/TBymargin %d def\n", (int)(20*y/100));
+	break;
+    default:
+	break;
+    }
+}
+#endif
 
 
 static void
@@ -3126,6 +3291,338 @@ PS_encode85(unsigned long tuple4, unsigned char *tuple5)
     tuple5[4] = tuple4;
 }
 
+/* Use libgd2 or libcairo to save bitmap images with deflate compression
+   and PNG predictors. 
+
+   We prefer libgd over libcairo, because it supports bit packing if the 
+   image contains e.g. only 4 bit gray depth.
+
+   libgd does not support gray scale images out of the box, like we need
+   for all paletted images (the palette is constructed on Postscript
+   side). The gray scale image can be emulated with a paletted image if
+   the PNG palette is allocated manually before setting the first pixel.
+
+   The best option would be to use libpng, because it would require only a
+   single piece of code, but we had some trouble with setjmp.h being
+   included from some header before this terminal driver file.
+*/
+#ifdef HAVE_DEFLATE_ENCODER
+/* structure to store PNG image bytes */
+typedef struct 
+{
+    unsigned char *buffer;  /* the buffer which holds the png data */
+    size_t size;            /* the current total buffer size */
+    size_t length;          /* the used buffer length */
+} png_buffer_encode_t;
+
+/* Grab an unsigned 32 bit integer from a buffer in big-endian format. 
+   Code copied directly from libpng.h. */
+static unsigned int
+png_get_uint(unsigned char *buf) 
+{
+    unsigned int i = ((unsigned int)(*buf) << 24) +
+	((unsigned int)(*(buf + 1)) << 16) +
+	((unsigned int)(*(buf + 2)) << 8) +
+	(unsigned int)(*(buf + 3));
+   return (i);
+}
+
+/* Extract and concatenate all IDAT chunks. 
+
+'encoded_image' contains the complete PNG image which has 'image_size' bytes. 
+We need only the IDAT chunks, which are extracted and moved to the beginning
+of the 'encoded_image' buffer. The overall size of the IDAT chunks is returned
+by the function. */
+static int
+png_extract_idat_chunks(unsigned char *encoded_image, int image_size)
+{
+    unsigned char *encoded_image_ptr;
+    unsigned int chunk_name, chunk_length;
+    int buf_pos = 8; /* skip the PNG signature (first eight bit) */
+
+    /* The IDAT and IEND chunk names in correct byte order. */
+    unsigned int png_idat, png_iend;
+    png_idat = png_get_uint((void *)"IDAT");
+    png_iend = png_get_uint((void *)"IEND");
+
+    encoded_image_ptr = encoded_image;
+    while(buf_pos < image_size) {
+	chunk_length = png_get_uint(encoded_image + buf_pos);
+	buf_pos += 4;
+	chunk_name = png_get_uint(encoded_image + buf_pos);
+	buf_pos += 4;
+	if (chunk_name == png_idat) {
+	    /* concat this IDAT chunk with previously found ones. The data is
+	     shifted within the existing buffer, therefore we use memmove(). */
+	    memmove(encoded_image_ptr, encoded_image + buf_pos, chunk_length);
+	    encoded_image_ptr += chunk_length;
+	} else if (chunk_name == png_iend) {
+	    /* found the IEND chunk, we are done */
+	    break;
+	}
+	buf_pos += chunk_length + 4; /* skip the CRC */
+    }
+    return encoded_image_ptr - encoded_image;
+}
+#endif
+
+#ifdef HAVE_GD_PNG
+
+static void
+write_png_image_to_buffer(unsigned M, unsigned N, coordval *image, t_imagecolor color_mode,
+			  int bits_per_component, int max_colors, double cscale, 
+			  png_buffer_encode_t *png_buffer) 
+{
+    gdImagePtr png_img;
+    int m, n, pixel;
+    if (color_mode == IC_RGB) {
+	png_img = gdImageCreateTrueColor(M, N);
+    } else {
+	/* we would need a gray scale image, but libgd does not support
+	   it directly. We emulate it with a paletted image which in the end
+	   does not matter for us. */
+	png_img = gdImageCreatePalette(M, N);
+    }
+    if (!png_img) {
+	int_error(NO_CARET, "GNUPLOT (post.trm): failed to create libgd image structure");
+    }
+
+    if (color_mode == IC_RGB) {
+        rgb_color rgb1;
+        rgb255_color rgb255;
+	for (n = 0; n < N; n++) {
+	    for (m = 0; m < M; m++) {
+		rgb1.r = cscale * (*image++);
+		rgb1.g = cscale * (*image++);
+		rgb1.b = cscale * (*image++);
+		rgb255_from_rgb1(rgb1, &rgb255);
+		pixel = gdImageColorResolve(png_img, (int)rgb255.r, (int)rgb255.g, (int)rgb255.b);
+		gdImageSetPixel(png_img, m, n, pixel);
+	    }
+	}
+    } else {
+	int gray_tmp;
+	/* preallocate all colors to ensure proper mapping of the image
+	   palette to the gray values. Allocate only as many colors as
+	   needed to enable bit packing of low-depth images. */
+	for (n = 0; n < (1 << bits_per_component); n++) {
+	    if (gdImageColorAllocate(png_img, n, n, n) < 0) {
+		int_error(NO_CARET, "GNUPLOT(post.trm): libgd failed to allocate gray value %d\n", n);
+	    }
+	}
+	for (n = 0; n < N; n++) {
+	    for (m = 0; m < M; m++) {
+		if (isnan(*image)) {
+		    pixel = gdImageColorResolve(png_img, 0, 0, 0);
+		} else {
+		    gray_tmp = (int) ((*image) * max_colors);
+		    if (gray_tmp  > (max_colors - 1)) {
+			gray_tmp = max_colors - 1;
+		    }
+		    gray_tmp = (int) (gray_tmp * cscale);
+		    pixel = gdImageColorResolve(png_img, gray_tmp, gray_tmp, gray_tmp);
+		}
+		gdImageSetPixel(png_img, m, n, pixel);
+		image++;
+	    }
+	}
+    }
+
+    /* use a temporary buffer, because the image memory must be freed
+       with gdFree() and the png_buffer->buffer should not depend on
+       whether we used libcairo or libgd. */
+    {
+    char *png_buffer_tmp;
+    int size;
+    png_buffer_tmp = (char *)gdImagePngPtr(png_img, &size);
+    png_buffer->size = size;
+    png_buffer->buffer = gp_alloc(png_buffer->size, "PNG image buffer");
+    memcpy(png_buffer->buffer, png_buffer_tmp, png_buffer->size);
+
+    gdImageDestroy(png_img);
+    gdFree(png_buffer_tmp);
+    }
+}
+
+#elif defined(HAVE_CAIROPDF)
+/* use libcairo only if libgd is not available. This may increase the output file size. */
+
+static cairo_status_t
+write_png_data_to_buffer(void *png_ptr, const unsigned char *data, unsigned int length) 
+{
+    png_buffer_encode_t *p = (png_buffer_encode_t *)png_ptr;
+    size_t new_size, new_length;
+    new_length = p->length + length;
+    
+    if (new_length > p->size) {
+	/* increase the buffer by the standard size of an IDAT chunk including 
+	   the chunk name, length and CRC */
+	new_size = p->size + 8192 + 12;
+	if (new_length > new_size) {
+	    new_size = new_length;
+	}
+	p->buffer = gp_realloc(p->buffer, new_size, "PNG image buffer");
+	p->size = new_size;
+    }
+    memcpy(p->buffer + p->length, data, length);
+    p->length = new_length;
+    return CAIRO_STATUS_SUCCESS;
+}
+
+static void
+write_png_image_to_buffer(unsigned M, unsigned N, coordval *image, t_imagecolor color_mode,
+			  int bits_per_component, int max_colors, double cscale, 
+			  png_buffer_encode_t *png_buffer) 
+{
+    unsigned char *image255;
+    cairo_surface_t *image_surface;
+    cairo_status_t cairo_stat;
+    cairo_format_t format;
+    int stride;
+    int m, n;
+
+
+    if (color_mode == IC_RGB) {
+	format = CAIRO_FORMAT_RGB24;
+    } else {
+	format = CAIRO_FORMAT_A8;
+    }
+    stride = cairo_format_stride_for_width(format, M);
+    image255 = (unsigned char *) gp_alloc(N * stride, "Postscript image bytes");
+
+    if (color_mode == IC_RGB) {
+	/* Adapted from gp_cairo_helpers.c (use unsigned int to respect endianess of the platform). */
+	rgb_color rgb1;
+        rgb255_color rgb255;
+	unsigned int *image255_ptr;
+	image255_ptr = (unsigned int*)image255;
+	for (n = 0; n < N; n++) {
+	    for (m = 0; m < M; m++) {
+		rgb1.r = *image++;
+		rgb1.g = *image++;
+		rgb1.b = *image++;
+		rgb255_from_rgb1(rgb1, &rgb255);
+		*image255_ptr++ = (0xFF<<24) + (rgb255.r<<16) + (rgb255.g<<8) + rgb255.b;
+	    }
+	}
+    } else {
+	unsigned char *image255_ptr;
+	int gray_tmp;
+	image255_ptr = image255;
+
+	for (n = 0; n < M * N; n++) { 
+	    gray_tmp = (int) ((*image++) * max_colors);
+	    if (gray_tmp  > (max_colors - 1)) {
+		gray_tmp = max_colors - 1;
+	    }
+	    *image255_ptr = (unsigned char) (gray_tmp * cscale);
+	    image255_ptr++;
+	}
+    }
+
+    /* now create the actual image surface from the data in 'image255' */
+    image_surface = cairo_image_surface_create_for_data(image255, format, M, N, stride);
+    cairo_stat = cairo_surface_write_to_png_stream(image_surface, 
+						   (cairo_write_func_t)write_png_data_to_buffer, 
+						   png_buffer);
+    cairo_surface_destroy(image_surface);
+    free(image255);
+    if (cairo_stat != CAIRO_STATUS_SUCCESS) {	
+	int_error(NO_CARET, "GNUPLOT(post.trm): could not write cairo png image to buffer: %s.", 
+		  cairo_status_to_string(cairo_stat));
+    }
+}
+#endif /* defined(HAVE_CAIROPDF) */
+
+#ifdef HAVE_DEFLATE_ENCODER
+
+/* Encode the image using first deflate compression with PNG predictors
+   followed by ASCII85 encoding to avoid potential problems with some
+   characters contained in the binary stream (e.g 0x04, 0x13 etc). 
+   Some programs like dvips understand DSC like %%BeginBinary which could
+   be used to mark the binary data, but other programs do not.
+*/
+static unsigned char *
+PS_encode_png_image(unsigned int M, unsigned int N, coordval *image, 
+		    t_imagecolor color_mode, int bits_per_component,
+		    int max_colors, double cscale, int *return_num_bytes)
+{
+    png_buffer_encode_t png_buffer;
+    unsigned char *encoded_image_tmp, *encoded_image_tmp_ptr, *encoded_image, *encoded_image_ptr;
+#define ASCII_PER_LINE 78
+    int max_encoded_bytes;
+    int i, j, i_line, n;
+    unsigned long tuple4;
+    unsigned char tuple5[5];
+
+    png_buffer.size = png_buffer.length = 0;
+    png_buffer.buffer = NULL;
+
+    write_png_image_to_buffer(M, N, image, color_mode, bits_per_component, max_colors, cscale, &png_buffer);
+
+    encoded_image_tmp = png_buffer.buffer;
+    *return_num_bytes = png_extract_idat_chunks(encoded_image_tmp, png_buffer.size);
+    if (*return_num_bytes == 0) {
+	free(encoded_image_tmp);
+	encoded_image_tmp = NULL;
+	return encoded_image_tmp;
+    }
+
+    /* Apply ASCII85 encoding to the deflate data. Code adapted from PS_encode_image. */
+
+    /* Compute max number of ASCII characters encoding will require. */
+    max_encoded_bytes = (*return_num_bytes/4 + 1)*5 + 2; /* 5 tuples and additional ~> */
+    max_encoded_bytes += max_encoded_bytes / ASCII_PER_LINE; /* newline characters */
+
+    /* allocate new memory for the resulting image. */
+    encoded_image = gp_alloc(max_encoded_bytes, "encoded image");
+    encoded_image_ptr = encoded_image;
+    encoded_image_tmp_ptr = encoded_image_tmp;
+
+    i_line = ASCII_PER_LINE;
+    j = 0;
+    while (j <= (*return_num_bytes - 4)) {
+	tuple4 = (unsigned long)png_get_uint(encoded_image_tmp_ptr);
+	encoded_image_tmp_ptr += 4;
+	j += 4;
+	PS_encode85(tuple4, tuple5);
+	for (i = 0; i < 5; i++) {
+	    sprintf((char *)(encoded_image_ptr++), "%c", tuple5[i]+'!');
+	    i_line--;
+	    if (!i_line) {
+		i_line = ASCII_PER_LINE;
+		*encoded_image_ptr++ = '\n';
+	    }
+	}
+    }
+    /* see if there are some trailing bytes which do not make a complete 4-tuple. 
+       These must be handled separately. */
+    n = (*return_num_bytes - j);
+    if (n > 0) {
+	tuple4 = 0;
+	for (i = 0; i < n; i++) {
+	    /* explicit type cast required! */
+	    tuple4 += ((unsigned long)*(encoded_image_tmp_ptr++)) << (24 - i*8);
+	}
+	PS_encode85(tuple4, tuple5);
+	for (i = 0; i <= n; i++) {
+	    sprintf((char *)(encoded_image_ptr++), "%c", tuple5[i]+'!');
+	    i_line--;
+	    if (!i_line) {
+		i_line = ASCII_PER_LINE;
+		*encoded_image_ptr++ = '\n';
+	    }
+	}
+    }
+    free(encoded_image_tmp);
+    sprintf((char *)(encoded_image_ptr), "~>");
+    encoded_image_ptr += 2;
+    *return_num_bytes = encoded_image_ptr - encoded_image;
+    return encoded_image;
+}
+#endif /* HAVE_DEFLATE_ENCODER */
+
+
 enum PS_ENCODING {
     PS_ASCII_HEX,
     PS_ASCII85
@@ -3336,8 +3833,12 @@ print_five_operand_image(unsigned int M, unsigned int N, gpiPoint *corner, t_ima
 	fprintf(gppsfile, "/imagebuf %d string def\n", 
 		(M*N*bits_per_component*((color_mode == IC_RGB /* && ps_params->color */) ? 3 : 1) + 7)/8);
 	fputs("{currentfile imagebuf readhexstring pop}\n", gppsfile);
-    } else
+    } else if (ps_params->level3) {
+	fprintf(gppsfile, "  currentfile /ASCII85Decode filter << /Predictor 15 /BitsPerComponent %d /Colors %d /Columns %d  >> /FlateDecode filter\n", 
+		bits_per_component, (color_mode == IC_RGB) ? 3 : 1, M);
+    } else {
 	fprintf(gppsfile, "  currentfile /ASCII85Decode filter\n");
+    }
     if (color_mode == IC_RGB /* && ps_params->color */) {
 	fprintf(gppsfile, "%sfalse 3\n"
 			  "%scolorimage\n", space, space);
@@ -3382,6 +3883,12 @@ PS_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
     else if (bits_per_component > 2)
 	bits_per_component = 4;
 
+    if (ps_params->level3 && bits_per_component > 8) {
+	/* Postscript would support 12 bits, but PNG does not */
+	fprintf(stderr, "GNUPLOT (post.trm): Component bits (%d) out of range for level3 deflate filter.\n", bits_per_component);
+	return;
+    }
+
     /* Color and gray scale images do not need a palette and can use
      * the 5 operand form of the image routine.
      */
@@ -3407,9 +3914,17 @@ PS_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
     else
 	cscale = 1.0;
 
-    encoded_image = PS_encode_image(M, N, image, color_mode, 
-				bits_per_component, max_colors, cscale,
-				(ps_params->level1 ? PS_ASCII_HEX : PS_ASCII85), &num_encoded_bytes);
+#ifdef HAVE_DEFLATE_ENCODER
+    if (ps_params->level3)
+	encoded_image = (void *)PS_encode_png_image(M, N, image, color_mode,
+					    bits_per_component, max_colors, cscale,
+					    &num_encoded_bytes);
+    else
+#endif
+	encoded_image = PS_encode_image(M, N, image, color_mode, 
+					bits_per_component, max_colors, cscale,
+					(ps_params->level1 ? PS_ASCII_HEX : PS_ASCII85), &num_encoded_bytes);
+    
 
     fputs("%%%%BeginImage\n", gppsfile);
 
@@ -3423,24 +3938,18 @@ PS_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
      * and an indexed palette needs to be constructed.
      */
     if (five_operand_image) {
-
 	if (ps_params->level1) {
 	    print_five_operand_image(M, N, corner, color_mode, bits_per_component);
 	} else {
-	    fputs("InterpretLevel1 {\n"
-		  "  %% Construct a box instead of image\n"
-		  "  LTb\n", gppsfile);
-	    fprintf(gppsfile, "  %d %d M\n", corner[0].x, corner[0].y);
-	    fprintf(gppsfile, "  %d 0 V\n", (corner[1].x - corner[0].x));
-	    fprintf(gppsfile, "  0 %d V\n", (corner[1].y - corner[0].y));
-	    fprintf(gppsfile, "  %d 0 V\n", -(corner[1].x - corner[0].x));
-	    fprintf(gppsfile, "  %d %d L\n", corner[0].x, corner[0].y);
-	    fputs("  40 -110 R\n"
-		  "  (PS level 2 image) Lshow\n"
-		  "  % Read data but ignore it\n", gppsfile);
-	    fprintf(gppsfile, "  /imagebuf %d string def\n", num_encoded_bytes);
-	    fputs("  currentfile imagebuf readstring\n"
-		  "} {\n", gppsfile);
+	    fputs("InterpretLevel1 ", gppsfile);
+	    if (ps_params->level3)
+		fputs(" InterpretLevel3 not or ", gppsfile);
+	    fputs("{\n", gppsfile);
+	    PS_skip_image(num_encoded_bytes,
+			  corner[0].x, corner[0].y,
+			  corner[1].x - corner[0].x,
+			  corner[1].y - corner[0].y);
+	    fputs("} {\n", gppsfile);
 	    print_five_operand_image(M, N, corner, color_mode, bits_per_component);
 	    fputs("} ifelse\n", gppsfile);
 	}
@@ -3452,19 +3961,14 @@ PS_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
 	unsigned short i_tuple;
 	double fact = 1.0 / (double)(max_colors-1);
 	if (!ps_params->level1) {
-	    fputs("InterpretLevel1 {\n"
-		  "  %% Construct a box instead of image\n"
-		  "  LTb\n", gppsfile);
-	    fprintf(gppsfile, "  %d %d M\n", corner[0].x, corner[0].y);
-	    fprintf(gppsfile, "  %d 0 V\n", (corner[1].x - corner[0].x));
-	    fprintf(gppsfile, "  0 %d V\n", (corner[1].y - corner[0].y));
-	    fprintf(gppsfile, "  %d 0 V\n", -(corner[1].x - corner[0].x));
-	    fprintf(gppsfile, "  %d %d L\n", corner[0].x, corner[0].y);
-	    fprintf(gppsfile, "  40 -110 R\n"
-		    "  (PS level 2 image) Lshow\n"
-		    "  %% Read data but ignore it\n"
-		    "  /imagebuf %d string def\n"
-		    "  currentfile imagebuf readstring\n", num_encoded_bytes);
+	    fputs("InterpretLevel1 ", gppsfile);
+	    if (ps_params->level3)
+		fputs(" InterpretLevel3 not or ", gppsfile);
+	    fputs("{\n", gppsfile);
+	    PS_skip_image(num_encoded_bytes,
+			  corner[0].x, corner[0].y,
+			  corner[1].x - corner[0].x,
+			  corner[1].y - corner[0].y);
 	    fputs("} {\n", gppsfile);
 	}
 	fputs("gsave\n", gppsfile);
@@ -3491,6 +3995,10 @@ PS_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
 	if (ps_params->level1) {
 	    fprintf(gppsfile, "  /imagebuf %d string def\n", (M*N*bits_per_component + 7)/8);
 	    fputs("  /DataSource {currentfile imagebuf readhexstring pop}\n", gppsfile);
+	} else if (ps_params->level3) {
+	    fprintf(gppsfile, "  /DataSource currentfile /ASCII85Decode filter ");
+	    fprintf(gppsfile, "<< /Predictor 15 /BitsPerComponent %d /Colors %d /Columns %d >> /FlateDecode filter\n",
+		    bits_per_component, (color_mode == IC_RGB) ? 3 : 1, M);
 	} else {
 	    fputs("  /DataSource currentfile /ASCII85Decode filter\n", gppsfile);
 	}
@@ -3512,16 +4020,42 @@ PS_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_i
 
     if (ps_params->level1)
 	fputs("\ngrestore\n", gppsfile);
-    else
-	fputs("\nInterpretLevel1 not {\n"
-	      "  grestore\n"
-	      "} if\n", gppsfile);
+    else {
+	fputs("\nInterpretLevel1 not ", gppsfile);
+	if (ps_params->level3)
+	    fputs("InterpretLevel3 and ", gppsfile);
+        fputs("{\n  grestore\n} if\n", gppsfile);
+    }
     fputs("grestore\n", gppsfile);
     fputs("%%%%EndImage\n", gppsfile);
-
     free(encoded_image);
 
     return;
+}
+
+/* Skip the following image and draw a box instead. */
+static void
+PS_skip_image(int bytes, int x0, int y0, int dx, int dy) {
+    fputs("  %% Construct a box instead of image\n"
+	  "  LTb\n", gppsfile);
+    fprintf(gppsfile, "  %d %d M\n", x0, y0);
+    fprintf(gppsfile, "  %d 0 V\n", dx);
+    fprintf(gppsfile, "  0 %d V\n", dy);
+    fprintf(gppsfile, "  %d 0 V\n", -dx);
+    fprintf(gppsfile, "  %d %d L\n", x0, y0);
+    fputs("  40 -110 R\n", gppsfile);
+    fprintf(gppsfile, "  (PS level %d image) Lshow\n", ps_params->level3 ? 3 : 2);
+    fputs("  % Read data but ignore it\n", gppsfile);
+    if (bytes > 65535) {
+	/* this is the usual string length limit for Level 1 interpreters. */
+	fputs("  /imagebuf 65535 string def\n", gppsfile);
+	fprintf(gppsfile, "  /imagebuf_rest %d string def\n", bytes % 65535);
+	fprintf(gppsfile, "   1 1 %d { pop currentfile imagebuf readstring } for\n", bytes / 65535);
+	fputs("  currentfile imagebuf_rest readstring\n", gppsfile);
+    } else {
+	fprintf(gppsfile, "  /imagebuf %d string def\n", bytes);
+	fputs("  currentfile imagebuf readstring\n", gppsfile);
+    }
 }
 
 
@@ -3779,6 +4313,14 @@ PS_layer(t_termlayer syncpoint)
 	case TERM_LAYER_END_PM3D_MAP:
 		fprintf(gppsfile, "%%pm3d_map_end\n");
 		break;
+
+	case TERM_LAYER_BEGIN_BORDER:
+		PS_border = TRUE;
+		break;
+	
+	case TERM_LAYER_END_BORDER:
+		PS_border = FALSE;
+		break;
 	
 	case TERM_LAYER_RESET:
 		plotno = 0;
@@ -3813,6 +4355,12 @@ TERM_TABLE_START(post_driver)
     , PS_layer		/* used only to insert comments */
     , PS_path
     , PS_SC		/* terminal to pixel coord scale factor */
+    , NULL		/* hypertext */
+#ifdef EAM_BOXED_TEXT
+    , ENHPS_boxed_text
+#endif
+    , NULL		/* modify_plots */
+    , PS_dashtype
 TERM_TABLE_END(post_driver)
 
 #undef LAST_TERM
@@ -3834,10 +4382,9 @@ TERM_TABLE_END(post_driver)
  */
 START_HELP(00psglobal)
 #define PS_COMMON_OPTS1 \
-"                               {level1 | leveldefault}",\
+"                               {level1 | leveldefault | level3}",\
 "                               {color | colour | monochrome}",\
 "                               {background <rgbcolor> | nobackground}",\
-"                               {solid | dashed}",\
 "                               {dashlength | dl <DL>}",\
 "                               {linewidth | lw <LW>}",\
 "                               {rounded | butt}",\
@@ -3858,8 +4405,7 @@ START_HELP(00psglobal)
 " drawing elements. Further, `monochrome` uses gray `palette` but it does not",\
 " change color of objects specified with an explicit `colorspec`."\
 "",\
-" `solid` draws all plots with solid lines, overriding any dashed patterns.",\
-" `dashlength` or `dl` scales the length of the dashed-line segments by <DL>,",\
+" `dashlength` or `dl` scales the length of dashed-line segments by <DL>,",\
 " which is a floating-point number greater than zero.",\
 " `linewidth` or `lw` scales all linewidths by <LW>.",\
 "",\
@@ -3870,12 +4416,13 @@ START_HELP(00psglobal)
 " errors but, rather, display a message or a PostScript Level 1 approximation.",\
 " The `level1` option substitutes PostScript Level 1 approximations of these",\
 " features and uses no PostScript Level 2 code.  This may be required by some",\
-" old printers and old versions of Adobe Illustrator.  The flag `level1` can be", \
+" old printers and old versions of Adobe Illustrator.  The flag `level1` can be",\
 " toggled later by editing a single line in the PostScript output file to force",\
 " PostScript Level 1 interpretation.  In the case of files containing level 2",\
 " code, the above features will not appear or will be replaced by a note when",\
 " this flag is set or when the interpreting program does not indicate that it",\
-" understands level 2 PostScript or higher.",\
+" understands level 2 PostScript or higher. The flag `level3` enables PNG",\
+" encoding for bitmapped images, which can reduce the output size considerably.",\
 "",\
 " `rounded` sets line caps and line joins to be rounded; `butt` is the",\
 " default, butt caps and mitered joins.",\
@@ -4141,7 +4688,7 @@ PS_COMMON_DOC1
 " Look there if you want to know what they do.",
 "",
 " Examples:",
-"       set term pslatex monochrome dashed rotate       # set to defaults",
+"       set term pslatex monochrome rotate       # set to defaults",
 " To write the PostScript commands into the file \"foo.ps\":",
 "       set term pslatex auxfile",
 "       set output \"foo.tex\"; plot ...; set output",
@@ -4205,7 +4752,7 @@ PS_COMMON_PROLOG_INFO
 " \"Symbol-Oblique\".",
 "",
 " `default` sets all options to their defaults: `landscape`, `monochrome`,",
-" `dashed`, `dl 1.0`, `lw 1.0`, `defaultplex`, `noenhanced`, \"Helvetica\" and",
+" `dl 1.0`, `lw 1.0`, `defaultplex`, `enhanced`, \"Helvetica\" and",
 " 14pt.  Default size of a PostScript plot is 10 inches wide and 7 inches high.",
 PS_COMMON_DOC1
 " Fonts listed by `fontfile` or `fontfile add` encapsulate the font",

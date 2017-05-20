@@ -16,6 +16,8 @@ Whole of terminal driver should be contained in one <driver>.trm file,
 with a fairly strict layout as detailed below - this allows the
 gnuplot maintainers to change the way the terminal drivers are
 compiled without having to change the drivers themselves.
+A few routines shared by multiple terminal drivers are given their
+own C file, for example .../term/write_png_image.c.
 
 term.h, and therefore each file.trm file, may be loaded more than once,
 with different sections selected by macros.
@@ -58,7 +60,7 @@ struct TERMENTRY {
    void (*fillbox) __PROTO((int style, unsigned int x1, unsigned int y1, unsigned int width, unsigned int height)); /* clear part of multiplot */
    void (*linewidth) __PROTO((double linewidth));
 #ifdef USE_MOUSE
-   int (*waitforinput) __PROTO((void));
+   int (*waitforinput) __PROTO((int));
    void (*put_tmptext) __PROTO((int i, const char str[]));
    void (*set_ruler) __PROTO((int x, int y));
    void (*set_cursor) __PROTO((int c, int x, int y));
@@ -79,6 +81,14 @@ struct TERMENTRY {
     void (*layer) __PROTO((t_termlayer syncpoint));
 /* Path control for end-joins of closed polygons on PostScript-like devices */
     void (*path) __PROTO((int p));
+/* Hypertext support */
+    void (*hypertext) __PROTO((int type, const char *text));
+#ifdef EAM_BOXED_TEXT
+    void (*boxed_text)__PROTO((unsigned int x, unsigned int y, int option));
+#endif
+   void (*modify_plots) __PROTO((unsigned int operations, int plotno));
+   
+   void (*dashtype) __PROTO((int type, t_dashtype *custom_dash_pattern));
 };
 
 One consequence of (1) is that we would like drivers to be backwards
@@ -133,9 +143,10 @@ ymax is the maximum number of points in the y direction.
 The range of points used by gnuplot is 0 to ymax-1.
 
 v_char is the height of characters, in the same units as xmax and ymax.
-The border for labelling at the top and bottom of the plot is 
-calculated using v_char.  
 v_char is used as the vertical line spacing for characters.
+v_char and h_char should be updated by set_font() since they are 
+needed for the core routines to estimate how much space will be
+required for a text element.
 
 h_char is the width of characters, in the same units as xmax and ymax.
 The border for labelling at the left and right of the plot is 
@@ -169,7 +180,10 @@ the value of c_token is either 3 or 2, respectively.
 This procedure should parse options on the command line.  A list of the 
 currently selected options should be stored in term_options[] in a form 
 suitable for use with the set term command.  term_options[] is used by 
-the save command.  Use options_null() if no options are available. 
+the save command.  Use options_null() if no options are available.
+_options() and _waitforinput() are the only terminal functions that may
+be called prior to _init(), so they must take not to perform actions
+that require previous initialisation.
 
 _init()  Called once, when the device is first selected.  This procedure
 should set up things that only need to be set once, like handshaking and
@@ -210,14 +224,18 @@ position.
 _linetype(lt)  Called to set the line type before text is displayed or
 line(s) plotted.  This procedure should select a pen color or line
 style if the device has these capabilities.  
-lt is an integer from -3 to 0 or greater.  
-An lt of -3 is solid and drawn with xor (for temporary interactive annotations).
-An lt of -2 is used for the border of the plot.
-An lt of -1 is used for the X and Y axes.  
-lt 0 and upwards are used for plots 0 and upwards.
+Non-negative lt values correspond to a "real" linetype.
+Negative lt values correspond to special values as defined in term_api.h
+#define LT_AXIS       (-1)		/* Used to draw X and Y axes */
+#define LT_BLACK      (-2)
+#define LT_NODRAW     (-3)
+#define LT_BACKGROUND (-4)
+#define LT_UNDEFINED  (-5)
+#define LT_COLORFROMCOLUMN  (-6)	/* Used by hidden3d code */
+#define LT_DEFAULT    (-7)
+#define LT_SINGLECOLOR  (-8)		/* Used by hidden3d code */
 If _linetype() is called with lt greater than the available line types, 
 it should map it to one of the available line types.
-Most drivers provide 9 different linetypes (lt is 0 to 8).
 
 _put_text(x,y,str)  Called to display text at the (x,y) position, 
 while in graphics mode.   The text should be vertically (with respect 
@@ -290,9 +308,8 @@ Drivers should use do_arrow unless it causes problems.
 _set_font() is called to set the font of labels, etc.
   - fonts are selected as strings "name,size".
   - _set_font("") restores the terminal's default font.
-The core code does not currently use this entry point, but many 
-terminal drivers use it internally to process font requests either
-in "set term" or enhanced text strings.
+  - FIXME >> Return value is never used! << 
+  - FIXME >> Should tolerate being passed a NULL font <<
 
 _pointsize() is used to set the pointsize for subsequent points
 
@@ -326,9 +343,10 @@ _linewidth() - sets the linewidth
 The next five functions are used for mouse support, and should be
 conditioned on USE_MOUSE:
 
-_waitforinput() - used for mouse input.  Return the next character
-   that can be read from stdin.  In the mean time, process any mouse
-   events.
+_waitforinput(int options) - multiplexes mouse and hotkey input with
+   reading from the terminal. Returns the next character read from stdin.
+   In the mean time, process any mouse events. If the terminal has not yet
+   been initialised, this routine should return getc(stdin).
 
 _put_tmptext(int i, const char str[]) - Display temporary text, after
    erasing any temporary text displayed previously at this location.
@@ -421,6 +439,20 @@ _image(unsigned M, unsigned N, coordval *image, gpiPoint *corner, t_imagecolor c
    often it is necessary to clip a portion of the outer pixels of the
    image.
 
+There is a single entry point associated with support for boxed text.
+This option is independent of enhanced text mode.  
+
+_boxed_text() - Called first with option==0 (TEXTBOX_INIT) to initiate
+a new text box; subsequent calls to put_text() and/or internal enhanced text
+routines including enhanced_flush() accumulate bounding-box limits for this box;
+then boxed_text() is called again with option>0 to actually draw
+the text box. The option parameter values are
+  TEXTBOX_INIT:		 initialize a new text box
+  TEXTBOX_OUTLINE:	 stroke the bounding box of the text box
+  TEXTBOX_BACKGROUNDFILL: fill the text box with background color
+  TEXTBOX_MARGINS:	 adjust whitespace around text to x,y percent of default
+It is the responsibility of the term->put_text and term->enhanced_XXX routines
+to update the text box if one is active.
 
 _layer(t_termlayer syncpoint)
    Driver-specific synchronization or other layering commands.
@@ -439,17 +471,42 @@ _path(int p)
    term->path(0) triggers a "newpath"
    term->path(1) triggers a "closepath"
    These calls are optional, and only required by a few drivers.
-   
+
+_hypertext(int type, const char *text)
+   Associates a text string with a subsequent graphics object.
+   The effect of this association is controlled by type.
+   Currently the only type supported is a tooltips-like text popup
+   triggered by mousing over the object. Possible future extensions
+   include treating the text as a URL activated by mouse click.
+
+_modify_plots(unsigned int operations, int plotno) - used for interactive terminals.
+   Apply operations to a single plot or to every plot in the graph.
+   Bit definitions in the operations bitmask are given in term_api.h
+   and include SET_VISIBLE and SET_INVISIBLE.
+
+_dashtype(int type, t_dashtype *custom_dash_pattern) - set dash/dot 
+   pattern independently from linetype. The integer parameter, 
+   if non-negative, may refer to the Nth dash/dot pattern pre-defined by
+   the specific terminal. The terminal must handle values larger than
+   the number pre-defined patterns (e.g. by wrapping around).
+   Negative values have special meaning, as defined in term_api.h.
+   The t_dashtype parameter can be used to set explicitly defined patterns.
+   Alternating numbers in the pattern field of this parameter specify
+   dash lengths and spaces between them, in units of the terminal's
+   dashlength.
+
 
 The following should illustrate the order in which calls to these
 routines are made:
 
  _options()
+  _waitforinput()	/* If present, may be called before init() */
   _init()
     _scale(xs,ys)
     _graphics()
       _linewidth(lw)
       _linetype(lt)
+      _dashtype(dt)
       _path(0)
          _move(x,y)
          _vector(x,y)

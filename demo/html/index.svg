@@ -1,6 +1,6 @@
 <!DOCTYPE HTML>
 <html>
-<head><title>Gnuplot Version 4.5 SVG terminal demos</title>
+<head><title>Gnuplot Version 5 SVG terminal demos</title>
 <link type="text/css" href="gnuplot_demo.css" rel="stylesheet">
 <meta charset="UTF-8">
 </head>
@@ -8,20 +8,19 @@
 <body>
 
 <h2 align=center>
-    Gnuplot Version 4.5 SVG terminal demos<br>
+    Gnuplot Version 5 SVG terminal demos<br>
     See also the demo output for the 
-       <a href="../demo_cvs/">PNG</a> and
-       <a href="../demo_canvas/">canvas</a> terminals.
+       <a href="../demo_5.0/">PNG</a> and
+       <a href="../demo_canvas_5.0/">canvas</a> terminals.
 </h2>
 
 <p>
 Here are samples of SVG output from demos included with the gnuplot
-distribution. They were generated using the <i>April 2011</i>
-CVS version of gnuplot.
+distribution. They were generated using a pre-release copy of
+gnuplot version 5.
 Note that individual plots can be toggled on/off by clicking on
 the corresponding key entry.  Clicking in the plot area should turn
 on mouse-coordinate tracking.
-The mousing code is new. You may see some browser-dependent glitches.
 </p>
 
 <table width="100%">
@@ -35,15 +34,18 @@ The mousing code is new. You may see some browser-dependent glitches.
     <li><a href="fillbetween.html">fill&nbsp;between&nbsp;curves</a></li>
     <li><a href="candlesticks.html">candlesticks</a></li>
     <li><a href="mgr.html">error bars</a></li>
-    <li><a href="histograms.html">histograms</a></li>
+    <li><a href="histograms.html">histograms</a> (<a href="histograms2.html">more</a>)</li>
     <li><a href="steps.html">step functions</a></li>
     <li><a href="multiaxis.html">multiple axis scales</a></li>
     <li><a href="using.html">mixing styles</a></li>
     <li><a href="pointsize.html">variable size points</a></li>
+    <li><a href="parallel.html">parallel axis plots</a></li>
     <li><a href="param.html">parametric&nbsp;functions</a></li>
+    <li><a href="piecewise.html">piecewise&nbsp;functions</a></li>
     <li><a href="vector.html">vector fields</a></li>
     <li><a href="circles.html">circles</a></li>
     <li><a href="boxplot.html">boxplot</a></li>
+    <li><a href="rugplot.html">rug plot</a></li>
     </ul>
 
     <h4>Math functions</h4>
@@ -51,16 +53,13 @@ The mousing code is new. You may see some browser-dependent glitches.
     <li><a href="approximate.html">approximation</a></li>
     <li><a href="spline.html">B-splines</a></li>
     <li><a href="airfoil.html">Bezier splines</a></li>
+    <li><font color=gray>complex trig functions</font></li>
+    <li><a href="cerf.html">complex error function</font></li>
     <li><a href="prob2.html">probability</a></li>
     <li><a href="prob.html">probability (more)</a></li>
     <li><a href="random.html">random numbers</a></li>
     <li><a href="bivariat.html">recursion, etc...</a></li>
     <li><a href="stats.html">data statistics</a></li>
-    </ul>
-
-    <h4>Animation</h4>
-    <ul>
-    <li><font color=gray>not supported</font></li>
     </ul>
 
 </td>
@@ -80,6 +79,7 @@ The mousing code is new. You may see some browser-dependent glitches.
 
     <h4>Coordinate and<br> axis transforms</h4>
     <ul>
+    <li><a href="linkedaxes.html">linked axes</a></li>
     <li><a href="polar.html">polar coords</a></li>
     <li><a href="poldat.html">polar data</a></li>
     <li><a href="world.html">cylindrical/spherical</a></li>
@@ -95,8 +95,9 @@ The mousing code is new. You may see some browser-dependent glitches.
 
     <h4>Colors</h4>
     <ul>
-    <li><a href="rainbow.html">user-defined colors</a></li>
-    <li><a href="rgb_variable.html">RGB coloring</a></li>
+    <li><a href="varcolor.html">data-dependent coloring</a></li>
+    <li><a href="rgb_variable.html">RGB and HSV coloring</a></li>
+    <li><a href="rgba_lines.html">RGB + Alpha</a></li>
     <li><a href="pm3dcolors.html">pm3d colors</a></li>
     </ul>
 </td>
@@ -107,9 +108,11 @@ The mousing code is new. You may see some browser-dependent glitches.
     <li><a href="controls.html">control models</a></li>
     <li><a href="discrete.html">discrete&nbsp;contours</a></li>
     <li><a href="finance.html">financial data</a></li>
+    <li><a href="iterate.html">iteration</a></li>
     <li><a href="scatter.html">non-gridded data</a></li>
     <li><a href="running_avg.html">running averages</a></li>
     <li><a href="smooth.html">cummulative smoothing</a></li>
+    <li><a href="gantt.html">Gantt chart</a></li>
     <li><a href="heatmaps.html">2D and 3D heat maps</a></li>
     </ul>
 
@@ -119,6 +122,7 @@ The mousing code is new. You may see some browser-dependent glitches.
     <li><a href="datastrings.html">string data</a></li>
     <li><a href="stringvar.html">string variables</a></li>
     <li><a href="cities.html">variable font size</a></li>
+    <li><a href="hypertext.html">hypertext</a></li>
     </ul>
 
     <h4>Page Layout</h4>
@@ -128,15 +132,21 @@ The mousing code is new. You may see some browser-dependent glitches.
     <li><a href="margins.html">aligned plots</a></li>
     <li><a href="ellipse.html">axis location</a></li>
     <li><a href="rectangle.html">rectangles</a></li>
+    <li><a href="nokey.html">end-labeled plots</a></li>
     </ul>
 
     <h4>Styles</h4>
     <ul>
-    <li><a href="dashcolor.html">line styles</a></li>
+    <li><a href="lines_arrows.html">line and arrow styles</a></li>
     <li><a href="fillstyle.html">fill styles</a></li>
-    <li><a href="arrowstyle.html">arrow styles</a></li>
+    <li><a href="dashtypes.html">dashed lines</a></li>
     <li><a href="transparent.html">transparency</a></li>
     <li><a href="transparent_solids.html">transparent solids</a></li>
+    </ul>
+
+    <h4>Animation</h4>
+    <ul>
+    <li><font color=gray>not supported</font></li>
     </ul>
 </td>
 
@@ -170,7 +180,7 @@ The mousing code is new. You may see some browser-dependent glitches.
 <tbody><tr valign="top">
 
     <td>
-    <i>This page created by Ethan Merritt<br>April 2011</i>
+    <i>This page created by Ethan Merritt<br>April 2014</i>
     </td>
 
     <td>

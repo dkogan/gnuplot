@@ -1,5 +1,5 @@
 /*
- * $Id: plot.h,v 1.46.2.4 2012/02/25 12:02:07 juhaszp Exp $
+ * $Id: plot.h,v 1.55 2014/01/04 02:55:06 markisch Exp $
  */
 
 /* GNUPLOT - plot.h */
@@ -56,6 +56,8 @@ extern TBOOLEAN persist_cl;
 
 extern const char *user_shell;
 
+extern TBOOLEAN ctrlc_flag;
+
 #ifdef OS2
 extern TBOOLEAN CallFromRexx;
 #endif
@@ -66,6 +68,13 @@ extern TBOOLEAN CallFromRexx;
 void bail_to_command_line __PROTO((void)) __attribute__((noreturn));
 #else
 void bail_to_command_line __PROTO((void));
+#endif
+
+void init_constants __PROTO((void));
+void init_session __PROTO((void));
+
+#if defined(_Windows)
+int gnu_main __PROTO((int argc, char **argv));
 #endif
 
 void interrupt_setup __PROTO((void));

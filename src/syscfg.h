@@ -1,5 +1,5 @@
 /*
- * $Id: syscfg.h,v 1.47.2.1 2011/12/11 11:41:03 markisch Exp $
+ * $Id: syscfg.h,v 1.56 2014/07/28 22:16:27 sfeam Exp $
  */
 
 /* GNUPLOT - syscfg.h */
@@ -83,7 +83,7 @@
 # ifndef VMS
 #  define VMS
 # endif
-# define HOME   "sys$login:"
+# define HOME   "sys$login"
 # define PLOTRC "gnuplot.ini"
 # ifdef NO_GIH
    /* for show version long */
@@ -99,11 +99,21 @@
 # endif  /* __DECC */
 #endif /* VMS */
 
-#if defined(_WINDOWS) || defined(_Windows)
+#if defined(_WINDOWS) || defined(_Windows) || defined(WIN32) || defined(_WIN32)
 # ifndef _Windows
 #  define _Windows
 # endif
-# define OS "MS-Windows 32 bit"
+# ifndef WIN32
+#  define WIN32
+# endif
+# ifndef _WIN32
+#  define _WIN32
+# endif
+# ifdef _WIN64
+#  define OS "MS-Windows 64 bit"
+# else
+#  define OS "MS-Windows 32 bit"
+# endif
 /* introduced by Pedro Mendes, prm@aber.ac.uk */
 #  define far
 /* Fix for broken compiler headers
@@ -117,6 +127,18 @@
 # define DIRSEP2 '/'
 # define PATHSEP ';'
 # define GNUPLOT_HISTORY_FILE "~\\gnuplot_history"
+/* Flags for windows.h:
+   Minimal required platform is Windows XP
+ */
+#ifndef WINVER
+# define WINVER 0x0501
+#endif
+#ifndef _WIN32_WINNT
+# define _WIN32_WINNT 0x0501
+#endif
+#ifndef _WIN32_IE
+# define _WIN32_IE 0x0501
+#endif
 #endif /* _WINDOWS */
 
 #if defined(MSDOS) && !defined(_Windows)
@@ -144,7 +166,11 @@
 #endif
 
 #ifndef HELPFILE
+#ifndef VMS
 # define HELPFILE "docs/gnuplot.gih"
+#else
+# define HELPFILE "sys$login:gnuplot.gih"
+#endif
 #endif
 
 #ifndef HOME
@@ -193,18 +219,12 @@
 
 /* DOS/Windows stuff. Moved here from command.c */
 #if defined(MSDOS)
-
 # ifdef DJGPP
 #  include <dos.h>
 #  include <dir.h>              /* HBB: for setdisk() */
 # else
 #  include <process.h>
 # endif                         /* !DJGPP */
-
-# ifdef __MSC__
-#  include <direct.h>        /* for _chdrive() */
-# endif                      /* __MSC__ */
-
 #endif /* MSDOS */
 
 /* Watcom's compiler; this should probably be somewhere
@@ -232,12 +252,6 @@
 # undef HAVE_STRCHR
 #endif
 
-#ifdef unixpc
-# ifndef UNIXPC
-#  define UNIXPC
-# endif
-#endif
-
 /* HBB 20000416: stuff moved from plot.h to here. It's system-dependent,
  * so it belongs here, IMHO */
 
@@ -245,14 +259,28 @@
 #define GPHUGE /* nothing */
 #define GPFAR /* nothing */
 
+/* LFS support */
+#if !defined(HAVE_FSEEKO) || !defined(HAVE_OFF_T)
+# if defined(HAVE_SYS_TYPES_H)
+#   include <sys/types.h>
+# endif
+# if defined(_MSC_VER)
+#   define off_t __int64
+# elif defined(__MINGW32__)
+#   define off_t off64_t
+# elif !defined(HAVE_OFF_T)
+#   define off_t long
+# endif
+#endif
+
 typedef double coordval;
 
-/* Set max. number of arguments in a user-defined function */
-# define MAX_NUM_VAR	12
-
-/* HBB 20010223: Moved VERYLARGE definition to stdfn.h: it can only be
- * resolved correctly after #include <float.h>, which is done there,
- * not here. */
+/* This is the maximum number of arguments in a user-defined function.
+ * Note: This could be increased further, but in this case it would be good to
+ * make  c_dummy_var[][] and set_dummy_var[][] into pointer arrays rather than
+ * fixed-size storage for long variable name strings that will never be used.
+ */
+#define MAX_NUM_VAR	12
 
 #ifdef VMS
 # define DEFAULT_COMMENTS_CHARS "#!"

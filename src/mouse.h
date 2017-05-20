@@ -1,5 +1,5 @@
 /*
- * $Id: mouse.h,v 1.21 2008/10/02 21:30:16 sfeam Exp $
+ * $Id: mouse.h,v 1.26 2014/07/23 05:45:49 sfeam Exp $
  */
 
 /* GNUPLOT - mouse.h */
@@ -54,7 +54,6 @@
 struct t_zoom {
   double xmin, ymin, xmax, ymax;
   double x2min, y2min, x2max, y2max;
-  int was_splot_map;
   struct t_zoom *prev, *next;
 };
 
@@ -66,13 +65,33 @@ typedef struct mouse_setting_t {
     int polardistance;     /* display dist. to ruler in polar coordinates */
     int verbose;           /* display ipc commands                        */
     int warp_pointer;      /* warp pointer after starting a zoom box      */
+    double xmzoom_factor;  /* scale factor for +/- zoom on x		  */
+    double ymzoom_factor;  /* scale factor for +/- zoom on y		  */
     char *fmt;             /* fprintf format for printing numbers         */
     char *labelopts;       /* label options                               */
 } mouse_setting_t;
 
+
+#ifdef OS2
+        /* don't start with mouse on default -- clashes with arrow keys on command line */
+#define DEFAULT_MOUSE_MODE    0
+#else
+        /* start with mouse on by default */
+#define DEFAULT_MOUSE_MODE    1
+#endif
+
+#define DEFAULT_MOUSE_SETTING { \
+    DEFAULT_MOUSE_MODE,         \
+    300, /* ms */               \
+    1, 0, 0, 0, 0,              \
+    1.0, 1.0,			\
+    mouse_fmt_default,          \
+    NULL                        \
+}
+
+extern mouse_setting_t default_mouse_setting;
 extern mouse_setting_t mouse_setting;
 extern char mouse_fmt_default[];
-
 
 /* enum of GP_ -keycodes has moved to mousecmn.h so that it can be
  * accessed by standalone terminals too */
@@ -149,6 +168,7 @@ static char* special_keys[] = {
     "F11",
     "F12",
     "Close",
+    "Button1",
     "GP_LAST_KEY",
     (char*) 0 /* must be the last line */
 };
@@ -172,14 +192,10 @@ enum {
 /* FIXME HBB 20010207: Codestyle violation: these should be in mouse.c! */
 #if defined(_MOUSE_C)
     long mouse_mode = MOUSE_COORDINATES_REAL;
-    long clipboard_mode = MOUSE_COORDINATES_REAL;
     char* mouse_alt_string = (char*) 0;
-    char* clipboard_alt_string = (char*) 0;
 #else
     extern long mouse_mode;
-    extern long clipboard_mode;
     extern char* mouse_alt_string;
-    extern char* clipboard_alt_string;
 #endif
 
 

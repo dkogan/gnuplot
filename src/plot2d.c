@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.8 2012/09/26 23:05:56 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.336.2.32 2016/09/28 03:50:45 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - plot2d.c */
@@ -39,9 +39,9 @@ static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.255.2.8 2012/09/26 23:05:
 
 #include "alloc.h"
 #include "axis.h"
-#include "binary.h"
 #include "command.h"
 #include "datafile.h"
+#include "datablock.h"
 #include "eval.h"
 #include "fit.h"
 #include "graphics.h"
@@ -72,10 +72,9 @@ static void parametric_fixup __PROTO((struct curve_points * start_plot, int *plo
 static void box_range_fiddling __PROTO((struct curve_points *plot));
 static void boxplot_range_fiddling __PROTO((struct curve_points *plot));
 static void histogram_range_fiddling __PROTO((struct curve_points *plot));
+static void impulse_range_fiddling __PROTO((struct curve_points *plot));
 static int check_or_add_boxplot_factor __PROTO((struct curve_points *plot, char* string, double x));
 static void add_tics_boxplot_factors __PROTO((struct curve_points *plot));
-static void sort_boxplot_factors __PROTO((struct curve_points *plot));
-static int compare_boxplot_factors __PROTO((SORTFUNC_ARGS arg1, SORTFUNC_ARGS arg2));
 
 /* internal and external variables */
 
@@ -88,16 +87,13 @@ double   boxwidth              = -1.0;
 /* whether box width is absolute (default) or relative */
 TBOOLEAN boxwidth_is_absolute  = TRUE;
 
-static double histogram_rightmost = 0.0;        /* Highest x-coord of histogram so far */
-static char *histogram_title = NULL;            /* Subtitle for this histogram */
+static double histogram_rightmost = 0.0;    /* Highest x-coord of histogram so far */
+static text_label histogram_title;          /* Subtitle for this histogram */
+static int stack_count = 0;                 /* counter for stackheight */
 static struct coordinate GPHUGE *stackheight = NULL; /* Scratch space for y autoscale */
-static int stack_count = 0;                     /* counter for stackheight */
 
 /* function implementations */
 
-/* HBB 20000508: moved cp_alloc() &friends to the main module using them, and
- * made cp_alloc 'static'.
- */
 /*
  * cp_alloc() allocates a curve_points structure that can hold 'num'
  * points.   Initialize all fields to NULL.
@@ -145,6 +141,12 @@ cp_extend(struct curve_points *cp, int num)
 	    if (cp->varcolor)
 		cp->varcolor = gp_realloc(cp->varcolor, num * sizeof(double),
 					"expanding curve variable colors");
+	    if (cp->z_n) {
+		int i;
+		for (i = 0; i < cp->n_par_axes; i++)
+		    cp->z_n[i] = gp_realloc(cp->z_n[i], num * sizeof(double),
+					"expanding curve z_n[i]");
+	    }
 	}
 	cp->p_max = num;
     } else {
@@ -153,6 +155,14 @@ cp_extend(struct curve_points *cp, int num)
 	cp->p_max = 0;
 	free(cp->varcolor);
 	cp->varcolor = NULL;
+	if (cp->z_n) {
+	    int i;
+	    for (i = 0; i < cp->n_par_axes; i++)
+		free(cp->z_n[i]);
+	    free(cp->z_n);
+	    cp->n_par_axes = 0;
+	    cp->z_n = NULL;
+	}
     }
 }
 
@@ -160,8 +170,6 @@ cp_extend(struct curve_points *cp, int num)
  * cp_free() releases any memory which was previously malloc()'d to hold
  *   curve points (and recursively down the linked list).
  */
-/* HBB 20000506: instead of risking stack havoc by recursion, operate
- * iteratively */
 void
 cp_free(struct curve_points *cp)
 {
@@ -177,8 +185,14 @@ cp_free(struct curve_points *cp)
 	if (cp->labels)
 	    free_labels(cp->labels);
 	cp->labels = NULL;
-	free(cp->boxplot_factor_order);
-	cp->boxplot_factor_order = NULL;
+	if (cp->z_n) {
+	    int i;
+	    for (i = 0; i < cp->n_par_axes; i++)
+		free(cp->z_n[i]);
+	    free(cp->z_n);
+	    cp->n_par_axes = 0;
+	    cp->z_n = NULL;
+	}
 
 	free(cp);
 	cp = next;
@@ -193,7 +207,7 @@ cp_free(struct curve_points *cp)
 void
 plotrequest()
 {
-    int dummy_token = -1;
+    int dummy_token = 0;
     int t_axis;
 
     if (!term)                  /* unknown */
@@ -202,6 +216,7 @@ plotrequest()
     is_3d_plot = FALSE;
 
     /* Deactivate if 'set view map' is still running after the previous 'splot': */
+    /* EAM Jan 2012 - this should no longer be necessary, but it doesn't hurt. */
     splot_map_deactivate();
 
     if (parametric && strcmp(set_dummy_var[0], "u") == 0)
@@ -218,28 +233,25 @@ plotrequest()
     AXIS_INIT2D(COLOR_AXIS, 1);
 
     /* If we are called from a mouse zoom operation we should ignore	*/
-    /* any range limitations because otherwise the zoom won't zoom.	*/
+    /* any range limits because otherwise the zoom won't zoom.		*/
     if (inside_zoom) {
 	while (equals(c_token,"["))
 	    parse_skip_range();
     }
 
-    t_axis = (parametric || polar) ? T_AXIS : FIRST_X_AXIS;
-
-    dummy_token = parse_named_range(t_axis, dummy_token);
-    if (parametric || polar)    /* set optional x ranges */
+    /* Range limits for the entire plot are optional but must be given	*/
+    /* in a fixed order. The keyword 'sample' terminates range parsing.	*/
+    if (parametric || polar) {
+	dummy_token = parse_range(T_AXIS);
 	parse_range(FIRST_X_AXIS);
-
-    /* possible reversal of x range *does* matter, even in parametric
-     * or polar mode */
-    check_axis_reversed(FIRST_X_AXIS);
-
+    } else {
+	dummy_token = parse_range(FIRST_X_AXIS);
+    }
     parse_range(FIRST_Y_AXIS);
-    check_axis_reversed(FIRST_Y_AXIS);
     parse_range(SECOND_X_AXIS);
-    check_axis_reversed(SECOND_X_AXIS);
     parse_range(SECOND_Y_AXIS);
-    check_axis_reversed(SECOND_Y_AXIS);
+    if (equals(c_token,"sample") && equals(c_token+1,"["))
+	c_token++;
 
     /* Clear out any tick labels read from data files in previous plot */
     for (t_axis=0; t_axis<AXIS_ARRAY_SIZE; t_axis++) {
@@ -251,16 +263,15 @@ plotrequest()
     }
 
     /* use the default dummy variable unless changed */
-    if (dummy_token >= 0)
+    if (dummy_token > 0)
 	copy_str(c_dummy_var[0], dummy_token, MAX_ID_LEN);
     else
-	(void) strcpy(c_dummy_var[0], set_dummy_var[0]);
+	strcpy(c_dummy_var[0], set_dummy_var[0]);
 
     eval_plots();
 }
 
 
-#ifdef VOLATILE_REFRESH
 /* Helper function for refresh command.  Reexamine each data point and update the
  * flags for INRANGE/OUTRANGE/UNDEFINED based on the current limits for that axis.
  * Normally the axis limits are already known at this point. But if the user has
@@ -278,13 +289,24 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 	struct axis *x_axis = &axis_array[this_plot->x_axis];
 	struct axis *y_axis = &axis_array[this_plot->y_axis];
 
-	/* IMAGE clipping is done elsewhere, so we don't need INRANGE/OUTRANGE
-	 * checks.  
-	 */
+	/* IMAGE clipping is done elsewhere, so we don't need INRANGE/OUTRANGE checks */
 	if (this_plot->plot_style == IMAGE || this_plot->plot_style == RGBIMAGE) {
-	    if (x_axis->set_autoscale)
+	    if (x_axis->set_autoscale || y_axis->set_autoscale)
 		plot_image_or_update_axes(this_plot,TRUE);
 	    continue;
+	}
+
+	/* FIXME: I'm not entirely convinced this test does what the comment says. */
+	/*
+	 * If the state has been set to autoscale since the last plot,
+	 * mark everything INRANGE and re-evaluate the axis limits now.
+	 * Otherwise test INRANGE/OUTRANGE against previous data limits.
+	 */
+	if (!this_plot->noautoscale) {
+	    if (x_axis->set_autoscale & AUTOSCALE_MIN && x_axis->data_min < x_axis->min)
+		x_axis->min = AXIS_LOG_VALUE(this_plot->x_axis, x_axis->data_min);
+	    if (x_axis->set_autoscale & AUTOSCALE_MAX && x_axis->data_max > x_axis->max)
+		x_axis->max = AXIS_LOG_VALUE(this_plot->x_axis, x_axis->data_max);
 	}
 
 	for (i=0; i<this_plot->p_count; i++) {
@@ -295,32 +317,46 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 	    else
 		point->type = INRANGE;
 
-	    /* If the state has been set to autoscale since the last plot,
-	     * mark everything INRANGE and re-evaluate the axis limits now.
-	     * Otherwise test INRANGE/OUTRANGE against previous axis limits.
+	    /* This autoscaling logic is identical to that in
+	     * refresh_3dbounds() in plot3d.c
 	     */
-	    if (!this_plot->noautoscale
-	    &&  (x_axis->set_autoscale & (AUTOSCALE_MIN|AUTOSCALE_MAX))) {
-		if (point->x > x_axis->max) x_axis->max = point->x;
-		if (point->x < x_axis->min) x_axis->min = point->x;
-	    } else if (!inrange(point->x, x_axis->min, x_axis->max)) {
+	    if (!this_plot->noautoscale) {
+		if (x_axis->set_autoscale & AUTOSCALE_MIN && point->x < x_axis->min)
+		     x_axis->min = point->x;
+		if (x_axis->set_autoscale & AUTOSCALE_MAX && point->x > x_axis->max)
+		     x_axis->max = point->x;
+	    }
+	    if (!inrange(point->x, x_axis->min, x_axis->max)) {
 		point->type = OUTRANGE;
 		continue;
 	    }
-
-	    if (!this_plot->noautoscale
-	    &&  (y_axis->set_autoscale & (AUTOSCALE_MIN|AUTOSCALE_MAX))) {
-		if (point->y > y_axis->max) y_axis->max = point->y;
-		if (point->y < y_axis->min) y_axis->min = point->y;
-	    } else if (!inrange(point->y, y_axis->min, y_axis->max)) {
+	    if (!this_plot->noautoscale) {
+		if (y_axis->set_autoscale & AUTOSCALE_MIN && point->y < y_axis->min)
+		     y_axis->min = point->y;
+		if (y_axis->set_autoscale & AUTOSCALE_MAX && point->y > y_axis->max)
+		     y_axis->max = point->y;
+	    }
+	    if (!inrange(point->y, y_axis->min, y_axis->max)) {
 		point->type = OUTRANGE;
 		continue;
 	    }
 	}
+	if (this_plot->plot_style == BOXES || this_plot->plot_style == IMPULSES)
+	    impulse_range_fiddling(this_plot);
+    }
 
+    this_plot = first_plot;
+    for (iplot = 0;  iplot < nplots; iplot++, this_plot = this_plot->next) {
+
+	/* handle 'reverse' ranges */
+	axis_revert_range( this_plot->x_axis );
+	axis_revert_range( this_plot->y_axis );
+
+	/* Make sure the bounds are reasonable, and tweak them if they aren't */
+	axis_checked_extend_empty_range(this_plot->x_axis, NULL);
+	axis_checked_extend_empty_range(this_plot->y_axis, NULL);
     }
 }
-#endif
 
 
 /* A quick note about boxes style. For boxwidth auto, we cannot
@@ -339,9 +375,10 @@ get_data(struct curve_points *current_plot)
     int i /* num. points ! */ , j;
     int ngood;
     int max_cols, min_cols;    /* allowed range of column numbers */
-    double v[MAXDATACOLS];
     int storetoken = current_plot->token;
     struct coordinate GPHUGE *cp;
+    double v[MAXDATACOLS];
+    memset(v, 0, sizeof(v));
 
     if (current_plot->varcolor == NULL) {
 	TBOOLEAN variable_color = FALSE;
@@ -361,6 +398,10 @@ get_data(struct curve_points *current_plot)
 	if (variable_color)
 	    current_plot->varcolor = gp_alloc(current_plot->p_max * sizeof(double),
 		"varcolor array");
+	if (variable_color && current_plot->plot_style == PARALLELPLOT) {
+	    /* Oops, we reserved one column of data too many */
+	    free(current_plot->z_n[--(current_plot->n_par_axes)]);
+	}
     }
 
     /* eval_plots has already opened file */
@@ -451,7 +492,7 @@ get_data(struct curve_points *current_plot)
 
     case YERRORLINES:
     case YERRORBARS:
-	min_cols = 3;
+	min_cols = 2;
 	max_cols = 5;
 	if (df_no_use_specs >= 4)
 	    /* HBB 20060427: signal 3rd and 4th column are absolute y
@@ -485,9 +526,9 @@ get_data(struct curve_points *current_plot)
 
     case LABELPOINTS:
 	/* 3 column data: X Y Label */
-	/* 4th column allows rgb variable */
+	/* extra columns allow variable pointsize and/or rotation */
 	min_cols = 3;
-	max_cols = 4;
+	max_cols = 5;
 	expect_string( 3 );
 	break;
 
@@ -526,16 +567,55 @@ get_data(struct curve_points *current_plot)
 	max_cols = 4;
 	break;
 
+    case PARALLELPLOT:
+	/* Maximum number of parallel axes is fixed at compile time */
+	if (current_plot->n_par_axes > MAX_PARALLEL_AXES) {
+	    int_error(NO_CARET,
+		"%d columns of data requested but maximum number of parallel axes is %d",
+		current_plot->n_par_axes, MAX_PARALLEL_AXES);
+	}
+	/* First N columns are data; one more is optional varcolor */
+	min_cols = current_plot->n_par_axes;
+	max_cols = current_plot->n_par_axes + 1;
+	/* We have not yet read in any data, so we cannot do complete initialization */
+	for (j = 0; j < current_plot->n_par_axes; j++)
+	    AXIS_INIT2D(PARALLEL_AXES+j, 1);
+	break;
+
+    case TABLESTYLE:
+	min_cols = 1;
+	max_cols = MAXDATACOLS;
+	break;
+
     default:
 	min_cols = 1;
 	max_cols = 2;
 	break;
     }
 
-    if (current_plot->plot_smooth == SMOOTH_ACSPLINES) {
+    /* Restictions on plots with "smooth" option */
+    switch (current_plot->plot_smooth) {
+    case SMOOTH_NONE:
+	break;
+    case SMOOTH_ACSPLINES:
 	max_cols = 3;
 	current_plot->z_axis = FIRST_Z_AXIS;
 	df_axis[2] = FIRST_Z_AXIS;
+	break;
+    default:
+	if (df_no_use_specs > 2)
+	    int_warn(NO_CARET, "extra columns ignored by smoothing option");
+	break;
+    }
+
+    /* EXPERIMENTAL May 2013 - Treating timedata columns as strings allows */
+    /* functions column(N) and column("HEADER") to work on time data.	   */
+    /* Sep 2014: But the column count is wrong for HISTOGRAMS */
+    if (current_plot->plot_style != HISTOGRAMS) {
+	if (axis_array[current_plot->x_axis].datatype == DT_TIMEDATE)
+	    expect_string(1);
+	if (axis_array[current_plot->y_axis].datatype == DT_TIMEDATE)
+	    expect_string(2);
     }
 
     if (df_no_use_specs > max_cols)
@@ -550,14 +630,26 @@ get_data(struct curve_points *current_plot)
     /* here so that it affects data fields read from the input file.      */
     set_numeric_locale();
 
+    /* Initial state */
+    df_warn_on_missing_columnheader = TRUE;
+
     while ((j = df_readline(v, max_cols)) != DF_EOF) {
-	/* j <= max_cols */
 
 	if (i >= current_plot->p_max) {
 	    /* overflow about to occur. Extend size of points[]
 	     * array. Double the size, and add 1000 points, to avoid
 	     * needlessly small steps. */
 	    cp_extend(current_plot, i + i + 1000);
+	}
+
+	/* Version 5	DEBUG DEBUG
+	 * We are now trying to pass back all available info even if one of the requested
+	 * columns was missing or undefined.  This check replaces the DF_UNDEFINED case in
+	 * the main switch statement below.
+	 */
+	if (j == DF_UNDEFINED) {
+	    current_plot->points[i].type = UNDEFINED;
+	    j = df_no_use_specs;
 	}
 
 	if (j > 0) {
@@ -578,7 +670,7 @@ get_data(struct curve_points *current_plot)
 		case BOXXYERROR:
 				if (j != 7 && j != 5) int_error(NO_CARET,errmsg);
 				break;
-		case VECTOR:	
+		case VECTOR:
 				if (j < 5) int_error(NO_CARET,errmsg);
 				break;
 		case LABELPOINTS:
@@ -590,18 +682,25 @@ get_data(struct curve_points *current_plot)
 				if (j < 4) int_error(NO_CARET,errmsg);
 				break;
 #ifdef EAM_OBJECTS
-		case CIRCLES: 	
+		case CIRCLES: 
 				if (j == 5 || j < 3) int_error(NO_CARET,errmsg);
 				break;
-		case ELLIPSES:	
+		case ELLIPSES:
 #endif
-		case BOXES:	
+		case BOXES:
 		case POINTSTYLE:
 		case LINESPOINTS:
 		case IMPULSES:
 		case LINES:
-		case DOTS:	
+		case DOTS:
 				if (j < 3) int_error(NO_CARET,errmsg);
+				break;
+		case PARALLELPLOT:
+				if (j < 4) int_error(NO_CARET,errmsg);
+				break;
+		case BOXPLOT:
+				/* Only the key sample uses this value */
+				v[j++] = current_plot->base_linetype + 1;
 				break;
 		default:
 		    break;
@@ -609,7 +708,66 @@ get_data(struct curve_points *current_plot)
 
 		current_plot->varcolor[i] = v[--j];
 	    }
+
+	    if (current_plot->plot_style == TABLESTYLE) {
+	    /* Echo the values directly to the output file. FIXME: formats? */
+		int col;
+		int dummy_type = INRANGE;
+		FILE *outfile = (table_outfile) ? table_outfile : gpoutfile;
+
+		if (table_var == NULL) {
+		    for (col = 0; col < j; col++)
+			fprintf(outfile, " %g", v[col]);
+		    fprintf(outfile, "\n");
+		} else {
+		    char buf[64]; /* buffer large enough to hold %g + 2 extra chars */
+		    size_t size = sizeof(buf);
+		    char *line = (char *) gp_alloc(size, "");
+		    size_t len = 0;
+
+		    line[0] = NUL;
+		    for (col = 0; col < j; col++) {
+			snprintf(buf, sizeof(buf), " %g", v[col]);
+			len = strappend(&line, &size, len, buf);
+		    }
+		    append_to_datablock(&table_var->udv_value, line);
+		}
+		/* This tracks x range and avoids "invalid x range" error message */
+		STORE_WITH_LOG_AND_UPDATE_RANGE( current_plot->points[i].x,
+			v[0], dummy_type, current_plot->x_axis,
+			current_plot->noautoscale, NOOP, NOOP );
+		continue;
+	    }
+
 	}
+
+	/* TODO: It would make more sense to organize the switch below by plot	*/
+	/* type rather than by number of columns in use.  The mis-organization 	*/
+	/* is particularly evident for parallel axis plots, to the point where	*/
+	/* I decided the only reasonable option is to handle it separately.	*/
+	if (current_plot->plot_style == PARALLELPLOT && j > 0) {
+	    int iaxis;
+	    /* FIXME: this apparently cannot trigger.  Good or bad? */
+	    if (j != current_plot->n_par_axes)
+		fprintf(stderr,"Expecting %d input columns, got %d\n",
+			current_plot->n_par_axes, j);
+	    /* Primary coordinate structure holds only x range and 1st y value.	*/
+	    /* The x range brackets the parallel axes by 0.5 on either side.	*/
+	    store2d_point(current_plot, i, 1.0, v[0], 
+				0.5, (double)(current_plot->n_par_axes)+0.5,
+				v[0], v[0], 0.0);
+	    /* The parallel axis data is stored in separate arrays */
+	    for (iaxis = 0; iaxis < current_plot->n_par_axes; iaxis++) {
+		int dummy_type = INRANGE;
+		STORE_WITH_LOG_AND_UPDATE_RANGE( current_plot->z_n[iaxis][i],
+			v[iaxis], dummy_type, PARALLEL_AXES+iaxis,
+			current_plot->noautoscale, NOOP, NOOP );
+	    }
+	    i++;
+
+	} else {
+	/* This "else" block currently handles all plot styles other than PARALLEL_AXES */
+
 	switch (j) {
 	default:
 	    {
@@ -633,7 +791,13 @@ get_data(struct curve_points *current_plot)
 
 	case DF_UNDEFINED:
 	    /* NaN or bad result from extended using expression */
+	    /* Version 5:
+	     * FIXME - can't actually get here because we trapped DF_UNDEFINED above
+	     */
 	    current_plot->points[i].type = UNDEFINED;
+	    FPRINTF((stderr,"undefined point %g %g %g\n", v[0], v[1], v[2]));
+	    if (current_plot->plot_style == IMAGE)
+		goto images;
 	    i++;
 	    continue;
 
@@ -752,16 +916,34 @@ get_data(struct curve_points *current_plot)
 		    		  0.0, 0.0, DEFAULT_ELLIPSE);
 
 #endif
+	    } else if (current_plot->plot_style == YERRORBARS) {
+		/* x is index, assign number to y */
+		v[2] = v[1];
+		v[1] = v[0];
+		v[0] = df_datum;
+		store2d_point(current_plot, i++, v[0], v[1], v[0], v[0],
+			      v[1] - v[2], v[1] + v[2], -1.0);
+	    } else if (current_plot->plot_style == BOXPLOT) {
+		store2d_point(current_plot, i++, v[0], v[1], v[0], v[0], v[1], v[1],
+				DEFAULT_BOXPLOT_FACTOR);
+	    } else if (current_plot->plot_style == FILLEDCURVES) {
+		v[2] = current_plot->filledcurves_options.at;
+		store2d_point(current_plot, i++, v[0], v[1], v[0], v[0],
+				  v[1], v[2], -1.0);
 	    } else {
-		    if (current_plot->plot_style == CANDLESTICKS
-			|| current_plot->plot_style == FINANCEBARS) {
-			int_warn(storetoken, "This plot style does not work with 1 or 2 cols. Setting to points");
-			current_plot->plot_style = POINTSTYLE;
-		    }
-		    /* xlow and xhigh are same as x */
-		    /* auto width if boxes, else ignored */
-		    store2d_point(current_plot, i++, v[0], v[1], v[0], v[0], v[1],
-				  v[1], -1.0);
+		double w;
+		if (current_plot->plot_style == CANDLESTICKS
+		    || current_plot->plot_style == FINANCEBARS) {
+		    int_warn(storetoken, "This plot style does not work with 1 or 2 cols. Setting to points");
+		    current_plot->plot_style = POINTSTYLE;
+		}
+		if (current_plot->plot_smooth == SMOOTH_ACSPLINES)
+		    w = 1.0;	/* Unit weights */
+		else
+		    w = -1.0;	/* Auto-width boxes in some styles */
+		/* Set x/y high/low to exactly [x,y] */
+		store2d_point(current_plot, i++, v[0], v[1], 
+						 v[0], v[0], v[1], v[1], w);
 	    }
 	    break;
 
@@ -828,7 +1010,7 @@ get_data(struct curve_points *current_plot)
 				  v[1], v[2]);
 		    cp = &(current_plot->points[i]);
 		    COLOR_STORE_WITH_LOG_AND_UPDATE_RANGE(cp->CRD_COLOR, v[2], cp->type,
-			COLOR_AXIS, current_plot->noautoscale, NOOP, cp->CRD_COLOR=v[2]);
+			COLOR_AXIS, current_plot->noautoscale, NOOP, NOOP);
 		    i++;
 		    break;
 
@@ -841,9 +1023,9 @@ get_data(struct curve_points *current_plot)
 				  v[1], v[1], v[2]);
 		    break;
 
-		case BOXPLOT:	/* x, y, width */
+		case BOXPLOT:	/* x, y, width expanded to xlow, xhigh */
 		    store2d_point(current_plot, i++, v[0], v[1], v[0]-v[2]/2., v[0]+v[2]/2.,
-		    		  v[1], v[1], v[2]);
+		    		  v[1], v[1], DEFAULT_BOXPLOT_FACTOR);
 		    break;
 
 #ifdef EAM_OBJECTS
@@ -918,14 +1100,13 @@ get_data(struct curve_points *current_plot)
 				  v[1] - v[2], v[1] + v[2], 0.0);
 		break;
 
-	    case BOXPLOT:	/* x, y, width, factor */
-		/* Load the coords just as we would have for 3-argument boxplot, 
-		 * index of factor in ylow , yhigh is the same as y */
+	    case BOXPLOT:	/* x, y, factor */
+		{
+		int factor_index = check_or_add_boxplot_factor(current_plot, df_tokens[3], v[0]);
 		store2d_point(current_plot, i++, v[0], v[1], v[0]-v[2]/2., v[0]+v[2]/2.,
-		    		  check_or_add_boxplot_factor(current_plot, df_tokens[3], v[0]),
-		    		  v[1], v[2]);
+		    		  v[1], v[1], factor_index);
+		}
 		break;
-
 
 	    case VECTOR:
 		/* x,y,dx,dy */
@@ -933,9 +1114,26 @@ get_data(struct curve_points *current_plot)
 			      v[1], v[1] + v[3], 0.);
 		break;
 
+	    case LABELPOINTS:
+		/* Load the coords just as we would have for a point plot */
+		store2d_point(current_plot, i, v[0], v[1],
+				v[0], v[0], v[1], v[1], v[3]);
+		/* Allocate and fill in a text_label structure to match it */
+		if (current_plot->points[i].type != UNDEFINED) {
+		    struct text_label *tl;
+		    tl = store_label(current_plot->labels, &(current_plot->points[i]), 
+			    i, df_tokens[2], 
+			    current_plot->varcolor ? current_plot->varcolor[i] : 0.0);
+		    if (current_plot->labels->tag == VARIABLE_ROTATE_LABEL_TAG)
+			tl->rotate = (int)(v[3]);
+		    else
+			tl->lp_properties.p_size = v[3];
+		}
+		i++;
+		break;
+
 	    case POINTSTYLE:
 	    case LINESPOINTS:
-	    case LABELPOINTS:
 		/* These are here only to catch the case where no using spec */
 		/* is given and there are more than 3 columns in the data file */
 		store2d_point(current_plot, i++, v[0], v[1], 
@@ -948,7 +1146,7 @@ get_data(struct curve_points *current_plot)
 		store2d_point(current_plot, i++, v[0], v[1], fabs(v[2]), fabs(v[3]),
 				0.0, v[2], ((v[2] >= 0) && (v[3] >= 0)) ? 0.0 : DEFAULT_RADIUS);
 		break;
-#endif	
+#endif
 
 	    }                   /*inner switch */
 
@@ -992,7 +1190,7 @@ get_data(struct curve_points *current_plot)
 		    store2d_point(current_plot, i++, v[0], v[1], fabs(v[2]), fabs(v[3]),
 		    		  v[4], v[2], ((v[2] >= 0) && (v[3] >= 0)) ? 0.0 : DEFAULT_RADIUS);
 		    break;
-#endif	
+#endif
 
 		case RGBIMAGE:  /* x_center y_center r_value g_value b_value (rgb) */
 		    goto images;
@@ -1043,6 +1241,7 @@ images:
 	    }
 
 	}                       /*switch */
+	}                       /* "else" case for all plot types */
 
     }                           /*while */
 
@@ -1076,7 +1275,9 @@ store2d_point(
 {
     struct coordinate GPHUGE *cp = &(current_plot->points[i]);
     coord_type dummy_type = INRANGE;   /* sometimes we dont care about outranging */
+    TBOOLEAN excluded_range = FALSE;
 
+#ifdef BACKWARDS_COMPATIBLE
     /* jev -- pass data values thru user-defined function */
     /* div -- y is dummy variable 2 - copy value there */
     if (ydata_func.at) {
@@ -1086,8 +1287,6 @@ store2d_point(
 	ydata_func.dummy_values[2] = ydata_func.dummy_values[0];
 	evaluate_at(ydata_func.at, &val);
 	y = undefined ? 0.0 : real(&val);
-
-	/* EAM FIXME - filtering ylow and yhigh is nonsense for many plot styles */
 
 	(void) Gcomplex(&ydata_func.dummy_values[0], ylow, 0.0);
 	ydata_func.dummy_values[2] = ydata_func.dummy_values[0];
@@ -1099,29 +1298,49 @@ store2d_point(
 	evaluate_at(ydata_func.at, &val);
 	yhigh = undefined ? 0 : real(&val);
     }
+#endif
+
     dummy_type = cp->type = INRANGE;
 
     if (polar) {
 	double newx, newy;
+	double theta = x * ang2rad;
+	AXIS *theta_axis = &axis_array[T_AXIS];
 
+	/* "x" is really the polar angle theta,	so check it against trange. */
+	if (theta < theta_axis->data_min)
+	    theta_axis->data_min = theta;
+	if (theta > theta_axis->data_max)
+	    theta_axis->data_max = theta;
+	if ( theta < theta_axis->min
+	&&  (theta <= theta_axis->max || theta_axis->max == -VERYLARGE)) {
+	    if ((theta_axis->autoscale & AUTOSCALE_MAX) == 0)
+		excluded_range = TRUE;
+	}
+	if ( theta > theta_axis->max
+	&&  (theta >= theta_axis->min || theta_axis->min == VERYLARGE)) {
+	    if ((theta_axis->autoscale & AUTOSCALE_MIN) == 0)
+		excluded_range = TRUE;
+	}
+
+	/* "y" at this point is really "r", so check it against rrange.	*/
 	if (y < R_AXIS.data_min)
 	    R_AXIS.data_min = y;
 	if (y < R_AXIS.min) {
 	    if (R_AXIS.autoscale & AUTOSCALE_MIN)
-		    R_AXIS.min = (y>0) ? 0 : y;
+		R_AXIS.min = 0;
+	    else
+		cp->type = OUTRANGE;
 	}
 	if (y > R_AXIS.data_max)
 	    R_AXIS.data_max = y;
 	if (y > R_AXIS.max) {
 	    if (R_AXIS.autoscale & AUTOSCALE_MAX)	{
-		if (R_AXIS.max_constraint & CONSTRAINT_UPPER) {
-		    if (R_AXIS.max_ub >= y)
-			R_AXIS.max = y;
-		    else
+		if ((R_AXIS.max_constraint & CONSTRAINT_UPPER)
+		&&  (R_AXIS.max_ub < y))
 			R_AXIS.max = R_AXIS.max_ub;
-		} else {
+		else
 		    R_AXIS.max = y;
-		}
 	    } else {
 		cp->type = OUTRANGE;
 	    }
@@ -1133,9 +1352,10 @@ store2d_point(
 	    y = AXIS_DO_LOG(POLAR_AXIS,y) - AXIS_DO_LOG(POLAR_AXIS,R_AXIS.min);
 	} else
 
-	if (!(R_AXIS.autoscale & AUTOSCALE_MIN))
+	if (!(R_AXIS.autoscale & AUTOSCALE_MIN)) {
 	    /* we store internally as if plotting r(t)-rmin */
-	    y -= R_AXIS.min;
+		y -= R_AXIS.min;
+	}
 
 	newx = y * cos(x * ang2rad);
 	newy = y * sin(x * ang2rad);
@@ -1186,14 +1406,12 @@ store2d_point(
 	}
     }
 
-    /* return immediately if x or y are undefined
-     * we dont care if outrange for high/low.
-     * BUT if high/low undefined (ie log( < 0 ), no number is stored.
-     */
+    /* Version 5: Allow to store Inf or NaN 
+     *  We used to exit immediately in this case rather than storing anything */
     STORE_WITH_LOG_AND_UPDATE_RANGE(cp->x, x, cp->type, current_plot->x_axis,
-			current_plot->noautoscale, NOOP, return);
+			current_plot->noautoscale, NOOP, NOOP);
     STORE_WITH_LOG_AND_UPDATE_RANGE(cp->y, y, cp->type, current_plot->y_axis,
-			current_plot->noautoscale, NOOP, return);
+			current_plot->noautoscale, NOOP, NOOP);
 
     switch (current_plot->plot_style) {
     case POINTSTYLE:		/* Only x and y are relevant to axis scaling */
@@ -1212,28 +1430,27 @@ store2d_point(
 	break;
     case BOXES:			/* auto-scale to xlow xhigh */
 	cp->ylow = ylow;
-	cp->yhigh = yhigh;	
+	cp->yhigh = yhigh;
 	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->xlow, xlow, dummy_type, current_plot->x_axis, 
 					current_plot->noautoscale, NOOP, cp->xlow = -VERYLARGE);
 	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->xhigh, xhigh, dummy_type, current_plot->x_axis,
 					current_plot->noautoscale, NOOP, cp->xhigh = -VERYLARGE);
 	break;
-    case BOXPLOT:			/* auto-scale to xlow xhigh, yhigh = y needed for factors */
-	cp->ylow = ylow;
-	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->yhigh, yhigh, dummy_type, current_plot->y_axis,
-					current_plot->noautoscale, NOOP, cp->yhigh = -VERYLARGE);
+    case BOXPLOT:			/* auto-scale to xlow xhigh, factor is already in z */
+	cp->ylow = ylow;		/* ylow yhigh not really needed but store them anyway */
+	cp->yhigh = yhigh;
 	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->xlow, xlow, dummy_type, current_plot->x_axis, 
 					current_plot->noautoscale, NOOP, cp->xlow = -VERYLARGE);
 	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->xhigh, xhigh, dummy_type, current_plot->x_axis,
 					current_plot->noautoscale, NOOP, cp->xhigh = -VERYLARGE);
 	break;
-#ifdef EAM_OBJECTS	
+#ifdef EAM_OBJECTS
     case CIRCLES:
-	cp->yhigh = yhigh;	
+	cp->yhigh = yhigh;
 	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->xlow, xlow, dummy_type, current_plot->x_axis, 
 					current_plot->noautoscale, NOOP, cp->xlow = -VERYLARGE);
 	STORE_WITH_LOG_AND_UPDATE_RANGE(cp->xhigh, xhigh, dummy_type, current_plot->x_axis,
-					current_plot->noautoscale, NOOP, cp->xhigh = -VERYLARGE);	
+					current_plot->noautoscale, NOOP, cp->xhigh = -VERYLARGE);
 	cp->ylow = ylow;	/* arc begin */
 	cp->xhigh = yhigh;	/* arc end */
 	if (fabs(ylow) > 1000. || fabs(yhigh) > 1000.) /* safety check for insane arc angles */
@@ -1269,7 +1486,7 @@ store2d_point(
 	cp->xlow = xlow;    /* major axis */
 	cp->xhigh = xhigh;  /* minor axis */
 	cp->ylow = ylow;    /* orientation */
-	break;	
+	break;
 #endif
 
     default:			/* auto-scale to xlow xhigh ylow yhigh */
@@ -1294,50 +1511,71 @@ store2d_point(
 
     /* If we have variable color corresponding to a z-axis value, use it to autoscale */
     /* June 2010 - New mechanism for variable color */
-    if (current_plot->lp_properties.pm3d_color.type == TC_Z && current_plot->varcolor) {
-	STORE_WITH_LOG_AND_UPDATE_RANGE(current_plot->varcolor[i], current_plot->varcolor[i],
-				dummy_type, COLOR_AXIS, current_plot->noautoscale, NOOP, NOOP);
-    }    
+    if (current_plot->lp_properties.pm3d_color.type == TC_Z && current_plot->varcolor)
+	COLOR_STORE_WITH_LOG_AND_UPDATE_RANGE(current_plot->varcolor[i],
+		current_plot->varcolor[i], dummy_type, 
+		COLOR_AXIS, current_plot->noautoscale, NOOP, NOOP);
 
+    /* July 2014 - Some points are excluded because they fall outside of trange	*/
+    /* even though they would be inside the plot if drawn.			*/
+    if (excluded_range)
+	cp->type = EXCLUDEDRANGE;
 
 }                               /* store2d_point */
 
-/* Check if <string> is already among the known factors, if not, add it to the list */
+
+/*
+ * We abuse the labels structure to store a list of boxplot labels ("factors").
+ * Check if <string> is already among the known factors, if not, add it to the list.
+ */
 static int
 check_or_add_boxplot_factor(struct curve_points *plot, char* string, double x)
 {
-    int levels = plot->boxplot_factors;
-    int len;
     char * trimmed_string;
-    /* We abuse the labels structure to store the factors in their string forms */
-    struct text_label *label = plot->labels;
+    struct text_label *label, *prev_label, *new_label;
+    int index = DEFAULT_BOXPLOT_FACTOR;
 
-    /* This can happen if the user specifies a non-existent column:
-     * fall back to single-boxplot mode */
+    /* If there is no factor column (4th using spec) fall back to a single boxplot */
     if (!string)
-	return 0;
+	return index;
 
     /* Remove the trailing garbage, quotes etc. from the string */ 
-    trimmed_string = df_parse_string_field(string); /* valgrind says this leaks memory :( */
-    len = strlen(trimmed_string);
-    while (label) {
-	/* check if string is the same as the i-th factor */
-	if (label->text && len == strlen(label->text)) {
-	    
-	    if (0 == strncmp(trimmed_string, label->text, len)) {
-		FPRINTF((stderr, "check_or_add_boxplot_factor: found %s, level %d\n", trimmed_string, label->tag));
-		return label->tag; /* found it, we return its index */
+    trimmed_string = df_parse_string_field(string);
+
+    if (strlen(trimmed_string) > 0) {
+	TBOOLEAN new = FALSE;
+	prev_label = plot->labels;
+	if (!prev_label)
+	    int_error(NO_CARET, "boxplot labels not initialized");
+	for (label = prev_label->next; label; label = label->next, prev_label = prev_label->next) {
+	    /* check if string is already stored */
+	    if (!strcmp(trimmed_string, label->text))
+		break;
+	    /* If we are keeping a sorted list, test against current entry */
+	    /* (insertion sort).					   */
+	    if (boxplot_opts.sort_factors) {
+		if (strcmp(trimmed_string, label->text) < 0) {
+		    new = TRUE;
+		    break;
 		}
+	    }
 	}
-	label = label->next;
+	/* not found, so we add it now */
+	if (!label || new) {
+	    new_label = gp_alloc(sizeof(text_label),"boxplot label");
+	    memcpy(new_label,plot->labels,sizeof(text_label));
+	    new_label->next = label;
+	    new_label->tag = plot->boxplot_factors++;
+	    new_label->text = gp_strdup(trimmed_string);
+	    new_label->place.x = plot->points[0].x;
+	    prev_label->next = new_label;
+	    label = new_label;
+	}
+	index = label->tag;
     }
 
-    /* not found, so we add it now */
-    plot->boxplot_factors = levels + 1;
-    store_label(plot->labels, &(plot->points[0]), levels, trimmed_string, 0.0);
     free(trimmed_string);
-
-    return levels;
+    return index;
 }
 
 /* Add tic labels to the boxplots, 
@@ -1353,80 +1591,13 @@ add_tics_boxplot_factors(struct curve_points *plot)
 	boxplot_opts.labels == BOXPLOT_FACTOR_LABELS_X  ? FIRST_X_AXIS  :
 	boxplot_opts.labels == BOXPLOT_FACTOR_LABELS_X2 ? SECOND_X_AXIS : 
 	x_axis;
-    this_label = plot->labels->next;
-    if (!this_label)
-	return;
-    while (this_label) {
-	add_tic_user(
-	    boxplot_labels_axis,
-	    this_label->text,
-	    plot->points->x + i * boxplot_opts.separation,
-	    -1);
-	i++;
-	this_label = this_label->next;
+    for (this_label = plot->labels->next; this_label;
+	 this_label = this_label->next) {
+	    add_tic_user( boxplot_labels_axis, this_label->text,
+		plot->points->x + i * boxplot_opts.separation,
+		-1);
+	    i++;
     }
-}
-
-/* Comparison function for alphabetical sorting of boxplot string factors below */
-static int
-compare_boxplot_factors(SORTFUNC_ARGS arg1, SORTFUNC_ARGS arg2)
-{
-    struct text_label * const *p1 = arg1;
-    struct text_label * const *p2 = arg2;
-
-    return strncmp((*p1)->text, (*p2)->text, 64);
-}
-
-/* Sort boxplot factors */
-/* This is tricky. The discrete levels of the factor variable were assigned integers 
- * in the order they were found in the file, and these numbers were written into the
- * plot->points structure. To change the order in which they will be plotted, 
- * we have to sort the factor strings (which are stored in plot->labels), then 
- * fill plot->boxplot_factor_order with the order we've found. This is essentially 
- * a permutation of the sequence 0:N-1 where N is the number of levels the factor 
- * variable has (plot->boxplot_factors). */
-static void
-sort_boxplot_factors(struct curve_points *plot)
-{
-    /* temporary array that holds the pointers for the nodes of the labels list */
-    text_label **temp_labels, *this_label;
-    /* array that will hold the permutation of the levels */
-    int *permutation;
-    int i;
-    
-    if (plot->boxplot_factors < 2 || !plot->labels || !plot->labels->next)
-	return;
-    
-    temp_labels =  gp_alloc(plot->boxplot_factors * sizeof(temp_labels), "boxplot labels array");
-    permutation = gp_alloc(plot->boxplot_factors * sizeof(int), "boxplot permutations array");
-
-    /* fill pointer array by walking the linked list */
-    /* the list should have exactly plot->boxplot_factors nodes,
-     * plus the listhead which we leave alone. */
-    this_label = plot->labels->next;
-    for (i=0; i<plot->boxplot_factors; i++) {
-	temp_labels[i] = this_label;
-	this_label = this_label->next;
-    }
-    /* sort pointer array */
-    qsort(temp_labels, plot->boxplot_factors, sizeof(text_label *), compare_boxplot_factors);
-    
-    /* read out the tags from the text_labels from the - now sorted - pointer array, 
-     * and write them into the permutation array in order */
-    for (i=0; i<plot->boxplot_factors; i++) {
-	permutation[i] = temp_labels[i]->tag;
-    }
-
-    /* and also re-link the list in sorted order for the tics */
-    this_label = plot->labels->next = temp_labels[0];
-    for (i=0; i<plot->boxplot_factors-1; i++) {
-	this_label->next = temp_labels[i+1];
-	this_label = this_label->next;
-    }
-    this_label->next = NULL;
-    
-    free(temp_labels);
-    plot->boxplot_factor_order = permutation;
 }
 
 /* Autoscaling of box plots cuts off half of the box on each end. */
@@ -1437,11 +1608,14 @@ box_range_fiddling(struct curve_points *plot)
     double xlow, xhigh;
     int i = plot->p_count - 1;
 
-    if (i == 0)
+    if (i <= 0)
 	return;
     if (axis_array[plot->x_axis].autoscale & AUTOSCALE_MIN) {
 	if (plot->points[0].type != UNDEFINED && plot->points[1].type != UNDEFINED) {
-	    xlow = plot->points[0].x - (plot->points[1].x - plot->points[0].x) / 2.;
+	    if (boxwidth_is_absolute)
+		xlow = plot->points[0].x - boxwidth;
+	    else
+		xlow = plot->points[0].x - (plot->points[1].x - plot->points[0].x) / 2.;
 	    xlow = AXIS_DE_LOG_VALUE(plot->x_axis, xlow);
 	    if (axis_array[plot->x_axis].min > xlow)
 		axis_array[plot->x_axis].min = xlow;
@@ -1449,7 +1623,10 @@ box_range_fiddling(struct curve_points *plot)
     }
     if (axis_array[plot->x_axis].autoscale & AUTOSCALE_MAX) {
 	if (plot->points[i].type != UNDEFINED && plot->points[i-1].type != UNDEFINED) {
-	    xhigh = plot->points[i].x + (plot->points[i].x - plot->points[i-1].x) / 2.;
+	    if (boxwidth_is_absolute)
+		xhigh = plot->points[i].x + boxwidth;
+	    else
+		xhigh = plot->points[i].x + (plot->points[i].x - plot->points[i-1].x) / 2.;
 	    xhigh = AXIS_DE_LOG_VALUE(plot->x_axis, xhigh);
 	    if (axis_array[plot->x_axis].max < xhigh)
 		axis_array[plot->x_axis].max = xhigh;
@@ -1462,9 +1639,17 @@ static void
 boxplot_range_fiddling(struct curve_points *plot)
 {
     double extra_width;
+    int N;
+
+    /* Create a tic label for each boxplot category */
+    if (plot->boxplot_factors > 0) {
+	if (boxplot_opts.labels != BOXPLOT_FACTOR_LABELS_OFF)
+	    add_tics_boxplot_factors(plot);
+    }
 
     /* Sort the points and removed any that are undefined */
-    int N = filter_boxplot(plot);
+    N = filter_boxplot(plot);
+    plot->p_count = N;
 
     if (plot->points[0].type == UNDEFINED)
 	int_error(NO_CARET,"boxplot has undefined x coordinate");
@@ -1482,13 +1667,12 @@ boxplot_range_fiddling(struct curve_points *plot)
 	    axis_array[plot->x_axis].min -= 1 * extra_width;
     }
     if (axis_array[plot->x_axis].autoscale & AUTOSCALE_MAX) {
-	if (axis_array[plot->x_axis].max <= plot->points[N-1].x)
-	    axis_array[plot->x_axis].max += 1.5 * extra_width;
-	else if (axis_array[plot->x_axis].max <= plot->points[N-1].x + extra_width)
-	    axis_array[plot->x_axis].max += 1 * extra_width;
-	if (plot->boxplot_factors > 1) {
-	    axis_array[plot->x_axis].max += (plot->boxplot_factors - 1) * boxplot_opts.separation;
-	}
+	double nfactors = GPMAX( 0, plot->boxplot_factors - 1 );
+	double plot_max = plot->points[0].x + nfactors * boxplot_opts.separation;
+	if (axis_array[plot->x_axis].max <= plot_max)
+	    axis_array[plot->x_axis].max = plot_max + 1.5 * extra_width;
+	else if (axis_array[plot->x_axis].max <= plot_max + extra_width)
+	    axis_array[plot->x_axis].max += extra_width;
     }
 }
 
@@ -1595,9 +1779,52 @@ histogram_range_fiddling(struct curve_points *plot)
     }
 }
 
+/* If the plot is in polar coordinates and the r axis range is autoscaled,
+ * we need to apply the maximum radius found to both x and y.
+ * Otherwise the autoscaling will be done separately for x and y and the 
+ * resulting plot will not be centered at the origin.
+ */
+void
+polar_range_fiddling(struct curve_points *plot)
+{
+    if (axis_array[POLAR_AXIS].set_autoscale & AUTOSCALE_MAX) {
+	double plotmax_x, plotmax_y, plotmax;
+	plotmax_x = GPMAX(axis_array[plot->x_axis].max, -axis_array[plot->x_axis].min);
+	plotmax_y = GPMAX(axis_array[plot->y_axis].max, -axis_array[plot->y_axis].min);
+	plotmax = GPMAX(plotmax_x, plotmax_y);
+
+	if ((axis_array[plot->x_axis].set_autoscale & AUTOSCALE_BOTH) == AUTOSCALE_BOTH) {
+	    axis_array[plot->x_axis].max = plotmax;
+	    axis_array[plot->x_axis].min = -plotmax;
+	}
+	if ((axis_array[plot->y_axis].set_autoscale & AUTOSCALE_BOTH) == AUTOSCALE_BOTH) {
+	    axis_array[plot->y_axis].max = plotmax;
+	    axis_array[plot->y_axis].min = -plotmax;
+	}
+    }
+}
+
+/* Extend auto-scaling of y-axis to include zero */
+static void
+impulse_range_fiddling(struct curve_points *plot)
+{
+    if (axis_array[plot->y_axis].log)
+	return;
+
+    if (axis_array[plot->y_axis].autoscale & AUTOSCALE_MIN) {
+	if (axis_array[plot->y_axis].min > 0)
+	    axis_array[plot->y_axis].min = 0;
+    }
+    if (axis_array[plot->y_axis].autoscale & AUTOSCALE_MAX) {
+	if (axis_array[plot->y_axis].max < 0)
+	    axis_array[plot->y_axis].max = 0;
+    }
+}
+
+
 /* store_label() is called by get_data for each point */
 /* This routine is exported so it can be shared by plot3d */
-void
+struct text_label *
 store_label(
     struct text_label *listhead,
     struct coordinate *cp,
@@ -1632,11 +1859,14 @@ store_label(
     /* Check for optional (textcolor variable) */
     else if (listhead->textcolor.type == TC_VARIABLE) {
 	struct lp_style_type lptmp;
-	load_linetype(&lptmp, (int)colorval);
+	if (prefer_line_styles)
+	    lp_use_properties(&lptmp, (int)colorval);
+	else
+	    load_linetype(&lptmp, (int)colorval);
 	tl->textcolor = lptmp.pm3d_color;
     }
 
-    if (listhead->lp_properties.pointflag > 0) {
+    if ((listhead->lp_properties.flags & LP_SHOW_POINTS)) {
 	/* Check for optional (point linecolor palette ...) */
 	if (tl->lp_properties.pm3d_color.type == TC_Z)
 	    tl->lp_properties.pm3d_color.value = colorval;
@@ -1647,7 +1877,10 @@ store_label(
 	/* Check for optional (point linecolor variable) */
 	else if (listhead->lp_properties.l_type == LT_COLORFROMCOLUMN) {
 	    struct lp_style_type lptmp;
-	    load_linetype(&lptmp, (int)colorval);
+	    if (prefer_line_styles)
+		lp_use_properties(&lptmp, (int)colorval);
+	    else
+		load_linetype(&lptmp, (int)colorval);
 	    tl->lp_properties.pm3d_color = lptmp.pm3d_color;
 	}
     }
@@ -1660,23 +1893,23 @@ store_label(
     textlen = 0;
     /* FIXME EAM - this code is ugly but seems to work */
     /* We need to handle quoted separators and quoted quotes */
-    if (df_separator) {
+    if (df_separators) {
 	TBOOLEAN in_quote = FALSE;
 	while (string[textlen]) {
 	    if (string[textlen] == '"')
 		in_quote = !in_quote;
-	    else if (string[textlen] == df_separator && !in_quote)
+	    else if (strchr(df_separators,string[textlen]) && !in_quote)
 		break;
 	    textlen++;
 	}
-	while (textlen > 0 && isspace(string[textlen-1]))
+	while (textlen > 0 && isspace((unsigned char)string[textlen-1]))
 	    textlen--;
     } else {
     /* This is the normal case (no special separator character) */
 	if (*string == '"') {
 	    for (textlen=1; string[textlen] && string[textlen] != '"'; textlen++);
 	}
-	while (string[textlen] && !isspace(string[textlen]))
+	while (string[textlen] && !isspace((unsigned char)string[textlen]))
 	    textlen++;
     }
 
@@ -1690,6 +1923,8 @@ store_label(
     parse_esc(tl->text);
 
     FPRINTF((stderr,"LABELPOINT %f %f \"%s\" \n", tl->place.x, tl->place.y, tl->text));
+
+    return tl;
 }
 
 /* HBB 20010610: mnemonic names for the bits stored in 'uses_axis' */
@@ -1699,14 +1934,11 @@ typedef enum e_uses_axis {
 } t_uses_axis;
 
 /*
- * This parses the plot command after any range specifications. To support
- * autoscaling on the x axis, we want any data files to define the x range,
- * then to plot any functions using that range. We thus parse the input
+ * This parses the plot command after any global range specifications.
+ * To support autoscaling on the x axis, we want any data files to define the
+ * x range, then to plot any functions using that range. We thus parse the input
  * twice, once to pick up the data files, and again to pick up the functions.
  * Definitions are processed twice, but that won't hurt.
- * div - okay, it doesn't hurt, but every time an option as added for
- * datafiles, code to parse it has to be added here. Change so that
- * we store starting-token in the plot structure.
  */
 static void
 eval_plots()
@@ -1715,14 +1947,16 @@ eval_plots()
     struct curve_points *this_plot, **tp_ptr;
     t_uses_axis uses_axis[AXIS_ARRAY_SIZE];
     int some_functions = 0;
-    int plot_num, line_num, point_num;
+    int plot_num, line_num;
     TBOOLEAN in_parametric = FALSE;
     TBOOLEAN was_definition = FALSE;
     int pattern_num;
     char *xtitle = NULL;
     int begin_token = c_token;  /* so we can rewind for second pass */
     int start_token=0, end_token;
+    int highest_iteration = 0;	/* last index reached in iteration [i=start:*] */
     legend_key *key = &keyT;
+    char orig_dummy_var[MAX_ID_LEN+1];
 
     double newhist_start = 0.0;
     int histogram_sequence = -1;
@@ -1752,9 +1986,8 @@ eval_plots()
     tp_ptr = &(first_plot);
     plot_num = 0;
     line_num = 0;               /* default line type */
-    point_num = 0;              /* default point type */
     pattern_num = default_fillstyle.fillpattern;        /* default fill pattern */
-
+    strcpy(orig_dummy_var, c_dummy_var[0]);
     xtitle = NULL;
 
     /* Assume that the input data can be re-read later */
@@ -1767,8 +2000,13 @@ eval_plots()
      */
     plot_iterator = check_for_iteration();
     while (TRUE) {
-	if (END_OF_COMMAND)
-	    int_error(c_token, "function to plot expected");
+
+	/* Forgive trailing comma on a multi-element plot command */
+	if (END_OF_COMMAND) {
+	    if (plot_num == 0)
+		int_error(c_token, "function to plot expected");
+	    break;
+	}
 
 	this_plot = NULL;
 	if (!in_parametric && !was_definition)
@@ -1780,8 +2018,7 @@ eval_plots()
 	    int previous_token;
 	    c_token++;
 	    histogram_sequence = -1;
-	    free(histogram_title);
-	    histogram_title = NULL;
+	    memset(&histogram_title, 0, sizeof(text_label));
 
 	    if (histogram_rightmost > 0)
 		newhist_start = histogram_rightmost + 2;
@@ -1800,8 +2037,14 @@ eval_plots()
 
 		/* Store title in temporary variable and then copy into the */
 		/* new histogram structure when it is allocated.            */
-		if (!histogram_title && isstringvalue(c_token))
-		    histogram_title = try_to_get_string();
+		if (!histogram_title.text && isstringvalue(c_token)) {
+		    histogram_title.textcolor = histogram_opts.title.textcolor;
+		    histogram_title.boxed = histogram_opts.title.boxed;
+		    histogram_title.pos = histogram_opts.title.pos;
+		    histogram_title.text = try_to_get_string();
+		    histogram_title.font = gp_strdup(histogram_opts.title.font);
+		    parse_label_options(&histogram_title, TRUE);
+		}
 
 		/* Allow explicit starting color or pattern for this histogram */
 		if (equals(c_token,"lt") || almost_equals(c_token,"linet$ype")) {
@@ -1819,10 +2062,10 @@ eval_plots()
 
 	if (is_definition(c_token)) {
 	    define();
-	    if (!equals(c_token,",")) {
-		was_definition = TRUE;
-		continue;
-	    }
+	    if (equals(c_token,","))
+		c_token++;
+	    was_definition = TRUE;
+	    continue;
 
 	} else {
 	    int specs = 0;
@@ -1834,22 +2077,42 @@ eval_plots()
 	    TBOOLEAN set_smooth = FALSE, set_axes = FALSE, set_title = FALSE;
 	    TBOOLEAN set_with = FALSE, set_lpstyle = FALSE;
 	    TBOOLEAN set_fillstyle = FALSE;
+	    TBOOLEAN set_fillcolor = FALSE;
 	    TBOOLEAN set_labelstyle = FALSE;
 #ifdef EAM_OBJECTS
 	    TBOOLEAN set_ellipseaxes_units = FALSE;
 #endif
+	    t_colorspec fillcolor = DEFAULT_COLORSPEC;
+	    int sample_range_token;	/* Only used by function plots */
 
 	    plot_num++;
 
+	    /* Check for a sampling range. */
+	    clear_sample_range(FIRST_X_AXIS);
+	    sample_range_token = parse_range(SAMPLE_AXIS);
+	    if (sample_range_token != 0)
+		axis_array[SAMPLE_AXIS].range_flags |= RANGE_SAMPLED;
+
 	    was_definition = FALSE;
 	    dummy_func = &plot_func;
-	    /* should this be saved in "this_plot"? */
+
+	    /* Allow replacement of the dummy variable in a function */
+	    if (sample_range_token > 0)
+		copy_str(c_dummy_var[0], sample_range_token, MAX_ID_LEN);
+	    else if (sample_range_token < 0)
+		strcpy(c_dummy_var[0], set_dummy_var[0]);
+	    else
+		strcpy(c_dummy_var[0], orig_dummy_var);
+
+	    /* Should this be saved in "this_plot"? */
 	    name_str = string_or_express(NULL);
 	    dummy_func = NULL;
 
 	    if (name_str) { /* data file to plot */
 		if (parametric && in_parametric)
 		    int_error(c_token, "previous parametric function not fully specified");
+		if (sample_range_token !=0 && *name_str != '+')
+		    int_warn(sample_range_token, "Ignoring sample range in non-sampled data plot");
 
 		if (*tp_ptr)
 		    this_plot = *tp_ptr;
@@ -1861,12 +2124,25 @@ eval_plots()
 		this_plot->plot_style = data_style;
 		this_plot->plot_smooth = SMOOTH_NONE;
 		this_plot->filledcurves_options.opt_given = 0;
-		/* default no palette */
-		this_plot->lp_properties.use_palette = 0;
 
 		/* up to MAXDATACOLS cols */
 		df_set_plot_mode(MODE_PLOT);    /* Needed for binary datafiles */
 		specs = df_open(name_str, MAXDATACOLS, this_plot);
+
+		/* Store a pointer to the named variable used for sampling */
+		if (sample_range_token > 0) {
+		    this_plot->sample_var = add_udv(sample_range_token);
+		    this_plot->sample_var->udv_undef = FALSE;
+		} else {
+		    /* FIXME: This has the side effect of creating a named variable x */
+		    /* or overwriting an existing variable x.  Maybe it should save   */
+		    /* and restore the pre-existing variable in this case?            */
+		    this_plot->sample_var = add_udv_by_name(c_dummy_var[0]);
+		    if (this_plot->sample_var->udv_undef) {
+			this_plot->sample_var->udv_undef = FALSE;
+			Gcomplex(&(this_plot->sample_var->udv_value), 0.0, 0.0);
+		    }
+		}
 
 		/* include modifiers in default title */
 		this_plot->token = end_token = c_token - 1;
@@ -1888,8 +2164,6 @@ eval_plots()
 		this_plot->plot_type = FUNC;
 		this_plot->plot_style = func_style;
 		this_plot->filledcurves_options.opt_given = 0;
-		/* default no palette */
-		this_plot->lp_properties.use_palette = 0;
 		end_token = c_token - 1;
 	    }                   /* end of IS THIS A FILE OR A FUNC block */
 
@@ -1909,26 +2183,36 @@ eval_plots()
 			break;
 		    }
 		    found_token = lookup_table(plot_smooth_tbl, ++c_token);
+		    c_token++;
 
 		    switch(found_token) {
+		    case SMOOTH_UNWRAP:
+		    case SMOOTH_FREQUENCY:
+			this_plot->plot_smooth = found_token;
+			break;
+		    case SMOOTH_KDENSITY:
+			this_plot->smooth_parameter = -1; /* Default */
+			if (almost_equals(c_token,"band$width")) {
+			    c_token++;
+			    this_plot->smooth_parameter = real_expression();
+			}
+			/* Fall through */
 		    case SMOOTH_ACSPLINES:
 		    case SMOOTH_BEZIER:
 		    case SMOOTH_CSPLINES:
 		    case SMOOTH_SBEZIER:
 		    case SMOOTH_UNIQUE:
-		    case SMOOTH_FREQUENCY:
 		    case SMOOTH_CUMULATIVE:
-		    case SMOOTH_KDENSITY:
 		    case SMOOTH_CUMULATIVE_NORMALISED:
+		    case SMOOTH_MONOTONE_CSPLINE:
 			this_plot->plot_smooth = found_token;
+			this_plot->plot_style = LINES;
 			break;
 		    case SMOOTH_NONE:
 		    default:
-			int_error(c_token, "expecting 'unique', 'frequency', 'cumulative', 'cnormal', 'kdensity', 'acsplines', 'csplines', 'bezier' or 'sbezier'");
+			int_error(c_token, "unrecognized 'smooth' option");
 			break;
 		    }
-		    this_plot->plot_style = LINES;
-		    c_token++;      /* skip format */
 		    set_smooth = TRUE;
 		    continue;
 		}
@@ -1974,12 +2258,29 @@ eval_plots()
 		    continue;
 		}
 
+		/* Allow this plot not to affect autoscaling */
+		if (almost_equals(c_token, "noauto$scale")) {
+		    c_token++;
+		    this_plot->noautoscale = TRUE;
+		    continue;
+		}
+
 		/* deal with title */
-		if (almost_equals(c_token, "t$itle")) {
+		if (almost_equals(c_token, "t$itle") || almost_equals(c_token, "not$itle")) {
 		    if (set_title) {
 			duplication=TRUE;
 			break;
 		    }
+		    set_title = TRUE;
+
+		    if (almost_equals(c_token++, "not$itle")) {
+			this_plot->title_is_suppressed = TRUE;
+			if (xtitle != NULL)
+			    xtitle[0] = '\0';
+			if (equals(c_token,","))
+			    continue;
+		    }
+
 		    this_plot->title_no_enhanced = !key->enhanced;
 			/* title can be enhanced if not explicitly disabled */
 		    if (parametric) {
@@ -1988,35 +2289,44 @@ eval_plots()
 			else if (xtitle != NULL)
 			    xtitle[0] = '\0';       /* Remove default title . */
 		    }
-		    c_token++;
 
 		    /* This ugliness is because columnheader can be either a keyword */
 		    /* or a function name.  Yes, the design could have been better. */
 		    if (almost_equals(c_token,"col$umnheader")
 		    && !(equals(c_token,"columnhead") && equals(c_token+1,"(")) ) {
 			df_set_key_title_columnhead(this_plot);
+		    } else if (equals(c_token,"at")) {
+			set_title = FALSE;
 		    } else {
+			char *temp;
 			evaluate_inside_using = TRUE;
-			if (!(this_plot->title = try_to_get_string()))
-			    int_error(c_token, "expecting \"title\" for plot");
+			temp = try_to_get_string();
 			evaluate_inside_using = FALSE; 
+			if (!this_plot->title_is_suppressed) {
+			    if (!(this_plot->title = temp))
+				int_error(c_token, "expecting \"title\" for plot");
+			}
 		    }
-		    set_title = TRUE;
+		    if (equals(c_token,"at")) {
+			c_token++;
+			if (equals(c_token,"end"))
+			    this_plot->title_position = 1;
+			else if (almost_equals(c_token,"beg$inning"))
+			    this_plot->title_position = -1;
+			else
+			    int_error(c_token, "expecting \"at beginning\" or \"at end\"");
+			c_token++;
+		    }
 		    continue;
 		}
 
-		if (almost_equals(c_token, "not$itle")) {
-		    if (set_title) {
-			duplication=TRUE;
-			break;
-		    }
+		if (almost_equals(c_token, "enh$anced")) {
 		    c_token++;
-		    if (isstringvalue(c_token))
-			try_to_get_string(); /* ignore optionally given title string */
-		    this_plot->title_is_suppressed = TRUE;
-		    if (xtitle != NULL)
-			xtitle[0] = '\0';
-		    set_title = TRUE;
+		    this_plot->title_no_enhanced = FALSE;
+		    continue;
+		} else if (almost_equals(c_token, "noenh$anced")) {
+		    c_token++;
+		    this_plot->title_no_enhanced = TRUE;
 		    continue;
 		}
 
@@ -2036,17 +2346,40 @@ eval_plots()
 
 		    if (this_plot->plot_style == IMAGE
 		    ||  this_plot->plot_style == RGBIMAGE
-		    ||  this_plot->plot_style == RGBA_IMAGE)
-			get_image_options(&this_plot->image_properties);
+		    ||  this_plot->plot_style == RGBA_IMAGE) {
+			if (this_plot->plot_type == FUNC)
+			    int_error(c_token, "This plot style is only for data files");
+			else
+			    get_image_options(&this_plot->image_properties);
+		    }
 
 		    if ((this_plot->plot_type == FUNC) &&
 			((this_plot->plot_style & PLOT_STYLE_HAS_ERRORBAR)
 			|| (this_plot->plot_style == LABELPOINTS)
+			|| (this_plot->plot_style == PARALLELPLOT)
 			))
 			{
 			    int_warn(c_token, "This plot style is only for datafiles, reverting to \"points\"");
 			    this_plot->plot_style = POINTSTYLE;
 			}
+		    if (this_plot->plot_style == TABLESTYLE) {
+			if (!table_mode)
+			    int_error(c_token, "'with table' requires a previous 'set table'");
+		    }
+
+		    /* Parallel plots require allocating additional storage.		*/
+		    /* NB: This will be one column more than needed if the final column	*/
+		    /*     contains variable color information. We will free it later.	*/
+		    if (this_plot->plot_style == PARALLELPLOT) {
+			int i;
+			if (df_no_use_specs < 2)
+			    int_error(NO_CARET, "not enough 'using' columns");
+			this_plot->n_par_axes = df_no_use_specs;
+			this_plot->z_n = gp_alloc((df_no_use_specs) * sizeof(double*), "z_n");
+			for (i = 0; i < this_plot->n_par_axes; i++)
+			    this_plot->z_n[i] = gp_alloc(this_plot->p_max * sizeof(double), "z_n[i]");
+		    }
+		
 		    set_with = TRUE;
 		    continue;
 		}
@@ -2086,7 +2419,7 @@ eval_plots()
 			}
 		    }
 		}
-		
+
 #ifdef EAM_OBJECTS
 		/* pick up the special 'units' keyword the 'ellipses' style allows */
 		if (this_plot->plot_style == ELLIPSES) {
@@ -2116,37 +2449,20 @@ eval_plots()
 			    continue;
 			}
 		    }
-		}		
+		}
 #endif
 
-		/* Labels can have font and text property info as plot options */
-		/* In any case we must allocate one instance of the text style */
-		/* that all labels in the plot will share.                     */
-		if (this_plot->plot_style == LABELPOINTS) {
-		    int stored_token = c_token;
-
-		    if (this_plot->labels == NULL) {
-			this_plot->labels = new_text_label(-1);
-			this_plot->labels->pos = JUST_CENTRE;
-			this_plot->labels->layer = LAYER_PLOTLABELS;
-		    }
-		    parse_label_options(this_plot->labels);
-		    if (stored_token != c_token) {
-			if (set_labelstyle) {
-			    duplication = TRUE;
-			    break;
-			} else {
-			    set_labelstyle = TRUE;
-			    continue;
-			}
-		    }
-
-		} else {
+		/* Most plot styles accept line and point properties */
+		/* but do not want font or text properties           */
+		if (this_plot->plot_style != LABELPOINTS) {
 		    int stored_token = c_token;
 		    struct lp_style_type lp = DEFAULT_LP_STYLE_TYPE;
+		    int new_lt = 0;
 
 		    lp.l_type = line_num;
-		    lp.p_type = point_num;
+		    lp.p_type = line_num;
+		    lp.d_type = line_num;
+		    this_plot->base_linetype = line_num;
 
 		    /* user may prefer explicit line styles */
 		    if (prefer_line_styles)
@@ -2157,8 +2473,9 @@ eval_plots()
 		    if (this_plot->plot_style == BOXPLOT)
 			lp.p_type = boxplot_opts.pointtype;
 
-		    lp_parse(&lp, TRUE,
-			     this_plot->plot_style & PLOT_STYLE_HAS_POINT);
+		    new_lt = lp_parse(&lp, LP_ADHOC,
+				     this_plot->plot_style & PLOT_STYLE_HAS_POINT);
+
 		    if (stored_token != c_token) {
 			if (set_lpstyle) {
 			    duplication=TRUE;
@@ -2166,8 +2483,41 @@ eval_plots()
 			} else {
 			    this_plot->lp_properties = lp;
 			    set_lpstyle = TRUE;
+			    if (new_lt)
+				this_plot->base_linetype = new_lt - 1;
+			    if (this_plot->lp_properties.p_type != PT_CHARACTER)
+				continue;
+			}
+		    }
+		}
+
+		/* Labels can have font and text property info as plot options */
+		/* In any case we must allocate one instance of the text style */
+		/* that all labels in the plot will share.                     */
+		if ((this_plot->plot_style == LABELPOINTS)
+		||  (this_plot->plot_style & PLOT_STYLE_HAS_POINT
+			&& this_plot->lp_properties.p_type == PT_CHARACTER)) {
+		    int stored_token = c_token;
+
+		    if (this_plot->labels == NULL) {
+			this_plot->labels = new_text_label(-1);
+			this_plot->labels->pos = CENTRE;
+			this_plot->labels->layer = LAYER_PLOTLABELS;
+		    }
+		    parse_label_options(this_plot->labels, TRUE);
+		    if (stored_token != c_token) {
+			if (set_labelstyle) {
+			    duplication = TRUE;
+			    break;
+			} else {
+			    set_labelstyle = TRUE;
 			    continue;
 			}
+		    } else if (this_plot->lp_properties.p_type == PT_CHARACTER) {
+			if (equals(c_token, ","))
+			    break;
+			else
+			    continue;
 		    }
 		}
 
@@ -2186,12 +2536,8 @@ eval_plots()
 			set_fillstyle = TRUE;
 		    }
 		    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
-			struct lp_style_type lptmp;
-			c_token++;
-			lp_parse(&lptmp, FALSE, FALSE);
-			this_plot->lp_properties.pm3d_color = lptmp.pm3d_color;
-			this_plot->lp_properties.use_palette = TRUE;
-			set_lpstyle = TRUE;
+			parse_colorspec(&fillcolor, TC_VARIABLE);
+			set_fillcolor = TRUE;
 		    }
 		    if (stored_token != c_token)
 			continue;
@@ -2233,12 +2579,12 @@ eval_plots()
 	    /* No line/point style given. As lp_parse also supplies
 	     * the defaults for linewidth and pointsize, call it now
 	     * to define them. */
-	    if (! set_lpstyle) {
+	    if (!set_lpstyle) {
 		this_plot->lp_properties.l_type = line_num;
 		this_plot->lp_properties.l_width = 1.0;
-		this_plot->lp_properties.p_type = point_num;
+		this_plot->lp_properties.p_type = line_num;
+		this_plot->lp_properties.d_type = line_num;
 		this_plot->lp_properties.p_size = pointsize;
-		this_plot->lp_properties.use_palette = 0;
 
 		/* user may prefer explicit line styles */
 		if (prefer_line_styles)
@@ -2249,25 +2595,21 @@ eval_plots()
 		if (this_plot->plot_style == BOXPLOT)
 		    this_plot->lp_properties.p_type = boxplot_opts.pointtype;
 
-		lp_parse(&this_plot->lp_properties, TRUE,
+		lp_parse(&this_plot->lp_properties, LP_ADHOC,
 			 this_plot->plot_style & PLOT_STYLE_HAS_POINT);
+	    }
 
-#ifdef BACKWARDS_COMPATIBLE
-		/* allow old-style syntax - ignore case lt 3 4 for example */
-		if (!END_OF_COMMAND && isanumber(c_token)) {
-		    this_plot->lp_properties.l_type =
-			this_plot->lp_properties.p_type = int_expression() - 1;
-		    if (isanumber(c_token))
-			this_plot->lp_properties.p_type = int_expression() - 1;
-		}
-#endif /* BACKWARDS_COMPATIBLE */
-
+	    /* If this plot style uses a fillstyle and we saw an explicit */
+	    /* fill color, apply it now.				  */
+	    if (this_plot->plot_style & PLOT_STYLE_HAS_FILL){
+		if (set_fillcolor)
+		    this_plot->lp_properties.pm3d_color = fillcolor;
 	    }
 
 	    /* Some low-level routines expect to find the pointflag attribute */
 	    /* in lp_properties (they don't have access to the full header.   */
 	    if (this_plot->plot_style & PLOT_STYLE_HAS_POINT)
-		this_plot->lp_properties.pointflag = TRUE;
+		this_plot->lp_properties.flags |= LP_SHOW_POINTS;
 
 	    /* Rule out incompatible line/point/style options */
 	    if (this_plot->plot_type == FUNC) {
@@ -2287,7 +2629,7 @@ eval_plots()
 		case CIRCLES:
 		case YERRORBARS:
 		case YERRORLINES:
-				break;	
+				break;
 		default:
 				int_error(NO_CARET, 
 				    "This plot style is not available in polar mode");
@@ -2312,18 +2654,28 @@ eval_plots()
 	    this_plot->x_axis = x_axis;
 	    this_plot->y_axis = y_axis;
 
+	    /* If we got this far without initializing the character font, do it now */
+	    if (this_plot->plot_style & PLOT_STYLE_HAS_POINT
+	    &&  this_plot->lp_properties.p_type == PT_CHARACTER) {
+		if (this_plot->labels == NULL) {
+		    this_plot->labels = new_text_label(-1);
+		    this_plot->labels->pos = CENTRE;
+		    parse_label_options(this_plot->labels, 2);
+		}
+	    }
+
 	    /* If we got this far without initializing the label list, do it now */
 	    if (this_plot->plot_style == LABELPOINTS) {
 		if (this_plot->labels == NULL) {
 		    this_plot->labels = new_text_label(-1);
-		    this_plot->labels->pos = JUST_CENTRE;
+		    this_plot->labels->pos = CENTRE;
 		    this_plot->labels->layer = LAYER_PLOTLABELS;
 		}
 		this_plot->labels->place.scalex =
 		    (x_axis == SECOND_X_AXIS) ? second_axes : first_axes;
 		this_plot->labels->place.scaley =
 		    (y_axis == SECOND_Y_AXIS) ? second_axes : first_axes;
-		
+
 		/* Needed for variable color - June 2010 */
 		this_plot->lp_properties.pm3d_color = this_plot->labels->textcolor;
 		if (this_plot->labels->textcolor.type == TC_VARIABLE)
@@ -2332,7 +2684,7 @@ eval_plots()
 		/* We want to trigger the variable color mechanism even if 
 		 * there was no 'textcolor variable/palette/rgb var' , 
 		 * but there was a 'point linecolor variable/palette/rgb var'. */
-		if (this_plot->labels->lp_properties.pointflag > 0
+		if ((this_plot->labels->lp_properties.flags & LP_SHOW_POINTS)
 		&& this_plot->labels->textcolor.type != TC_Z
 		&& this_plot->labels->textcolor.type != TC_VARIABLE
 		&& (this_plot->labels->textcolor.type != TC_RGB 
@@ -2369,8 +2721,7 @@ eval_plots()
 		/* Current histogram always goes at the front of the list */
 		if (this_plot->histogram_sequence == 0) {
 		    this_plot->histogram = gp_alloc(sizeof(struct histogram_style), "New histogram");
-		    init_histogram(this_plot->histogram,histogram_title);
-		    histogram_title = NULL;
+		    init_histogram(this_plot->histogram, &histogram_title);
 		    this_plot->histogram->start = newhist_start;
 		    this_plot->histogram->startcolor = newhist_color;
 		    this_plot->histogram->startpattern = newhist_pattern;
@@ -2390,26 +2741,27 @@ eval_plots()
 	    }
 
 	    /* Styles that use palette */
-	    if (this_plot->plot_style == IMAGE)
-		this_plot->lp_properties.use_palette = 1;
 
 	    /* we can now do some checks that we deferred earlier */
 
 	    if (this_plot->plot_type == DATA) {
 		if (specs < 0) {
 		    /* Error check to handle missing or unreadable file */
-		    if (this_plot->plot_style & PLOT_STYLE_HAS_POINT)
-			++point_num;
 		    ++line_num;
 		    this_plot->plot_type = NODATA;
 		    goto SKIPPED_EMPTY_FILE;
 		}
-		if (! (uses_axis[x_axis] & USES_AXIS_FOR_DATA)
-		    && X_AXIS.autoscale) {
-		    if (X_AXIS.autoscale & AUTOSCALE_MIN)
-			X_AXIS.min = VERYLARGE;
-		    if (X_AXIS.autoscale & AUTOSCALE_MAX)
-			X_AXIS.max = -VERYLARGE;
+		/* Reset flags to auto-scale X axis to contents of data set */
+		if (!(uses_axis[x_axis] & USES_AXIS_FOR_DATA) && X_AXIS.autoscale) {
+		    struct axis *scaling_axis;
+		    if (x_axis == SECOND_X_AXIS && !X_AXIS.linked_to_primary)
+		    	scaling_axis = &axis_array[SECOND_X_AXIS];
+		    else
+		    	scaling_axis = &axis_array[FIRST_X_AXIS];
+		    if (scaling_axis->autoscale & AUTOSCALE_MIN)
+			scaling_axis->min = VERYLARGE;
+		    if (scaling_axis->autoscale & AUTOSCALE_MAX)
+			scaling_axis->max = -VERYLARGE;
 		}
 		if (X_AXIS.datatype == DT_TIMEDATE) {
 		    if (specs < 2)
@@ -2441,15 +2793,13 @@ eval_plots()
 		/* don't increment the default line/point properties if
 		 * this_plot is an image */
 	    ) {
-		if (this_plot->plot_style & PLOT_STYLE_HAS_POINT)
-		    ++point_num;
 		++line_num;
 	    }
 	    if (this_plot->plot_type == DATA) {
 		/* actually get the data now */
 		if (get_data(this_plot) == 0) {
-		    /* EAM 2005 - warn, but keep going */
-		    int_warn(c_token-1,"Skipping data file with no valid points");
+		    if (!forever_iteration(plot_iterator))
+			int_warn(NO_CARET,"Skipping data file with no valid points");
 		    this_plot->plot_type = NODATA;
 		    goto SKIPPED_EMPTY_FILE;
 		}
@@ -2461,19 +2811,20 @@ eval_plots()
 		    box_range_fiddling(this_plot);
 		if (this_plot->plot_style == BOXPLOT)
 		    boxplot_range_fiddling(this_plot);
+		if (this_plot->plot_style == IMPULSES)
+		    impulse_range_fiddling(this_plot);
+
 		if (this_plot->plot_style == RGBIMAGE || this_plot->plot_style == RGBA_IMAGE) {
 		    if (CB_AXIS.autoscale & AUTOSCALE_MIN)
 			CB_AXIS.min = 0;
 		    if (CB_AXIS.autoscale & AUTOSCALE_MAX)
 			CB_AXIS.max = 255;
 		}
-
-		/* if needed, sort boxplot factors and assign tic labels to them */
-		if (this_plot->plot_style == BOXPLOT && this_plot->boxplot_factors > 0) {
-		     if (boxplot_opts.sort_factors)
-			sort_boxplot_factors(this_plot);
-		     if (boxplot_opts.labels != BOXPLOT_FACTOR_LABELS_OFF)
-			add_tics_boxplot_factors(this_plot);
+		if (this_plot->plot_style == TABLESTYLE) {
+		    Y_AXIS.min = Y_AXIS.max = not_a_number();
+		}
+		if (polar) {
+		    polar_range_fiddling(this_plot);
 		}
 
 		/* sort */
@@ -2486,6 +2837,7 @@ eval_plots()
 		case SMOOTH_CSPLINES:
 		case SMOOTH_ACSPLINES:
 		case SMOOTH_SBEZIER:
+		case SMOOTH_MONOTONE_CSPLINE:
 		    sort_points(this_plot);
 		    cp_implode(this_plot);
 		case SMOOTH_NONE:
@@ -2497,6 +2849,9 @@ eval_plots()
 		switch (this_plot->plot_smooth) {
 		/* create new data set by evaluation of
 		 * interpolation routines */
+		case SMOOTH_UNWRAP:
+		    gen_interp_unwrap(this_plot);
+		    break;
 		case SMOOTH_FREQUENCY:
 		case SMOOTH_CUMULATIVE:
 		case SMOOTH_CUMULATIVE_NORMALISED:
@@ -2506,16 +2861,21 @@ eval_plots()
 		case SMOOTH_ACSPLINES:
 		case SMOOTH_BEZIER:
 		case SMOOTH_SBEZIER:
+		    gen_interp(this_plot);
+		    break;
 		case SMOOTH_KDENSITY:
 		    gen_interp(this_plot);
+		    fill_gpval_float("GPVAL_KDENSITY_BANDWIDTH", 
+			fabs(this_plot->smooth_parameter));
+		    break;
+		case SMOOTH_MONOTONE_CSPLINE:
+		    mcs_interp(this_plot);
+		    break;
 		case SMOOTH_NONE:
 		case SMOOTH_UNIQUE:
 		default:
 		    break;
 		}
-
-		/* now that we know the plot style, adjust the x- and yrange */
-		/* adjust_range(this_plot); no longer needed */
 
 		/* Images are defined by a grid representing centers of pixels.
 		 * Compensate for extent of the image so `set autoscale fix`
@@ -2548,8 +2908,13 @@ eval_plots()
 	/* Iterate-over-plot mechanism */
 	if (empty_iteration(plot_iterator) && this_plot) {
 	    this_plot->plot_type = NODATA;
+	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == NODATA)) {
+	    highest_iteration = plot_iterator->iteration;
+	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == FUNC)) {
+	    int_error(NO_CARET,"unbounded iteration in function plot");
 	} else if (next_iteration(plot_iterator)) {
 	    c_token = start_token;
+	    highest_iteration = plot_iterator->iteration;
 	    continue;
 	}
 
@@ -2590,7 +2955,10 @@ eval_plots()
 	/* check that xmin -> xmax is not too small */
 	axis_checked_extend_empty_range(FIRST_X_AXIS, "x range is invalid");
 
-	if (uses_axis[SECOND_X_AXIS] & USES_AXIS_FOR_DATA) {
+	if (axis_array[SECOND_X_AXIS].linked_to_primary) {
+	    clone_linked_axes(SECOND_X_AXIS, FIRST_X_AXIS);
+	    /* FIXME: This obsoletes OUTRANGE/INRANGE for secondary axis data */
+	} else if (uses_axis[SECOND_X_AXIS] & USES_AXIS_FOR_DATA) {
 	    /* check that x2min -> x2max is not too small */
 	    axis_checked_extend_empty_range(SECOND_X_AXIS, "x2 range is invalid");
 	} else if (axis_array[SECOND_X_AXIS].autoscale) {
@@ -2648,15 +3016,22 @@ eval_plots()
 
 	    if (is_definition(c_token)) {
 		define();
-		if (!equals(c_token,",")) {
-		    was_definition = TRUE;
-		    continue;
-		}
+		if (equals(c_token, ","))
+		    c_token++;
+		was_definition = TRUE;
+		continue;
 
 	    } else {
 		struct at_type *at_ptr;
 		char *name_str;
+		int sample_range_token;
 		was_definition = FALSE;
+
+		/* Forgive trailing comma on a multi-element plot command */
+		if (END_OF_COMMAND || this_plot == NULL) {
+		    int_warn(c_token, "ignoring trailing comma in plot command");
+		    break;
+		}
 
 		/* HBB 20000820: now globals in 'axis.c' */
 		x_axis = this_plot->x_axis;
@@ -2664,16 +3039,26 @@ eval_plots()
 
 		plot_num++;
 
+		/* Check for a sampling range. */
+		/* Only relevant to function plots, and only needed in second pass. */
+		clear_sample_range(x_axis);
+		sample_range_token = parse_range(SAMPLE_AXIS);
 		dummy_func = &plot_func;
-	
+
 		if (almost_equals(c_token, "newhist$ogram")) {
 		    /* Make sure this isn't interpreted as a function */
 		    name_str = "";
-		} else
-
-		/* WARNING: do NOT free name_str */
-		/* FIXME: should this be saved in "this_plot"? */
-		name_str = string_or_express(&at_ptr);
+		} else {
+		    /* Allow replacement of the dummy variable in a function */
+		    if (sample_range_token > 0)
+			copy_str(c_dummy_var[0], sample_range_token, MAX_ID_LEN);
+		    else if (sample_range_token < 0)
+			strcpy(c_dummy_var[0], set_dummy_var[0]);
+		    else
+			strcpy(c_dummy_var[0], orig_dummy_var);
+		    /* WARNING: do NOT free name_str */
+		    name_str = string_or_express(&at_ptr);
+		}
 
 		if (!name_str) {            /* function to plot */
 		    if (parametric) {   /* toggle parametric axes */
@@ -2682,8 +3067,14 @@ eval_plots()
 		    plot_func.at = at_ptr;
 
 		    if (!parametric && !polar) {
-			t_min = X_AXIS.min;
-			t_max = X_AXIS.max;
+			if (sample_range_token != 0) {
+			    t_min = axis_array[SAMPLE_AXIS].min;
+			    t_max = axis_array[SAMPLE_AXIS].max;
+			} else {
+			    t_min = X_AXIS.min;
+			    t_max = X_AXIS.max;
+			}
+			/* FIXME: What if SAMPLE_AXIS is not x_axis? */
 			axis_unlog_interval(x_axis, &t_min, &t_max, 1);
 			t_step = (t_max - t_min) / (samples_1 - 1);
 		    }
@@ -2694,6 +3085,7 @@ eval_plots()
 
 			/* Zero is often a special point in a function domain.	*/
 			/* Make sure we don't miss it due to round-off error.	*/
+			/* NB: This is a stricter test than CheckZero(). 	*/
 			if ((fabs(t) < 1.e-9) && (fabs(t_step) > 1.e-6))
 			    t = 0.0;
 
@@ -2711,7 +3103,6 @@ eval_plots()
 			    /* Jan 2010 - initialize all fields! */
 			    memset(&this_plot->points[i], 0, sizeof(struct coordinate));
 			}
-
 
 			temp = real(&a);
 
@@ -2742,7 +3133,6 @@ eval_plots()
 				    this_plot->points[i].type = OUTRANGE;
 			    }
 			    if (temp < R_AXIS.min) {
-				/* FIXME: could do this outside the loop */
 				if (R_AXIS.autoscale & AUTOSCALE_MIN)
 				    R_AXIS.min = 0;
 			    }
@@ -2779,15 +3169,22 @@ eval_plots()
 			    	this_plot->points[i].y, y, this_plot->points[i].type, y_axis,
 			        this_plot->noautoscale, NOOP, goto come_here_if_undefined);
 			} else {        /* neither parametric or polar */
-			    /* If non-para, it must be INRANGE */
 			    /* logscale ? log(x) : x */
 			    this_plot->points[i].x = t;
+
+			    /* A sampled function can only be OUTRANGE if it has a private range */
+			    if (sample_range_token != 0) {
+				double xx = AXIS_DE_LOG_VALUE(x_axis, t);
+				if (!inrange(xx, axis_array[this_plot->x_axis].min,
+						axis_array[this_plot->x_axis].max))
+				    this_plot->points[i].type = OUTRANGE;
+			    }
 
 			    /* For boxes [only] check use of boxwidth */
 			    if ((this_plot->plot_style == BOXES)
 			    &&  (boxwidth >= 0 && boxwidth_is_absolute)) {
 				double xlow, xhigh;
-				int dmy_type = INRANGE;
+				coord_type dmy_type = INRANGE;
 				this_plot->points[i].z = 0;
 				if (axis_array[this_plot->x_axis].log) {
 				    double base = axis_array[this_plot->x_axis].base;
@@ -2797,12 +3194,24 @@ eval_plots()
 				    xlow = x - boxwidth/2;
 				    xhigh = x + boxwidth/2;
 				}
-				STORE_WITH_LOG_AND_UPDATE_RANGE( this_plot->points[i].xlow, xlow, dmy_type, x_axis,
-								    this_plot->noautoscale, NOOP, NOOP );
+				STORE_WITH_LOG_AND_UPDATE_RANGE( this_plot->points[i].xlow,
+					xlow, dmy_type, x_axis,
+					this_plot->noautoscale, NOOP, NOOP );
 				dmy_type = INRANGE;
-				STORE_WITH_LOG_AND_UPDATE_RANGE( this_plot->points[i].xhigh, xhigh, dmy_type, x_axis,
-								    this_plot->noautoscale, NOOP, NOOP );
+				STORE_WITH_LOG_AND_UPDATE_RANGE( this_plot->points[i].xhigh, 
+					xhigh, dmy_type, x_axis,
+					this_plot->noautoscale, NOOP, NOOP );
 			    }
+
+			    if (this_plot->plot_style == FILLEDCURVES) {
+				this_plot->points[i].xhigh = this_plot->points[i].x;
+				STORE_WITH_LOG_AND_UPDATE_RANGE(
+				    this_plot->points[i].yhigh,
+				    this_plot->filledcurves_options.at,
+				    this_plot->points[i].type, y_axis,
+				    TRUE, NOOP, NOOP);
+			    }
+			    
 			    /* Fill in additional fields needed to draw a circle */
 #ifdef EAM_OBJECTS
 			    if (this_plot->plot_style == CIRCLES) {
@@ -2813,10 +3222,11 @@ eval_plots()
 				this_plot->points[i].z = DEFAULT_RADIUS;
 				this_plot->points[i].ylow = default_ellipse.o.ellipse.orientation;
 			    }
-#endif	
+#endif
 
-			    STORE_WITH_LOG_AND_UPDATE_RANGE(this_plot->points[i].y, temp, this_plot->points[i].type, in_parametric ? x_axis : y_axis,
-			    				    this_plot->noautoscale, NOOP, goto come_here_if_undefined);
+			    STORE_WITH_LOG_AND_UPDATE_RANGE(this_plot->points[i].y, temp, 
+			    	this_plot->points[i].type, in_parametric ? x_axis : y_axis,
+			    	this_plot->noautoscale, NOOP, goto come_here_if_undefined);
 
 			    /* could not use a continue in this case */
 			  come_here_if_undefined:
@@ -2826,6 +3236,7 @@ eval_plots()
 		    }   /* loop over samples_1 */
 		    this_plot->p_count = i;     /* samples_1 */
 		}
+
 		/* skip all modifers func / whole of data plots */
 		c_token = this_plot->token;
 
@@ -2834,17 +3245,27 @@ eval_plots()
 		this_plot = this_plot->next;
 	    }
 
+	    /* Jan 2014: Earlier 2.6 versions missed this case,   */
+	    /*           breaking iteration over parametric plots */
+	    if (in_parametric) {
+		if (equals(c_token, ",")) {
+		    c_token++;
+		    continue;
+		}
+	    }
+
 	    /* Iterate-over-plot mechanism */
-	    if (!in_parametric && next_iteration(plot_iterator)) {
-		c_token = start_token;
-		continue;
+	    if (next_iteration(plot_iterator)) {
+		if (plot_iterator->iteration <= highest_iteration) {
+		    c_token = start_token;
+		    continue;
+		}
 	    }
 
 	    plot_iterator = cleanup_iteration(plot_iterator);
 	    if (equals(c_token, ",")) {
 		c_token++;
-		if (!in_parametric)
-		    plot_iterator = check_for_iteration();
+		plot_iterator = check_for_iteration();
 	    } else
 		break;
 	}
@@ -2860,6 +3281,12 @@ eval_plots()
 		axis_checked_extend_empty_range(SECOND_X_AXIS, NULL);
 	    }
 	}
+
+	/* This is the earliest that polar autoscaling can be done for function plots */
+	if (polar) {
+	    polar_range_fiddling(first_plot);
+	}
+
     }   /* some_functions */
 
     /* if first_plot is NULL, we have no functions or data at all. This can
@@ -2885,6 +3312,8 @@ eval_plots()
 	    int_error(NO_CARET, "all points undefined!");
 	axis_revert_and_unlog_range(SECOND_X_AXIS);
     } else {
+	/* FIXME: If this triggers, doesn't it clobber linked axes? */
+	/*        Maybe we should just call clone_linked_axes()?    */
 	assert(uses_axis[FIRST_X_AXIS]);
 	if (axis_array[SECOND_X_AXIS].autoscale & AUTOSCALE_MIN)
 	    axis_array[SECOND_X_AXIS].min = axis_array[FIRST_X_AXIS].min;
@@ -2906,7 +3335,9 @@ eval_plots()
 	axis_checked_extend_empty_range(FIRST_Y_AXIS, "all points y value undefined!");
 	axis_revert_and_unlog_range(FIRST_Y_AXIS);
     }
-    if (uses_axis[SECOND_Y_AXIS]) {
+    if (uses_axis[SECOND_Y_AXIS] && axis_array[SECOND_Y_AXIS].linked_to_primary) {
+	clone_linked_axes(SECOND_Y_AXIS, FIRST_Y_AXIS);
+    } else if (uses_axis[SECOND_Y_AXIS]) {
 	axis_checked_extend_empty_range(SECOND_Y_AXIS, "all points y2 value undefined!");
 	axis_revert_and_unlog_range(SECOND_Y_AXIS);
     } else {
@@ -2928,6 +3359,12 @@ eval_plots()
 	if (axis_array[FIRST_Y_AXIS].autoscale & AUTOSCALE_MAX)
 	    axis_array[FIRST_Y_AXIS].max = axis_array[SECOND_Y_AXIS].max;
     }
+
+    /* June 2014 - This call was in boundary(), called from do_plot()
+     * but it caused problems if do_plot() itself was called for a refresh
+     * rather than for plot/replot.  So we call it here instead.
+     */
+    set_cbminmax();
 
     /* the following ~5 lines were moved from the end of the
      * function to here, as do_plot calles term->text, which
@@ -2957,11 +3394,8 @@ eval_plots()
 	 */
 	save_writeback_all_axes();
 
-#ifdef VOLATILE_REFRESH
 	/* Mark these plots as safe for quick refresh */
-	refresh_nplots = plot_num;
-	refresh_ok = 2;
-#endif
+	SET_REFRESH_OK(E_REFRESH_OK_2D, plot_num);
     }
 
     /* update GPVAL_ variables available to user */
@@ -3027,16 +3461,32 @@ parametric_fixup(struct curve_points *start_plot, int *plot_num)
 		    double r = yp->points[i].y;
 		    double t = xp->points[i].y * ang2rad;
 		    double x, y;
+
 		    if (!(R_AXIS.autoscale & AUTOSCALE_MAX) && r > R_AXIS.max)
 			yp->points[i].type = OUTRANGE;
-		    if (!(R_AXIS.autoscale & AUTOSCALE_MIN)) {
-			/* store internally as if plotting r(t)-rmin */
-			r -= R_AXIS.min;
+
+		    /* Fill in the R_AXIS min/max if autoscaling */
+		    /* EAM FIXME: This was Bug #1323.  What about log scale? */
+		    if ((R_AXIS.autoscale & AUTOSCALE_MAX) && (fabs(r) > R_AXIS.max)) {
+			if ((R_AXIS.max_constraint & CONSTRAINT_UPPER)
+			&&  (R_AXIS.max_ub < fabs(r)))
+			    R_AXIS.max = R_AXIS.max_ub;
+			else
+			    R_AXIS.max = fabs(r);
 		    }
+		    if (R_AXIS.autoscale & AUTOSCALE_MIN) {
+			    R_AXIS.min = 0;
+		    } else {
+			/* store internally as if plotting r(t)-rmin */
+			r -= (r > 0) ? R_AXIS.min : -R_AXIS.min;
+		    }
+
+		    /* Convert from polar to cartesian for plotting */
 		    x = r * cos(t);
 		    y = r * sin(t);
+
 		    if (boxwidth >= 0 && boxwidth_is_absolute) {
-			int dmy_type = INRANGE;
+			coord_type dmy_type = INRANGE;
 			STORE_WITH_LOG_AND_UPDATE_RANGE( yp->points[i].xlow, x - boxwidth/2, dmy_type, xp->x_axis,
 							 xp->noautoscale, NOOP, NOOP );
 			dmy_type = INRANGE;
@@ -3053,7 +3503,7 @@ parametric_fixup(struct curve_points *start_plot, int *plot_num)
 		    double y = yp->points[i].y;
 
 		    if (boxwidth >= 0 && boxwidth_is_absolute) {
-			int dmy_type = INRANGE;
+			coord_type dmy_type = INRANGE;
 			STORE_WITH_LOG_AND_UPDATE_RANGE( yp->points[i].xlow, x - boxwidth/2, dmy_type, yp->x_axis,
 							 xp->noautoscale, NOOP, NOOP );
 			dmy_type = INRANGE;

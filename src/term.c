@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: term.c,v 1.225.2.9 2012/05/14 17:25:48 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: term.c,v 1.296.2.22 2016/04/15 18:00:40 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - term.c */
@@ -92,6 +92,7 @@ static char *RCSid() { return RCSid("$Id: term.c,v 1.225.2.9 2012/05/14 17:25:48
 #include "util.h"
 #include "version.h"
 #include "misc.h"
+#include "multiplot.h"
 
 #ifdef USE_MOUSE
 #include "mouse.h"
@@ -102,9 +103,11 @@ long mouse_mode = 0;
 char* mouse_alt_string = NULL;
 #endif
 
-#ifdef _Windows
+#ifdef WIN32
+/* FIXME: Prototypes are in win/wcommon.h */
 FILE *open_printer __PROTO((void));     /* in wprinter.c */
 void close_printer __PROTO((FILE * outfile));
+# include "win/winmain.h"
 # ifdef __MSC__
 #  include <malloc.h>
 #  include <io.h>
@@ -139,6 +142,9 @@ TBOOLEAN term_initialised;
 /* Whichever one is used first to plot, this locks out the other. */
 void *term_interlock = NULL;
 
+/* true if "set monochrome" */
+TBOOLEAN monochrome = FALSE;
+
 /* true if in multiplot mode */
 TBOOLEAN multiplot = FALSE;
 
@@ -147,7 +153,7 @@ enum set_encoding_id encoding;
 /* table of encoding names, for output of the setting */
 const char *encoding_names[] = {
     "default", "iso_8859_1", "iso_8859_2", "iso_8859_9", "iso_8859_15",
-    "cp437", "cp850", "cp852", "cp950", "cp1250", "cp1251", "cp1254", 
+    "cp437", "cp850", "cp852", "cp950", "cp1250", "cp1251", "cp1252", "cp1254",
     "koi8r", "koi8u", "sjis", "utf8", NULL };
 /* 'set encoding' options */
 const struct gen_table set_encoding_tbl[] =
@@ -164,6 +170,7 @@ const struct gen_table set_encoding_tbl[] =
     { "cp950", S_ENC_CP950 },
     { "cp1250", S_ENC_CP1250 },
     { "cp1251", S_ENC_CP1251 },
+    { "cp1252", S_ENC_CP1252 },
     { "cp1254", S_ENC_CP1254 },
     { "koi8$r", S_ENC_KOI8_R },
     { "koi8$u", S_ENC_KOI8_U },
@@ -171,14 +178,12 @@ const struct gen_table set_encoding_tbl[] =
     { NULL, S_ENC_INVALID }
 };
 
-const char *arrow_head_names[4] = 
+const char *arrow_head_names[4] =
     {"nohead", "head", "backhead", "heads"};
 
-/* HBB 20020225: moved here, from ipc.h, where it never should have
- * been. */
+enum { IPC_BACK_UNUSABLE = -2, IPC_BACK_CLOSED = -1 };
 #ifdef PIPE_IPC
-/* HBB 20020225: currently not used anywhere outside term.c --> make
- * it static */
+/* HBB 20020225: currently not used anywhere outside term.c */
 static SELECT_TYPE_ARG1 ipc_back_fd = IPC_BACK_CLOSED;
 #endif
 
@@ -196,6 +201,7 @@ TBOOLEAN ignore_enhanced_text = FALSE;
 
 /* Recycle count for user-defined linetypes */
 int linetype_recycle_count = 0;
+int mono_recycle_count = 0;
 
 
 /* Internal variables */
@@ -219,25 +225,30 @@ static double term_pointsize=1;
 
 static void term_suspend __PROTO((void));
 static void term_close_output __PROTO((void));
-static struct termentry *change_term __PROTO((const char *name, int length));
 
 static void null_linewidth __PROTO((double));
 static void do_point __PROTO((unsigned int x, unsigned int y, int number));
 static void do_pointsize __PROTO((double size));
 static void line_and_point __PROTO((unsigned int x, unsigned int y, int number));
 static void do_arrow __PROTO((unsigned int sx, unsigned int sy, unsigned int ex, unsigned int ey, int head));
+static void null_dashtype __PROTO((int type, t_dashtype *custom_dash_pattern));
 
 static int null_text_angle __PROTO((int ang));
 static int null_justify_text __PROTO((enum JUSTIFY just));
 static int null_scale __PROTO((double x, double y));
 static void null_layer __PROTO((t_termlayer layer));
+static int null_set_font __PROTO((const char *font));
+static void null_set_color __PROTO((struct t_colorspec *colorspec));
 static void options_null __PROTO((void));
+static void graphics_null __PROTO((void));
 static void UNKNOWN_null __PROTO((void));
 static void MOVE_null __PROTO((unsigned int, unsigned int));
 static void LINETYPE_null __PROTO((int));
 static void PUTTEXT_null __PROTO((unsigned int, unsigned int, const char *));
 
 static int strlen_tex __PROTO((const char *));
+
+static char *stylefont __PROTO((const char *fontname, TBOOLEAN isbold, TBOOLEAN isitalic));
 
 /* Used by terminals and by shared routine parse_term_size() */
 typedef enum {
@@ -246,66 +257,6 @@ typedef enum {
     CM
 } size_units;
 static size_units parse_term_size __PROTO((float *xsize, float *ysize, size_units def_units));
-
-/*
- * Bookkeeping and support routine for 'set multiplot layout <rows>, <cols>'
- * July 2004
- * Volker Dobler <v.dobler@web.de>
- */
-
-static void mp_layout_size_and_offset __PROTO((void));
-
-enum set_multiplot_id {
-    S_MULTIPLOT_LAYOUT,
-    S_MULTIPLOT_COLUMNSFIRST, S_MULTIPLOT_ROWSFIRST, S_MULTIPLOT_SCALE,
-    S_MULTIPLOT_DOWNWARDS, S_MULTIPLOT_UPWARDS,
-    S_MULTIPLOT_OFFSET, S_MULTIPLOT_TITLE, S_MULTIPLOT_INVALID
-};
-
-static const struct gen_table set_multiplot_tbl[] =
-{
-    { "lay$out", S_MULTIPLOT_LAYOUT },
-    { "col$umnsfirst", S_MULTIPLOT_COLUMNSFIRST },
-    { "row$sfirst", S_MULTIPLOT_ROWSFIRST },
-    { "down$wards", S_MULTIPLOT_DOWNWARDS },
-    { "up$wards", S_MULTIPLOT_UPWARDS },
-    { "sca$le", S_MULTIPLOT_SCALE },
-    { "off$set", S_MULTIPLOT_OFFSET },
-    { "ti$tle", S_MULTIPLOT_TITLE },
-    { NULL, S_MULTIPLOT_INVALID }
-};
-
-# define MP_LAYOUT_DEFAULT {          \
-    FALSE,	/* auto_layout */         \
-    0,		/* current_panel */       \
-    0, 0,	/* num_rows, num_cols */  \
-    FALSE,	/* row_major */           \
-    TRUE,	/* downwards */           \
-    0, 0,	/* act_row, act_col */    \
-    1, 1,	/* xscale, yscale */      \
-    0, 0,	/* xoffset, yoffset */    \
-    0,0,0,0,	/* prev_ sizes and offsets */ \
-    EMPTY_LABELSTRUCT, 0.0 \
-}
-
-static struct {
-    TBOOLEAN auto_layout;  /* automatic layout if true */
-    int current_panel;     /* initialized to 0, incremented after each plot */
-    int num_rows;          /* number of rows in layout */
-    int num_cols;          /* number of columns in layout */
-    TBOOLEAN row_major;    /* row major mode if true, column major else */
-    TBOOLEAN downwards;    /* prefer downwards or upwards direction */
-    int act_row;           /* actual row in layout */
-    int act_col;           /* actual column in layout */
-    double xscale;         /* factor for horizontal scaling */
-    double yscale;         /* factor for vertical scaling */
-    double xoffset;        /* horizontal shift */
-    double yoffset;        /* horizontal shift */
-    double prev_xsize, prev_ysize, prev_xoffset, prev_yoffset;
-			   /* values before 'set multiplot layout' */
-    text_label title;    /* goes above complete set of plots */
-    double title_height;   /* fractional height reserved for title */
-} mp_layout = MP_LAYOUT_DEFAULT;
 
 
 #ifdef VMS
@@ -341,7 +292,7 @@ void fflush_binary();
 #endif
 
 #if defined(__WATCOMC__) || defined(__MSC__)
-# include <io.h>        /* for setmode() */
+# include <io.h>	/* for setmode() */
 #endif
 
 #define NICE_LINE               0
@@ -426,7 +377,15 @@ term_set_output(char *dest)
 #if defined(PIPES)
 	if (*dest == '|') {
 	    restrict_popen();
-	    if ((f = popen(dest + 1, POPEN_MODE)) == (FILE *) NULL)
+#ifdef _Windows
+	    if (term && (term->flags & TERM_BINARY))
+		f = popen(dest + 1, "wb");
+	    else
+		f = popen(dest + 1, "w");
+#else
+	    f = popen(dest + 1, "w");
+#endif
+	    if (f == (FILE *) NULL)
 		os_error(c_token, "cannot create pipe; output not changed");
 	    else
 		output_pipe_open = TRUE;
@@ -510,7 +469,7 @@ term_initialise()
 	 */
 	char *temp = gp_alloc(strlen(outstr) + 1, "temp file string");
 	if (temp) {
-            FPRINTF((stderr, "term_initialise: reopening \"%s\" as %s\n",
+	    FPRINTF((stderr, "term_initialise: reopening \"%s\" as %s\n",
 		     outstr, term->flags & TERM_BINARY ? "binary" : "text"));
 	    strcpy(temp, outstr);
 	    term_set_output(temp);      /* will free outstr */
@@ -551,7 +510,7 @@ term_start_plot()
     FPRINTF((stderr, "term_start_plot()\n"));
 
     if (!term_initialised)
-        term_initialise();
+	term_initialise();
 
     if (!term_graphics) {
 	FPRINTF((stderr, "- calling term->graphics()\n"));
@@ -591,37 +550,13 @@ term_end_plot()
 
     /* Sync point for epslatex text positioning */
     (*term->layer)(TERM_LAYER_END_TEXT);
-    
+
     if (!multiplot) {
 	FPRINTF((stderr, "- calling term->text()\n"));
 	(*term->text) ();
 	term_graphics = FALSE;
     } else {
-	mp_layout.current_panel++;
-	if (mp_layout.auto_layout) {
-	    if (mp_layout.row_major) {
-		mp_layout.act_row++;
-		if (mp_layout.act_row == mp_layout.num_rows ) {
-		    mp_layout.act_row = 0;
-		    mp_layout.act_col++;
-		    if (mp_layout.act_col == mp_layout.num_cols ) {
-			/* int_warn(NO_CARET,"will overplot first plot"); */
-			mp_layout.act_col = 0;
-		    }
-		}
-	    } else { /* column-major */
-		mp_layout.act_col++;
-		if (mp_layout.act_col == mp_layout.num_cols ) {
-		    mp_layout.act_col = 0;
-		    mp_layout.act_row++;
-		    if (mp_layout.act_row == mp_layout.num_rows ) {
-			/* int_warn(NO_CARET,"will overplot first plot"); */
-			mp_layout.act_col = 0;
-		    }
-		}
-	    }
-	    mp_layout_size_and_offset();
-	}
+	multiplot_next();
     }
 #ifdef VMS
     if (opened_binary)
@@ -634,202 +569,6 @@ term_end_plot()
 #ifdef USE_MOUSE
     recalc_statusline();
     update_ruler();
-#endif
-}
-
-void
-term_start_multiplot()
-{
-    FPRINTF((stderr, "term_start_multiplot()\n"));
-
-    c_token++;
-    if (multiplot)
-	term_end_multiplot();
-
-    term_start_plot();
-
-    mp_layout.auto_layout = FALSE;
-    mp_layout.current_panel = 0;
-
-    /* Parse options (new in version 4.1 */
-    while (!END_OF_COMMAND) {
-	char *s;
-
-	if (almost_equals(c_token, "ti$tle")) {
-	    c_token++;
-	    if ((s = try_to_get_string())) {
-		free(mp_layout.title.text);
-		mp_layout.title.text = s;
- 	    }
- 	    continue;
-       }
-
-       if (equals(c_token, "font")) {
-	    c_token++;
- 	    if ((s = try_to_get_string())) {
- 		free(mp_layout.title.font);
- 		mp_layout.title.font = s;
-	    }
-	    continue;
-	}
-
-	if (almost_equals(c_token, "lay$out")) {
-	    if (mp_layout.auto_layout)
-		int_error(c_token, "too many layout commands");
-	    else
-		mp_layout.auto_layout = TRUE;
-
-	    c_token++;
-	    if (END_OF_COMMAND) {
-		int_error(c_token,"expecting '<num_cols>,<num_rows>'");
-	    }
-	    
-	    /* read row,col */
-	    mp_layout.num_rows = int_expression();
-	    if (END_OF_COMMAND || !equals(c_token,",") )
-		int_error(c_token, "expecting ', <num_cols>'");
-
-	    c_token++;
-	    if (END_OF_COMMAND)
-		int_error(c_token, "expecting <num_cols>");
-	    mp_layout.num_cols = int_expression();
-	
-	    /* remember current values of the plot size */
-	    mp_layout.prev_xsize = xsize;
-	    mp_layout.prev_ysize = ysize;
-	    mp_layout.prev_xoffset = xoffset;
-	    mp_layout.prev_yoffset = yoffset;
-	
-	    mp_layout.act_row = 0;
-	    mp_layout.act_col = 0;
-
-	    continue;
-	}
-
-	/* The remaining options are only valid for auto-layout mode */
-	if (!mp_layout.auto_layout)
-	    int_error(c_token, "only valid as part of an auto-layout command");
-
-	switch(lookup_table(&set_multiplot_tbl[0],c_token)) {
-	    case S_MULTIPLOT_COLUMNSFIRST:
-		mp_layout.row_major = TRUE;
-		c_token++;
-		break;
-	    case S_MULTIPLOT_ROWSFIRST:
-		mp_layout.row_major = FALSE;
-		c_token++;
-		break;
-	    case S_MULTIPLOT_DOWNWARDS:
-		mp_layout.downwards = TRUE;
-		c_token++;
-		break;
-	    case S_MULTIPLOT_UPWARDS:
-		mp_layout.downwards = FALSE;
-		c_token++;
-		break;
-	    case S_MULTIPLOT_SCALE:
-		c_token++;
-		mp_layout.xscale = real_expression();
-		mp_layout.yscale = mp_layout.xscale;
-		if (!END_OF_COMMAND && equals(c_token,",") ) {
-		    c_token++;
-		    if (END_OF_COMMAND) {
-			int_error(c_token, "expecting <yscale>");
-		    }
-		    mp_layout.yscale = real_expression();
-		}
-		break;
-	    case S_MULTIPLOT_OFFSET:
-		c_token++;
-		mp_layout.xoffset = real_expression();
-		mp_layout.yoffset = mp_layout.xoffset;
-		if (!END_OF_COMMAND && equals(c_token,",") ) {
-		    c_token++;
-		    if (END_OF_COMMAND) {
-			int_error(c_token, "expecting <yoffset>");
-		    }
-		    mp_layout.yoffset = real_expression();
-		}
-		break;
-	    default:
-		int_error(c_token,"invalid or duplicate option");
-		break;
-	}
-    }
-
-    /* If we reach here, then the command has been successfully parsed */
-    multiplot = TRUE;
-    fill_gpval_integer("GPVAL_MULTIPLOT", 1);
-
-    /* Place overall title before doing anything else */
-    if (mp_layout.title.text) {
-	double tmpx, tmpy;
-	unsigned int x, y;
-	char *p = mp_layout.title.text;
-
-	map_position_r(&(mp_layout.title.offset), &tmpx, &tmpy, "mp title");
-	x = term->xmax  / 2 + tmpx;
-	y = term->ymax - term->v_char + tmpy;;
-
-	ignore_enhanced(mp_layout.title.noenhanced);
-	apply_pm3dcolor(&(mp_layout.title.textcolor), term);
-	write_multiline(x, y, mp_layout.title.text,
-			CENTRE, JUST_TOP, 0, mp_layout.title.font);
-	reset_textcolor(&(mp_layout.title.textcolor), term);
-	ignore_enhanced(FALSE);
-
-	/* Calculate fractional height of title compared to entire page */
-	/* If it would fill the whole page, forget it! */
-	for (y=2; *p; p++)
-	    if (*p == '\n')
-		y++;
-	mp_layout.title_height = (double)(y * term->v_char) / (double)term->ymax;
-	if (mp_layout.title_height > 0.9)
-	    mp_layout.title_height = 0.05;
-    } else {
-	mp_layout.title_height = 0.0;
-    }
-    
-    mp_layout_size_and_offset();
-
-#ifdef USE_MOUSE
-    UpdateStatusline();
-#endif
-}
-
-void
-term_end_multiplot()
-{
-    FPRINTF((stderr, "term_end_multiplot()\n"));
-    if (!multiplot)
-	return;
-
-    if (term_suspended) {
-	if (term->resume)
-	    (*term->resume) ();
-	term_suspended = FALSE;
-    }
-    multiplot = FALSE;
-    fill_gpval_integer("GPVAL_MULTIPLOT", 0);
-    /* reset plot size and origin to values before 'set multiplot layout' */
-    if (mp_layout.auto_layout) {
-	xsize = mp_layout.prev_xsize;
-	ysize = mp_layout.prev_ysize;
-	xoffset = mp_layout.prev_xoffset;
-	yoffset = mp_layout.prev_yoffset;
-    }
-    /* reset automatic multiplot layout */
-    mp_layout.auto_layout = FALSE;
-    mp_layout.xscale = mp_layout.yscale = 1.0;
-    mp_layout.xoffset = mp_layout.yoffset = 0.0;
-    if (mp_layout.title.text) {
-	free(mp_layout.title.text);
-	mp_layout.title.text = NULL;
-    }
-
-    term_end_plot();
-#ifdef USE_MOUSE
-    UpdateStatusline();
 #endif
 }
 
@@ -853,6 +592,9 @@ term_reset()
 #ifdef USE_MOUSE
     /* Make sure that ^C will break out of a wait for 'pause mouse' */
     paused_for_mouse = 0;
+#ifdef WIN32
+    kill_pending_Pause_dialog();
+#endif
 #endif
 
     if (!term_initialised)
@@ -888,8 +630,11 @@ term_apply_lp_properties(struct lp_style_type *lp)
      *  commands.
      */
     int lt = lp->l_type;
+    int dt = lp->d_type;
+    t_dashtype custom_dash_pattern = lp->custom_dash_pattern;
+    t_colorspec colorspec = lp->pm3d_color;
 
-    if (lp->pointflag) {
+    if ((lp->flags & LP_SHOW_POINTS)) {
 	/* change points, too
 	 * Currently, there is no 'pointtype' function.  For points
 	 * there is a special function also dealing with (x,y) co-
@@ -905,19 +650,68 @@ term_apply_lp_properties(struct lp_style_type *lp)
      */
     (*term->linewidth) (lp->l_width);
 
-    /* Apply "linetype", which can include both color and dot/dash */
-    if (lt <= LT_COLORFROMCOLUMN)
-	/* The color will be picked up in a moment, but we first need */
-	/* to set a reasonable line type.                             */
-	(*term->linetype) (LT_BLACK);
-    else
+    /* The paradigm for handling linetype and dashtype in version 5 is */
+    /* linetype < 0 (e.g. LT_BACKGROUND, LT_NODRAW) means some special */
+    /* category that will be handled directly by term->linetype().     */
+    /* linetype > 0 is now redundant. It used to encode both a color   */
+    /* and a dash pattern.  Now we have separate mechanisms for those. */ 
+    if (LT_COLORFROMCOLUMN < lt && lt < 0)
 	(*term->linetype) (lt);
-    /* Possibly override the linetype color with a fancier colorspec */
-    if (lp->use_palette)
-	apply_pm3dcolor(&lp->pm3d_color, term);
+    else if (term->set_color == null_set_color) {
+	(*term->linetype) (lt-1);
+	return;
+    } else /* All normal lines will be solid unless a dashtype is given */
+	(*term->linetype) (LT_SOLID);
+
+    /* Apply dashtype or user-specified dash pattern, which may override  */
+    /* the terminal-specific dot/dash pattern belonging to this linetype. */
+    if (lt == LT_AXIS)
+	; /* LT_AXIS is a special linetype that may incorporate a dash pattern */
+    else if (dt == DASHTYPE_CUSTOM)
+	(*term->dashtype) (dt, &custom_dash_pattern);
+    else if (dt == DASHTYPE_SOLID)
+	(*term->dashtype) (dt, NULL);
+    else if (dt >= 0)
+	/* The null_dashtype() routine or a version 5 terminal's private  */
+	/* dashtype routine converts this into a call to term->linetype() */
+	/* yielding the same result as in version 4 except possibly for a */
+	/* different line width.					  */
+	(*term->dashtype) (dt, NULL);
+
+    /* Finally adjust the color of the line */
+    apply_pm3dcolor(&colorspec, term);
 }
 
+void
+term_start_multiplot()
+{
+    FPRINTF((stderr, "term_start_multiplot()\n"));
+    multiplot_start();
+#ifdef USE_MOUSE
+    UpdateStatusline();
+#endif
+}
 
+void
+term_end_multiplot()
+{
+    FPRINTF((stderr, "term_end_multiplot()\n"));
+    if (!multiplot)
+	return;
+
+    if (term_suspended) {
+	if (term->resume)
+	    (*term->resume) ();
+	term_suspended = FALSE;
+    }
+
+    multiplot_end();
+
+    term_end_plot();
+#ifdef USE_MOUSE
+    UpdateStatusline();
+#endif
+}
 
 void
 term_check_multiplot_okay(TBOOLEAN f_interactive)
@@ -973,7 +767,7 @@ write_multiline(
 	return;
 
     /* EAM 9-Feb-2003 - Set font before calculating sizes */
-    if (font && *font && t->set_font)
+    if (font && *font)
 	(*t->set_font) (font);
 
     if (vert != JUST_TOP) {
@@ -998,15 +792,19 @@ write_multiline(
 	    if (on_page(x, y))
 		(*t->put_text) (x, y, text);
 	} else {
-	    int fix = hor * t->h_char * estimate_strlen(text) / 2;
-	    if (angle) {
-		if (on_page(x, y - fix))
-		    (*t->put_text) (x, y - fix, text);
+	    int len = estimate_strlen(text);
+	    int hfix, vfix;
+
+	    if (angle == 0) {
+		hfix = hor * t->h_char * len / 2;
+		vfix = 0;
+	    } else {
+		/* Attention: This relies on the numeric values of enum JUSTIFY! */
+		hfix = hor * t->h_char * len * cos(angle * DEG2RAD) / 2 + 0.5;
+		vfix = hor * t->v_char * len * sin(angle * DEG2RAD) / 2 + 0.5;
 	    }
-	    else {
-		if (on_page(x - fix, y))
-		    (*t->put_text) (x - fix, y, text);
-	    }
+		if (on_page(x - hfix, y - vfix))
+		    (*t->put_text) (x - hfix, y - vfix, text);
 	}
 	if (angle == 90 || angle == TEXT_VERTICAL)
 	    x += t->v_char;
@@ -1025,7 +823,7 @@ write_multiline(
 	text = p + 1;
     }                           /* unconditional branch back to the for(;;) - just a goto ! */
 
-    if (font && *font && t->set_font)
+    if (font && *font)
 	(*t->set_font) ("");
 
 }
@@ -1036,6 +834,10 @@ do_point(unsigned int x, unsigned int y, int number)
 {
     int htic, vtic;
     struct termentry *t = term;
+
+    /* use solid lines for point symbols */
+    if (term->dashtype != null_dashtype)
+	term->dashtype(DASHTYPE_SOLID, NULL);
 
     if (number < 0) {           /* do dot */
 	(*t->move) (x, y);
@@ -1156,7 +958,8 @@ line_and_point(unsigned int x, unsigned int y, int number)
 int curr_arrow_headlength; /* access head length + angle without changing API */
 double curr_arrow_headangle;    /* angle in degrees */
 double curr_arrow_headbackangle;  /* angle in degrees */
-int curr_arrow_headfilled;      /* arrow head filled or not */
+arrowheadfill curr_arrow_headfilled;      /* arrow head filled or not */
+TBOOLEAN curr_arrow_headfixedsize;        /* Adapt the head size for short arrows or not */
 
 static void
 do_arrow(
@@ -1177,14 +980,14 @@ do_arrow(
     double dx = sx - ex;
     double dy = sy - ey;
     double len_arrow = sqrt(dx * dx + dy * dy);
-    gpiPoint filledhead[5];
+    gpiPoint head_points[5];
     int xm = 0, ym = 0;
     BoundingBox *clip_save;
     t_arrow_head head = (t_arrow_head)((headstyle < 0) ? -headstyle : headstyle);
 	/* negative headstyle means draw heads only, no shaft */
 
-    /* FIXME: The plan is to migrate calling routines to call via            */
-    /* draw_clip_arrow() in which case we would not need to clip again here. */
+    /* The arrow shaft was clipped already in do_clip_arrow() but we still */
+    /* need to clip the head here. */
     clip_save = clip_area;
     if (term->flags & TERM_CAN_CLIP)
 	clip_area = NULL;
@@ -1222,7 +1025,7 @@ do_arrow(
 	    double dx2, dy2;
 
 	    effective_length = curr_arrow_headlength;
-	    if (curr_arrow_headlength > len_arrow/2.) {
+	    if (!curr_arrow_headfixedsize && (curr_arrow_headlength > len_arrow/2.)) {
 		effective_length = len_arrow/2.;
 		alpha = atan(tan(alpha)*((double)curr_arrow_headlength/effective_length));
 		beta = atan(tan(beta)*((double)curr_arrow_headlength/effective_length));
@@ -1242,64 +1045,54 @@ do_arrow(
 	    ym = (int) (dy2 + backlen*effective_length * sin( phi + beta ));
 	}
 
-	if (head & END_HEAD) {
-	    if (curr_arrow_headfilled==2 && !clip_point(ex,ey)) {
+	if ((head & END_HEAD) && !clip_point(ex, ey)) {
+	    head_points[0].x = ex + xm;
+	    head_points[0].y = ey + ym;
+	    head_points[1].x = ex + x1;
+	    head_points[1].y = ey + y1;
+	    head_points[2].x = ex;
+	    head_points[2].y = ey;
+	    head_points[3].x = ex + x2;
+	    head_points[3].y = ey + y2;
+	    head_points[4].x = ex + xm;
+	    head_points[4].y = ey + ym;
+	    if (curr_arrow_headfilled >= AS_FILLED) {
 		/* draw filled forward arrow head */
-		filledhead[0].x = ex + xm;
-		filledhead[0].y = ey + ym;
-		filledhead[1].x = ex + x1;
-		filledhead[1].y = ey + y1;
-		filledhead[2].x = ex;
-		filledhead[2].y = ey;
-		filledhead[3].x = ex + x2;
-		filledhead[3].y = ey + y2;
-		filledhead[4].x = ex + xm;
-		filledhead[4].y = ey + ym;
-		filledhead->style = FS_OPAQUE;
+		head_points->style = FS_OPAQUE;
 		if (t->filled_polygon)
-		    (*t->filled_polygon) (5, filledhead);
+		    (*t->filled_polygon) (5, head_points);
 	    }
 	    /* draw outline of forward arrow head */
-	    if (clip_point(ex,ey))
-		;
-	    else if (curr_arrow_headfilled!=0) {
-		draw_clip_line(ex+xm, ey+ym, ex+x1, ey+y1);
-		draw_clip_line(ex+x1, ey+y1, ex, ey);
-		draw_clip_line(ex, ey, ex+x2, ey+y2);
-		draw_clip_line(ex+x2, ey+y2, ex+xm, ey+ym);
-	    } else {
-		draw_clip_line(ex+x1, ey+y1, ex, ey);
-		draw_clip_line(ex, ey, ex+x2, ey+y2);
+	    if (curr_arrow_headfilled == AS_NOFILL) {
+		draw_clip_polygon(3, head_points+1);
+	    } else if (curr_arrow_headfilled != AS_NOBORDER) {
+		draw_clip_polygon(5, head_points);
 	    }
 	}
 
 	/* backward arrow head */
-	if ((head & BACKHEAD) && !clip_point(sx,sy)) { 
-	    if (curr_arrow_headfilled==2) {
+	if ((head & BACKHEAD) && !clip_point(sx,sy)) {
+	    head_points[0].x = sx - xm;
+	    head_points[0].y = sy - ym;
+	    head_points[1].x = sx - x1;
+	    head_points[1].y = sy - y1;
+	    head_points[2].x = sx;
+	    head_points[2].y = sy;
+	    head_points[3].x = sx - x2;
+	    head_points[3].y = sy - y2;
+	    head_points[4].x = sx - xm;
+	    head_points[4].y = sy - ym;
+	    if (curr_arrow_headfilled >= AS_FILLED) {
 		/* draw filled backward arrow head */
-		filledhead[0].x = sx - xm;
-		filledhead[0].y = sy - ym;
-		filledhead[1].x = sx - x1;
-		filledhead[1].y = sy - y1;
-		filledhead[2].x = sx;
-		filledhead[2].y = sy;
-		filledhead[3].x = sx - x2;
-		filledhead[3].y = sy - y2;
-		filledhead[4].x = sx - xm;
-		filledhead[4].y = sy - ym;
-		filledhead->style = FS_OPAQUE;
+		head_points->style = FS_OPAQUE;
 		if (t->filled_polygon)
-		    (*t->filled_polygon) (5, filledhead);
+		    (*t->filled_polygon) (5, head_points);
 	    }
 	    /* draw outline of backward arrow head */
-	    if (curr_arrow_headfilled!=0) {
-		draw_clip_line(sx-xm, sy-ym, sx-x2, sy-y2);
-		draw_clip_line(sx-x2, sy-y2, sx, sy);
-		draw_clip_line(sx, sy, sx-x1, sy-y1);
-		draw_clip_line(sx-x1, sy-y1, sx-xm, sy-ym);
-	    } else {
-		draw_clip_line(sx-x2, sy-y2, sx, sy);
-		draw_clip_line(sx, sy, sx-x1, sy-y1);
+	    if (curr_arrow_headfilled == AS_NOFILL) {
+		draw_clip_polygon(3, head_points+1);
+	    } else if (curr_arrow_headfilled != AS_NOBORDER) {
+		draw_clip_polygon(5, head_points);
 	    }
 	}
     }
@@ -1307,12 +1100,12 @@ do_arrow(
     /* Draw the line for the arrow. */
     if (headstyle >= 0) {
 	if ((head & BACKHEAD)
-	&&  (fabs(len_arrow) >= DBL_EPSILON) && (curr_arrow_headfilled!=0) ) {
+	&&  (fabs(len_arrow) >= DBL_EPSILON) && (curr_arrow_headfilled != AS_NOFILL) ) {
 	    sx -= xm;
 	    sy -= ym;
 	}
 	if ((head & END_HEAD)
-	&&  (fabs(len_arrow) >= DBL_EPSILON) && (curr_arrow_headfilled!=0) ) {
+	&&  (fabs(len_arrow) >= DBL_EPSILON) && (curr_arrow_headfilled != AS_NOFILL) ) {
 	    ex += xm;
 	    ey += ym;
 	}
@@ -1321,7 +1114,7 @@ do_arrow(
 
     /* Restore previous clipping box */
     clip_area = clip_save;
-	
+
 }
 
 #ifdef EAM_OBJECTS
@@ -1331,16 +1124,16 @@ do_arrow(
 /* a private implemenation or use this generic one.               */
 
 void
-do_arc( 
+do_arc(
     unsigned int cx, unsigned int cy, /* Center */
     double radius, /* Radius */
     double arc_start, double arc_end, /* Limits of arc in degress */
-    int style)
+    int style, TBOOLEAN wedge)
 {
-    gpiPoint vertex[250];  /* changed this - JP */
+    gpiPoint vertex[250];
     int i, segments;
     double aspect;
-    int in, xcen, ycen;
+    TBOOLEAN complete_circle;
 
     /* Protect against out-of-range values */
     while (arc_start < 0)
@@ -1361,37 +1154,41 @@ do_arc(
 
     /* Calculate the vertices */
     aspect = (double)term->v_tic / (double)term->h_tic;
-    vertex[0].style = style;
-    for (i=0, in=0; i<segments; i++) {
-	vertex[in].x = cx + cos(DEG2RAD * (arc_start + i*INC)) * radius;
-	vertex[in].y = cy + sin(DEG2RAD * (arc_start + i*INC)) * radius * aspect;
-	xcen = cx; ycen = cy;
-	if (clip_line(&xcen, &ycen, &vertex[in].x, &vertex[in].y))
-	    in++;
+#ifdef WIN32
+    if (strcmp(term->name, "windows") == 0)
+	aspect = 1.;
+#endif
+    for (i=0; i<segments; i++) {
+	vertex[i].x = cx + cos(DEG2RAD * (arc_start + i*INC)) * radius;
+	vertex[i].y = cy + sin(DEG2RAD * (arc_start + i*INC)) * radius * aspect;
     }
 #   undef INC
-    vertex[in].x = cx + cos(DEG2RAD * arc_end) * radius;
-    vertex[in].y = cy + sin(DEG2RAD * arc_end) * radius * aspect;
-    if (!clip_line(&xcen, &ycen, &vertex[in].x, &vertex[in].y))
-	in--;
+    vertex[segments].x = cx + cos(DEG2RAD * arc_end) * radius;
+    vertex[segments].y = cy + sin(DEG2RAD * arc_end) * radius * aspect;
 
-    if (fabs(arc_end - arc_start) > .1 
+    if (fabs(arc_end - arc_start) > .1
     &&  fabs(arc_end - arc_start) < 359.9) {
-	vertex[++in].x = cx;
-	vertex[in].y = cy;
-	vertex[++in].x = vertex[0].x;
-	vertex[in].y = vertex[0].y;
-    }
+	vertex[++segments].x = cx;
+	vertex[segments].y = cy;
+	vertex[++segments].x = vertex[0].x;
+	vertex[segments].y = vertex[0].y;
+	complete_circle = FALSE;
+    } else
+	complete_circle = TRUE;
 
-    if (style) {
-	/* Fill in the center */
+    if (style) { /* Fill in the center */
+	gpiPoint fillarea[250];
+	int in;
+
+	clip_polygon(vertex, fillarea, segments, &in);
+	fillarea[0].style = style;
 	if (term->filled_polygon)
-	    term->filled_polygon(in+1, vertex);
-    } else {
-	/* Draw the arc */
-	for (i=0; i<in; i++)
-	    draw_clip_line( vertex[i].x, vertex[i].y,
-		vertex[i+1].x, vertex[i+1].y );
+	    term->filled_polygon(in, fillarea);
+
+    } else { /* Draw the arc */
+	if (!wedge && !complete_circle)
+	    segments -= 2;
+	draw_clip_polygon(segments+1, vertex);
     }
 }
 #endif /* EAM_OBJECTS */
@@ -1459,6 +1256,14 @@ options_null()
 }
 
 static void
+graphics_null()
+{
+    fprintf(stderr,
+	    "WARNING: Plotting with an 'unknown' terminal.\n"
+	    "No output will be generated. Please select a terminal with 'set terminal'.\n");
+}
+
+static void
 UNKNOWN_null()
 {
 }
@@ -1491,6 +1296,34 @@ null_linewidth(double s)
     (void) s;                   /* avoid -Wunused warning */
 }
 
+static int
+null_set_font(const char *font)
+{
+    (void) font;		/* avoid -Wunused warning */
+    return FALSE;		/* Never used!! */
+}
+
+static void
+null_set_color(struct t_colorspec *colorspec)
+{
+    if (colorspec->type == TC_LT)
+	term->linetype(colorspec->lt);
+}
+
+static void
+null_dashtype(int type, t_dashtype *custom_dash_pattern)
+{
+    (void) custom_dash_pattern;	/* ignore */
+    /*
+     * If the terminal does not support user-defined dashtypes all we can do
+     * do is fall through to the old (pre-v5) assumption that the dashtype,
+     * if any, is part of the linetype.  We also assume that the color will
+     * be adjusted after this.
+     */
+    if (type <= 0)
+	type = LT_SOLID;
+    term->linetype(type);
+}
 
 /* setup the magic macros to compile in the right parts of the
  * terminal drivers included by term.h
@@ -1509,7 +1342,7 @@ static struct termentry term_tbl[] =
     {"unknown", "Unknown terminal type - not a plotting device",
      100, 100, 1, 1,
      1, 1, options_null, UNKNOWN_null, UNKNOWN_null,
-     UNKNOWN_null, null_scale, UNKNOWN_null, MOVE_null, MOVE_null,
+     UNKNOWN_null, null_scale, graphics_null, MOVE_null, MOVE_null,
      LINETYPE_null, PUTTEXT_null}
 
 #include "term.h"
@@ -1592,13 +1425,12 @@ set_term()
 
     if (!END_OF_COMMAND) {
 	input_name = gp_input_line + token[c_token].start_index;
-    	t = change_term(input_name, token[c_token].length);
-	if (!t && isstringvalue(c_token)) {
-	    input_name = try_to_get_string();  /* Cannot fail if isstringvalue succeeded */
+	t = change_term(input_name, token[c_token].length);
+	if (!t && isstringvalue(c_token) && (input_name = try_to_get_string())) {
 	    t = change_term(input_name, strlen(input_name));
 	    free(input_name);
 	} else {
-    	    c_token++;
+	    c_token++;
 	}
     }
 
@@ -1616,7 +1448,7 @@ set_term()
  * returns NULL for unknown or ambiguous, otherwise is terminal
  * driver pointer
  */
-static struct termentry *
+struct termentry *
 change_term(const char *origname, int length)
 {
     int i;
@@ -1679,6 +1511,14 @@ change_term(const char *origname, int length)
 	term->layer = null_layer;
     if (term->tscale <= 0)
 	term->tscale = 1.0;
+    if (term->set_font == 0)
+	term->set_font = null_set_font;
+    if (term->set_color == 0) {
+	term->set_color = null_set_color;
+	term->flags |= TERM_NULL_SET_COLOR;
+    }
+    if (term->dashtype == 0)
+	term->dashtype = null_dashtype;
 
     if (interactive)
 	fprintf(stderr, "Terminal type set to '%s'\n", term->name);
@@ -1743,23 +1583,30 @@ init_terminal()
 	    term_name = "sun";
 #endif /* SUN */
 
+#ifdef WIN32
+#ifdef WXWIDGETS
+	/* let the wxWidgets terminal be the default when available */
+	if (term_name == (char *) NULL)
+	    term_name = "wxt";
+#endif
+#endif
+
 #ifdef QTTERM
 	if (term_name == (char *) NULL)
-		term_name = "qt";
+	    term_name = "qt";
 #endif
 
 #ifdef WXWIDGETS
 	if (term_name == (char *) NULL)
-		term_name = "wxt";
+	    term_name = "wxt";
 #endif
 
 #ifdef _Windows
-	/* let the wxWidgets terminal be the default when available */
 	if (term_name == (char *) NULL)
-		term_name = "win";
+	    term_name = "win";
 #endif /* _Windows */
 
-#if defined(__APPLE__) && defined(__MACH__) && defined(HAVE_LIBAQUATERM)
+#if defined(__APPLE__) && defined(__MACH__) && defined(HAVE_FRAMEWORK_AQUATERM)
 	/* Mac OS X with AquaTerm installed */
 	term_name = "aqua";
 #endif
@@ -1775,17 +1622,6 @@ init_terminal()
 	if (X11_Display)
 	    term_name = "x11";
 #endif /* x11 */
-
-#ifdef UNIXPC
-	if (iswind() == 0) {
-	    term_name = "unixpc";
-	}
-#endif /* unixpc */
-
-#ifdef CGI
-	if (getenv("CGIDISP") || getenv("CGIPRNT"))
-	    term_name = "cgi";
-#endif /*CGI */
 
 #ifdef DJGPP
 	term_name = "svga";
@@ -1858,11 +1694,12 @@ test_term()
     struct termentry *t = term;
     const char *str;
     int x, y, xl, yl, i;
-    unsigned int xmax_t, ymax_t;
+    int xmax_t, ymax_t, x0, y0;
     char label[MAX_ID_LEN];
     int key_entry_height;
     int p_width;
     TBOOLEAN already_in_enhanced_text_mode;
+    static t_colorspec black = BLACK_COLORSPEC;
 
     already_in_enhanced_text_mode = t->flags & TERM_ENHANCED_TEXT;
     if (!already_in_enhanced_text_mode)
@@ -1870,8 +1707,10 @@ test_term()
 
     term_start_plot();
     screen_ok = FALSE;
-    xmax_t = (unsigned int) (t->xmax * xsize);
-    ymax_t = (unsigned int) (t->ymax * ysize);
+    xmax_t = (t->xmax * xsize);
+    ymax_t = (t->ymax * ysize);
+    x0 = (xoffset * t->xmax);
+    y0 = (yoffset * t->ymax);
 
     p_width = pointsize * t->h_tic;
     key_entry_height = pointsize * t->v_tic * 1.25;
@@ -1884,126 +1723,119 @@ test_term()
     /* border linetype */
     (*t->linewidth) (1.0);
     (*t->linetype) (LT_BLACK);
-    (*t->move) (0, 0);
-    (*t->vector) (xmax_t - 1, 0);
-    (*t->vector) (xmax_t - 1, ymax_t - 1);
-    (*t->vector) (0, ymax_t - 1);
-    (*t->vector) (0, 0);
-    (*t->linetype)(0);
+    newpath();
+    (*t->move) (x0, y0);
+    (*t->vector) (x0 + xmax_t - 1, y0);
+    (*t->vector) (x0 + xmax_t - 1, y0 + ymax_t - 1);
+    (*t->vector) (x0, y0 + ymax_t - 1);
+    (*t->vector) (x0, y0);
+    closepath();
 
     /* Echo back the current terminal type */
     if (!strcmp(term->name,"unknown"))
 	int_error(NO_CARET, "terminal type is unknown");
     else {
 	char tbuf[64];
-	strcpy(tbuf,term->name);
-	strcat(tbuf,"  terminal test");
 	(void) (*t->justify_text) (LEFT);
-	(*t->put_text) (t->h_char * 2, ymax_t - t->v_char * 0.5, tbuf);
+	sprintf(tbuf,"%s  terminal test", term->name);
+	(*t->put_text) (x0 + t->h_char * 2, y0 + ymax_t - t->v_char, tbuf);
+	sprintf(tbuf, "gnuplot version %s.%s  ", gnuplot_version, gnuplot_patchlevel);
+	(*t->put_text) (x0 + t->h_char * 2, y0 + ymax_t - t->v_char * 2.25, tbuf);
     }
 
-#ifdef USE_MOUSE
-    if (t->set_ruler) {
-	(*t->put_text) (t->h_char * 5, ymax_t - t->v_char * 3, "Mouse and hotkeys are supported, hit: h r m 6");
-    }
-#endif
-    (*t->linetype)(LT_BLACK);
     (*t->linetype) (LT_AXIS);
-    (*t->move) (xmax_t / 2, 0);
-    (*t->vector) (xmax_t / 2, ymax_t - 1);
-    (*t->move) (0, ymax_t / 2);
-    (*t->vector) (xmax_t - 1, ymax_t / 2);
+    (*t->move) (x0 + xmax_t / 2, y0);
+    (*t->vector) (x0 + xmax_t / 2, y0 + ymax_t - 1);
+    (*t->move) (x0, y0 + ymax_t / 2);
+    (*t->vector) (x0 + xmax_t - 1, y0 + ymax_t / 2);
     /* test width and height of characters */
-    (*t->linetype) (3);
-    (*t->move) (xmax_t / 2 - t->h_char * 10, ymax_t / 2 + t->v_char / 2);
-    (*t->vector) (xmax_t / 2 + t->h_char * 10, ymax_t / 2 + t->v_char / 2);
-    (*t->vector) (xmax_t / 2 + t->h_char * 10, ymax_t / 2 - t->v_char / 2);
-    (*t->vector) (xmax_t / 2 - t->h_char * 10, ymax_t / 2 - t->v_char / 2);
-    (*t->vector) (xmax_t / 2 - t->h_char * 10, ymax_t / 2 + t->v_char / 2);
-    (*t->put_text) (xmax_t / 2 - t->h_char * 10, ymax_t / 2,
+    (*t->linetype) (LT_SOLID);
+    newpath();
+    (*t->move) (x0 + xmax_t / 2 - t->h_char * 10, y0 + ymax_t / 2 + t->v_char / 2);
+    (*t->vector) (x0 + xmax_t / 2 + t->h_char * 10, y0 + ymax_t / 2 + t->v_char / 2);
+    (*t->vector) (x0 + xmax_t / 2 + t->h_char * 10, y0 + ymax_t / 2 - t->v_char / 2);
+    (*t->vector) (x0 + xmax_t / 2 - t->h_char * 10, y0 + ymax_t / 2 - t->v_char / 2);
+    (*t->vector) (x0 + xmax_t / 2 - t->h_char * 10, y0 + ymax_t / 2 + t->v_char / 2);
+    closepath();
+    (*t->put_text) (x0 + xmax_t / 2 - t->h_char * 10, y0 + ymax_t / 2,
 		    "12345678901234567890");
-    (*t->put_text) (xmax_t / 2 - t->h_char * 10, ymax_t / 2 + t->v_char * 1.4,
+    (*t->put_text) (x0 + xmax_t / 2 - t->h_char * 10, y0 + ymax_t / 2 + t->v_char * 1.4,
 		    "test of character width:");
     (*t->linetype) (LT_BLACK);
 
     /* Test for enhanced text */
     if (t->flags & TERM_ENHANCED_TEXT) {
-	char *tmptext = gp_strdup("Enhanced text:   {x@_{0}^{n+1}}");
-	(*t->put_text) (xmax_t * 0.5, ymax_t * 0.40, tmptext);
-	free(tmptext);
+	char *tmptext1 =   "Enhanced text:   {x@_{0}^{n+1}}";
+	char *tmptext2 = "&{Enhanced text:  }{/:Bold Bold}{/:Italic  Italic}";  
+	(*t->put_text) (x0 + xmax_t * 0.5, y0 + ymax_t * 0.40, tmptext1);
+	(*t->put_text) (x0 + xmax_t * 0.5, y0 + ymax_t * 0.35, tmptext2);
+	(*t->set_font)("");
 	if (!already_in_enhanced_text_mode)
 	    do_string("set termopt noenh");
     }
 
     /* test justification */
     (void) (*t->justify_text) (LEFT);
-    (*t->put_text) (xmax_t / 2, ymax_t / 2 + t->v_char * 6, "left justified");
+    (*t->put_text) (x0 + xmax_t / 2, y0 + ymax_t / 2 + t->v_char * 6, "left justified");
     str = "centre+d text";
     if ((*t->justify_text) (CENTRE))
-	(*t->put_text) (xmax_t / 2,
-			ymax_t / 2 + t->v_char * 5, str);
+	(*t->put_text) (x0 + xmax_t / 2,
+			y0 + ymax_t / 2 + t->v_char * 5, str);
     else
-	(*t->put_text) (xmax_t / 2 - strlen(str) * t->h_char / 2,
-			ymax_t / 2 + t->v_char * 5, str);
+	(*t->put_text) (x0 + xmax_t / 2 - strlen(str) * t->h_char / 2,
+			y0 + ymax_t / 2 + t->v_char * 5, str);
     str = "right justified";
     if ((*t->justify_text) (RIGHT))
-	(*t->put_text) (xmax_t / 2,
-			ymax_t / 2 + t->v_char * 4, str);
+	(*t->put_text) (x0 + xmax_t / 2,
+			y0 + ymax_t / 2 + t->v_char * 4, str);
     else
-	(*t->put_text) (xmax_t / 2 - strlen(str) * t->h_char,
-			ymax_t / 2 + t->v_char * 4, str);
+	(*t->put_text) (x0 + xmax_t / 2 - strlen(str) * t->h_char,
+			y0 + ymax_t / 2 + t->v_char * 4, str);
     /* test text angle */
     (*t->linetype)(1);
     str = "rotated ce+ntred text";
     if ((*t->text_angle) (TEXT_VERTICAL)) {
 	if ((*t->justify_text) (CENTRE))
-	    (*t->put_text) (t->v_char,
-			    ymax_t / 2, str);
+	    (*t->put_text) (x0 + t->v_char,
+			    y0 + ymax_t / 2, str);
 	else
-	    (*t->put_text) (t->v_char,
-			    ymax_t / 2 - strlen(str) * t->h_char / 2, str);
+	    (*t->put_text) (x0 + t->v_char,
+			    y0 + ymax_t / 2 - strlen(str) * t->h_char / 2, str);
 	(*t->justify_text) (LEFT);
 	str = " rotated by +45 deg";
 	(*t->text_angle)(45);
-	(*t->put_text)(t->v_char * 3, ymax_t / 2, str);
+	(*t->put_text)(x0 + t->v_char * 3, y0 + ymax_t / 2, str);
 	(*t->justify_text) (LEFT);
 	str = " rotated by -45 deg";
 	(*t->text_angle)(-45);
-	(*t->put_text)(t->v_char * 2, ymax_t / 2, str);
+	(*t->put_text)(x0 + t->v_char * 2, y0 + ymax_t / 2, str);
     } else {
 	(void) (*t->justify_text) (LEFT);
-	(*t->put_text) (t->h_char * 2, ymax_t / 2 - t->v_char * 2, "can't rotate text");
+	(*t->put_text) (x0 + t->h_char * 2, y0 + ymax_t / 2 - t->v_char * 2, "can't rotate text");
     }
     (void) (*t->justify_text) (LEFT);
     (void) (*t->text_angle) (0);
-    (*t->linetype)(LT_BLACK);
 
     /* test tic size */
-    (*t->linetype)(4);
-    (*t->move) ((unsigned int) (xmax_t / 2 + t->h_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)), (unsigned int) ymax_t - 1);
-    (*t->vector) ((unsigned int) (xmax_t / 2 + t->h_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)),
-		  (unsigned int) (ymax_t - axis_array[FIRST_X_AXIS].ticscale * t->v_tic));
-    (*t->move) ((unsigned int) (xmax_t / 2), (unsigned int) (ymax_t - t->v_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)));
-    (*t->vector) ((unsigned int) (xmax_t / 2 + axis_array[FIRST_X_AXIS].ticscale * t->h_tic),
-		  (unsigned int) (ymax_t - t->v_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)));
-    /* HBB 19990530: changed this to use right-justification, if possible... */
-    str = "show ticscale";
-    if ((*t->justify_text) (RIGHT))
-	(*t->put_text) ((unsigned int) (xmax_t / 2 - 1* t->h_char),
-			(unsigned int) (ymax_t - (t->v_tic * 2 + t->v_char / 2)),
-		    str);
-    else
-	(*t->put_text) ((unsigned int) (xmax_t / 2 - (strlen(str)+1)     * t->h_char),
-			(unsigned int) (ymax_t - (t->v_tic * 2 + t->v_char / 2)),
-			str);
+    (*t->linetype)(2);
+    (*t->move) ((unsigned int) (x0 + xmax_t / 2 + t->h_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)), y0 + (unsigned int) ymax_t - 1);
+    (*t->vector) ((unsigned int) (x0 + xmax_t / 2 + t->h_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)),
+		  (unsigned int) (y0 + ymax_t - axis_array[FIRST_X_AXIS].ticscale * t->v_tic));
+    (*t->move) ((unsigned int) (x0 + xmax_t / 2), y0 + (unsigned int) (ymax_t - t->v_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)));
+    (*t->vector) ((unsigned int) (x0 + xmax_t / 2 + axis_array[FIRST_X_AXIS].ticscale * t->h_tic),
+		  (unsigned int) (y0 + ymax_t - t->v_tic * (1 + axis_array[FIRST_X_AXIS].ticscale)));
+    (void) (*t->justify_text) (RIGHT);
+    (*t->put_text) (x0 + (unsigned int) (xmax_t / 2 - 1* t->h_char),
+		    y0 + (unsigned int) (ymax_t - t->v_char),
+		    "show ticscale");
     (void) (*t->justify_text) (LEFT);
     (*t->linetype)(LT_BLACK);
 
     /* test line and point types */
-    x = xmax_t - t->h_char * 6 - p_width;
-    y = ymax_t - key_entry_height;
+    x = x0 + xmax_t - t->h_char * 7 - p_width;
+    y = y0 + ymax_t - key_entry_height;
     (*t->pointsize) (pointsize);
-    for (i = -2; y > key_entry_height; i++) {
+    for (i = -2; y > y0 + key_entry_height; i++) {
 	struct lp_style_type ls = DEFAULT_LP_STYLE_TYPE;
 	ls.l_width = 1;
 	load_linetype(&ls,i+1);
@@ -2015,78 +1847,101 @@ test_term()
 	else
 	    (*t->put_text) (x - strlen(label) * t->h_char, y, label);
 	(*t->move) (x + t->h_char, y);
-	(*t->vector) (x + t->h_char * 4, y);
+	(*t->vector) (x + t->h_char * 5, y);
 	if (i >= -1)
-	    (*t->point) (x + t->h_char * 5 + p_width / 2, y, i);
+	    (*t->point) (x + t->h_char * 6 + p_width / 2, y, i);
 	y -= key_entry_height;
     }
 
     /* test some arrows */
     (*t->linewidth) (1.0);
     (*t->linetype) (0);
-    x = xmax_t * .375;
-    y = ymax_t * .250;
+    (*t->dashtype) (DASHTYPE_SOLID, NULL);
+    x = x0 + xmax_t * .28;
+    y = y0 + ymax_t * .5;
     xl = t->h_tic * 7;
     yl = t->v_tic * 7;
     i = curr_arrow_headfilled;
-    curr_arrow_headfilled = 0;
+    curr_arrow_headfilled = AS_NOFILL;
     (*t->arrow) (x, y, x + xl, y, END_HEAD);
     curr_arrow_headfilled = 1;
     (*t->arrow) (x, y, x - xl, y, END_HEAD);
     curr_arrow_headfilled = 2;
     (*t->arrow) (x, y, x, y + yl, END_HEAD);
-    curr_arrow_headfilled = 1;		/* Was 3, but no terminals implement it */
+    curr_arrow_headfilled = AS_EMPTY;
     (*t->arrow) (x, y, x, y - yl, END_HEAD);
-    curr_arrow_headfilled = i;
+    curr_arrow_headfilled = AS_NOBORDER;
     xl = t->h_tic * 5;
     yl = t->v_tic * 5;
     (*t->arrow) (x - xl, y - yl, x + xl, y + yl, END_HEAD | BACKHEAD);
     (*t->arrow) (x - xl, y + yl, x, y, NOHEAD);
-    curr_arrow_headfilled = 1;		/* Was 3, but no terminals implement it */
+    curr_arrow_headfilled = AS_EMPTY;
     (*t->arrow) (x, y, x + xl, y - yl, BACKHEAD);
+    curr_arrow_headfilled = i;
 
     /* test line widths */
     (void) (*t->justify_text) (LEFT);
     xl = xmax_t / 10;
     yl = ymax_t / 25;
-    x = xmax_t * .075;
-    y = yl;
+    x = x0 + xmax_t * .075;
+    y = y0 + yl;
 
     for (i=1; i<7; i++) {
 	(*t->linewidth) ((float)(i)); (*t->linetype)(LT_BLACK);
 	(*t->move) (x, y); (*t->vector) (x+xl, y);
-	sprintf(label,"  lw %1d%c",i,0);
+	sprintf(label,"  lw %1d", i);
 	(*t->put_text) (x+xl, y, label);
 	y += yl;
     }
     (*t->put_text) (x, y, "linewidth");
 
+    /* test native dashtypes (_not_ the 'set mono' sequence) */
+    (void) (*t->justify_text) (LEFT);
+    xl = xmax_t / 10;
+    yl = ymax_t / 25;
+    x = x0 + xmax_t * .3;
+    y = y0 + yl;
+    
+    for (i=0; i<5; i++) {
+ 	(*t->linewidth) (1.0);
+	(*t->linetype) (LT_SOLID);
+	(*t->dashtype) (i, NULL); 
+	(*t->set_color)(&black);
+	(*t->move) (x, y); (*t->vector) (x+xl, y);
+	sprintf(label,"  dt %1d", i+1);
+	(*t->put_text) (x+xl, y, label);
+	y += yl;
+    }
+    (*t->put_text) (x, y, "dashtype");
+
     /* test fill patterns */
-    x = xmax_t * 0.5;
-    y = 0;
+    x = x0 + xmax_t * 0.5;
+    y = y0;
     xl = xmax_t / 40;
     yl = ymax_t / 8;
     (*t->linewidth) ((float)(1));
     (*t->linetype)(LT_BLACK);
     (*t->justify_text) (CENTRE);
-    (*t->put_text)(x+xl*7, yl+t->v_char*1.5, "pattern fill");
-    for (i=0; i<10; i++) {
+    (*t->put_text)(x+xl*7, y + yl+t->v_char*1.5, "pattern fill");
+    for (i=0; i<9; i++) {
 	int style = ((i<<4) + FS_PATTERN);
 	if (t->fillbox)
 	    (*t->fillbox) ( style, x, y, xl, yl );
+	newpath();
 	(*t->move)  (x,y);
 	(*t->vector)(x,y+yl);
 	(*t->vector)(x+xl,y+yl);
 	(*t->vector)(x+xl,y);
 	(*t->vector)(x,y);
-	sprintf(label,"%2d",i);
+	closepath();
+	sprintf(label, "%2d", i);
 	(*t->put_text)(x+xl/2, y+yl+t->v_char*0.5, label);
 	x += xl * 1.5;
     }
 
     {
-	int cen_x = (int)(0.70 * xmax_t);
-	int cen_y = (int)(0.83 * ymax_t);
+	int cen_x = x0 + (int)(0.70 * xmax_t);
+	int cen_y = y0 + (int)(0.83 * ymax_t);
 	int radius = xmax_t / 20;
 
 	/* test pm3d -- filled_polygon(), but not set_color() */
@@ -2157,8 +2012,10 @@ vms_init()
     /* Save terminal characteristics in old_char_buf and
        initialise cur_char_buf to current settings. */
     int i;
+#ifdef X11
     if (getenv("DECW$DISPLAY"))
 	return ("x11");
+#endif
     atexit(vms_reset);
     sys$assign(&sysoutput_desc, &chan, 0, 0);
     sys$qiow(0, chan, IO$_SENSEMODE, 0, 0, 0, old_char_buf, 12, 0, 0, 0, 0);
@@ -2360,9 +2217,9 @@ do_enh_writec(int c)
  *              (overprinted text is centered horizontally on underprinted text
  */
 
-char *
+const char *
 enhanced_recursion(
-    char *p,
+    const char *p,
     TBOOLEAN brace,
     char *fontname,
     double fontsize,
@@ -2371,7 +2228,14 @@ enhanced_recursion(
     TBOOLEAN showflag,
     int overprint)
 {
-    ENH_DEBUG(("RECURSE WITH [%p] \"%s\", %d %s %.1f %.1f %d %d %d\n", p, p, brace, fontname, fontsize, base, widthflag, showflag, overprint));
+    TBOOLEAN wasitalic, wasbold;
+
+    /* Keep track of the style of the font passed in at this recursion level */
+    wasitalic = (strstr(fontname, ":Italic") != NULL);
+    wasbold = (strstr(fontname, ":Bold") != NULL);
+
+    FPRINTF((stderr, "RECURSE WITH \"%s\", %d %s %.1f %.1f %d %d %d",
+		p, brace, fontname, fontsize, base, widthflag, showflag, overprint));
 
     /* Start each recursion with a clean string */
     (term->enhanced_flush)();
@@ -2392,7 +2256,7 @@ enhanced_recursion(
 	/*
 	 * EAM Jun 2009 - treating bytes one at a time does not work for multibyte
 	 * encodings, including utf-8. If we hit a byte with the high bit set, test
-	 * whether it starts a legal UTF-8 sequence and if so copy the whole thing.  
+	 * whether it starts a legal UTF-8 sequence and if so copy the whole thing.
 	 * Other multibyte encodings are still a problem.
 	 * Gnuplot's other defined encodings are all single-byte; for those we
 	 * really do want to treat one byte at a time.
@@ -2438,9 +2302,15 @@ enhanced_recursion(
 	    /*}}}*/
 	case '{'  :
 	    {
-		char *savepos = NULL, save = 0;
-		char *localfontname = fontname, ch;
+		TBOOLEAN isitalic = FALSE, isbold = FALSE, isnormal = FALSE;
+		const char *start_of_fontname = NULL;
+		const char *end_of_fontname = NULL;
+		char *localfontname = NULL;
+		char ch;
 		float f = fontsize, ovp;
+
+		/* Mar 2014 - this will hold "fontfamily{:Italic}{:Bold}" */
+		char *styledfontname = NULL;
 
 		/*{{{  recurse (possibly with a new font) */
 
@@ -2449,7 +2319,9 @@ enhanced_recursion(
 		/* get vertical offset (if present) for overprinted text */
 		while (*++p == ' ');
 		if (overprint == 2) {
-		    ovp = (float)strtod(p,&p);
+		    char *end;
+		    ovp = (float)strtod(p,&end);
+		    p = end;
 		    if (term->flags & TERM_IS_POSTSCRIPT)
 			base = ovp*f;
 		    else
@@ -2465,65 +2337,87 @@ enhanced_recursion(
 			while (*++p == ' ')
 			    ;   /* do nothing */
 		    }
-		    localfontname = p;
-		    while ((ch = *p) > ' ' && ch != '=' && ch != '*' && ch != '}')
+		    start_of_fontname = p;
+		    while ((ch = *p) > ' ' && ch != '=' && ch != '*' && ch != '}' && ch != ':')
 			++p;
-		    save = *(savepos=p);
-		    if (ch == '=') {
-			*p++ = '\0';
-			/*{{{  get optional font size*/
-			ENH_DEBUG(("Calling strtod(\"%s\") ...", p));
-			f = (float)strtod(p, &p);
-			ENH_DEBUG(("Returned %.1f and \"%s\"\n", f, p));
+		    end_of_fontname = p;
+		    do {
+			if (ch == '=') {
+			    /* get optional font size */
+			    char *end;
+			    p++;
+			    ENH_DEBUG(("Calling strtod(\"%s\") ...", p));
+			    f = (float)strtod(p, &end);
+			    p = end;
+			    ENH_DEBUG(("Returned %.1f and \"%s\"\n", f, p));
 
-			if (f == 0)
-			    f = fontsize;
-			else
-			    f *= enhanced_fontscale;  /* remember the scaling */
+			    if (f == 0)
+				f = fontsize;
+			    else
+				f *= enhanced_fontscale;  /* remember the scaling */
 
-			ENH_DEBUG(("Font size %.1f\n", f));
-			/*}}}*/
-		    } else if (ch == '*') {
-			*p++ = '\0';
-			/*{{{  get optional font size scale factor*/
-			ENH_DEBUG(("Calling strtod(\"%s\") ...", p));
-			f = (float)strtod(p, &p);
-			ENH_DEBUG(("Returned %.1f and \"%s\"\n", f, p));
+			    ENH_DEBUG(("Font size %.1f\n", f));
+			} else if (ch == '*') {
+			    /* get optional font size scale factor */
+			    char *end;
+			    p++;
+			    ENH_DEBUG(("Calling strtod(\"%s\") ...", p));
+			    f = (float)strtod(p, &end);
+			    p = end;
+			    ENH_DEBUG(("Returned %.1f and \"%s\"\n", f, p));
 
-			if (f)
-			    f *= fontsize;  /* apply the scale factor */
-			else
-			    f = fontsize;
+			    if (f)
+				f *= fontsize;  /* apply the scale factor */
+			    else
+				f = fontsize;
 
-			ENH_DEBUG(("Font size %.1f\n", f));
-			/*}}}*/
-		    } else if (ch == '}') {
+			    ENH_DEBUG(("Font size %.1f\n", f));
+			} else if (ch == ':') {
+			    /* get optional style markup attributes */
+			    p++;
+			    if (!strncmp(p,"Bold",4))
+				isbold = TRUE;
+			    if (!strncmp(p,"Italic",6))
+				isitalic = TRUE;
+			    if (!strncmp(p,"Normal",6))
+				isnormal = TRUE;
+			    while (isalpha((unsigned char)*p)) {p++;}
+			}
+		    } while (((ch = *p) == '=') || (ch == ':') || (ch == '*'));
+
+		    if (ch == '}')
 			int_warn(NO_CARET,"bad syntax in enhanced text string");
-			*p++ = '\0';
-		    } else {
-			*p++ = '\0';
-			f = fontsize;
-		    }
 
-		    while (*p == ' ')
+		    if (*p == ' ')	/* Eat up a single space following a font spec */
 			++p;
-		    if (! *localfontname)
-			localfontname = fontname;
+		    if (!start_of_fontname || (start_of_fontname == end_of_fontname)) {
+			/* Use the font name passed in to us */
+			localfontname = gp_strdup(fontname);
+		    } else {
+			/* We found a new font name {/Font ...} */
+			int len = end_of_fontname - start_of_fontname;
+			localfontname = gp_alloc(len+1,"localfontname");
+			strncpy(localfontname, start_of_fontname, len);
+			localfontname[len] = '\0';
+		    }
 		}
 		/*}}}*/
 
-		ENH_DEBUG(("Before recursing, we are at [%p] \"%s\"\n", p, p));
+		/* Collect cumulative style markup before passing it in the font name */
+		isitalic = (wasitalic || isitalic) && !isnormal;
+		isbold = (wasbold || isbold) && !isnormal;
 
-		p = enhanced_recursion(p, TRUE, localfontname, f, base,
+		styledfontname = stylefont(localfontname ? localfontname : fontname,
+					    isbold, isitalic);
+
+		p = enhanced_recursion(p, TRUE, styledfontname, f, base,
 				  widthflag, showflag, overprint);
-
-		ENH_DEBUG(("BACK WITH \"%s\"\n", p));
 
 		(term->enhanced_flush)();
 
-		if (savepos)
-		    /* restore overwritten character */
-		    *savepos = save;
+		free(styledfontname);
+		free(localfontname);
+
 		break;
 	    } /* case '{' */
 	case '@' :
@@ -2562,6 +2456,8 @@ enhanced_recursion(
 	    p = enhanced_recursion(++p, FALSE, fontname, fontsize, base,
 			      widthflag, showflag, 1);
 	    (term->enhanced_flush)();
+	    if (!*p)
+	        break;
 	    p = enhanced_recursion(++p, FALSE, fontname, fontsize, base,
 			      FALSE, showflag, 2);
 
@@ -2657,6 +2553,26 @@ enhanced_recursion(
     return p;
 }
 
+/* Strip off anything trailing the requested font name,
+ * then add back markup requests.
+ */
+char *
+stylefont(const char *fontname, TBOOLEAN isbold, TBOOLEAN isitalic)
+{
+    char *div;
+    char *markup = gp_alloc( strlen(fontname) + 16, "font markup");
+    strcpy(markup, fontname);
+    if ((div = strchr(markup,':')))
+	*div = '\0';
+    if (isbold)
+	strcat(markup, ":Bold");
+    if (isitalic)
+	strcat(markup, ":Italic");
+
+    FPRINTF((stderr, "MARKUP FONT: %s -> %s\n", fontname, markup));
+    return markup;
+}
+
 /* Called after the end of recursion to check for errors */
 void
 enh_err_check(const char *str)
@@ -2665,40 +2581,6 @@ enh_err_check(const char *str)
 	int_warn(NO_CARET, "enhanced text mode parser - ignoring spurious }");
     else
 	int_warn(NO_CARET, "enhanced text mode parsing error");
-}
-
-/* Helper function for multiplot auto layout to issue size and offset cmds */
-static void
-mp_layout_size_and_offset(void)
-{
-    if (!mp_layout.auto_layout) return;
-
-    /* fprintf(stderr,"col==%d row==%d\n",mp_layout.act_col,mp_layout.act_row); */
-    /* the 'set size' command */
-    xsize = mp_layout.xscale / mp_layout.num_cols;
-    ysize = mp_layout.yscale / mp_layout.num_rows;
-
-    /* the 'set origin' command */
-    xoffset = (double)(mp_layout.act_col) / mp_layout.num_cols;
-    if (mp_layout.downwards)
-	yoffset = 1.0 - (double)(mp_layout.act_row+1) / mp_layout.num_rows;
-    else
-	yoffset = (double)(mp_layout.act_row) / mp_layout.num_rows;
-    /* fprintf(stderr,"xoffset==%g  yoffset==%g\n", xoffset,yoffset); */
-
-    /* Allow a little space at the top for a title */
-    if (mp_layout.title.text) {
-	ysize *= (1.0 - mp_layout.title_height);
-	yoffset *= (1.0 - mp_layout.title_height);
-    }
-
-    /* corrected for x/y-scaling factors and user defined offsets */
-    xoffset -= (mp_layout.xscale-1)/(2*mp_layout.num_cols);
-    yoffset -= (mp_layout.yscale-1)/(2*mp_layout.num_rows);
-    /* fprintf(stderr,"  xoffset==%g  yoffset==%g\n", xoffset,yoffset); */
-    xoffset += mp_layout.xoffset;
-    yoffset += mp_layout.yoffset;
-    /* fprintf(stderr,"  xoffset==%g  yoffset==%g\n", xoffset,yoffset); */
 }
 
 /*
@@ -2738,14 +2620,26 @@ int len;
     return len;
 }
 
+/* 
+ * Use estimate.trm to mock up a non-enhanced approximation of the
+ * original string.
+ */
+char *
+estimate_plaintext(char *enhancedtext)
+{
+    if (enhancedtext == NULL)
+	return NULL;
+    estimate_strlen(enhancedtext);
+    return ENHest_plaintext;
+}
+
 void
 ignore_enhanced(TBOOLEAN flag)
 {
     /* Force a return to the default font */
     if (flag && !ignore_enhanced_text) {
 	ignore_enhanced_text = TRUE;
-	if (term->set_font)
-	    term->set_font("");
+	term->set_font("");
     }
     ignore_enhanced_text = flag;
 }
@@ -2767,7 +2661,7 @@ on_page(int x, int y)
     return FALSE;
 }
 
-/* Utility routine for drivers to accept an explicit size for the 
+/* Utility routine for drivers to accept an explicit size for the
  * output image.
  */
 size_units
@@ -2867,6 +2761,34 @@ style_from_fill(struct fill_style_type *fs)
 }
 
 
+/*
+ * Load dt with the properties of a user-defined dashtype.
+ * Return: DASHTYPE_SOLID or DASHTYPE_CUSTOM or a positive number
+ * if no user-defined dashtype was found.
+ */
+int
+load_dashtype(struct t_dashtype *dt, int tag)
+{
+    struct custom_dashtype_def *this;
+    struct t_dashtype loc_dt = DEFAULT_DASHPATTERN;
+
+    this = first_custom_dashtype;
+    while (this != NULL) {
+	if (this->tag == tag) {
+	    *dt = this->dashtype;
+	    memcpy(dt->dstring, this->dashtype.dstring, sizeof(dt->dstring));
+	    return this->d_type;
+	} else {
+	    this = this->next;
+	}
+    }
+
+    /* not found, fall back to default, terminal-dependent dashtype */
+    *dt = loc_dt;
+    return tag - 1;
+}
+
+
 void
 lp_use_properties(struct lp_style_type *lp, int tag)
 {
@@ -2875,21 +2797,13 @@ lp_use_properties(struct lp_style_type *lp, int tag)
      */
 
     struct linestyle_def *this;
-    int save_pointflag = lp->pointflag;
+    int save_flags = lp->flags;
 
     this = first_linestyle;
     while (this != NULL) {
 	if (this->tag == tag) {
 	    *lp = this->lp_properties;
-	    lp->pointflag = save_pointflag;
-	    /* FIXME - It would be nicer if this were always true already */
-	    if (!lp->use_palette) {
-		if (lp->pm3d_color.type != TC_LT || lp->pm3d_color.lt != lp->l_type)
-			FPRINTF((stderr,"lp_use_properties: uninitialized linetype %d\n",
-				lp->l_type));
-		lp->pm3d_color.type = TC_LT;
-		lp->pm3d_color.lt = lp->l_type;
-	    }
+	    lp->flags = save_flags;
 	    return;
 	} else {
 	    this = this->next;
@@ -2908,24 +2822,50 @@ void
 load_linetype(struct lp_style_type *lp, int tag)
 {
     struct linestyle_def *this;
-    int save_pointflag = lp->pointflag;
+    TBOOLEAN recycled = FALSE;
 
 recycle:
+
+    if ((tag > 0) && (monochrome || (term->flags & TERM_MONOCHROME))) {
+	for (this = first_mono_linestyle; this; this = this->next) {
+	    if (tag == this->tag) {
+		*lp = this->lp_properties;
+		return;
+	    }
+	}
+
+	/* This linetype wasn't defined explicitly.		*/
+	/* Should we recycle one of the first N linetypes?	*/
+	if (tag > mono_recycle_count && mono_recycle_count > 0) {
+	    tag = (tag-1) % mono_recycle_count + 1;
+	    goto recycle;
+	}
+
+	return;
+    }
+
     this = first_perm_linestyle;
     while (this != NULL) {
 	if (this->tag == tag) {
-	    *lp = this->lp_properties;
-	    lp->pointflag = save_pointflag;
-	    if (term->flags & TERM_MONOCHROME) {
+	    /* Always load color, width, and dash properties */
+	    lp->l_type = this->lp_properties.l_type;
+	    lp->l_width = this->lp_properties.l_width;
+	    lp->pm3d_color = this->lp_properties.pm3d_color;
+	    lp->d_type = this->lp_properties.d_type;
+	    lp->custom_dash_pattern = this->lp_properties.custom_dash_pattern;
+
+	    /* Needed in version 5.0 to handle old terminals (pbm hpgl ...) */
+	    /* with no support for user-specified colors */
+	    if (term->set_color == null_set_color)
 		lp->l_type = tag;
-		lp->use_palette = FALSE;
-		return;
-	    }
-	    /* FIXME - It would be nicer if this were always true already */
-	    if (!lp->use_palette) {
-		FPRINTF((stderr,"load_linetype: uninitialized linetype\n"));
-		lp->pm3d_color.type = TC_LT;
-		lp->pm3d_color.lt = lp->l_type;
+
+	    /* Do not recycle point properties. */
+	    /* FIXME: there should be a separate command "set pointtype cycle N" */
+	    if (!recycled) {
+	    	lp->p_type = this->lp_properties.p_type;
+	    	lp->p_interval = this->lp_properties.p_interval;
+	    	lp->p_char = this->lp_properties.p_char;
+	    	lp->p_size = this->lp_properties.p_size;
 	    }
 	    return;
 	} else {
@@ -2937,6 +2877,7 @@ recycle:
     /* Should we recycle one of the first N linetypes?	*/
     if (tag > linetype_recycle_count && linetype_recycle_count > 0) {
 	tag = (tag-1) % linetype_recycle_count + 1;
+	recycled = TRUE;
 	goto recycle;
     }
 
@@ -2945,15 +2886,39 @@ recycle:
     lp->l_type = tag - 1;
     lp->pm3d_color.type = TC_LT;
     lp->pm3d_color.lt = lp->l_type;
-    lp->p_type = tag - 1;
+    lp->d_type = DASHTYPE_SOLID;
+    lp->p_type = (tag <= 0) ? -1 : tag - 1;
+}
+
+/*
+ * Version 5 maintains a parallel set of linetypes for "set monochrome" mode.
+ * This routine allocates space and initializes the default set.
+ */
+void
+init_monochrome()
+{
+    struct lp_style_type mono_default[] = DEFAULT_MONO_LINETYPES;
+
+    if (first_mono_linestyle == NULL) {
+	int i, n = sizeof(mono_default) / sizeof(struct lp_style_type);
+	struct linestyle_def *new;
+	/* copy default list into active list */
+	for (i=n; i>0; i--) {
+	    new = gp_alloc(sizeof(struct linestyle_def), NULL);
+	    new->next = first_mono_linestyle;
+	    new->lp_properties = mono_default[i-1];
+	    new->tag = i;
+	    first_mono_linestyle = new;
+	}
+    }
 }
 
 /*
  * Totally bogus estimate of TeX string lengths.
- * Basically 
+ * Basically
  * - don't count anything inside square braces
  * - count regexp \[a-zA-z]* as a single character
- * - ignore characters {}$^_ 
+ * - ignore characters {}$^_
  */
 int
 strlen_tex(const char *str)
@@ -2975,7 +2940,7 @@ strlen_tex(const char *str)
 		break;
 	case '\\':
 		s++;
-		while (*s && isalpha(*s)) s++;
+		while (*s && isalpha((unsigned char)*s)) s++;
 		len++;
 		break;
 	case '{':
@@ -2994,4 +2959,35 @@ strlen_tex(const char *str)
 
     FPRINTF((stderr,"strlen_tex(\"%s\") = %d\n",str,len));
     return len;
+}
+
+/* The check for asynchronous events such as hotkeys and mouse clicks is
+ * normally done in term->waitforinput() while waiting for the next input
+ * from the command line.  If input is currently coming from a file or 
+ * pipe instead, as with a "load" command, then this path would not be
+ * triggered automatically and these events would back up until input
+ * returned to the command line.  These code paths can explicitly call
+ * check_for_mouse_events() so that event processing is handled sooner.
+ */
+void
+check_for_mouse_events()
+{
+#ifdef USE_MOUSE
+    if (term_initialised && term->waitforinput) {
+	term->waitforinput(TERM_ONLY_CHECK_MOUSING);
+    }
+#endif
+#ifdef WIN32
+    /* Process windows GUI events (e.g. for text window, or wxt and windows terminals) */
+    WinMessageLoop();
+    /* On Windows, Ctrl-C only sets this flag. */
+    /* The next block duplicates the behaviour of inter(). */
+    if (ctrlc_flag) {
+    ctrlc_flag = FALSE;
+	term_reset();
+	putc('\n', stderr);
+	fprintf(stderr, "Ctrl-C detected!\n");
+	bail_to_command_line();	/* return to prompt */
+    }
+#endif
 }

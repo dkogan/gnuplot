@@ -1,5 +1,5 @@
 /*
- * $Id: misc.h,v 1.37.2.1 2012/05/10 21:48:01 sfeam Exp $
+ * $Id: misc.h,v 1.41 2014/04/25 00:22:23 sfeam Exp $
  */
 
 /* GNUPLOT - misc.h */
@@ -47,6 +47,9 @@
 
 /* Variables of misc.c needed by other modules: */
 
+/* these two are global so that plot.c can load them on program entry */
+extern char *call_args[10];
+extern int call_argc;
 
 /* Prototypes from file "misc.c" */
 
@@ -54,7 +57,7 @@ struct iso_curve * iso_alloc __PROTO((int num));
 void iso_extend __PROTO((struct iso_curve *ip, int num));
 void iso_free __PROTO((struct iso_curve *ip));
 const char *expand_call_arg __PROTO((int c));
-void load_file __PROTO((FILE *fp, char *name, TBOOLEAN subst_args));
+void load_file __PROTO((FILE *fp, char *name, int calltype));
 FILE *lf_top __PROTO((void));
 TBOOLEAN lf_pop __PROTO((void));
 void lf_push __PROTO((FILE *fp, char *name, char *cmdline));
@@ -68,7 +71,7 @@ void pop_terminal __PROTO((void));
 enum PLOT_STYLE get_style __PROTO((void));
 void get_filledcurves_style_options __PROTO((filledcurves_opts *));
 void filledcurves_options_tofile __PROTO((filledcurves_opts *, FILE *));
-int lp_parse __PROTO((struct lp_style_type *, TBOOLEAN, TBOOLEAN));
+int lp_parse __PROTO((struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_point));
 
 void arrow_parse __PROTO((struct arrow_style_type *, TBOOLEAN));
 void arrow_use_properties __PROTO((struct arrow_style_type *arrow, int tag));
@@ -81,6 +84,8 @@ TBOOLEAN need_fill_border __PROTO((struct fill_style_type *fillstyle));
 
 void get_image_options __PROTO((t_image *image));
 
+int parse_dashtype __PROTO((struct t_dashtype *dt));
+
 /* State information for load_file(), to recover from errors
  * and properly handle recursive load_file calls
  */
@@ -91,7 +96,6 @@ typedef struct lf_state_struct {
     char *cmdline;              /* content of command string for do_string() */
     /* last recursion level: */
     TBOOLEAN interactive;	/* value of interactive flag on entry */
-    TBOOLEAN do_load_arg_substitution;	/* likewise ... */
     int inline_num;		/* inline_num on entry */
     int depth;			/* recursion depth */
     int if_depth;		/* used by _old_ if/else syntax */

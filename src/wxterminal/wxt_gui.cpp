@@ -1,5 +1,5 @@
 /*
- * $Id: wxt_gui.cpp,v 1.91.2.7 2012/09/08 04:50:55 sfeam Exp $
+ * $Id: wxt_gui.cpp,v 1.128.2.27 2016/08/26 04:16:01 sfeam Exp $
  */
 
 /* GNUPLOT - wxt_gui.cpp */
@@ -88,7 +88,8 @@
  * When compiling for Windows (wxMSW), the text window already implements it, so we
  * don't have to do it, but wxWidgets still have to be initialized correctly.
  * When compiling for Unix (wxGTK), we don't have one, so we launch it in a separate thread.
- * For new platforms, it is necessary to figure out what is necessary.
+ * For new platforms, it is necessary to figure out whether to configure for single
+ * or multi-threaded operation.
  */
 
 
@@ -116,6 +117,18 @@
 #include "bitmaps/png/config_png.h"
 #include "bitmaps/png/help_png.h"
 
+/* standard icon art from wx (used only for "Export to file" */
+#include <wx/artprov.h>
+
+extern "C" {
+#ifdef HAVE_CONFIG_H
+# include "config.h"
+#endif
+#ifdef HAVE_SYS_SELECT_H
+# include <sys/select.h>
+#endif
+}
+
 /* Interactive toggle control variables
  */
 static int wxt_cur_plotno = 0;
@@ -132,9 +145,30 @@ typedef struct {
 } wxtBoundingBox;
 wxtBoundingBox *wxt_key_boxes = NULL;
 int wxt_max_key_boxes = 0;
+
+/* Hypertext tracking variables */
+typedef struct {
+	unsigned int x;
+	unsigned int y;
+	unsigned int size;
+} wxtAnchorPoint;
+wxtAnchorPoint *wxt_anchors = NULL;
+int wxt_n_anchors = 0;
+int wxt_max_anchors = 0;
+TBOOLEAN pending_href = FALSE;
+const char *wxt_display_hypertext = NULL;
+wxtAnchorPoint wxt_display_anchor = {0,0,0};
+
 #else
 #define wxt_update_key_box(x,y)
+#define wxt_update_anchors(x,y,size)
 #endif
+
+#if defined(WXT_MONOTHREADED) && !defined(_Windows)
+static int yield = 0;	/* used in wxt_waitforinput() */
+#endif
+
+char *wxt_enhanced_fontname = NULL;
 
 #ifdef __WXMAC__
 #include <ApplicationServices/ApplicationServices.h>
@@ -157,6 +191,8 @@ END_EVENT_TABLE()
 BEGIN_EVENT_TABLE( wxtFrame, wxFrame )
 	EVT_CLOSE( wxtFrame::OnClose )
 	EVT_SIZE( wxtFrame::OnSize )
+	EVT_TOOL( Toolbar_ExportToFile, wxtFrame::OnExport )
+	/* Clipboard widget (should consolidate this with Export to File) */
 	EVT_TOOL( Toolbar_CopyToClipboard, wxtFrame::OnCopy )
 #ifdef USE_MOUSE
 	EVT_TOOL( Toolbar_Replot, wxtFrame::OnReplot )
@@ -194,7 +230,6 @@ BEGIN_EVENT_TABLE( wxtConfigDialog, wxDialog )
 	EVT_COMMAND_RANGE( Config_OK, Config_CANCEL,
 		wxEVT_COMMAND_BUTTON_CLICKED, wxtConfigDialog::OnButton )
 END_EVENT_TABLE()
-
 
 #ifdef WXT_MULTITHREADED
 /* ----------------------------------------------------------------------------
@@ -358,7 +393,7 @@ void wxtApp::OnCreateWindow( wxCommandEvent& event )
 	 * Note : the frame must be shown for this to succeed */
 	if (!window->frame->panel->plot.success)
 		window->frame->panel->wxt_cairo_create_context();
-	
+
 	/* tell the other thread we have finished */
 	wxMutexLocker lock(*(window->mutex));
 	window->condition->Broadcast();
@@ -380,7 +415,7 @@ void wxtApp::SendEvent( wxEvent &event)
 
 /* frame constructor*/
 wxtFrame::wxtFrame( const wxString& title, wxWindowID id )
-	: wxFrame((wxFrame *)NULL, id, title, wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE|wxWANTS_CHARS)
+	: wxFrame((wxFrame *)NULL, id, title, wxPoint(wxt_posx, wxt_posy), wxDefaultSize, wxDEFAULT_FRAME_STYLE|wxWANTS_CHARS)
 {
 	FPRINTF((stderr,"wxtFrame constructor\n"));
 
@@ -399,12 +434,17 @@ wxtFrame::wxtFrame( const wxString& title, wxWindowID id )
 	SetStatusText( wxT("") );
 
 	/* set up the toolbar */
-	wxToolBar * toolbar = CreateToolBar();
+	toolbar = CreateToolBar();
+
 	/* With wxMSW, default toolbar size is only 16x15. */
-//	toolbar->SetToolBitmapSize(wxSize(16,16));
+	// toolbar->SetToolBitmapSize(wxSize(16,16));
 
 	toolbar->AddTool(Toolbar_CopyToClipboard, wxT("Copy"),
-				*(toolBarBitmaps[0]), wxT("Copy the plot to clipboard"));
+				wxArtProvider::GetBitmap(wxART_PASTE, wxART_TOOLBAR),
+				wxT("Copy plot to clipboard"));
+	toolbar->AddTool(Toolbar_ExportToFile, wxT("Export"),
+				wxArtProvider::GetBitmap(wxART_FILE_SAVE_AS, wxART_TOOLBAR),
+				wxT("Export plot to file"));
 #ifdef USE_MOUSE
 #ifdef __WXOSX_COCOA__
 	/* wx 2.9 Cocoa bug & crash workaround for Lion, which does not have toolbar separators anymore */
@@ -448,6 +488,125 @@ wxtFrame::wxtFrame( const wxString& title, wxWindowID id )
 	FPRINTF((stderr,"wxtFrame constructor 3\n"));
 }
 
+
+wxtFrame::~wxtFrame()
+{
+	/* Automatically remove frame from window list. */
+	std::vector<wxt_window_t>::iterator wxt_iter;
+
+	for(wxt_iter = wxt_window_list.begin();
+		wxt_iter != wxt_window_list.end(); wxt_iter++) {
+		if (this == wxt_iter->frame) {
+			wxt_window_list.erase(wxt_iter);
+			break;
+		}
+	}
+}
+
+
+/* toolbar event : Export to file
+ * We will create a file dialog, using platform-independant wxWidgets functions
+ */
+void wxtFrame::OnExport( wxCommandEvent& WXUNUSED( event ) )
+{
+	static int userFilterIndex = 0;
+	static wxString saveDir;
+
+	if (saveDir.IsEmpty())
+		saveDir = wxGetCwd();
+
+	wxFileDialog exportFileDialog (this, wxT("Exported File Format"),
+		saveDir, wxT(""),
+		wxT("PNG files (*.png)|*.png|PDF files (*.pdf)|*.pdf|SVG files (*.svg)|*.svg"),
+		wxFD_SAVE|wxFD_OVERWRITE_PROMPT);
+
+	exportFileDialog.SetFilterIndex(userFilterIndex);
+
+	if (exportFileDialog.ShowModal() == wxID_CANCEL)
+		return;
+
+	/* wxID_OK:  User wants to save to a file. */
+
+	saveDir = exportFileDialog.GetDirectory();
+
+	wxString fullpathFilename = exportFileDialog.GetPath();
+	wxString fileExt = fullpathFilename.AfterLast ('.');
+
+	cairo_status_t ierr;
+	cairo_surface_t *surface;
+	cairo_t* save_cr;
+
+	switch (exportFileDialog.GetFilterIndex()) {
+	case 0 :
+		/* Save as PNG file. */
+		surface = cairo_get_target(panel->plot.cr);
+		ierr = cairo_surface_write_to_png(surface, fullpathFilename.mb_str(wxConvUTF8));
+		if (ierr != CAIRO_STATUS_SUCCESS)
+			fprintf(stderr,"error writing PNG file: %s\n", cairo_status_to_string(ierr));
+		break;
+
+	case 1 :
+		/* Save as PDF file. */
+		save_cr = panel->plot.cr;
+		cairo_save(save_cr);
+		surface = cairo_pdf_surface_create(
+			fullpathFilename.mb_str(wxConvUTF8),
+			panel->plot.device_xmax, panel->plot.device_ymax);
+		if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+			fprintf(stderr, "Cairo error: could not create surface for file %s.\n", (const char *)fullpathFilename.mb_str());
+			cairo_surface_destroy(surface);
+			break;
+		}
+		panel->plot.cr = cairo_create(surface);
+		cairo_surface_destroy(surface);
+
+		cairo_scale(panel->plot.cr,
+			1./(double)panel->plot.oversampling_scale,
+			1./(double)panel->plot.oversampling_scale);
+		panel->wxt_cairo_refresh();
+
+		cairo_show_page(panel->plot.cr);
+		cairo_surface_finish(surface);
+		panel->plot.cr = save_cr;
+		cairo_restore(panel->plot.cr);
+		break;
+
+	case 2 :
+#ifdef CAIRO_HAS_SVG_SURFACE
+		/* Save as SVG file. */
+		save_cr = panel->plot.cr;
+		cairo_save(save_cr);
+		surface = cairo_svg_surface_create(
+			fullpathFilename.mb_str(wxConvUTF8),
+			panel->plot.device_xmax, panel->plot.device_ymax);
+		if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+			fprintf(stderr, "Cairo error: could not create surface for file %s.\n", (const char *)fullpathFilename.mb_str());
+			cairo_surface_destroy(surface);
+			break;
+		}
+		panel->plot.cr = cairo_create(surface);
+		cairo_surface_destroy(surface);
+
+		cairo_scale(panel->plot.cr,
+			1./(double)panel->plot.oversampling_scale,
+			1./(double)panel->plot.oversampling_scale);
+		panel->wxt_cairo_refresh();
+
+		cairo_show_page(panel->plot.cr);
+		cairo_surface_finish(surface);
+		panel->plot.cr = save_cr;
+		cairo_restore(panel->plot.cr);
+		break;
+#endif
+
+	default :
+		fprintf(stderr, "Can't save in that file type.\n");
+		break;
+	}
+
+	/* Save user environment selections. */
+	userFilterIndex = exportFileDialog.GetFilterIndex();
+}
 
 /* toolbar event : Copy to clipboard
  * We will copy the panel to a bitmap, using platform-independant wxWidgets functions */
@@ -569,11 +728,18 @@ void wxtFrame::OnClose( wxCloseEvent& event )
 		}
 		this->Destroy();
 	}
+
+#if defined(_Windows) && !defined(WGP_CONSOLE)
+	/* Close text window if this was the last plot window. */
+	WinPersistTextClose();
+#endif
 }
 
 /* when the window is resized,
  * resize the panel to fit in the frame.
- * Note : can't simply use "replot", as it doesn't work with multiplot mode */
+ * If the tool widget setting for "redraw on resize" is set, replot in new size.
+ * FIXME : Loses all but most recent component of a multiplot.
+ */
 void wxtFrame::OnSize( wxSizeEvent& event )
 {
 	FPRINTF((stderr,"frame OnSize\n"));
@@ -586,6 +752,10 @@ void wxtFrame::OnSize( wxSizeEvent& event )
 	/* wx 2.9 Cocoa bug workaround, that does not adjust layout for status bar on resize */
 	PositionStatusBar();
 #endif
+
+	/* Note: On some platforms OnSize() might get called before the settings have been initialized in wxt_init(). */
+	if (wxt_redraw == yes)
+		wxt_exec_event(GE_replot, 0, 0, 0 , 0, this->GetId());
 }
 
 /* wrapper for AddPendingEvent or ProcessEvent */
@@ -701,14 +871,16 @@ void wxtPanel::ClearCommandlist()
 
 	/* run through the list, and free allocated memory */
 	for(iter = command_list.begin(); iter != command_list.end(); ++iter) {
-		if (iter->command == command_enhanced_put_text ||
-			iter->command == command_put_text ||
+		if ( iter->command == command_put_text ||
+			iter->command == command_hypertext ||
 			iter->command == command_set_font)
 			delete[] iter->string;
 		if (iter->command == command_filled_polygon)
 			delete[] iter->corners;
 		if (iter->command == command_image)
 			free(iter->image);
+		if (iter->command == command_dashtype)
+			free(iter->dashpattern);
 	}
 
 	command_list.clear();
@@ -749,7 +921,7 @@ void wxtPanel::DrawToDC(wxDC &dc, wxRegion &region)
 		vY = upd.GetY();
 		vW = upd.GetW();
 		vH = upd.GetH();
-	
+
 		FPRINTF((stderr,"OnPaint %d,%d,%d,%d\n",vX,vY,vW,vH));
 		/* Repaint this rectangle */
 		if (gdkpixmap)
@@ -762,6 +934,8 @@ void wxtPanel::DrawToDC(wxDC &dc, wxRegion &region)
 		++upd;
 	}
 #elif defined(__WXMSW__)
+	// Need to flush to make sure the bitmap is fully drawn.
+	cairo_surface_flush(cairo_get_target(plot.cr));
 	BitBlt((HDC) dc.GetHDC(), 0, 0, plot.device_xmax, plot.device_ymax, hdc, 0, 0, SRCCOPY);
 #else
 	dc.DrawBitmap(*cairo_bitmap, 0, 0, false);
@@ -872,7 +1046,7 @@ void wxtPanel::OnSize( wxSizeEvent& event )
 	GetSize(&(plot.device_xmax),&(plot.device_ymax));
 
 	double new_xscale, new_yscale;
-	
+
 	new_xscale = ((double) plot.device_xmax)*plot.oversampling_scale/((double) plot.xmax);
 	new_yscale = ((double) plot.device_ymax)*plot.oversampling_scale/((double) plot.ymax);
 
@@ -900,6 +1074,9 @@ void wxtPanel::OnMotion( wxMouseEvent& event )
 	/* Get and store mouse position for _put_tmp_text() and key events (ruler) */
 	mouse_x = event.GetX();
 	mouse_y = event.GetY();
+	int xnow = (int)gnuplot_x( &plot, mouse_x );
+	int ynow = (int)gnuplot_y( &plot, mouse_y );
+	bool buttondown = event.LeftIsDown() || event.RightIsDown() || event.MiddleIsDown();
 
 	UpdateModifiers(event);
 
@@ -909,9 +1086,12 @@ void wxtPanel::OnMotion( wxMouseEvent& event )
 
 	/* informs gnuplot */
 	wxt_exec_event(GE_motion,
-		(int)gnuplot_x( &plot, mouse_x ),
-		(int)gnuplot_y( &plot, mouse_y ),
+		xnow, ynow,
 		0, 0, this->GetId());
+
+	/* Check to see if the mouse is over a hypertext anchor point */
+	if (wxt_n_anchors > 0 && !buttondown)
+		wxt_check_for_anchors(xnow, ynow);
 }
 
 /* mouse "click" event */
@@ -1119,7 +1299,7 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 		WXK_GPKEYCODE(WXK_NUMPAD_F2,GP_KP_F2);
 		WXK_GPKEYCODE(WXK_NUMPAD_F3,GP_KP_F3);
 		WXK_GPKEYCODE(WXK_NUMPAD_F4,GP_KP_F4);
-		
+
 		WXK_GPKEYCODE(WXK_NUMPAD_INSERT,GP_KP_Insert);
 		WXK_GPKEYCODE(WXK_NUMPAD_END,GP_KP_End);
 		WXK_GPKEYCODE(WXK_NUMPAD_DOWN,GP_KP_Down);
@@ -1130,7 +1310,7 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 		WXK_GPKEYCODE(WXK_NUMPAD_HOME,GP_KP_Home);
 		WXK_GPKEYCODE(WXK_NUMPAD_UP,GP_KP_Up);
 		WXK_GPKEYCODE(WXK_NUMPAD_PAGEUP,GP_KP_Page_Up);
-		
+
 		WXK_GPKEYCODE(WXK_NUMPAD_DELETE,GP_KP_Delete);
 		WXK_GPKEYCODE(WXK_NUMPAD_EQUAL,GP_KP_Equal);
 		WXK_GPKEYCODE(WXK_NUMPAD_MULTIPLY,GP_KP_Multiply);
@@ -1188,7 +1368,7 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 }
 
 /* --------------------------------------------------------
- * Bookkeeping for clickable hot spots
+ * Bookkeeping for clickable hot spots and hypertext anchors
  * --------------------------------------------------------*/
 
 /* Initialize boxes starting from i */
@@ -1211,9 +1391,9 @@ static void wxt_initialize_hidden(int i)
  */
 static void wxt_update_key_box( unsigned int x, unsigned int y )
 {
-	if (wxt_cur_plotno >= wxt_max_key_boxes) {
-		wxt_max_key_boxes += 10;
-		wxt_key_boxes = (wxtBoundingBox *)realloc(wxt_key_boxes, 
+	if (wxt_max_key_boxes <= wxt_cur_plotno) {
+		wxt_max_key_boxes = wxt_cur_plotno + 10;
+		wxt_key_boxes = (wxtBoundingBox *)realloc(wxt_key_boxes,
 				wxt_max_key_boxes * sizeof(wxtBoundingBox));
 		wxt_initialize_key_boxes(wxt_cur_plotno);
 		wxt_initialize_hidden(wxt_cur_plotno);
@@ -1224,6 +1404,23 @@ static void wxt_update_key_box( unsigned int x, unsigned int y )
 	if (x > bb->right) bb->right = x;
 	if (y < bb->ybot)  bb->ybot = y;
 	if (y > bb->ytop)  bb->ytop = y;
+}
+
+/* Keep a list of hypertext anchor points so that we can
+ * detect if the mouse is hovering over one of them.
+ * Called when we build the display list, not when we execute it.
+ */
+static void wxt_update_anchors( unsigned int x, unsigned int y, unsigned int size )
+{
+	if (wxt_n_anchors >= wxt_max_anchors) {
+		wxt_max_anchors += 10;
+		wxt_anchors = (wxtAnchorPoint *)realloc(wxt_anchors,
+				wxt_max_anchors * sizeof(wxtAnchorPoint));
+	}
+	wxt_anchors[wxt_n_anchors].x = x;
+	wxt_anchors[wxt_n_anchors].y = y;
+	wxt_anchors[wxt_n_anchors].size = size;
+	wxt_n_anchors++;
 }
 
 /* Called from wxtPanel::OnLeftDown
@@ -1250,6 +1447,24 @@ static void wxt_check_for_toggle(unsigned int x, unsigned int y)
 	}
 }
 
+/* Called from wxtPanel::OnMotion
+ * If the mouse is hovering over a hypertext anchor point,
+ * trigger a refresh so that the text box will be drawn.
+ */
+static void wxt_check_for_anchors(unsigned int x, unsigned int y)
+{
+	int i;
+	TBOOLEAN refresh = FALSE;
+	for (i=0; i<wxt_n_anchors; i++) {
+		if ((abs((int)x - (int)wxt_anchors[i].x) < wxt_anchors[i].size)
+		&&  (abs((int)y - (int)wxt_anchors[i].y) < wxt_anchors[i].size)) {
+			refresh = TRUE;
+		}
+	}
+	/* FIXME: Surely we can be more clever than refreshing every time! */
+	if (refresh)
+		wxt_current_panel->wxt_cairo_refresh();
+}
 
 #endif /*USE_MOUSE*/
 
@@ -1332,19 +1547,16 @@ void wxtPanel::RaiseConsoleWindow()
 	/* now test for GNOME multitab console */
 	/* ... if somebody bothers to implement it ... */
 	/* we are not running in any known (implemented) multitab console */
-	
+
 	if (windowid) {
 		gdk_window_raise(gdk_window_foreign_new(windowid));
 		gdk_window_focus(gdk_window_foreign_new(windowid), GDK_CURRENT_TIME);
 	}
 #endif /* USE_GTK */
 
-#if defined(_Windows) && !defined(WGP_CONSOLE)
-	/* Make sure the text window is visible: */
-	ShowWindow(textwin.hWndParent, SW_SHOW);
-	/* and activate it (--> Keyboard focus goes there */
-	BringWindowToTop(textwin.hWndParent);
-#endif /* _Windows */
+#ifdef WIN32
+	WinRaiseConsole();
+#endif
 
 #ifdef OS2
 	/* we assume that the console window is managed by PM, not by a X server */
@@ -1400,6 +1612,7 @@ void wxtConfigDialog::OnButton( wxCommandEvent& event )
 		wxt_persist = persist_setting?yes:no;
 		wxt_ctrl = ctrl_setting?yes:no;
 		wxt_toggle = toggle_setting?yes:no;
+		wxt_redraw = redraw_setting?yes:no;
 
 		switch (rendering_setting) {
 		case 0 :
@@ -1430,6 +1643,8 @@ void wxtConfigDialog::OnButton( wxCommandEvent& event )
 			wxLogError(wxT("Cannot write ctrl"));
 		if (!pConfig->Write(wxT("toggle"), toggle_setting))
 			wxLogError(wxT("Cannot write toggle"));
+		if (!pConfig->Write(wxT("redraw"), redraw_setting))
+			wxLogError(wxT("Cannot write redraw_setting"));
 		if (!pConfig->Write(wxT("rendering"), rendering_setting))
 			wxLogError(wxT("Cannot write rendering_setting"));
 		if (!pConfig->Write(wxT("hinting"), hinting_setting))
@@ -1461,6 +1676,7 @@ wxtConfigDialog::wxtConfigDialog(wxWindow* parent)
 	pConfig->Read(wxT("persist"),&persist_setting);
 	pConfig->Read(wxT("ctrl"),&ctrl_setting);
 	pConfig->Read(wxT("toggle"),&toggle_setting);
+	pConfig->Read(wxT("redraw"),&redraw_setting);
 	pConfig->Read(wxT("rendering"),&rendering_setting);
 	pConfig->Read(wxT("hinting"),&hinting_setting);
 
@@ -1477,6 +1693,10 @@ wxtConfigDialog::wxtConfigDialog(wxWindow* parent)
 	wxCheckBox *check4 = new wxCheckBox (this, wxID_ANY,
 		wxT("Toggle plots on/off when key sample is clicked"),
 		wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&toggle_setting));
+
+	wxCheckBox *check5 = new wxCheckBox (this, wxID_ANY,
+		wxT("Redraw continuously as plot is resized"),
+		wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&redraw_setting));
 
 	wxString choices[3];
 	choices[0] = wxT("No antialiasing");
@@ -1523,6 +1743,7 @@ wxtConfigDialog::wxtConfigDialog(wxWindow* parent)
 	vsizer->Add(check2,wxSizerFlags().Align(0).Expand().Border(wxALL));
 	vsizer->Add(check3,wxSizerFlags().Align(0).Expand().Border(wxALL));
 	vsizer->Add(check4,wxSizerFlags().Align(0).Expand().Border(wxALL));
+	vsizer->Add(check5,wxSizerFlags().Align(0).Expand().Border(wxALL));
 	vsizer->Add(box_sizer2,wxSizerFlags().Align(0).Expand().Border(wxALL));
 	/*vsizer->Add(CreateButtonSizer(wxOK|wxCANCEL),wxSizerFlags().Align(0).Expand().Border(wxALL));*/
 	vsizer->Add(hsizer,wxSizerFlags().Align(0).Expand().Border(wxALL));
@@ -1565,6 +1786,13 @@ void wxt_init()
 	if ( wxt_status == STATUS_UNINITIALIZED ) {
 		FPRINTF((stderr,"First Init\n"));
 
+#if !defined(DEVELOPMENT_VERSION) && wxCHECK_VERSION(2, 9, 0)
+		// disable all assert()s
+		// affects in particular the strcmp(setlocale(LC_ALL, NULL), "C") == 0
+		// assertion in wxLocale::GetInfo
+		wxSetAssertHandler(NULL);
+#endif
+
 #ifdef __WXMSW__
 		/* the following is done in wxEntry() with wxMSW only */
 		WXDLLIMPEXP_BASE void wxSetInstance(HINSTANCE hInst);
@@ -1575,7 +1803,11 @@ void wxt_init()
 		if (!wxInitialize()) {
 			fprintf(stderr,"Failed to initialize wxWidgets.\n");
 			wxt_abort_init = true;
-			return;
+			if (interactive) {
+				change_term("unknown",7);
+				int_error(NO_CARET,"wxt init failure");
+			} else
+				gp_exit(EXIT_FAILURE);
 		}
 
 		/* app initialization */
@@ -1593,7 +1825,6 @@ void wxt_init()
 
 # ifdef USE_MOUSE
 		int filedes[2];
-		char buf;
 
 	       if (pipe(filedes) == -1) {
 			fprintf(stderr, "Pipe error, mousing will not work\n");
@@ -1609,7 +1840,7 @@ void wxt_init()
 		term_interlock = (void *)wxt_init;
 
 		/* register call for "persist" effect and cleanup */
-		GP_ATEXIT(wxt_atexit);
+		gp_atexit(wxt_atexit);
 	}
 
 	wxt_sigint_check();
@@ -1658,7 +1889,6 @@ void wxt_init()
 	/* initialize helper pointers */
 	wxt_current_panel = wxt_current_window->frame->panel;
 	wxt_current_plot = &(wxt_current_panel->plot);
-	wxt_current_command_list = &(wxt_current_panel->command_list);
 
 	wxt_sigint_check();
 
@@ -1666,6 +1896,7 @@ void wxt_init()
 	bool persist_setting;
 	bool ctrl_setting;
 	bool toggle_setting;
+	bool redraw_setting;
 	int rendering_setting;
 	int hinting_setting;
 
@@ -1697,6 +1928,13 @@ void wxt_init()
 	if (wxt_toggle==UNSET)
 		wxt_toggle = toggle_setting?yes:no;
 
+	if (!pConfig->Read(wxT("redraw"), &redraw_setting)) {
+		pConfig->Write(wxT("redraw"), false);
+		redraw_setting = false;
+	}
+	if (wxt_redraw==UNSET)
+		wxt_redraw = redraw_setting?yes:no;
+
 	if (!pConfig->Read(wxT("rendering"), &rendering_setting)) {
 		pConfig->Write(wxT("rendering"), 2);
 		rendering_setting = 2;
@@ -1724,7 +1962,7 @@ void wxt_init()
 	wxt_current_plot->hinting = hinting_setting;
 
 #ifdef HAVE_LOCALE_H
-	/* when wxGTK was initialised above, GTK+ also set the locale of the 
+	/* when wxGTK was initialised above, GTK+ also set the locale of the
 	 * program itself;  we must revert it */
 	if (wxt_status == STATUS_UNINITIALIZED) {
 		extern char *current_locale;
@@ -1751,11 +1989,6 @@ void wxt_graphics()
 	if (wxt_status != STATUS_OK)
 		return;
 
-#ifdef DEBUG
-	/* performance watch - to be removed */
-	sw.Start();
-#endif
-
 	/* The sequence of gnuplot commands is critical as it involves mutexes.
 	 * We replace the original interrupt handler with a custom one. */
 	wxt_sigint_init();
@@ -1766,7 +1999,8 @@ void wxt_graphics()
 
 	/* set the line properties */
 	/* FIXME: should this be in wxt_settings_apply() ? */
-	wxt_current_plot->rounded = wxt_rounded;
+	wxt_current_plot->linecap = wxt_linecap;
+	wxt_current_plot->dashlength = wxt_dashlength;
 
 	/* background as given by set term */
 	wxt_current_plot->background = wxt_rgb_background;
@@ -1774,8 +2008,6 @@ void wxt_graphics()
 
 	/* apply the queued rendering settings */
 	wxt_current_panel->wxt_settings_apply();
-
-	FPRINTF((stderr,"Graphics1\n"));
 
 	wxt_MutexGuiEnter();
 	/* set the transformation matrix of the context, and other details */
@@ -1808,11 +2040,14 @@ void wxt_graphics()
 	else
 		wxt_initialize_hidden(0);
 
+	/* Clear the count of hypertext anchor points */
+	wxt_n_anchors = 0;
+
 	wxt_sigint_check();
 	wxt_sigint_restore();
 
-	FPRINTF((stderr,"Graphics time %d xmax %d ymax %d v_char %d h_char %d\n",
-		sw.Time(), term->xmax, term->ymax, term->v_char, term->h_char));
+	FPRINTF((stderr,"Graphics xmax %d ymax %d v_char %d h_char %d\n",
+		term->xmax, term->ymax, term->v_char, term->h_char));
 }
 
 void wxt_text()
@@ -1831,13 +2066,11 @@ void wxt_text()
 	/* Save a snapshot of the axis state so that we can continue
 	 * to update mouse cursor coordinates even though the plot is not active */
 	wxt_current_window->axis_mask = wxt_axis_mask;
-	memcpy( wxt_current_window->axis_state, 
+	memcpy( wxt_current_window->axis_state,
 	 	wxt_axis_state, sizeof(wxt_axis_state) );
 #endif
 
 	wxt_sigint_init();
-
-	FPRINTF((stderr,"Text0 %d\n", sw.Time())); /*performance watch*/
 
 	/* translates the command list to a bitmap */
 	wxt_MutexGuiEnter();
@@ -1846,12 +2079,10 @@ void wxt_text()
 
 	wxt_sigint_check();
 
-	/* raise the window, conditionnaly to the user choice */
+	/* raise the window, depending on the user's choice */
 	wxt_MutexGuiEnter();
-	wxt_raise_window(wxt_current_window,false);
+	wxt_raise_window(wxt_current_window, false);
 	wxt_MutexGuiLeave();
-
-	FPRINTF((stderr,"Text2 %d\n", sw.Time())); /*performance watch*/
 
 #ifdef USE_MOUSE
 	/* Inform gnuplot that we have finished plotting */
@@ -1860,14 +2091,16 @@ void wxt_text()
 
 	wxt_sigint_check();
 	wxt_sigint_restore();
-
-	FPRINTF((stderr,"Text finished %d\n", sw.Time())); /*performance watch*/
 }
 
 void wxt_reset()
 {
 	/* sent when gnuplot exits and when the terminal or the output change.*/
 	FPRINTF((stderr,"wxt_reset\n"));
+
+#if defined(WXT_MONOTHREADED) && !defined(_Windows)
+	yield = 0;
+#endif
 
 	if (wxt_status == STATUS_UNINITIALIZED)
 		return;
@@ -1971,6 +2204,8 @@ void wxt_put_text(unsigned int x, unsigned int y, const char * string)
 		/* init */
 		temp_command.command = command_enhanced_init;
 		temp_command.integer_value = strlen(string);
+		temp_command.x1 = x;
+		temp_command.y1 = term->ymax - y;
 		wxt_command_push(temp_command);
 
 		/* set up the global variables needed by enhanced_recursion() */
@@ -1981,11 +2216,12 @@ void wxt_put_text(unsigned int x, unsigned int y, const char * string)
 		* closing brace, but we don't really expect to find one.
 		* If the return value is not the nul-terminator of the
 		* string, that can only mean that we did find an unmatched
-		* closing brace in the string. We inplot->crement past it (else
+		* closing brace in the string. We increment past it (else
 		* we get stuck in an infinite loop) and try again. */
 
-		while (*(string = enhanced_recursion((char*)string, TRUE, wxt_current_plot->fontname,
-				wxt_current_plot->fontsize * wxt_set_fontscale, 
+		while (*(string = enhanced_recursion((char*)string, TRUE,
+				wxt_enhanced_fontname,
+				wxt_current_plot->fontsize * wxt_set_fontscale,
 				0.0, TRUE, TRUE, 0))) {
 			wxt_enhanced_flush();
 
@@ -2025,12 +2261,9 @@ void wxt_linetype(int lt)
 	gp_command temp_command2;
 
 	temp_command2.command = command_linestyle;
-	if (lt == -1)
+	if (lt == LT_AXIS)
 		temp_command2.integer_value = GP_CAIRO_DOTS;
-	else if (wxt_dashed && lt >= 0) {
-		temp_command2.integer_value = GP_CAIRO_DASH;
-		wxt_current_plot->dashlength = wxt_dashlength;
-	} else
+	else
 		temp_command2.integer_value = GP_CAIRO_SOLID;
 	wxt_command_push(temp_command2);
 
@@ -2040,9 +2273,26 @@ void wxt_linetype(int lt)
 
 	temp_command.command = command_color;
 	temp_command.color = gp_cairo_linetype2color( lt );
+	temp_command.double_value = 0.0; // alpha
 	wxt_command_push(temp_command);
 }
 
+void wxt_dashtype(int type, t_dashtype *custom_dash_pattern)
+{
+	if (wxt_status != STATUS_OK)
+		return;
+
+	gp_command temp_command;
+	temp_command.command = command_dashtype;
+	temp_command.integer_value = type;
+	if (type == DASHTYPE_CUSTOM) {
+	    temp_command.dashpattern = (t_dashtype *)malloc(sizeof(t_dashtype));
+	    memcpy(temp_command.dashpattern, custom_dash_pattern, sizeof(t_dashtype));
+	} else {
+	    temp_command.dashpattern = NULL;
+	}
+	wxt_command_push(temp_command);
+}
 
 /* - fonts are selected as strings "name,size".
  * - _set_font("") restores the terminal's default font.*/
@@ -2051,35 +2301,34 @@ int wxt_set_font (const char *font)
 	if (wxt_status != STATUS_OK)
 		return 1;
 
-	char fontname[MAX_ID_LEN + 1] = "";
+	char *fontname = NULL;
 	gp_command temp_command;
 	int fontsize = 0;
 
 	temp_command.command = command_set_font;
 
-	if (!font || !(*font)) {
-		strncpy(fontname, "", sizeof(fontname));
-		fontsize = 0;
-	} else {
-		int sep;
-
-		sep = strcspn(font,",");
-		if (sep > 0) {
-			strncpy(fontname, font, sep);
+	if (font && (*font)) {
+		int sep = strcspn(font,",");
+		fontname = strdup(font);
+		if (font[sep] == ',') {
+			sscanf(&(font[sep+1]), "%d", &fontsize);
 			fontname[sep] = '\0';
 		}
-		if (font[sep] == ',')
-			sscanf(&(font[sep+1]), "%d", &fontsize);
+	} else {
+		fontname = strdup("");
 	}
 
 	wxt_sigint_init();
 	wxt_MutexGuiEnter();
 
 	if ( strlen(fontname) == 0 ) {
-		if ( strlen(wxt_set_fontname) == 0 )
-			strncpy(fontname, gp_cairo_default_font(), sizeof(fontname));
-		else
-			strncpy(fontname, wxt_set_fontname, sizeof(fontname));
+		if ( !wxt_set_fontname || strlen(wxt_set_fontname) == 0 ) {
+			free(fontname);
+			fontname = strdup(gp_cairo_default_font());
+		} else {
+			free(fontname);
+			fontname = strdup(wxt_set_fontname);
+		}
 	}
 
 	if ( fontsize == 0 ) {
@@ -2106,10 +2355,18 @@ int wxt_set_font (const char *font)
 	temp_command.integer_value = fontsize * wxt_set_fontscale;
 
 	wxt_command_push(temp_command);
+
+	/* Enhanced text processing needs to know the new font also */
+	if (*fontname) {
+		free(wxt_enhanced_fontname);
+		wxt_enhanced_fontname = strdup(fontname);
+	}
+	free(fontname);
+
 	/* the returned int is not used anywhere */
 	return 1;
 }
-	
+
 
 int wxt_justify_text(enum JUSTIFY mode)
 {
@@ -2138,6 +2395,13 @@ void wxt_point(unsigned int x, unsigned int y, int pointstyle)
 	temp_command.integer_value = pointstyle;
 
 	wxt_command_push(temp_command);
+
+	if (pending_href) {
+		/* FIXME:  How to convert current pointsize to term coords? */
+		int size = 400;
+		wxt_update_anchors(x, y, size);
+		pending_href = FALSE;
+	}
 }
 
 void wxt_pointsize(double ptsize)
@@ -2163,7 +2427,7 @@ void wxt_linewidth(double lw)
 	gp_command temp_command;
 
 	temp_command.command = command_linewidth;
-	temp_command.double_value = lw;
+	temp_command.double_value = lw * wxt_lw;
 
 	wxt_command_push(temp_command);
 }
@@ -2213,6 +2477,7 @@ void wxt_set_color(t_colorspec *colorspec)
 
 	rgb_color rgb1;
 	gp_command temp_command;
+	double alpha = 0.0;
 
 	if (colorspec->type == TC_LT) {
 		rgb1 = gp_cairo_linetype2color(colorspec->lt);
@@ -2222,10 +2487,12 @@ void wxt_set_color(t_colorspec *colorspec)
 		rgb1.r = (double) ((colorspec->lt >> 16) & 0xff)/255;
 		rgb1.g = (double) ((colorspec->lt >> 8) & 0xff)/255;
 		rgb1.b = (double) ((colorspec->lt) & 0xff)/255;
+		alpha = (double) ((colorspec->lt >> 24) & 0xff)/255;
 	} else return;
 
 	temp_command.command = command_color;
 	temp_command.color = rgb1;
+	temp_command.double_value = alpha;
 
 	wxt_command_push(temp_command);
 }
@@ -2333,6 +2600,26 @@ void wxt_layer(t_termlayer layer)
 	temp_command.integer_value = layer;
 	wxt_command_push(temp_command);
 }
+
+void wxt_hypertext(int type, const char * text)
+{
+	if (wxt_status != STATUS_OK)
+		return;
+
+	if (type != TERM_HYPERTEXT_TOOLTIP)
+		return;
+
+	gp_command temp_command;
+
+	temp_command.command = command_hypertext;
+	temp_command.integer_value = type;
+	temp_command.string = new char[strlen(text)+1];
+	strcpy(temp_command.string, text);
+
+	wxt_command_push(temp_command);
+	pending_href = TRUE;
+}
+
 
 #ifdef USE_MOUSE
 /* Display temporary text, after
@@ -2483,6 +2770,44 @@ void wxt_set_clipboard(const char s[])
 }
 #endif /*USE_MOUSE*/
 
+#ifdef EAM_BOXED_TEXT
+/* Pass through the boxed text options to cairo */
+void wxt_boxed_text(unsigned int x, unsigned int y, int option)
+{
+	gp_command temp_command;
+	if (option != 3)
+	    y = term->ymax - y;
+	temp_command.command = command_boxed_text;
+	temp_command.x1 = x;
+	temp_command.y1 = y;
+	temp_command.integer_value = option;
+	wxt_command_push(temp_command);
+}
+#endif
+
+void wxt_modify_plots(unsigned int ops, int plotno)
+{
+	int i;
+	plotno++;
+
+	if (wxt_status == STATUS_UNINITIALIZED)
+		return;
+
+	for (i=1; i<=wxt_cur_plotno && i<wxt_max_key_boxes; i++) {
+		if (plotno > 0 && i != plotno)
+			continue;
+		if ((ops & MODPLOTS_INVERT_VISIBILITIES) == MODPLOTS_INVERT_VISIBILITIES) {
+			wxt_key_boxes[i].hidden = !wxt_key_boxes[i].hidden;
+		} else if (ops & MODPLOTS_SET_VISIBLE) {
+			wxt_key_boxes[i].hidden = FALSE;
+		} else if (ops & MODPLOTS_SET_INVISIBLE) {
+			wxt_key_boxes[i].hidden = TRUE;
+		}
+	}
+	wxt_MutexGuiEnter();
+	wxt_current_panel->wxt_cairo_refresh();
+	wxt_MutexGuiLeave();
+}
 
 /* ===================================================================
  * Command list processing
@@ -2493,7 +2818,7 @@ void wxt_command_push(gp_command command)
 {
 	wxt_sigint_init();
 	wxt_current_panel->command_list_mutex.Lock();
-	wxt_current_command_list->push_back(command);
+	wxt_current_panel->command_list.push_back(command);
 	wxt_current_panel->command_list_mutex.Unlock();
 	wxt_sigint_check();
 	wxt_sigint_restore();
@@ -2502,6 +2827,20 @@ void wxt_command_push(gp_command command)
 /* refresh the plot by (re)processing the plot commands list */
 void wxtPanel::wxt_cairo_refresh()
 {
+	/* This check may prevent the assert+die behavior seen with wxgtk3.0 */
+	/* Symptom:
+	  ./src/gtk/dcclient.cpp(2043): assert "m_window" failed in DoGetSize(): GetSize() doesn't work without window [in thread 7fb21f386700]
+	  Call stack:
+	  [00] wxOnAssert(char const*, int, char const*, char const*, wchar_t const*)
+	  [01] wxClientDCImpl::DoGetSize(int*, int*) const
+	  [02] wxBufferedDC::UnMask()                  
+	  wxwidgets documentation to the contrary, panel->IsShownOnScreen() is unreliable
+	 */
+	if (!wxt_current_window) {
+		FPRINTF((stderr,"wxt_cairo_refresh called before window exists\n"));
+		return;
+	}
+
 	/* Clear background. */
 	gp_cairo_solid_background(&plot);
 
@@ -2511,6 +2850,11 @@ void wxtPanel::wxt_cairo_refresh()
 #ifdef USE_MOUSE
 	wxt_initialize_key_boxes(0);
 #endif
+
+	/* Initialize the hypertext tracking mechanism */
+	wxt_display_hypertext = NULL;
+	wxt_display_anchor.x = 0;
+	wxt_display_anchor.y = 0;
 
 	command_list_mutex.Lock();
 	command_list_t::iterator wxt_iter; /*declare the iterator*/
@@ -2534,6 +2878,12 @@ void wxtPanel::wxt_cairo_refresh()
 		&&  wxt_key_boxes[wxt_cur_plotno].hidden)
 			continue;
 
+		if (wxt_in_key_sample
+		&&  wxt_iter->command == command_layer	/* catches TERM_LAYER_END_KEYSAMPLE */
+		&&  wxt_cur_plotno < wxt_max_key_boxes
+		&&  wxt_key_boxes[wxt_cur_plotno].hidden)
+			gp_cairo_boxed_text(&plot, 0, 0, TEXTBOX_GREY);
+
 		wxt_cairo_exec_command( *wxt_iter );
 
 	}
@@ -2544,82 +2894,9 @@ void wxtPanel::wxt_cairo_refresh()
 	/* and don't forget to draw the polygons if draw_polygon was the last command */
 	gp_cairo_end_polygon(&plot);
 
-/* the following is a test for a bug in cairo when drawing to a gdkpixmap */
-#if 0
-	cairo_set_source_rgb(plot.cr,1,1,1);
-	cairo_paint(plot.cr);
-
-	cairo_matrix_t matrix;
-	cairo_matrix_init(&matrix,
-			plot.xscale,
-			0,
-			0,
-			plot.yscale,
-			0,
-			0);
-	cairo_set_matrix(plot.cr, &matrix);
-
-	cairo_t *context;
-	cairo_surface_t *surface;
-	surface = cairo_surface_create_similar(cairo_get_target(plot.cr),
-                                             CAIRO_CONTENT_COLOR_ALPHA,
-                                             plot.device_xmax,
-                                             plot.device_ymax);
-	context = cairo_create(surface);
-	cairo_set_operator(context,CAIRO_OPERATOR_SATURATE);
-
-	cairo_move_to(context, 300, 200);
-	cairo_rel_line_to(context, 100, 0);
-	cairo_rel_line_to(context, 0, 100);
-	cairo_close_path(context);
-	cairo_set_source_rgb(context,0,0,0);
-	cairo_fill(context);
-
-	cairo_move_to(context, 250, 170);
-	cairo_rel_line_to(context, 100, 0);
-	cairo_rel_line_to(context, 0, 100);
-	cairo_close_path(context);
-	cairo_set_source_rgb(context,0,0,0.5);
-	cairo_fill(context);
-
-	cairo_move_to(context, 360, 200);
-	cairo_rel_line_to(context, 30, 0);
-	cairo_rel_line_to(context, 0, -40);
-	cairo_close_path(context);
-	cairo_set_source_rgb(context,1,0,0);
-	cairo_fill(context);
-
-	cairo_move_to(context, 400, 100);
-	cairo_rel_line_to(context, 100, 0);
-	cairo_rel_line_to(context, -100, 300);
-	cairo_close_path(context);
-	cairo_set_source_rgb(context,0,1,0);
-	cairo_fill(context);
-
-	cairo_move_to(context, 400, 300);
-	cairo_rel_line_to(context, -80, -80);
-	cairo_rel_line_to(context, 0, 100);
-	cairo_close_path(context);
-	cairo_set_source_rgb(context,0.6,0.4,0);
-	cairo_fill(context);
-
-	cairo_pattern_t *pattern = cairo_pattern_create_for_surface( surface );
-	cairo_destroy( context );
-
-	cairo_surface_destroy( surface );
-	cairo_set_source( plot.cr, pattern );
-	cairo_pattern_destroy( pattern );
-	cairo_paint(plot.cr);
-
-	cairo_matrix_init(&matrix,
-			plot.xscale/plot.oversampling_scale,
-			0,
-			0,
-			plot.yscale/plot.oversampling_scale,
-			0,
-			0);
-	cairo_set_matrix(plot.cr, &matrix);
-#endif
+	/* If we detected the mouse over a hypertext anchor, draw it now. */
+	if (wxt_display_hypertext)
+		wxt_cairo_draw_hypertext();
 
 #ifdef IMAGE_SURFACE
 	wxt_cairo_create_bitmap();
@@ -2627,33 +2904,20 @@ void wxtPanel::wxt_cairo_refresh()
 
 	/* draw the pixmap to the screen */
 	Draw();
-
-#if (0)	/* Just for DEBUG */
-	FPRINTF((stderr,"commands done, number of commands %d\n", command_list.size()));
-	int ibox;
-	for (ibox=1; ibox<=wxt_max_key_boxes; ibox++) {
-		if (ibox > wxt_cur_plotno) break;
-		fprintf(stderr, wxt_key_boxes[ibox].hidden ? "hidden " : "visible ");
-		fprintf(stderr,"box %d %8.8u %8.8u %8.8u %8.8u\n", ibox,
-		wxt_key_boxes[ibox].left,  wxt_key_boxes[ibox].ybot,
-		wxt_key_boxes[ibox].right, wxt_key_boxes[ibox].ytop);
-	}
-#endif
 }
 
 
 void wxtPanel::wxt_cairo_exec_command(gp_command command)
 {
 	static JUSTIFY text_justification_mode = LEFT;
+	static char *current_href = NULL;
 
 	switch ( command.command ) {
 	case command_color :
-		gp_cairo_set_color(&plot,command.color);
+		gp_cairo_set_color(&plot,command.color,command.double_value);
 		return;
 	case command_filled_polygon :
 		if (wxt_in_key_sample) {
-			int x1 = command.corners[0].x;
-			int y1 = command.corners[0].y;
 			wxt_update_key_box(command.x1 - term->h_tic, command.y1 - term->v_tic);
 			wxt_update_key_box(command.x1 + term->h_tic, command.y1 + term->v_tic);
 		}
@@ -2680,12 +2944,33 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 	case command_pointsize :
 		gp_cairo_set_pointsize(&plot, command.double_value);
 		return;
+	case command_dashtype :
+		gp_cairo_set_dashtype(&plot, command.integer_value, command.dashpattern);
+		return;
+	case command_hypertext :
+		current_href = command.string;
+		return;
 	case command_point :
 		if (wxt_in_key_sample) {
 			wxt_update_key_box(command.x1 - term->h_tic, command.y1 - term->v_tic);
 			wxt_update_key_box(command.x1 + term->h_tic, command.y1 + term->v_tic);
 		}
 		gp_cairo_draw_point(&plot, command.x1, command.y1, command.integer_value);
+		/*
+		 * If we detect that we have just drawn a point with active hypertext,
+		 * save the position and the text to draw after everything else.
+		 */
+		if (current_href && !wxt_in_key_sample) {
+			int xnow = gnuplot_x(&plot, mouse_x);
+			int ynow = term->ymax - gnuplot_y(&plot, mouse_y);
+			int size = 3 * plot.pointsize * plot.oversampling_scale;
+			if (abs(xnow - (int)command.x1) < size && abs(ynow - (int)command.y1) < size) {
+				wxt_display_hypertext = current_href;
+				wxt_display_anchor.x = command.x1;
+				wxt_display_anchor.y = command.y1;
+			}
+			current_href = NULL;
+		}
 		return;
 	case command_justify :
 		gp_cairo_set_justify(&plot,command.mode);
@@ -2693,14 +2978,20 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 		return;
 	case command_put_text :
 		if (wxt_in_key_sample) {
-			int slen = strlen(command.string) * term->h_char * 0.75;
+			int slen = gp_strlen(command.string) * term->h_char * 0.75;
 			if (text_justification_mode == RIGHT) slen = -slen;
 			wxt_update_key_box(command.x1, command.y1);
 			wxt_update_key_box(command.x1 + slen, command.y1 - term->v_tic);
 		}
-		gp_cairo_draw_text(&plot, command.x1, command.y1, command.string);
+		gp_cairo_draw_text(&plot, command.x1, command.y1, command.string, NULL, NULL);
 		return;
 	case command_enhanced_init :
+		if (wxt_in_key_sample) {
+			int slen = command.integer_value * term->h_char * 0.75;
+			if (text_justification_mode == RIGHT) slen = -slen;
+			wxt_update_key_box(command.x1, command.y1);
+			wxt_update_key_box(command.x1 + slen, command.y1 - term->v_tic);
+		}
 		gp_cairo_enhanced_init(&plot, command.integer_value);
 		return;
 	case command_enhanced_finish :
@@ -2742,6 +3033,11 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 				command.x4, command.y4,
 				command.integer_value, command.integer_value2);
 		return;
+#ifdef EAM_BOXED_TEXT
+	case command_boxed_text :
+		gp_cairo_boxed_text(&plot, command.x1, command.y1, command.integer_value);
+		return;
+#endif /*EAM_BOXED_TEXT */
 	case command_layer :
 		switch (command.integer_value)
 		{
@@ -2752,12 +3048,14 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 		case TERM_LAYER_BEFORE_PLOT:
 				wxt_cur_plotno++;
 				wxt_in_plot = TRUE;
+				current_href = NULL;
 				break;
 		case TERM_LAYER_AFTER_PLOT:
 				wxt_in_plot = FALSE;
 				break;
 		case TERM_LAYER_BEGIN_KEYSAMPLE:
 				wxt_in_key_sample = TRUE;
+				gp_cairo_boxed_text(&plot, -1, -1, TEXTBOX_INIT);
 				break;
 		case TERM_LAYER_END_KEYSAMPLE:
 				wxt_in_key_sample = FALSE;
@@ -2769,6 +3067,32 @@ void wxtPanel::wxt_cairo_exec_command(gp_command command)
 	}
 }
 
+void wxtPanel::wxt_cairo_draw_hypertext()
+{
+	/* FIXME: Properly, we should save and restore the plot properties, */
+	/* but since this box is the very last thing in the plot....        */
+	rgb_color grey = {.9, .9, .9};
+	int width = 0;
+	int height = 0;
+
+	plot.justify_mode = LEFT;
+	gp_cairo_draw_text(&plot,
+		wxt_display_anchor.x + term->h_char,
+		wxt_display_anchor.y + term->v_char / 2,
+		wxt_display_hypertext, &width, &height);
+
+	gp_cairo_set_color(&plot, grey, 0.3);
+	gp_cairo_draw_fillbox(&plot,
+		wxt_display_anchor.x + term->h_char,
+		wxt_display_anchor.y + height,
+		width, height, FS_OPAQUE);
+
+	gp_cairo_set_color(&plot, gp_cairo_linetype2color(-1), 0.0);
+	gp_cairo_draw_text(&plot,
+		wxt_display_anchor.x + term->h_char,
+		wxt_display_anchor.y + term->v_char / 2,
+		wxt_display_hypertext, NULL, NULL);
+}
 
 /* given a plot number (id), return the associated plot structure */
 wxt_window_t* wxt_findwindowbyid(wxWindowID id)
@@ -2791,7 +3115,7 @@ void wxt_raise_window(wxt_window_t* window, bool force)
 
 	window->frame->Show(true);
 
-	if (wxt_raise != no||force) {
+	if (wxt_raise != no || force) {
 #ifdef USE_GTK
 		/* Raise() in wxGTK call wxTopLevelGTK::Raise()
 		 * which also gives the focus to the window.
@@ -2800,6 +3124,12 @@ void wxt_raise_window(wxt_window_t* window, bool force)
 		window->frame->panel->Refresh(false);
 		gdk_window_raise(window->frame->GetHandle()->window);
 #else
+#ifdef __WXMSW__
+		// Only restore the window if it is iconized.  In particular
+		// leave it alone if it is maximized.
+		if (window->frame->IsIconized())
+#endif
+		window->frame->Restore();
 		window->frame->Raise();
 #endif /*USE_GTK */
 	}
@@ -2829,9 +3159,8 @@ void wxt_raise_terminal_window(int number)
 
 	wxt_MutexGuiEnter();
 	if ((window = wxt_findwindowbyid(number))) {
-		FPRINTF((stderr,"wxt : raise window %d\n",number));
-		window->frame->Show(true);
-		wxt_raise_window(window,true);
+		FPRINTF((stderr,"wxt : raise window %d\n", number));
+		wxt_raise_window(window, true);
 	}
 	wxt_MutexGuiLeave();
 
@@ -2852,10 +3181,9 @@ void wxt_raise_terminal_group()
 
 	wxt_MutexGuiEnter();
 	for(wxt_iter = wxt_window_list.begin(); wxt_iter != wxt_window_list.end(); wxt_iter++) {
-		FPRINTF((stderr,"wxt : raise window %d\n",wxt_iter->id));
-		wxt_iter->frame->Show(true);
-		/* FIXME Why does wxt_iter doesn't work directly ? */
-		wxt_raise_window(&(*wxt_iter),true);
+		FPRINTF((stderr,"wxt : raise window %d\n", wxt_iter->id));
+		/* FIXME Why does wxt_iter not work directly? */
+		wxt_raise_window(&(*wxt_iter), true);
 	}
 	wxt_MutexGuiLeave();
 
@@ -2932,7 +3260,7 @@ void wxt_close_terminal_window(int number)
 }
 
 
-/* The following two routines allow us to update the cursor position 
+/* The following two routines allow us to update the cursor position
  * in the specified window even if the window is not active
  */
 
@@ -2942,7 +3270,7 @@ static double mouse_to_axis(int mouse_coord, wxt_axis_state_t *axis)
 
 	if (axis->term_scale == 0.0)
 	    return 0;
-	axis_coord = axis->min 
+	axis_coord = axis->min
 	           + ((double)mouse_coord - axis->term_lower) / axis->term_scale;
 	if (axis->logbase > 0)
 		axis_coord = exp(axis_coord * axis->logbase);
@@ -2958,7 +3286,7 @@ static void wxt_update_mousecoords_in_window(int number, int mx, int my)
 		return;
 
 	if ((window = wxt_findwindowbyid(number))) {
-		
+
 		/* TODO: rescale mx and my using stored per-plot scale info */
 		char mouse_format[66];
 		char *m = mouse_format;
@@ -3046,6 +3374,29 @@ void wxt_update_size(int number)
 	wxt_sigint_restore();
 }
 
+/* update the position of the plot window */
+void wxt_update_position(int number)
+{
+	wxt_window_t *window;
+
+	if (wxt_status != STATUS_OK)
+		return;
+
+	wxt_sigint_init();
+
+	wxt_MutexGuiEnter();
+
+	if ((window = wxt_findwindowbyid(number))) {
+		FPRINTF((stderr,"wxt : update position of window %d\n",number));
+		window->frame->SetPosition( wxPoint(wxt_posx, wxt_posy) );
+	}
+
+	wxt_MutexGuiLeave();
+
+	wxt_sigint_check();
+	wxt_sigint_restore();
+}
+
 
 /* --------------------------------------------------------
  * Cairo stuff
@@ -3097,13 +3448,12 @@ int wxtPanel::wxt_cairo_create_platform_context()
 
 	/* free gdkpixmap */
 	wxt_cairo_free_platform_context();
-	
+
 	/* GetWindow is a wxGTK specific wxDC method that returns
 	 * the GdkWindow on which painting should be done */
 
 	if ( !GDK_IS_DRAWABLE(dc.GetWindow()) )
 		return 1;
-
 
 	gdkpixmap = gdk_pixmap_new(dc.GetWindow(), plot.device_xmax, plot.device_ymax, -1);
 
@@ -3199,6 +3549,7 @@ void wxtPanel::wxt_cairo_create_bitmap()
 	int width, height;
 	unsigned char *data24;
 	wxImage *image;
+	wxBitmap *old_bitmap = NULL;
 
 	if (!data32)
 		return;
@@ -3211,7 +3562,7 @@ void wxtPanel::wxt_cairo_create_bitmap()
 	/* data32 is the cairo image buffer, upper bits are alpha, then r, g and b
 	 * Depends on endianess !
 	 * It is converted to RGBRGB... in data24 */
-	for(int i=0;i<width*height;++i) {
+	for (int i=0; i<width*height; ++i) {
 		*(data24+3*i)=*(data32+i)>>16;
 		*(data24+3*i+1)=*(data32+i)>>8;
 		*(data24+3*i+2)=*(data32+i);
@@ -3220,8 +3571,10 @@ void wxtPanel::wxt_cairo_create_bitmap()
 	/* create a wxImage from data24 */
 	image = new wxImage(width, height, data24, true);
 
-	if (cairo_bitmap)
-		delete cairo_bitmap;
+	/* In wxWidgets 2.8 it was fine to delete the old bitmap right here */
+	/* but in wxWidgets 3.0 this causes a use-after-free fault.	    */
+	/* So now we delay deletion until after a new bitmap is assigned.   */
+	old_bitmap = cairo_bitmap;
 
 	/* create a wxBitmap from the wxImage. */
 	cairo_bitmap = new wxBitmap( *image );
@@ -3229,15 +3582,20 @@ void wxtPanel::wxt_cairo_create_bitmap()
 	/* free memory */
 	delete image;
 	delete[] data24;
+	delete old_bitmap;
 }
 
 
 void wxtPanel::wxt_cairo_free_platform_context()
 {
-	if (data32)
+	if (data32) {
 		delete[] data32;
-	if (cairo_bitmap)
+		data32 = NULL;
+	}
+	if (cairo_bitmap) {
 		delete cairo_bitmap;
+		cairo_bitmap = NULL;
+	}
 }
 #endif /* IMAGE_SURFACE */
 
@@ -3318,8 +3676,12 @@ bool wxt_exec_event(int type, int mx, int my, int par1, int par2, wxWindowID id)
 	event.par2 = par2;
 	event.winid = id;
 
-#if defined(WXT_MONOTHREADED) || defined(_Windows)
+#if defined(_Windows)
 	wxt_process_one_event(&event);
+	return true;
+#elif defined(WXT_MONOTHREADED)
+	if (wxt_process_one_event(&event))
+	    ungetc('\n',stdin);
 	return true;
 #else
 	if (!wxt_handling_persist)
@@ -3341,13 +3703,13 @@ bool wxt_exec_event(int type, int mx, int my, int par1, int par2, wxWindowID id)
 	}
 
 	return true;
-#endif /* ! _Windows */
+#endif /* Windows or single-threaded or default */
 }
 
 #ifdef WXT_MULTITHREADED
 /* Implements waitforinput used in wxt.trm
  * Returns the next input charachter, meanwhile treats terminal events */
-int wxt_waitforinput()
+int wxt_waitforinput(int options)
 {
 	/* wxt_waitforinput *is* launched immediately after the wxWidgets terminal
 	 * is set using 'set term wxt' whereas wxt_init has not been called.
@@ -3357,30 +3719,43 @@ int wxt_waitforinput()
 	 * we must process window events, so the check is not
 	 * wxt_status != STATUS_OK */
 	if (wxt_status == STATUS_UNINITIALIZED)
-		return getc(stdin);
+		return (options == TERM_ONLY_CHECK_MOUSING) ? '\0' : getc(stdin);
 
 	if (wxt_event_fd<0) {
 		if (paused_for_mouse)
 			int_error(NO_CARET, "wxt communication error, wxt_event_fd<0");
 		FPRINTF((stderr,"wxt communication error, wxt_event_fd<0\n"));
-		return getc(stdin);
+		return (options == TERM_ONLY_CHECK_MOUSING) ? '\0' : getc(stdin);
 	}
 
 	int stdin_fd = fileno(stdin);
 	fd_set read_fds;
+	struct timeval one_msec;
 
 	do {
+		struct timeval *timeout = NULL;
 		FD_ZERO(&read_fds);
 		FD_SET(wxt_event_fd, &read_fds);
 		if (!paused_for_mouse)
 			FD_SET(stdin_fd, &read_fds);
 
+		/* When taking input from the console, we are willing to wait	*/
+		/* here until the next character is typed. But if input is from	*/
+		/* a script we just want to check for hotkeys or mouse input	*/
+		/* and then leave again without waiting for stdin.		*/
+		if (options == TERM_ONLY_CHECK_MOUSING) {
+			timeout = &one_msec;
+			one_msec.tv_sec = 0;
+			one_msec.tv_usec = TERM_EVENT_POLL_TIMEOUT;
+		}
+
+		/* HBB FIXME 2015-05-03: why no test for autoconf HAVE_SELECT here ? */
 		int n_changed_fds = select(wxt_event_fd+1, &read_fds,
 					      NULL /* not watching for write-ready */,
 					      NULL /* not watching for exceptions */,
-					      NULL /* no timeout */);
+					      timeout );
 
-		if (n_changed_fds<0) {
+		if (n_changed_fds < 0) {
 			if (paused_for_mouse)
 				int_error(NO_CARET, "wxt communication error: select() error");
 			FPRINTF((stderr, "wxt communication error: select() error\n"));
@@ -3391,7 +3766,7 @@ int wxt_waitforinput()
 			/* terminal event coming */
 			struct gp_event_t wxt_event;
 			int n_bytes_read = read(wxt_event_fd, (void*) &wxt_event, sizeof(wxt_event));
-			if (n_bytes_read < sizeof(wxt_event)) {
+			if (n_bytes_read < (int)sizeof(wxt_event)) {
 				if (paused_for_mouse)
 					int_error(NO_CARET, "wxt communication error, not enough bytes read");
 				FPRINTF((stderr, "wxt communication error, not enough bytes read\n"));
@@ -3401,21 +3776,30 @@ int wxt_waitforinput()
 				/* exit from paused_for_mouse */
 				return '\0';
 			}
+		} else if (options == TERM_ONLY_CHECK_MOUSING) {
+			return '\0';
 		}
-	} while ( paused_for_mouse
-		   || (!paused_for_mouse && !FD_ISSET(stdin_fd, &read_fds)) );
+	} while ( paused_for_mouse || !FD_ISSET(stdin_fd, &read_fds) );
+
+	if (options == TERM_ONLY_CHECK_MOUSING)
+		return '\0';
 
 	return getchar();
 }
 #else /* WXT_MONOTHREADED */
 /* Implements waitforinput used in wxt.trm
  * the terminal events are directly processed when they are received */
-int wxt_waitforinput()
+int wxt_waitforinput(int options)
 {
 #ifdef _Windows
-	if (paused_for_mouse) {
+	if (options == TERM_ONLY_CHECK_MOUSING) {
+		WinMessageLoop();
+		return NUL;
+	} else if (paused_for_mouse) {
 		MSG msg;
 		BOOL ret;
+
+		/* wait for next event  */
 		while ((ret = GetMessage(&msg, NULL, 0, 0)) != 0) {
 			if (ret == -1)
 				break;
@@ -3424,27 +3808,44 @@ int wxt_waitforinput()
 			if (!paused_for_mouse)
 				break;
 		}
-		return '\0';
-	}
-	else
+		return NUL;
+	} else
 		return getch();
 
 #else /* !_Windows */
 	/* Generic hybrid GUI & console message loop */
-	static int yield = 0;
-	if(yield) return '\0';
-	while(wxTheApp) {
-		yield = 1;
-		wxTheApp->Yield();
-		yield = 0;
+	/* (used mainly on MacOSX - still single threaded) */
+	if (yield)
+		return '\0';
 
-		struct timeval tv;
-		fd_set read_fd;
-		tv.tv_sec = 0;
-		tv.tv_usec = 10000;
-		FD_ZERO(&read_fd);
-		FD_SET(0, &read_fd);
-		if(select(1, &read_fd, NULL, NULL, &tv) != -1 && FD_ISSET(0, &read_fd)) break;
+	if (wxt_status == STATUS_UNINITIALIZED)
+		return (options == TERM_ONLY_CHECK_MOUSING) ? '\0' : getc(stdin);
+
+	if (options==TERM_ONLY_CHECK_MOUSING) {
+		// If we're just checking mouse status, yield to the app for a while
+		if (wxTheApp) {
+			wxTheApp->Yield();
+			yield = 0;
+		}
+		return '\0'; // gets dropped on floor
+	}
+
+	while (wxTheApp) {
+	  // Loop with timeout of 10ms until stdin is ready to read,
+	  // while also handling window events.
+	  yield = 1;
+	  wxTheApp->Yield();
+	  yield = 0;
+
+	  struct timeval tv;
+	  fd_set read_fd;
+	  tv.tv_sec = 0;
+	  tv.tv_usec = 10000;
+	  FD_ZERO(&read_fd);
+	  FD_SET(0, &read_fd);
+	  if (select(1, &read_fd, NULL, NULL, &tv) != -1 && FD_ISSET(0, &read_fd))
+	    if (!paused_for_mouse)
+		break;
 	}
 	return getchar();
 #endif
@@ -3457,22 +3858,31 @@ int wxt_waitforinput()
  * 'persist' option handling
  * --------------------------------------------------------*/
 
+TBOOLEAN wxt_active_window_opened(void)
+{
+	return ((wxt_current_window != NULL) &&
+	        (wxt_current_window->id == wxt_window_number) &&
+	         wxt_current_window->frame->IsShown());
+}
+
+
 /* returns true if at least one plot window is opened.
  * Used to handle 'persist' */
-bool wxt_window_opened()
+TBOOLEAN wxt_window_opened(void)
 {
 	std::vector<wxt_window_t>::iterator wxt_iter; /*declare the iterator*/
 
 	wxt_MutexGuiEnter();
-	for(wxt_iter = wxt_window_list.begin(); wxt_iter != wxt_window_list.end(); wxt_iter++) {
-		if ( wxt_iter->frame->IsShown() ) {
+	for (wxt_iter = wxt_window_list.begin(); wxt_iter != wxt_window_list.end(); wxt_iter++) {
+		if (wxt_iter->frame->IsShown()) {
 			wxt_MutexGuiLeave();
-			return true;
+			return TRUE;
 		}
 	}
 	wxt_MutexGuiLeave();
-	return false;
+	return FALSE;
 }
+
 
 /* Called when gnuplot exits.
  * Handle the 'persist' setting, ie will continue
@@ -3483,9 +3893,6 @@ void wxt_atexit()
 	int i;
 	int openwindows = 0;
 	int persist_setting;
-#ifdef _Windows
-	MSG msg;
-#endif /*_Windows*/
 
 	if (wxt_status == STATUS_UNINITIALIZED)
 		return;
@@ -3539,12 +3946,8 @@ void wxt_atexit()
 	FPRINTF((stderr,"wxt_atexit: handling \"persist\" setting\n"));
 
 #ifdef _Windows
-	if (!interactive) {
+	if (!persist_cl) {
 		interactive = TRUE;
-		/* be sure to show the text window */
-#ifndef WGP_CONSOLE
-		ShowWindow(textwin.hWndParent, textwin.nCmdShow);
-#endif
 		while (!com_line());
 	}
 #else /*_Windows*/
@@ -3555,7 +3958,7 @@ void wxt_atexit()
 	/* if fork() is available, use it so that the initial gnuplot process
 	 * exits and the child process continues in the background.
 	 */
-	/* NB: 
+	/* NB:
 	 * If there are no plot windows open, then once the parent process
 	 * exits the child can receive no input and will become a zombie.
 	 * So destroy any closed window first, and only fork if some remain open.
@@ -3568,16 +3971,23 @@ void wxt_atexit()
 	{
 		TBOOLEAN state = wxt_iter->frame->IsShown();
 		FPRINTF((stderr,"\tChecking window %d : %s shown\n", i, state?"":"not "));
-		if (state)
+		if (state) {
 			openwindows++;
-		else
+			/* Disable any toolbar widgets that would require parental help */
+			wxt_iter->frame->toolbar->EnableTool(Toolbar_Replot, false);
+			wxt_iter->frame->toolbar->EnableTool(Toolbar_ToggleGrid, false);
+			wxt_iter->frame->toolbar->EnableTool(Toolbar_ZoomPrevious, false);
+			wxt_iter->frame->toolbar->EnableTool(Toolbar_ZoomNext, false);
+			wxt_iter->frame->toolbar->EnableTool(Toolbar_Autoscale, false);
+		} else {
 			wxt_iter->frame->Destroy();
+		}
 	}
 
 # ifdef HAVE_WORKING_FORK
 	/* fork */
 	pid_t pid;
-	
+
 	if (openwindows > 0)
 		pid = fork();
 	else
@@ -3685,7 +4095,17 @@ void wxt_sigint_handler(int WXUNUSED(sig))
 {
 	FPRINTF((stderr,"custom interrupt handler called\n"));
 	signal(SIGINT, wxt_sigint_handler);
-	/* routines must check regularly for wxt_status, 
+
+	/* If this happens, it's bad.  We already flagged that we want	*/
+	/* to quit but nobody acted on it.  This can happen if the 	*/
+	/* connection to the X-server is lost, which can be forced by	*/
+	/* using xkill on the display window.  See bug #991.		*/
+	if (wxt_status == STATUS_INTERRUPT_ON_NEXT_CHECK) {
+		fprintf(stderr,"wxt display server shutting down - no response\n");
+		exit(-1);
+	}
+
+	/* routines must check regularly for wxt_status,
 	 * and abort cleanly on STATUS_INTERRUPT_ON_NEXT_CHECK */
 	wxt_status = STATUS_INTERRUPT_ON_NEXT_CHECK;
 	if (wxt_current_plot)

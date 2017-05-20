@@ -1,5 +1,5 @@
 /* -*- objc -*-
- * $Id: aquaterm.trm,v 1.43.2.3 2012/08/08 03:55:32 sfeam Exp $
+ * $Id: aquaterm.trm,v 1.51.2.5 2016/07/20 01:16:08 sfeam Exp $
  *
  */
 
@@ -49,6 +49,7 @@ TERM_PUBLIC void AQUA_graphics __PROTO((void));
 TERM_PUBLIC void AQUA_move __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void AQUA_vector __PROTO((unsigned int x, unsigned int y));
 TERM_PUBLIC void AQUA_linetype __PROTO((int linetype));
+TERM_PUBLIC void AQUA_dashtype(int type, t_dashtype *custom_dash_type);
 TERM_PUBLIC void AQUA_put_text __PROTO((unsigned int x, unsigned int y,const char *str));
 /* Optional entries */
 TERM_PUBLIC int AQUA_text_angle __PROTO((int));
@@ -94,7 +95,7 @@ TERM_PUBLIC void ENHAQUA_writec __PROTO((int c));
 #ifndef TERM_PROTO_ONLY
 
 #ifdef TERM_BODY
-#import <aquaterm/AQTAdapter.h>
+#import <AquaTerm/AQTAdapter.h>
 
 #import <Foundation/NSAutoreleasePool.h>
 #import <Foundation/NSArray.h>
@@ -171,6 +172,12 @@ AQUA_options()
   TBOOLEAN set_number = FALSE;
   
   AQUA_title[0] = '\0'; /* Force re-interpretation of title string */
+
+  /* Default to enhanced text mode */
+    if (!almost_equals(c_token-1, "termopt$ion")) {
+	term->put_text = ENHAQUA_put_text;
+	term->flags |= TERM_ENHANCED_TEXT;
+    }
 
   while (!END_OF_COMMAND) {
   
@@ -317,6 +324,9 @@ AQUA_convert_using_encoding(const char *string)
   case S_ENC_CP1250:
     currentEncoding = NSWindowsCP1250StringEncoding;
     break;
+  case S_ENC_CP1252:
+    currentEncoding = NSWindowsCP1252StringEncoding;
+    break;
     /* FIXME: Add more encodings... */
   case S_ENC_DEFAULT:  /* Fallthrough */
   default :
@@ -378,7 +388,7 @@ AQUA_init()
    * Set up the basic indexed colormap for gnuplot
    */
   /*  Special colors */
-  [adapter setColormapEntry:0 red:0.1 green:0.1 blue:0.1]; /* linetype -4 */
+  [adapter setColormapEntry:0 red:1.0 green:1.0 blue:1.0]; /* linetype -4 */
   [adapter setColormapEntry:1 red:0.9 green:0.9 blue:0.9]; /* linetype -3 (xor;interactive) light gray */
   [adapter setColormapEntry:2 red:0.0 green:0.0 blue:0.0]; /* linetype -2 (border) black */
   [adapter setColormapEntry:3 red:0.8 green:0.8 blue:0.8]; /* linetype -1 (gridlines) light grey */
@@ -462,6 +472,44 @@ AQUA_linetype(int linetype)
 	      dash[i] = AQUA_dashPatterns[style][i] * AQUA_dashlength_factor;
 	   }
        [adapter setLinestylePattern:dash count:AQUA_dashPatternLengths[style] phase:0.0];
+    }
+  }
+}
+
+TERM_PUBLIC void
+AQUA_dashtype(int type, t_dashtype *custom_dash_type)
+{
+  float dash[DASHPATTERN_LENGTH];
+  int i;
+  LOG(@"AQUA_dashtype(%d)", type);
+
+  if(!AQUA_dashedlines) {
+    return;
+  }
+  switch(type) {
+  case DASHTYPE_SOLID:
+    [adapter setLinestyleSolid];
+    break;
+  case DASHTYPE_AXIS:
+    break;
+  case DASHTYPE_CUSTOM:
+    if (custom_dash_type) {
+      for(i = 0; i < DASHPATTERN_LENGTH && custom_dash_type->pattern[i] > 0; i++) {
+	dash[i] = custom_dash_type->pattern[i] * AQUA_dashlength_factor;
+      }
+      [adapter setLinestylePattern:dash count:i phase:0.0];
+    }
+    break;
+  default:
+    if(type > 0) {
+      type %= AQUA_DASH_PATTERNS;
+      for(i = 0; i<AQUA_dashPatternLengths[type]; i++) {
+	dash[i] = AQUA_dashPatterns[type][i] * AQUA_dashlength_factor;
+      }
+      [adapter setLinestylePattern:dash count:AQUA_dashPatternLengths[type] phase:0.0];
+    }
+    else {
+      [adapter setLinestyleSolid];
     }
   }
 }
@@ -561,11 +609,15 @@ AQUA_resume()
 TERM_PUBLIC void
 AQUA_boxfill(int style, unsigned int x1, unsigned int y1, unsigned int width, unsigned int height)
 {
-  float r,g,b;
+  float r,g,b,a;
 
   LOG(@"\nstyle=%d\nstyle & 0xf = %d\nfillpar=%d\n", style, style & 0xf, style >> 4);
+
   /* Save current color */
-  [adapter getColorRed:&r green:&g blue:&b];
+  if (AQUA_hasAlphaSupport)
+    [adapter getColorRed:&r green:&g blue:&b alpha:&a];
+  else
+    [adapter getColorRed:&r green:&g blue:&b];
 
   /* fillpar:
    * - solid   : 0 - 100
@@ -590,7 +642,7 @@ AQUA_boxfill(int style, unsigned int x1, unsigned int y1, unsigned int width, un
     } else
       /* fall through */
   case FS_SOLID: /* solid fill */
-    {
+    if (fillpar < 100) {
       float density = (100 - fillpar)*0.01;
       [adapter setColorRed:r*(1-density) + density
 	             green:g*(1-density) + density
@@ -607,10 +659,17 @@ AQUA_boxfill(int style, unsigned int x1, unsigned int y1, unsigned int width, un
   }
 
   NSRect scaledRect = NSMakeRect(x1/AQUA_RESOLUTION, y1/AQUA_RESOLUTION, width/AQUA_RESOLUTION, height/AQUA_RESOLUTION);
+  /* FIXME: Aquaterm eraseRect scales very badly with the total number of rectangles.
+   *        It is probably fixable, but is the erase operation necessary at all?
+   */
   [adapter eraseRect:scaledRect];
   [adapter addFilledRect:scaledRect];
+  
   /* Restore color */
-  [adapter setColorRed:r green:g blue:b];
+  if (AQUA_hasAlphaSupport)
+    [adapter setColorRed:r green:g blue:b alpha:a];
+  else
+    [adapter setColorRed:r green:g blue:b];
 }
 
 TERM_PUBLIC void
@@ -640,6 +699,7 @@ TERM_PUBLIC void
 AQUA_set_color(t_colorspec *colorspec)
 {
   rgb_color color;
+  double alpha;
   
   switch (colorspec->type) {
   case TC_FRAC:
@@ -647,10 +707,16 @@ AQUA_set_color(t_colorspec *colorspec)
     [adapter setColorRed:color.r green:color.g blue:color.b];
     break;
   case TC_RGB:
-    color.r = (double)((colorspec->lt >> 16 ) & 255) / 255.;
+    color.r = (double)((colorspec->lt >> 16) & 255) / 255.;
     color.g = (double)((colorspec->lt >> 8 ) & 255) / 255.;
     color.b = (double)(colorspec->lt & 255) / 255.;
-    [adapter setColorRed:color.r green:color.g blue:color.b];
+    alpha   = (double)((colorspec->lt >> 24) & 255) / 255.;
+    if (AQUA_hasAlphaSupport && (alpha > 0)) {
+      alpha = 1.0 - alpha;
+      [adapter setColorRed:color.r green:color.g blue:color.b alpha:alpha];
+    } else {
+      [adapter setColorRed:color.r green:color.g blue:color.b];
+    }
     break;
   case TC_LT:
     [adapter takeColorFromColormapEntry:((colorspec->lt)%CYCLIC_COLORS)+SPECIAL_COLORS];
@@ -666,9 +732,13 @@ AQUA_filled_polygon(int pc, gpiPoint *corners)
 {
   int i;
   int fillpar = corners->style >> 4;
-  float r,g,b;
+  float r,g,b,a;
 
-  [adapter getColorRed:&r green:&g blue:&b];
+  /* Save current color */
+  if (AQUA_hasAlphaSupport)
+    [adapter getColorRed:&r green:&g blue:&b alpha:&a];
+  else
+    [adapter getColorRed:&r green:&g blue:&b];
  
   /* This switch is a clone of the one in AQUA_boxfill() */
   switch (corners->style & 0xf) {
@@ -687,7 +757,7 @@ AQUA_filled_polygon(int pc, gpiPoint *corners)
     } else
       /* fall through */
   case FS_SOLID: /* solid fill */
-    {
+    if (fillpar < 100) {
       float density = (100 - fillpar)*0.01;
       [adapter setColorRed:r*(1-density) + density
 	             green:g*(1-density) + density
@@ -709,6 +779,12 @@ AQUA_filled_polygon(int pc, gpiPoint *corners)
     [adapter addEdgeToVertexPoint:NSMakePoint(corners[i].x/AQUA_RESOLUTION,
 					      corners[i].y/AQUA_RESOLUTION)];
   }
+
+  /* Restore color */
+  if (AQUA_hasAlphaSupport)
+    [adapter setColorRed:r green:g blue:b alpha:a];
+  else
+    [adapter setColorRed:r green:g blue:b];
 }
 
 TERM_PUBLIC void
@@ -719,15 +795,15 @@ AQUA_previous_palette()
 TERM_PUBLIC void
 AQUA_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t_imagecolor color_mode)
 {
-  NSRect rect_image, rect_clip;
+  float width = (corner[1].x - corner[0].x)/AQUA_RESOLUTION;   
+  float height = (corner[0].y - corner[1].y)/AQUA_RESOLUTION;
+  float xPos = corner[0].x/AQUA_RESOLUTION;
+  float yPos = corner[1].y/AQUA_RESOLUTION;  
   int bitmapSize = M*N;
   int targetSize = 3 * bitmapSize;
   int srcSize;
   unsigned char *bitmap;
   int i;
-
-  rect_image = NSMakeRect(corner[0].x/AQUA_RESOLUTION, corner[1].y/AQUA_RESOLUTION, (corner[1].x - corner[0].x)/AQUA_RESOLUTION, (corner[0].y - corner[1].y)/AQUA_RESOLUTION);
-  rect_clip  = NSMakeRect(corner[2].x/AQUA_RESOLUTION, corner[3].y/AQUA_RESOLUTION, (corner[3].x - corner[2].x)/AQUA_RESOLUTION, (corner[2].y - corner[3].y)/AQUA_RESOLUTION);
 
   bitmap = malloc(targetSize*sizeof(unsigned char));
   if (bitmap != nil) {
@@ -752,13 +828,10 @@ AQUA_image (unsigned int M, unsigned int N, coordval *image, gpiPoint *corner, t
     } else {
       NSLog(@"Unknown bitmap format");
     }
-
-    [adapter setClipRect:rect_clip];
     [adapter addImageWithBitmap:bitmap 
 	     size:NSMakeSize(M, N)
-	     bounds:rect_image];
+	     bounds:NSMakeRect(xPos, yPos, width, height)];
     free(bitmap);
-    [adapter setDefaultClipRect];
   }
   return;
 }
@@ -828,12 +901,12 @@ ENHAQUA_open(char * fontname, double fontsize,
   attributes = [[NSMutableDictionary alloc] initWithCapacity:16]; 
   [attributes setObject:AQUA_convert_using_encoding(fontname) forKey:@"AQTFontname"];
 
-  if (abs(base)>0.01) { 
+  if (fabs(base)>0.01) { 
     /* consider this as super/subscript, and compute subscript level */
     int n = (int)round(log(fontsize/AQUA_fontSizeCur)/log(0.8)); 
     [attributes setObject:[NSNumber numberWithInt:(base > 0)?n:-n] 
 		   forKey:@"NSSuperScript"];
-  } else if (abs(fontsize - AQUA_fontSizeCur)>0.01) {
+  } else if (fabs(fontsize - AQUA_fontSizeCur)>0.01) {
     /* Fontsize was set explicitly */
     [attributes setObject:[NSNumber numberWithFloat:fontsize] forKey:@"AQTFontsize"];
   }
@@ -886,7 +959,8 @@ TERM_TABLE_START(aqua_driver)
   /* optionals */
   AQUA_text_angle,
   AQUA_justify_text, AQUA_point, do_arrow, AQUA_set_font,
-  AQUA_pointsize, TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_CAN_DASH,
+  AQUA_pointsize,
+  TERM_CAN_MULTIPLOT|TERM_NO_OUTPUTFILE|TERM_CAN_DASH|TERM_POLYGON_PIXELS,
   AQUA_suspend, AQUA_resume,
   AQUA_boxfill, AQUA_linewidth
 #ifdef USE_MOUSE
@@ -897,7 +971,10 @@ TERM_TABLE_START(aqua_driver)
   AQUA_set_color,
   AQUA_filled_polygon,
   AQUA_image,
-  ENHAQUA_open, ENHAQUA_flush, ENHAQUA_writec
+  ENHAQUA_open, ENHAQUA_flush, ENHAQUA_writec,
+  0 /* layer */ , 0 /* path */ , 0.0 /* tscale */ , 0 /* hypertext */,
+  0 /* boxed_text */ , 0 /* modify_plots */,
+  AQUA_dashtype
 TERM_TABLE_END(aqua_driver)
 
 #undef LAST_TERM

@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: mouse.c,v 1.133.2.2 2012/09/26 23:05:56 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: mouse.c,v 1.168.2.10 2016/06/18 05:36:05 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - mouse.c */
@@ -78,17 +78,8 @@ static char *RCSid() { return RCSid("$Id: mouse.c,v 1.133.2.2 2012/09/26 23:05:5
 /********************** variables ***********************************************************/
 char mouse_fmt_default[] = "% #g";
 
-mouse_setting_t mouse_setting = {
-#ifdef OS2
-    0 /* don't start with mouse on default -- clashes with arrow keys on command line */,
-#else
-    1 /* start with mouse on by default */,
-#endif
-    300 /* ms */,
-    1, 0, 0, 0, 0,
-    mouse_fmt_default,
-    NULL
-};
+mouse_setting_t default_mouse_setting = DEFAULT_MOUSE_SETTING;
+mouse_setting_t         mouse_setting = DEFAULT_MOUSE_SETTING;
 
 /* "usual well-known" keycodes, i.e. those not listed in special_keys in mouse.h
 */
@@ -127,13 +118,6 @@ static int mouse_x = -1, mouse_y = -1;
  * system(s)
  */
 static double real_x, real_y, real_x2, real_y2;
-
-
-/* mouse_polar_distance is set to TRUE if user wants to see the
- * distance between the ruler and mouse pointer in polar coordinates
- * too (otherwise, distance in cartesian coordinates only is shown) */
-/* int mouse_polar_distance = FALSE; */
-/* moved to the struct mouse_setting_t (joze) */
 
 
 /* status of buttons; button i corresponds to bit (1<<i) of this variable
@@ -195,7 +179,6 @@ static void ZoomNext __PROTO((void));
 static void ZoomPrevious __PROTO((void));
 static void ZoomUnzoom __PROTO((void));
 static void incr_mousemode __PROTO((const int amount));
-static void incr_clipboardmode __PROTO((const int amount));
 static void UpdateStatuslineWithMouseSetting __PROTO((mouse_setting_t * ms));
 
 static void event_keypress __PROTO((struct gp_event_t * ge, TBOOLEAN current));
@@ -207,20 +190,30 @@ static void event_modifier __PROTO((struct gp_event_t * ge));
 static void do_save_3dplot __PROTO((struct surface_points *, int, int));
 static void load_mouse_variables __PROTO((double, double, TBOOLEAN, int));
 
+static void do_zoom_in_around_mouse __PROTO((void));
+static void do_zoom_out_around_mouse __PROTO((void));
+static void do_zoom_in_X __PROTO((void));
+static void do_zoom_out_X __PROTO((void));
+static void do_zoom_scroll_up __PROTO((void));
+static void do_zoom_scroll_down __PROTO((void));
+static void do_zoom_scroll_left __PROTO((void));
+static void do_zoom_scroll_right __PROTO((void));
+
 /* builtins */
 static char *builtin_autoscale __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_border __PROTO((struct gp_event_t * ge));
 static char *builtin_replot __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_grid __PROTO((struct gp_event_t * ge));
 static char *builtin_help __PROTO((struct gp_event_t * ge));
+static char *builtin_set_plots_visible __PROTO((struct gp_event_t * ge));
+static char *builtin_set_plots_invisible __PROTO((struct gp_event_t * ge));
+static char *builtin_invert_plot_visibilities __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_log __PROTO((struct gp_event_t * ge));
 static char *builtin_nearest_log __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_mouse __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_ruler __PROTO((struct gp_event_t * ge));
 static char *builtin_decrement_mousemode __PROTO((struct gp_event_t * ge));
 static char *builtin_increment_mousemode __PROTO((struct gp_event_t * ge));
-static char *builtin_decrement_clipboardmode __PROTO((struct gp_event_t * ge));
-static char *builtin_increment_clipboardmode __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_polardistance __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_verbose __PROTO((struct gp_event_t * ge));
 static char *builtin_toggle_ratio __PROTO((struct gp_event_t * ge));
@@ -232,6 +225,16 @@ static char *builtin_rotate_up __PROTO((struct gp_event_t * ge));
 static char *builtin_rotate_left __PROTO((struct gp_event_t * ge));
 static char *builtin_rotate_down __PROTO((struct gp_event_t * ge));
 static char *builtin_cancel_zoom __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_in_around_mouse __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_out_around_mouse __PROTO((struct gp_event_t * ge));
+#if (0)	/* Not currently used */
+static char *builtin_zoom_scroll_left __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_scroll_right __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_scroll_up __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_scroll_down __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_in_X __PROTO((struct gp_event_t * ge));
+static char *builtin_zoom_out_X __PROTO((struct gp_event_t * ge));
+#endif
 
 /* prototypes for bind stuff
  * which are used only here. */
@@ -298,9 +301,6 @@ static void
 MousePosToGraphPosReal(int xx, int yy, double *x, double *y, double *x2, double *y2)
 {
     if (!is_3d_plot) {
-	FPRINTF((stderr, "POS: plot_bounds.xleft=%i, plot_bounds.xright=%i, plot_bounds.ybot=%i, plot_bounds.ytop=%i\n",
-		 plot_bounds.xleft, plot_bounds.xright, plot_bounds.ybot, plot_bounds.ytop));
-
 	if (plot_bounds.xright == plot_bounds.xleft)
 	    *x = *x2 = VERYLARGE;	/* protection */
 	else {
@@ -342,9 +342,14 @@ MousePosToGraphPosReal(int xx, int yy, double *x, double *y, double *x2, double 
 		+ ((double) xx) / axis3d_y_dx * (axis_array[FIRST_Y_AXIS].max -
 						 axis_array[FIRST_Y_AXIS].min);
 	} else if (axis3d_y_dy != 0) {
-	    *y = axis_array[FIRST_Y_AXIS].min
-		+ ((double) yy) / axis3d_y_dy * (axis_array[FIRST_Y_AXIS].max -
-						 axis_array[FIRST_Y_AXIS].min);
+	    if (splot_map) 
+		*y = axis_array[FIRST_Y_AXIS].max
+		    + ((double) yy) / axis3d_y_dy * (axis_array[FIRST_Y_AXIS].min -
+						     axis_array[FIRST_Y_AXIS].max);
+	    else
+		*y = axis_array[FIRST_Y_AXIS].min
+		    + ((double) yy) / axis3d_y_dy * (axis_array[FIRST_Y_AXIS].max -
+						     axis_array[FIRST_Y_AXIS].min);
 	} else {
 	    /* both diffs are zero (y axis points into the screen */
 	    *y = VERYLARGE;
@@ -366,6 +371,17 @@ MousePosToGraphPosReal(int xx, int yy, double *x, double *y, double *x2, double 
     if (!is_3d_plot) {
 	*x2 = AXIS_DE_LOG_VALUE(SECOND_X_AXIS, *x2);
 	*y2 = AXIS_DE_LOG_VALUE(SECOND_Y_AXIS, *y2);
+    }
+
+    /* If x2 is linked to x via a mapping function, apply it now */
+    /* Similarly for y/y2 */
+    if (!is_3d_plot) {
+	if (axis_array[SECOND_X_AXIS].linked_to_primary
+	&&  axis_array[SECOND_X_AXIS].link_udf->at)
+	    *x2 = eval_link_function(SECOND_X_AXIS, *x);
+	if (axis_array[SECOND_Y_AXIS].linked_to_primary
+	&&  axis_array[SECOND_Y_AXIS].link_udf->at)
+	    *y2 = eval_link_function(SECOND_Y_AXIS, *y);
     }
 }
 
@@ -396,7 +412,22 @@ zoombox_format()
 static char *
 GetAnnotateString(char *s, double x, double y, int mode, char *fmt)
 {
-    if (mode == MOUSE_COORDINATES_XDATE || mode == MOUSE_COORDINATES_XTIME || mode == MOUSE_COORDINATES_XDATETIME || mode == MOUSE_COORDINATES_TIMEFMT) {	/* time is on the x axis */
+    if (axis_array[FIRST_X_AXIS].datatype == DT_DMS
+    ||  axis_array[FIRST_Y_AXIS].datatype == DT_DMS) {
+	static char dms_format[16];
+	sprintf(dms_format, "%%D%s%%.2m'", degree_sign);
+	if (axis_array[FIRST_X_AXIS].datatype == DT_DMS)
+	    gstrdms(s, fmt ? fmt : dms_format, x);
+	else
+	    sprintf(s, mouse_setting.fmt, x);
+	strcat(s,", ");
+	s += strlen(s);
+	if (axis_array[FIRST_Y_AXIS].datatype == DT_DMS)
+	    gstrdms(s, fmt ? fmt : dms_format, y);
+	else
+	    sprintf(s, mouse_setting.fmt, y);
+	s += strlen(s);
+    } else if (mode == MOUSE_COORDINATES_XDATE || mode == MOUSE_COORDINATES_XTIME || mode == MOUSE_COORDINATES_XDATETIME || mode == MOUSE_COORDINATES_TIMEFMT) {	/* time is on the x axis */
 	char buf[0xff];
 	char format[0xff] = "[%s, ";
 	strcat(format, mouse_setting.fmt);
@@ -457,46 +488,32 @@ GetAnnotateString(char *s, double x, double y, int mode, char *fmt)
 static char *
 xDateTimeFormat(double x, char *b, int mode)
 {
-# ifndef SEC_OFFS_SYS
-#  define SEC_OFFS_SYS 946684800
-# endif
-    time_t xtime_position = SEC_OFFS_SYS + x;
-    struct tm *pxtime_position = gmtime(&xtime_position);
+    struct tm tm;
+
     switch (mode) {
     case MOUSE_COORDINATES_XDATE:
-	sprintf(b, "%d. %d. %04d", pxtime_position->tm_mday, (pxtime_position->tm_mon) + 1,
-# if 1
-		(pxtime_position->tm_year) + ((pxtime_position->tm_year <= 68) ? 2000 : 1900)
-# else
-		((pxtime_position->tm_year) < 100) ? (pxtime_position->tm_year) : (pxtime_position->tm_year) - 100
-		/*              (pxtime_position->tm_year)+1900 */
-# endif
-	    );
+	ggmtime(&tm, x);
+	sprintf(b, "%d. %d. %04d", tm.tm_mday, tm.tm_mon + 1, tm.tm_year);
 	break;
     case MOUSE_COORDINATES_XTIME:
-	sprintf(b, "%d:%02d", pxtime_position->tm_hour, pxtime_position->tm_min);
+	ggmtime(&tm, x);
+	sprintf(b, "%d:%02d", tm.tm_hour, tm.tm_min);
 	break;
     case MOUSE_COORDINATES_XDATETIME:
-	sprintf(b, "%d. %d. %04d %d:%02d", pxtime_position->tm_mday, (pxtime_position->tm_mon) + 1,
-# if 1
-		(pxtime_position->tm_year) + ((pxtime_position->tm_year <= 68) ? 2000 : 1900),
-# else
-		((pxtime_position->tm_year) < 100) ? (pxtime_position->tm_year) : (pxtime_position->tm_year) - 100,
-		/*              (pxtime_position->tm_year)+1900, */
-# endif
-		pxtime_position->tm_hour, pxtime_position->tm_min);
+	ggmtime(&tm, x);
+	sprintf(b, "%d. %d. %04d %d:%02d", tm.tm_mday, tm.tm_mon + 1, tm.tm_year,
+		tm.tm_hour, tm.tm_min);
 	break;
     case MOUSE_COORDINATES_TIMEFMT:
 	/* FIXME HBB 20000507: timefmt is for *reading* timedata, not
 	 * for writing them! */
-	gstrftime(b, 0xff, axis_array[FIRST_X_AXIS].timefmt, x);
+	gstrftime(b, 0xff, timefmt, x);
 	break;
     default:
 	sprintf(b, mouse_setting.fmt, x);
     }
     return b;
 }
-
 
 
 /* HBB 20000507: fixed a construction error. Was using the 'timefmt'
@@ -584,7 +601,7 @@ GetRulerString(char *p, double x, double y)
 
 
 static struct t_zoom *zoom_head = NULL, *zoom_now = NULL;
-static AXIS axis_array_copy[AXIS_ARRAY_SIZE];
+static AXIS *axis_array_copy = NULL;
 
 /* Applies the zoom rectangle of  z  by sending the appropriate command
    to gnuplot
@@ -595,32 +612,23 @@ apply_zoom(struct t_zoom *z)
 {
     char s[1024];		/* HBB 20011005: made larger */
     int is_splot_map = (is_3d_plot && (splot_map == TRUE));
-    int flip = 0;
 
     if (zoom_now != NULL) {	/* remember the current zoom */
 	zoom_now->xmin = axis_array[FIRST_X_AXIS].set_min;
 	zoom_now->xmax = axis_array[FIRST_X_AXIS].set_max;
 	zoom_now->x2min = axis_array[SECOND_X_AXIS].set_min;
 	zoom_now->x2max = axis_array[SECOND_X_AXIS].set_max;
-	zoom_now->was_splot_map = is_splot_map;
-	if (!is_splot_map) { /* 2D plot */
-	    zoom_now->ymin = axis_array[FIRST_Y_AXIS].set_min;
-	    zoom_now->ymax = axis_array[FIRST_Y_AXIS].set_max;
-	    zoom_now->y2min = axis_array[SECOND_Y_AXIS].set_min;
-	    zoom_now->y2max = axis_array[SECOND_Y_AXIS].set_max;
-	} else { /* the opposite, i.e. case 'set view map' */
-	    zoom_now->ymin = axis_array[FIRST_Y_AXIS].set_max;
-	    zoom_now->ymax = axis_array[FIRST_Y_AXIS].set_min;
-	    zoom_now->y2min = axis_array[SECOND_Y_AXIS].set_max;
-	    zoom_now->y2max = axis_array[SECOND_Y_AXIS].set_min;
-	}
-
+	zoom_now->ymin = axis_array[FIRST_Y_AXIS].set_min;
+	zoom_now->ymax = axis_array[FIRST_Y_AXIS].set_max;
+	zoom_now->y2min = axis_array[SECOND_Y_AXIS].set_min;
+	zoom_now->y2max = axis_array[SECOND_Y_AXIS].set_max;
     }
 
     /* EAM DEBUG - The autoscale save/restore was too complicated, and
      * broke refresh. Just save the complete axis state and have done with it.
      */
     if (zoom_now == zoom_head && z != zoom_head) {
+	axis_array_copy = gp_realloc( axis_array_copy, sizeof(axis_array), "axis_array copy");
 	memcpy(axis_array_copy, axis_array, sizeof(axis_array));
     }
 
@@ -643,15 +651,20 @@ apply_zoom(struct t_zoom *z)
     /* Now we're committed. Notify the terminal the the next replot is a zoom */
     (*term->layer)(TERM_LAYER_BEFORE_ZOOM);
 
-    flip = (is_splot_map && zoom_now->was_splot_map);
     sprintf(s, "set xr[%.12g:%.12g]; set yr[%.12g:%.12g]",
 	       zoom_now->xmin, zoom_now->xmax, 
-	       (flip) ? zoom_now->ymax : zoom_now->ymin,
-	       (flip) ? zoom_now->ymin : zoom_now->ymax);
+	       zoom_now->ymin, zoom_now->ymax);
 
-    if (!is_3d_plot) {
-	sprintf(s + strlen(s), "; set x2r[% #g:% #g]; set y2r[% #g:% #g]",
-		zoom_now->x2min, zoom_now->x2max,
+    /* EAM Apr 2013 - The tests on VERYLARGE protect against trying to   */
+    /* interpret the autoscaling initial state as an actual limit value. */
+    if (!is_3d_plot
+    && (zoom_now->x2min < VERYLARGE && zoom_now->x2max > -VERYLARGE)) {
+	sprintf(s + strlen(s), "; set x2r[% #g:% #g]",
+		zoom_now->x2min, zoom_now->x2max);
+    }
+    if (!is_3d_plot
+    && (zoom_now->y2min < VERYLARGE && zoom_now->y2max > -VERYLARGE)) {
+	sprintf(s + strlen(s), "; set y2r[% #g:% #g]",
 		zoom_now->y2min, zoom_now->y2max);
     }
 
@@ -669,19 +682,17 @@ apply_zoom(struct t_zoom *z)
 	memcpy(axis_array, axis_array_copy, sizeof(axis_array));
 	s[0] = '\0';	/* FIXME:  Is this better than calling replotrequest()? */
 
-#ifdef VOLATILE_REFRESH
 	/* Falling through to do_string_replot() does not work! */
 	if (volatile_data) {
-	    if (refresh_ok == 2) {
+	    if (refresh_ok == E_REFRESH_OK_2D) {
 		refresh_request();
 		return;
 	    }
-	    if (is_splot_map && refresh_ok == 3) {
+	    if (is_splot_map && (refresh_ok == E_REFRESH_OK_3D)) {
 		refresh_request();
 		return;
 	    }
 	}
-#endif
 
     } else {
 	inside_zoom = TRUE;
@@ -714,15 +725,22 @@ do_zoom(double xmin, double ymin, double x2min, double y2min, double xmax, doubl
 	z->prev = zoom_now;
     } else			/* overwrite next item */
 	z = zoom_now->next;
-    z->xmin = xmin;
-    z->ymin = ymin;
-    z->x2min = x2min;
-    z->y2min = y2min;
-    z->xmax = xmax;
-    z->ymax = ymax;
-    z->x2max = x2max;
-    z->y2max = y2max;
-    z->was_splot_map = (is_3d_plot && (splot_map == TRUE)); /* see is_splot_map in apply_zoom() */ 
+
+#define SET_AXIS(axis, name, minmax, condition)                         \
+    z->name ## minmax = (axis_array[axis].minmax condition) ? name ## minmax : axis_array[axis].minmax
+
+    SET_AXIS(FIRST_X_AXIS,  x,  min, < VERYLARGE);
+    SET_AXIS(FIRST_Y_AXIS,  y,  min, < VERYLARGE);
+    SET_AXIS(SECOND_X_AXIS, x2, min, < VERYLARGE);
+    SET_AXIS(SECOND_Y_AXIS, y2, min, < VERYLARGE);
+
+    SET_AXIS(FIRST_X_AXIS,  x,  max, > -VERYLARGE);
+    SET_AXIS(FIRST_Y_AXIS,  y,  max, > -VERYLARGE);
+    SET_AXIS(SECOND_X_AXIS, x2, max, > -VERYLARGE);
+    SET_AXIS(SECOND_Y_AXIS, y2, max, > -VERYLARGE);
+
+#undef SET_AXIS
+
     apply_zoom(z);
 }
 
@@ -782,27 +800,6 @@ incr_mousemode(const int amount)
 	fprintf(stderr, "switched mouse format from %ld to %ld\n", old, mouse_mode);
 }
 
-static void
-incr_clipboardmode(const int amount)
-{
-    long int old = clipboard_mode;
-    clipboard_mode += amount;
-    if (MOUSE_COORDINATES_ALT == clipboard_mode && !clipboard_alt_string) {
-	clipboard_mode += amount;	/* stepping over */
-    }
-    if (clipboard_mode > MOUSE_COORDINATES_ALT) {
-	clipboard_mode = MOUSE_COORDINATES_REAL;
-    } else if (clipboard_mode < MOUSE_COORDINATES_REAL) {
-	clipboard_mode = MOUSE_COORDINATES_ALT;
-	if (MOUSE_COORDINATES_ALT == clipboard_mode && !clipboard_alt_string) {
-	    clipboard_mode--;	/* stepping over */
-	}
-    }
-    if (display_ipc_commands()) {
-	fprintf(stderr, "switched clipboard format from %ld to %ld\n", old, clipboard_mode);
-    }
-}
-
 # define TICS_ON(ti) (((ti)&TICS_MASK)!=NO_TICS)
 
 void
@@ -815,8 +812,17 @@ static void
 UpdateStatuslineWithMouseSetting(mouse_setting_t * ms)
 {
     char s0[256], *sp;
+
+/* This suppresses mouse coordinate update after a ^C, but I think
+ * that the relevant terminals do their own checks anyhow so we
+ * we can just let the ones that care silently skip the update
+ * while the ones that don't care keep on updating as usual.
+ */
+#if (0)
     if (!term_initialised)
 	return;
+#endif
+
     if (!ms->on) {
 	s0[0] = 0;
     } else if (!ALMOST2D) {
@@ -972,6 +978,39 @@ builtin_help(struct gp_event_t *ge)
 }
 
 static char *
+builtin_set_plots_visible(struct gp_event_t *ge)
+{
+    if (!ge) {
+	return "`builtin-set-plots-visible`";
+    }
+    if (term->modify_plots)
+	term->modify_plots(MODPLOTS_SET_VISIBLE, -1);
+    return (char *) 0;
+}
+
+static char *
+builtin_set_plots_invisible(struct gp_event_t *ge)
+{
+    if (!ge) {
+	return "`builtin-set-plots-invisible`";
+    }
+    if (term->modify_plots)
+	term->modify_plots(MODPLOTS_SET_INVISIBLE, -1);
+    return (char *) 0;
+}
+
+static char *
+builtin_invert_plot_visibilities(struct gp_event_t *ge)
+{
+    if (!ge) {
+	return "`builtin-invert-plot-visibilities`";
+    }
+    if (term->modify_plots)
+	term->modify_plots(MODPLOTS_INVERT_VISIBILITIES, -1);
+    return (char *) 0;
+}
+
+static char *
 builtin_toggle_log(struct gp_event_t *ge)
 {
     if (!ge)
@@ -1058,12 +1097,6 @@ builtin_toggle_mouse(struct gp_event_t *ge)
 	if (display_ipc_commands()) {
 	    fprintf(stderr, "turning mouse off.\n");
 	}
-# if 0
-	if (ruler.on) {
-	    ruler.on = FALSE;
-	    (*term->set_ruler) (-1, -1);
-	}
-# endif
     }
 # ifdef OS2
     PM_update_menu_items();
@@ -1126,26 +1159,6 @@ builtin_increment_mousemode(struct gp_event_t *ge)
 	return "`builtin-next-mouse-format`";
     }
     incr_mousemode(1);
-    return (char *) 0;
-}
-
-static char *
-builtin_decrement_clipboardmode(struct gp_event_t *ge)
-{
-    if (!ge) {
-	return "`builtin-decrement-clipboardmode`";
-    }
-    incr_clipboardmode(-1);
-    return (char *) 0;
-}
-
-static char *
-builtin_increment_clipboardmode(struct gp_event_t *ge)
-{
-    if (!ge) {
-	return "`builtin-increment-clipboardmode`";
-    }
-    incr_clipboardmode(1);
     return (char *) 0;
 }
 
@@ -1234,44 +1247,60 @@ builtin_unzoom(struct gp_event_t *ge)
 static char *
 builtin_rotate_right(struct gp_event_t *ge)
 {
-    if (!ge) {
-	return "`builtin-rotate-right` only for splots; <shift> increases amount";
-    }
+    if (!ge)
+	return "`scroll right in 2d, rotate right in 3d`; <Shift> faster";
     if (is_3d_plot)
 	ChangeView(0, -1);
+    else {
+	int k = (modifier_mask & Mod_Shift) ? 3 : 1;
+	while (k-- > 0)
+	    do_zoom_scroll_right();
+    }
     return (char *) 0;
 }
 
 static char *
 builtin_rotate_left(struct gp_event_t *ge)
 {
-    if (!ge) {
-	return "`builtin-rotate-left` only for splots; <shift> increases amount";
-    }
+    if (!ge)
+	return "`scroll left in 2d, rotate left in 3d`; <Shift> faster";
     if (is_3d_plot)
 	ChangeView(0, 1);
+    else {
+	int k = (modifier_mask & Mod_Shift) ? 3 : 1;
+	while (k-- > 0)
+	    do_zoom_scroll_left();
+    }
     return (char *) 0;
 }
 
 static char *
 builtin_rotate_up(struct gp_event_t *ge)
 {
-    if (!ge) {
-	return "`builtin-rotate-up` only for splots; <shift> increases amount";
-    }
+    if (!ge)
+	return "`scroll up in 2d, rotate up in 3d`; <Shift> faster";
     if (is_3d_plot)
 	ChangeView(1, 0);
+    else {
+	int k = (modifier_mask & Mod_Shift) ? 3 : 1;
+	while (k-- > 0)
+	    do_zoom_scroll_up();
+    }
     return (char *) 0;
 }
 
 static char *
 builtin_rotate_down(struct gp_event_t *ge)
 {
-    if (!ge) {
-	return "`builtin-rotate-down` only for splots; <shift> increases amount";
-    }
+    if (!ge)
+	return "`scroll down in 2d, rotate down in 3d`; <Shift> faster";
     if (is_3d_plot)
 	ChangeView(-1, 0);
+    else {
+	int k = (modifier_mask & Mod_Shift) ? 3 : 1;
+	while (k-- > 0)
+	    do_zoom_scroll_down();
+    }
     return (char *) 0;
 }
 
@@ -1328,11 +1357,6 @@ event_keypress(struct gp_event_t *ge, TBOOLEAN current)
      * which is a bad thing if you are in the  middle of a mousing operation.
      */
 
-#ifdef _Windows
-    if (paused_for_mouse & PAUSE_KEYSTROKE)
-	kill_pending_Pause_dialog();
-#endif
-    
     if ((paused_for_mouse & PAUSE_KEYSTROKE) && (c > '\0') && current) {
 	load_mouse_variables(x, y, FALSE, c);
 	return;
@@ -1417,6 +1441,27 @@ ChangeView(int x, int z)
     }
 }
 
+int is_mouse_outside_plot(void)
+{
+    // Here I look at both min/max each time because reversed ranges can make
+    // min > max
+#define CHECK_AXIS_OUTSIDE(real, axis)                                  \
+    ( axis_array[axis].min <  VERYLARGE &&                              \
+      axis_array[axis].max > -VERYLARGE &&                              \
+      ( (real < AXIS_DE_LOG_VALUE(axis, axis_array[axis].min) &&        \
+         real < AXIS_DE_LOG_VALUE(axis, axis_array[axis].max)) ||       \
+        (real > AXIS_DE_LOG_VALUE(axis, axis_array[axis].min) &&        \
+         real > AXIS_DE_LOG_VALUE(axis, axis_array[axis].max))))
+
+    return
+        CHECK_AXIS_OUTSIDE(real_x,  FIRST_X_AXIS)  ||
+        CHECK_AXIS_OUTSIDE(real_y,  FIRST_Y_AXIS)  ||
+        CHECK_AXIS_OUTSIDE(real_x2, SECOND_X_AXIS) ||
+        CHECK_AXIS_OUTSIDE(real_y2, SECOND_Y_AXIS);
+
+#undef CHECK_AXIS_OUTSIDE
+}
+
 /* Return a new (upper or lower) axis limit that is a linear
    combination of the current limits.  */
 static double
@@ -1427,6 +1472,267 @@ rescale(int AXIS, double w1, double w2)
   val = AXIS_DE_LOG_VALUE(AXIS,logval);
   return val;
 }
+
+
+/* Rescale axes and do zoom. */
+static void
+zoom_rescale_xyx2y2(double a0,double a1,double a2,double a3,double a4,double a5,double a6,
+	double a7,double a8,double a9,double a10,double a11,double a12,double a13,double a14,double a15,
+	char msg[])
+{
+    double xmin  = rescale(FIRST_X_AXIS,   a0, a1);
+    double ymin  = rescale(FIRST_Y_AXIS,   a2, a3);
+    double x2min = rescale(SECOND_X_AXIS,  a4, a5);
+    double y2min = rescale(SECOND_Y_AXIS,  a6, a7);
+
+    double xmax  = rescale(FIRST_X_AXIS,   a8, a9);
+    double ymax  = rescale(FIRST_Y_AXIS,  a10, a11);
+    double x2max = rescale(SECOND_X_AXIS, a12, a13);
+    double y2max = rescale(SECOND_Y_AXIS, a14, a15);
+    do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
+
+    if (msg[0] && display_ipc_commands()) {
+	fputs(msg, stderr); fputs("\n", stderr);
+    }
+}
+
+
+/* Scroll left. */
+static void
+do_zoom_scroll_left()
+{
+    zoom_rescale_xyx2y2(1.1, -0.1,
+                        1,   0,
+                        1.1, -0.1,
+                        1,   0,
+                        0.1, 0.9,
+                        0,   1,
+                        0.1, 0.9,
+                        0,   1,
+                        "scroll left.\n");
+}
+
+/* Scroll right. */
+static void
+do_zoom_scroll_right()
+{
+    zoom_rescale_xyx2y2(0.9,  0.1,
+                        1,    0,
+                        0.9,  0.1,
+                        1,    0,
+                        -0.1, 1.1,
+                        0,    1,
+                        -0.1, 1.1,
+                        0,    1,
+                        "scroll right");
+}
+
+/* Scroll up. */
+static void
+do_zoom_scroll_up()
+{
+    zoom_rescale_xyx2y2(1,    0,
+                        0.9,  0.1,
+                        1,    0,
+                        0.9,  0.1,
+                        0,    1,
+                        -0.1, 1.1,
+                        0,    1,
+                        -0.1, 1.1,
+                        "scroll up");
+}
+
+/* Scroll down. */
+static void
+do_zoom_scroll_down()
+{
+    zoom_rescale_xyx2y2(1,   0,
+                        1.1, -0.1,
+                        1,   0,
+                        1.1, -0.1,
+                        0,   1,
+                        0.1, 0.9,
+                        0,   1,
+                        0.1, 0.9,
+                        "scroll down");
+}
+
+
+/* Return new lower and upper axis limits as current limits resized
+   around current mouse position. */
+static void
+rescale_around_mouse(double *newmin, double *newmax, int AXIS, double mouse_pos, double scale)
+{
+  double unlog_pos = AXIS_LOG_VALUE(AXIS, mouse_pos);
+
+  *newmin = unlog_pos + (axis_array[AXIS].min - unlog_pos) * scale;
+  *newmin = AXIS_DE_LOG_VALUE(AXIS,*newmin);
+
+  *newmax = unlog_pos + (axis_array[AXIS].max - unlog_pos) * scale;
+  *newmax = AXIS_DE_LOG_VALUE(AXIS,*newmax);
+}
+
+
+/* Zoom in/out within x-axis. */
+static void
+zoom_in_X(int zoom_key)
+{
+    // I don't check for "outside" here. will do that later
+    if (is_mouse_outside_plot()) {
+        /* zoom in (X axis only) */
+        double w1 = (zoom_key=='+') ? 23./25. : 23./21.;
+        double w2 = (zoom_key=='+') ?  2./25. : -2./21.;
+        zoom_rescale_xyx2y2(w1,w2, 1,0, w1,w2, 1,0,  w2,w1, 0,1, w2,w1, 0,1, 
+                            (zoom_key=='+' ? "zoom in X" : "zoom out X"));
+    } else {
+        double xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max;
+	double scale = (zoom_key=='+') ? 0.75 : 1.25;
+	rescale_around_mouse(&xmin,  &xmax,  FIRST_X_AXIS,  real_x,  scale);
+	rescale_around_mouse(&x2min, &x2max, SECOND_X_AXIS, real_x2, scale);
+
+        ymin  = rescale(FIRST_Y_AXIS,  1,0);
+        y2min = rescale(SECOND_Y_AXIS, 1,0);
+        ymax  = rescale(FIRST_Y_AXIS,  0,1);
+        y2max = rescale(SECOND_Y_AXIS, 0,1);
+        do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
+    }
+}
+
+static void
+do_zoom_in_X()
+{
+    zoom_in_X('+');
+}
+
+static void
+do_zoom_out_X()
+{
+    zoom_in_X('-');
+}
+
+
+/* Zoom around mouse cursor unless the cursor is outside the graph boundary,
+   when it scales around the graph center.
+   Syntax: zoom_key == '+' ... zoom in, zoom_key == '-' ... zoom out
+*/
+static void
+zoom_around_mouse(int zoom_key)
+{
+    double xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max;
+    if (is_mouse_outside_plot()) {
+	/* zoom in (factor of approximately 2^(.25), so four steps gives 2x larger) */
+	double w1 = (zoom_key=='+') ? 23./25. : 23./21.;
+	double w2 = (zoom_key=='+') ?  2./25. : -2./21.;
+	xmin  = rescale(FIRST_X_AXIS,  w1, w2);
+	ymin  = rescale(FIRST_Y_AXIS,  w1, w2);
+	x2min = rescale(SECOND_X_AXIS, w1, w2);
+	y2min = rescale(SECOND_Y_AXIS, w1, w2);
+
+	xmax  = rescale(FIRST_X_AXIS,  w2, w1);
+	ymax  = rescale(FIRST_Y_AXIS,  w2, w1);
+	x2max = rescale(SECOND_X_AXIS, w2, w1);
+      	y2max = rescale(SECOND_Y_AXIS, w2, w1);
+    } else {
+	int zsign = (zoom_key=='+') ? -1 : 1;
+	double xscale = pow(1.25, zsign * mouse_setting.xmzoom_factor);
+	double yscale = pow(1.25, zsign * mouse_setting.ymzoom_factor);
+	/* {x,y}zoom_factor = 0: not zoom, = 1: 0.8/1.25 zoom */
+	rescale_around_mouse(&xmin,  &xmax,  FIRST_X_AXIS,  real_x,  xscale);
+	rescale_around_mouse(&ymin,  &ymax,  FIRST_Y_AXIS,  real_y,  yscale);
+	rescale_around_mouse(&x2min, &x2max, SECOND_X_AXIS, real_x2, xscale);
+	rescale_around_mouse(&y2min, &y2max, SECOND_Y_AXIS, real_y2, yscale);
+    }
+    do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
+    if (display_ipc_commands())
+	fprintf(stderr, "zoom %s.\n", (zoom_key=='+' ? "in" : "out"));
+}
+
+static void
+do_zoom_in_around_mouse()
+{
+    zoom_around_mouse('+');
+}
+
+static void
+do_zoom_out_around_mouse()
+{
+    zoom_around_mouse('-');
+}
+
+static char *
+builtin_zoom_in_around_mouse(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-in` zoom in";
+    do_zoom_in_around_mouse();
+    return (char *) 0;
+}
+
+static char *
+builtin_zoom_out_around_mouse(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-out` zoom out";
+    do_zoom_out_around_mouse();
+    return (char *) 0;
+}
+
+
+#if (0) /* Not currently used */
+static char *
+builtin_zoom_scroll_left(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-scroll-left` scroll left";
+    do_zoom_scroll_left();
+    return (char *) 0;
+}
+
+static char *
+builtin_zoom_scroll_right(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-scroll-right` scroll right";
+    do_zoom_scroll_right();
+    return (char *) 0;
+}
+
+static char *
+builtin_zoom_scroll_up(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-scroll-up` scroll up";
+    do_zoom_scroll_up();
+    return (char *) 0;
+}
+
+static char *
+builtin_zoom_scroll_down(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-scroll-down` scroll down";
+    do_zoom_scroll_down();
+    return (char *) 0;
+}
+
+static char *
+builtin_zoom_in_X(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-in-X` zoom in X axis";
+    do_zoom_in_X();
+    return (char *) 0;
+}
+
+static char *
+builtin_zoom_out_X(struct gp_event_t *ge)
+{
+    if (!ge)
+	return "`builtin-zoom-out-X` zoom out X axis";
+    do_zoom_out_X();
+    return (char *) 0;
+}
+#endif /* Not currently used */
 
 static void
 event_buttonpress(struct gp_event_t *ge)
@@ -1447,185 +1753,58 @@ event_buttonpress(struct gp_event_t *ge)
 
 
     if ((b == 4 || b == 6) && /* 4 - wheel up, 6 - wheel left */
-	(!replot_disabled || refresh_ok)	/* Use refresh if available */
+	(!replot_disabled || (E_REFRESH_NOT_OK != refresh_ok))	/* Use refresh if available */
 	&& !(paused_for_mouse & PAUSE_BUTTON3)) {
-      double xmin, ymin, x2min, y2min;
-      double xmax, ymax, x2max, y2max;
-      if ((b == 4) && (modifier_mask & Mod_Ctrl)) {
-	if (modifier_mask & Mod_Shift) {
-	  /* zoom in (X axis only) */
-	  double w1=23./25.;
-	  double w2= 2./25.;
-	  xmin = rescale(FIRST_X_AXIS, w1, w2);
-	  ymin = rescale(FIRST_Y_AXIS, 1., 0.);
-	  x2min = rescale(SECOND_X_AXIS, w1, w2);
-	  y2min = rescale(SECOND_Y_AXIS, 1., 0.);
 
-	  xmax = rescale(FIRST_X_AXIS, w2,w1);
-	  ymax = rescale(FIRST_Y_AXIS, 0., 1.);
-	  x2max = rescale(SECOND_X_AXIS, w2, w1);
-	  y2max = rescale(SECOND_Y_AXIS, 0., 1.);
+	/* Ctrl+Shift+wheel up or Squeeze (not implemented) */
+	if ((modifier_mask & Mod_Ctrl) && (modifier_mask & Mod_Shift))
+	    do_zoom_in_X();
+	
+	/* Ctrl+wheel up or Ctrl+stroke */
+	else if ((modifier_mask & Mod_Ctrl))
+	    do_zoom_in_around_mouse();
 
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "zoom in X.\n");
-	  }
-	} else {
-	  /* zoom in (factor of approximatly 2^(.25), so four steps gives 2x larger) */
-	  double w1=23./25.;
-	  double w2= 2./25.;
-	  xmin = rescale(FIRST_X_AXIS,  w1, w2);
-	  ymin = rescale(FIRST_Y_AXIS,  w1, w2);
-	  x2min = rescale(SECOND_X_AXIS, w1, w2);
-	  y2min = rescale(SECOND_Y_AXIS, w1, w2);
-
-	  xmax = rescale(FIRST_X_AXIS,  w2, w1);
-	  ymax = rescale(FIRST_Y_AXIS,  w2, w1);
-	  x2max = rescale(SECOND_X_AXIS, w2, w1);
-	  y2max = rescale(SECOND_Y_AXIS, w2, w1);
-
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "zoom in.\n");
-	  }
-	}
-      } else {
-#if DO_ZOOM_AND_APPLY_ZOOM_FIXED_TO_HANDLE_Z_AXIS
-	if ((b == 4) && (modifier_mask & Mod_Alt)) {
-	  /* scroll in +Z direction */
-	  xmin = rescale(FIRST_X_AXIS, 1., 0.);
-	  ymin = rescale(FIRST_Y_AXIS, 1., 0.);
-	  x2min = rescale(SECOND_X_AXIS, 1., 0.);
-	  y2min = rescale(SECOND_Y_AXIS, 1., 0.);
-	  zmin = rescale(FIRST_Z_AXIS, .9, .1);
-	  
-	  xmax = rescale(FIRST_X_AXIS,  0., 1.);
-	  ymax = rescale(FIRST_Y_AXIS,  0., 1.);
-	  x2max = rescale(SECOND_X_AXIS, 0., 1.);
-	  y2max = rescale(SECOND_Y_AXIS, 0., 1.);
-	  zmax = rescale(FIRST_Z_AXIS, 1.1, -.1);
-	  do_zoom(xmin, ymin, x2min, y2min, zmin, xmax, ymax, x2max, y2max, zmax);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "scroll left.\n");
-	  }
-	} else 
-#endif
-	  if (((b == 4) && (modifier_mask & Mod_Shift)) || (b == 6)) {
-	  /* scroll left */
-          xmin = rescale(FIRST_X_AXIS, 1.1, -.1);
-	  ymin = rescale(FIRST_Y_AXIS, 1., 0.);
-	  x2min = rescale(SECOND_X_AXIS, 1.1, -.1);
-	  y2min = rescale(SECOND_Y_AXIS, 1., 0.);
-	  
-	  xmax = rescale(FIRST_X_AXIS, .1, .9);
-	  ymax = rescale(FIRST_Y_AXIS, 0., 1.);
-	  x2max = rescale(SECOND_X_AXIS, .1, .9);
-	  y2max = rescale(SECOND_Y_AXIS, 0., 1.);
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "scroll left.\n");
-	  }
-	} else {
-	  /* scroll up */
-	  xmin = rescale(FIRST_X_AXIS, 1., 0.);
-	  ymin = rescale(FIRST_Y_AXIS, .9,.1);
-	  x2min = rescale(SECOND_X_AXIS, 1.,0.);
-	  y2min = rescale(SECOND_Y_AXIS, .9, .1);
-
-	  xmax = rescale(FIRST_X_AXIS, 0., 1.);
-	  ymax = rescale(FIRST_Y_AXIS, -.1,1.1);
-	  x2max = rescale(SECOND_X_AXIS, 0., 1.);
-	  y2max = rescale(SECOND_Y_AXIS, -.1, 1.1);
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "scroll up.\n");
-	  }
-	}
-      }
+	/* Horizontal stroke (button 6) or Shift+wheel up */
+	else if (b == 6 || (modifier_mask & Mod_Shift)) 
+	    do_zoom_scroll_left();
+	
+	/* Wheel up (no modifier keys) */
+	else
+	    do_zoom_scroll_up();
+	
     } else if (((b == 5) || (b == 7)) && /* 5 - wheel down, 7 - wheel right */
-	       (!replot_disabled || refresh_ok)	/* Use refresh if available */
+	       (!replot_disabled || (E_REFRESH_NOT_OK != refresh_ok))	/* Use refresh if available */
 	       && !(paused_for_mouse & PAUSE_BUTTON3)) {
-      double xmin, ymin, x2min, y2min;
-      double xmax, ymax, x2max, y2max;
-      if ((b == 5) && (modifier_mask & Mod_Ctrl)) {
-	if (modifier_mask & Mod_Shift) {
-	  /* zoom out (X axis only) */
-	  double w1= 23./21.;
-	  double w2=-2./21.;
-	  xmin = rescale(FIRST_X_AXIS, w1, w2);
-	  ymin = rescale(FIRST_Y_AXIS, 1., 0.);
-	  x2min = rescale(SECOND_X_AXIS, w1, w2);
-	  y2min = rescale(SECOND_Y_AXIS, 1., 0.);
-	  
-	  xmax = rescale(FIRST_X_AXIS, w2, w1);
-	  ymax = rescale(FIRST_Y_AXIS, 0., 1.);
-	  x2max = rescale(SECOND_X_AXIS, w2, w1);
-	  y2max = rescale(SECOND_Y_AXIS, 0., 1.);
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "zoom out X.\n");
-	  }
-	} else {
-	  /* zoom out (exactly undo a zoom in step) */
-	  double w1= 23./21.;
-	  double w2=-2./21.;
-	  xmin = rescale(FIRST_X_AXIS,  w1, w2);
-	  ymin = rescale(FIRST_Y_AXIS,  w1, w2);
-	  x2min = rescale(SECOND_X_AXIS, w1, w2);
-	  y2min = rescale(SECOND_Y_AXIS, w1, w2);
 
-	  xmax = rescale(FIRST_X_AXIS,  w2, w1);
-	  ymax = rescale(FIRST_Y_AXIS,  w2, w1);
-	  x2max = rescale(SECOND_X_AXIS, w2, w1);
-	  y2max = rescale(SECOND_Y_AXIS, w2, w1);
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "zoom out.\n");
-	  }
-	}
-      } else {
-	if (((b == 5) && (modifier_mask & Mod_Shift)) || (b == 7)) {
-	  /* scroll right */
-	  xmin = rescale(FIRST_X_AXIS, .9, .1);
-	  ymin = rescale(FIRST_Y_AXIS, 1., 0.);
-	  x2min = rescale(SECOND_X_AXIS, .9, .1);
-	  y2min = rescale(SECOND_Y_AXIS, 1., 0.);
+	/* Ctrl+Shift+wheel down or Unsqueeze (not implemented) */
+	if ((modifier_mask & Mod_Ctrl) && (modifier_mask & Mod_Shift))
+	    do_zoom_out_X();
+	
+	/* Ctrl+wheel down or Ctrl+stroke */
+	else if ((modifier_mask & Mod_Ctrl))
+	    do_zoom_out_around_mouse();
 
-	  xmax = rescale(FIRST_X_AXIS, -.1, 1.1);
-	  ymax = rescale(FIRST_Y_AXIS, 0., 1.);
-	  x2max = rescale(SECOND_X_AXIS, -.1, 1.1);
-	  y2max = rescale(SECOND_Y_AXIS, 0., 1.);
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "scroll right.\n");
-	  }
-	} else {
-	  /* scroll down */
-	  xmin = rescale(FIRST_X_AXIS, 1., 0.);
-	  ymin = rescale(FIRST_Y_AXIS, 1.1, -.1);
-	  x2min = rescale(SECOND_X_AXIS, 1., 0.);
-	  y2min = rescale(SECOND_Y_AXIS, 1.1, -.1);
-
-	  xmax = rescale(FIRST_X_AXIS, 0., 1.);
-	  ymax = rescale(FIRST_Y_AXIS, .1, .9);
-	  x2max = rescale(SECOND_X_AXIS, 0., 1.);
-	  y2max = rescale(SECOND_Y_AXIS, .1, .9);
-	  rescale(FIRST_Y_AXIS, 1.1,-.1);
-	  rescale(FIRST_Y_AXIS, .1,.9);
-	  do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
-	  if (display_ipc_commands()) {
-	    fprintf(stderr, "scroll down.\n");
-	  }
-	}
-      }
+	/* Horizontal stroke (button 7) or Shift+wheel down */
+	else if (b == 7 || (modifier_mask & Mod_Shift)) 
+	    do_zoom_scroll_right();
+	
+	/* Wheel down (no modifier keys) */
+	else
+	    do_zoom_scroll_down();
+	
     } else if (ALMOST2D) {
         if (!setting_zoom_region) {
 	    if (1 == b) {
-	      /* not bound in 2d graphs */
+		/* "pause button1" or "pause any" takes precedence over key bindings */
+		if (paused_for_mouse & PAUSE_BUTTON1) {
+		    load_mouse_variables(mouse_x, mouse_y, TRUE, b);
+		    trap_release = TRUE;	/* Don't trigger on release also */
+		    return;
+		}
 	    } else if (2 == b) {
 		/* not bound in 2d graphs */
 	    } else if (3 == b && 
-	    	(!replot_disabled || refresh_ok)	/* Use refresh if available */
+	    	(!replot_disabled || (E_REFRESH_NOT_OK != refresh_ok))	/* Use refresh if available */
 		&& !(paused_for_mouse & PAUSE_BUTTON3)) {
 		/* start zoom; but ignore it when
 		 *   - replot is disabled, e.g. with inline data, or
@@ -1705,7 +1884,6 @@ event_buttonpress(struct gp_event_t *ge)
 		ymax = real_y;
 		y2max = real_y2;
 		/* keep the axes (no)reversed as they are now */
-#define sgn(x) (x==0 ? 0 : (x>0 ? 1 : -1))
 #define rev(a1,a2,A) if (sgn(a2-a1) != sgn(axis_array[A].max-axis_array[A].min)) \
 			    { double tmp = a1; a1 = a2; a2 = tmp; }
 		rev(xmin,  xmax,  FIRST_X_AXIS);
@@ -1713,7 +1891,6 @@ event_buttonpress(struct gp_event_t *ge)
 		rev(x2min, x2max, SECOND_X_AXIS);
 		rev(y2min, y2max, SECOND_Y_AXIS);
 #undef rev
-#undef sgn
 		do_zoom(xmin, ymin, x2min, y2min, xmax, ymax, x2max, y2max);
 		if (display_ipc_commands()) {
 		    fprintf(stderr, "zoom region finished.\n");
@@ -1775,7 +1952,7 @@ event_buttonrelease(struct gp_event_t *ge)
 	     * only place, if the user didn't drag (rotate) the plot */
 
 	    if (!is_3d_plot || !motion) {
-		GetAnnotateString(s0, real_x, real_y, clipboard_mode, clipboard_alt_string);
+		GetAnnotateString(s0, real_x, real_y, mouse_mode, mouse_alt_string);
 		term->set_clipboard(s0);
 		if (display_ipc_commands()) {
 		    fprintf(stderr, "put `%s' to clipboard.\n", s0);
@@ -1784,8 +1961,8 @@ event_buttonrelease(struct gp_event_t *ge)
 	}
 	if (b == 2) {
 
-	    /* draw temporary annotation or label. For 3d plots this takes
-	     * only place, if the user didn't drag (scale) the plot */
+	    /* draw temporary annotation or label. For 3d plots this is
+	     * only done if the user didn't drag (scale) the plot */
 
 	    if (!is_3d_plot || !motion) {
 
@@ -1829,16 +2006,16 @@ event_buttonrelease(struct gp_event_t *ge)
     load_mouse_variables(mouse_x, mouse_y, TRUE, b);
     UpdateStatusline();
 
-#ifdef _Windows
-    if (paused_for_mouse & PAUSE_CLICK) {
-	/* remove pause message box after 'pause mouse' */
-#ifndef WGP_CONSOLE
-	paused_for_mouse = 0;
-#endif
-	kill_pending_Pause_dialog();
+    /* In 2D mouse button 1 is available for "bind" commands */
+    if (!is_3d_plot && (b == 1)) {
+	int save = ge->par1;
+	ge->par1 = GP_Button1;
+	ge->par2 = 0;
+	event_keypress(ge, TRUE);
+	ge->par1 = save;	/* needed for "pause mouse" */
     }
-#endif
 }
+
 
 static void
 event_motion(struct gp_event_t *ge)
@@ -1871,15 +2048,9 @@ event_motion(struct gp_event_t *ge)
 	     * we compare the movement in x and y direction, and
 	     * change either scale or zscale */
 	    double relx, rely;
-	    relx = fabs(mouse_x - start_x) / term->h_tic;
-	    rely = fabs(mouse_y - start_y) / term->v_tic;
+	    relx = (double)abs(mouse_x - start_x) / (double)term->h_tic;
+	    rely = (double)abs(mouse_y - start_y) / (double)term->v_tic;
 
-# if 0
-	    /* threshold: motion should be at least 3 pixels.
-	     * We've to experiment with this. */
-	    if (relx < 3 && rely < 3)
-		return;
-# endif
 	    if (modifier_mask & Mod_Shift) {
 		xyplane.z += (1 + fabs(xyplane.z))
 		    * (mouse_y - start_y) * 2.0 / term->ymax;
@@ -1979,7 +2150,7 @@ event_reset(struct gp_event_t *ge)
     modifier_mask = 0;
     button = 0;
     builtin_cancel_zoom(ge);
-    if (term && term->set_cursor) {
+    if (term && term_initialised && term->set_cursor) {
 	term->set_cursor(0, 0, 0);
 	if (mouse_setting.annotate_zoom_box && term->put_tmptext) {
 	    term->put_tmptext(1, "");
@@ -1989,14 +2160,16 @@ event_reset(struct gp_event_t *ge)
 
     if (paused_for_mouse) {
 	paused_for_mouse = 0;
-#ifdef _Windows
-	/* remove pause message box after 'pause mouse' */
+#ifdef WIN32
+	/* close pause message box */
 	kill_pending_Pause_dialog();
 #endif
 	/* This hack is necessary on some systems in order to prevent one  */
 	/* character of input from being swallowed when the plot window is */
 	/* closed. But which systems, exactly?                             */
-	if (term && (!strncmp("x11",term->name,3) || !strncmp("wxt",term->name,3)))
+	if (term && (!strncmp("x11",term->name,3) 
+		 || !strncmp("wxt",term->name,3)
+		 || !strncmp("qt",term->name,2)))
 	    ungetc('\n',stdin);
     }
 
@@ -2009,14 +2182,11 @@ event_reset(struct gp_event_t *ge)
     }
 }
 
+
 void
 do_event(struct gp_event_t *ge)
 {
     if (!term)
-	return;
-
-    if (multiplot && ge->type != GE_fontprops)
-	/* only informational event processing for multiplot */
 	return;
 
     /* disable `replot` when some data were sent through stdin */
@@ -2061,19 +2231,56 @@ do_event(struct gp_event_t *ge)
 	event_buttonrelease(ge);
 	break;
     case GE_replot:
-	/* used only by ggi.trm */
-	do_string("replot");
+	/* auto-generated replot (e.g. from replot-on-resize) */
+	/* FIXME: more terminals should use this! */
+	if (replot_line == NULL || replot_line[0] == '\0')
+	    break;
+	if (!strncmp(replot_line,"test",4))
+	    break;
+	if (multiplot)
+	    break;
+	do_string_replot("");
 	break;
     case GE_reset:
 	event_reset(ge);
 	break;
     case GE_fontprops:
-	term->h_char = ge->par1;
-	term->v_char = ge->par2;
-	/* Update aspect ratio based on current window size */
-	term->v_tic = term->h_tic * (double)ge->mx / (double)ge->my;
-	/* EAM FIXME - We could also update term->xmax and term->ymax here, */
-	/*             but the existing code doesn't expect it to change.   */
+#ifdef X11
+	/* EAM FIXME:  Despite the name, only X11 uses this to pass font info.	*/
+	/* Everyone else passes just the plot height and width.			*/
+	if (!strcmp(term->name,"x11")) {
+	    /* These are declared in ../term/x11.trm */
+	    extern int          X11_hchar_saved, X11_vchar_saved;
+	    extern double       X11_ymax_saved;
+
+	    /* Cached sizing values for the x11 terminal. Each time an X11 window is
+	       resized, these are updated with the new sizes. When a replot happens some
+	       time later, these saved values are used. The normal mechanism for doing this
+	       is sending a QG from inboard to outboard driver, then the outboard driver
+	       responds with the sizing info in a GE_fontprops event. The problem is that
+	       other than during plot initialization the communication is asynchronous.
+	    */
+	    X11_hchar_saved = ge->par1;
+	    X11_vchar_saved = ge->par2;
+	    X11_ymax_saved = (double)term->xmax * (double)ge->my / fabs((double)ge->mx);
+
+	    /* If mx < 0, we simply save the values for future use, and move on */
+	    if (ge->mx < 0) {
+		break;
+	    } else {
+	    /* Otherwise we apply the changes right now */
+		term->h_char = X11_hchar_saved;
+		term->v_char = X11_vchar_saved;
+		/* factor of 2.5 must match the use in x11.trm */
+		term->h_tic = term->v_tic = X11_vchar_saved / 2.5;
+		term->ymax  = X11_ymax_saved;
+	    }
+	} else
+	    /* Fall through to cover non-x11 case */
+#endif
+	/* Other terminals update aspect ratio based on current window size */
+	    term->v_tic = term->h_tic * (double)ge->mx / (double)ge->my;
+
 	FPRINTF((stderr, "mouse do_event: window size %d X %d, font hchar %d vchar %d\n",
 		ge->mx, ge->my, ge->par1,ge->par2));
 	break;
@@ -2096,7 +2303,7 @@ do_save_3dplot(struct surface_points *plots, int pcount, int quick)
      (A.log && ((!(A.set_autoscale & AUTOSCALE_MIN) && A.set_min <= 0) || \
 		(!(A.set_autoscale & AUTOSCALE_MAX) && A.set_max <= 0)))
 
-    if (!plots || !refresh_ok) {
+    if (!plots || (E_REFRESH_NOT_OK == refresh_ok)) {
 	/* !plots might happen after the `reset' command for example
 	 * (reported by Franz Bakan).
 	 * !refresh_ok can happen for example if log scaling is reset (EAM).
@@ -2130,20 +2337,24 @@ bind_install_default_bindings()
     bind_append("e", (char *) 0, builtin_replot);
     bind_append("g", (char *) 0, builtin_toggle_grid);
     bind_append("h", (char *) 0, builtin_help);
+    bind_append("i", (char *) 0, builtin_invert_plot_visibilities);
     bind_append("l", (char *) 0, builtin_toggle_log);
     bind_append("L", (char *) 0, builtin_nearest_log);
     bind_append("m", (char *) 0, builtin_toggle_mouse);
     bind_append("r", (char *) 0, builtin_toggle_ruler);
+    bind_append("V", (char *) 0, builtin_set_plots_invisible);
+    bind_append("v", (char *) 0, builtin_set_plots_visible);
     bind_append("1", (char *) 0, builtin_decrement_mousemode);
     bind_append("2", (char *) 0, builtin_increment_mousemode);
-    bind_append("3", (char *) 0, builtin_decrement_clipboardmode);
-    bind_append("4", (char *) 0, builtin_increment_clipboardmode);
     bind_append("5", (char *) 0, builtin_toggle_polardistance);
     bind_append("6", (char *) 0, builtin_toggle_verbose);
     bind_append("7", (char *) 0, builtin_toggle_ratio);
     bind_append("n", (char *) 0, builtin_zoom_next);
     bind_append("p", (char *) 0, builtin_zoom_previous);
     bind_append("u", (char *) 0, builtin_unzoom);
+    bind_append("+", (char *) 0, builtin_zoom_in_around_mouse);
+    bind_append("=", (char *) 0, builtin_zoom_in_around_mouse); /* same key as + but no need for Shift */
+    bind_append("-", (char *) 0, builtin_zoom_out_around_mouse);
     bind_append("Right", (char *) 0, builtin_rotate_right);
     bind_append("Up", (char *) 0, builtin_rotate_up);
     bind_append("Left", (char *) 0, builtin_rotate_left);
@@ -2233,7 +2444,7 @@ bind_fmt_lhs(const bind_t * in)
 	sprintf(out, "Ctrl-");
     }
     if (in->modifier & Mod_Alt) {
-	strcat(out, "%sAlt-");
+	strcat(out, "Alt-");
     }
     if (in->key > GP_FIRST_KEY && in->key < GP_LAST_KEY) {
 	strcat(out,special_keys[in->key - GP_FIRST_KEY]);
@@ -2274,7 +2485,7 @@ bind_display_one(bind_t * ptr)
     fprintf(stderr, " %-12s ", bind_fmt_lhs(ptr));
     fprintf(stderr, "%c ", ptr->allwindows ? '*' : ' ');
     if (ptr->command) {
-	fprintf(stderr, "`%s'\n", ptr->command);
+	fprintf(stderr, "`%s`\n", ptr->command);
     } else if (ptr->builtin) {
 	fprintf(stderr, "%s\n", ptr->builtin(0));
     } else {
@@ -2297,24 +2508,24 @@ bind_display(char *lhs)
 	char fmt[] = " %-17s  %s\n";
 	fprintf(stderr, "\n");
 	/* mouse buttons */
-	fprintf(stderr, fmt, "2x<B1>",
-		"print coordinates to clipboard using `clipboardformat`\n                    (see keys '3', '4')");
+	fprintf(stderr, fmt, "<B1> doubleclick", "send mouse coordinates to clipboard (pm win wxt x11)");
 	fprintf(stderr, fmt, "<B2>", "annotate the graph using `mouseformat` (see keys '1', '2')");
 	fprintf(stderr, fmt, "", "or draw labels if `set mouse labels is on`");
 	fprintf(stderr, fmt, "<Ctrl-B2>", "remove label close to pointer if `set mouse labels` is on");
-	fprintf(stderr, fmt, "<B3>", "mark zoom region (only for 2d-plots and maps).");
-	fprintf(stderr, fmt, "<B1-Motion>", "change view (rotation). Use <ctrl> to rotate the axes only.");
-	fprintf(stderr, fmt, "<B2-Motion>", "change view (scaling). Use <ctrl> to scale the axes only.");
+	fprintf(stderr, fmt, "<B3>", "mark zoom region (only for 2d-plots and maps)");
+	fprintf(stderr, fmt, "<B1-Motion>", "change view (rotation); use <Ctrl> to rotate the axes only");
+	fprintf(stderr, fmt, "<B2-Motion>", "change view (scaling); use <Ctrl> to scale the axes only");
 	fprintf(stderr, fmt, "<Shift-B2-Motion>", "vertical motion -- change xyplane");
+
 	/* mouse wheel */
-	fprintf(stderr, fmt, "<wheel-up>", "scroll up (in +Y direction).");
-	fprintf(stderr, fmt, "<wheel-down>", "scroll down.");
-	fprintf(stderr, fmt, "<shift-wheel-up>", "scroll left (in -X direction).");
-	fprintf(stderr, fmt, "<shift-wheel-down>", "scroll right.");
-	fprintf(stderr, fmt, "<control-wheel-up>", "zoom in toward the center of the plot.");
-	fprintf(stderr, fmt, "<control-wheel-down>", " zoom out.");
-	fprintf(stderr, fmt, "<shift-control-wheel-up>", "zoom in only the X axis.");
-	fprintf(stderr, fmt, "<shift-control-wheel-down>", "zoom out only the X axis.");
+	fprintf(stderr, fmt, "<wheel-up>", "  scroll up (in +Y direction)");
+	fprintf(stderr, fmt, "<wheel-down>", "  scroll down");
+	fprintf(stderr, fmt, "<shift-wheel-up>", "  scroll left (in -X direction)");
+	fprintf(stderr, fmt, "<shift-wheel-down>", " scroll right");
+	fprintf(stderr, fmt, "<Control-WheelUp>", "  zoom in on mouse position");
+	fprintf(stderr, fmt, "<Control-WheelDown>", "zoom out on mouse position");
+	fprintf(stderr, fmt, "<Shift-Control-WheelUp>", "  pinch on x");
+	fprintf(stderr, fmt, "<Shift-Control-WheelDown>", "expand on x");
 
 	fprintf(stderr, "\n");
 	/* keystrokes */

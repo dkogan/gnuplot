@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: pslatex.trm,v 1.80.2.4 2012/08/04 03:32:04 sfeam Exp $
+ * $Id: pslatex.trm,v 1.90.2.5 2016/09/01 19:01:25 sfeam Exp $
  */
 
 /* GNUPLOT - pslatex.trm */
@@ -42,6 +42,8 @@
  *     pstex    -- plain TeX with embedded postscript
  *     epslatex -- LaTeX using \includegraphics, postscript part in an 
  *                 external file
+ * Some routines are also used by terminal drivers
+ *     cairolatex
  *
  * AUTHORS
  *  George Phillips
@@ -99,6 +101,9 @@ TERM_PUBLIC void EPSLATEX_common_init __PROTO((void));
 TERM_PUBLIC void EPSLATEX_put_text __PROTO((unsigned int x, unsigned int y, const char *str));
 TERM_PUBLIC void EPSLATEX_linetype __PROTO((int linetype));
 TERM_PUBLIC void EPSLATEX_layer __PROTO((t_termlayer syncpoint));
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void EPSLATEX_boxed_text __PROTO((unsigned int, unsigned int, int));
+#endif
 
 /* additional LaTeX header information for epslatex terminal */
 TERM_PUBLIC char *epslatex_header = NULL;
@@ -134,6 +139,12 @@ TERM_PUBLIC void cairotrm_set_color __PROTO ((t_colorspec *colorspec));
 #define ISCAIROTERMINAL (FALSE)
 #endif
 
+/* State variables for boxed text */
+static TBOOLEAN PSLATEX_inbox = FALSE;
+static TBOOLEAN PSLATEX_saved = FALSE;
+static int PSLATEX_xbox, PSLATEX_ybox;
+static double PSLATEX_xmargin = 1.0;
+static double PSLATEX_ymargin = 1.0;
 
 /* Common functions for epslatex and ps(la)tex */
 
@@ -450,6 +461,9 @@ EPSLATEX_common_init()
         case S_ENC_CP1251:
             inputenc = "cp1251";
             break;
+        case S_ENC_CP1252:
+            inputenc = "cp1252";
+            break;
         case S_ENC_KOI8_R:
             inputenc = "koi8-r";
             break;
@@ -525,6 +539,7 @@ EPSLATEX_common_init()
 
             fputs("\
 % Load packages\n\
+\\usepackage{calc}\n\
 \\usepackage{graphicx}\n\
 \\usepackage{color}\n", gpoutfile);
 
@@ -698,9 +713,20 @@ EPSLATEX_common_init()
   \\fi\n", gpoutfile);
 
         fprintf(gpoutfile,"\
-  \\setlength{\\unitlength}{%.4fbp}%%\n\
-  \\begin{picture}(%.2f,%.2f)%%\n",
-                1.0 / (2*PS_SC), term->xmax * xsize, term->ymax * ysize);
+    \\setlength{\\unitlength}{%.4fbp}%%\n",
+		1.0 / (2*PS_SC));
+#ifdef EAM_BOXED_TEXT
+        fprintf(gpoutfile,"\
+    \\ifx\\gptboxheight\\undefined%%\n\
+      \\newlength{\\gptboxheight}%%\n\
+      \\newlength{\\gptboxwidth}%%\n\
+      \\newsavebox{\\gptboxtext}%%\n\
+    \\fi%%\n\
+    \\setlength{\\fboxrule}{0.5pt}%%\n\
+    \\setlength{\\fboxsep}{1pt}%%\n");
+#endif
+        fprintf(gpoutfile,"\\begin{picture}(%.2f,%.2f)%%\n",
+                term->xmax * xsize, term->ymax * ysize);
     }
     if (ps_params->background.r >= 0) {
 	fprintf(gpoutfile, "\\definecolor{gpBackground}{rgb}{%.3f, %.3f, %.3f}%%\n",
@@ -726,27 +752,42 @@ EPSLATEX_put_text(unsigned int x, unsigned int y, const char *str)
 	    fputs(tex_current_color, gpoutfile);
 	    tex_color_synced = TRUE;
 	}
-	fprintf(gpoutfile, "      \\put(%d,%d){", x, y);
-        if (ps_ang)
-            fprintf(gpoutfile,"\\rotatebox{%d}{", ps_ang);
-        if (((str[0] == '{') || (str[0] == '['))) {
-            fprintf(gpoutfile, "\\makebox(0,0)%s", str);
-        } else
-            switch (ps_justify) {
-            case LEFT:
-                fprintf(gpoutfile, "\\makebox(0,0)[l]{\\strut{}%s}", str);
-                break;
-            case CENTRE:
-                fprintf(gpoutfile, "\\makebox(0,0){\\strut{}%s}", str);
-                break;
-            case RIGHT:
-                fprintf(gpoutfile, "\\makebox(0,0)[r]{\\strut{}%s}", str);
-                break;
-            }
-        if (ps_ang) {
-            fputs("}", gpoutfile);
-        }
-        fputs("}%\n", gpoutfile);
+	if (PSLATEX_inbox) {
+	    if (PSLATEX_saved)
+		return;
+	    fprintf(gpoutfile,
+		"      \\settowidth{\\gptboxwidth}{\\widthof{%s}}\n", str);
+	    fprintf(gpoutfile, "\t\\advance\\gptboxwidth by %d\\fboxsep\n",
+		(int)(2. * PSLATEX_xmargin + 0.5));
+	    fprintf(gpoutfile,
+		"      \\savebox{\\gptboxtext}{\\parbox[c][\\totalheight+%d\\fboxsep]{\\gptboxwidth}{\\centering{%s}}}\n", 
+		(int)(2. * PSLATEX_ymargin + 0.5), str);
+	    PSLATEX_xbox = x;
+	    PSLATEX_ybox = y;
+	    PSLATEX_saved = TRUE;
+	} else {
+	    fprintf(gpoutfile, "      \\put(%d,%d){", x, y);
+	    if (ps_ang)
+		fprintf(gpoutfile,"\\rotatebox{%d}{", ps_ang);
+	    if (((str[0] == '{') || (str[0] == '['))) {
+		fprintf(gpoutfile, "\\makebox(0,0)%s", str);
+	    } else {
+		switch (ps_justify) {
+		case LEFT:
+		    fprintf(gpoutfile, "\\makebox(0,0)[l]{\\strut{}%s}", str);
+		    break;
+		case CENTRE:
+		    fprintf(gpoutfile, "\\makebox(0,0){\\strut{}%s}", str);
+		    break;
+		case RIGHT:
+		    fprintf(gpoutfile, "\\makebox(0,0)[r]{\\strut{}%s}", str);
+		    break;
+		}
+	    }
+	    if (ps_ang)
+		fputs("}", gpoutfile);
+	    fputs("}%\n", gpoutfile);
+	}
     }
 }
 
@@ -815,8 +856,8 @@ EPSLATEX_set_color(t_colorspec *colorspec)
 {
     double gray;
 
-    /* Fancy footwork to deal with mono/grayscale plots */
 #ifdef HAVE_CAIROPDF
+    /* Fancy footwork to deal with mono/grayscale plots */
     if (ISCAIROTERMINAL) {
         cairotrm_set_color(colorspec);
     } else 
@@ -827,10 +868,11 @@ EPSLATEX_set_color(t_colorspec *colorspec)
 	    return;
 	else
 	    memcpy(&tex_previous_colorspec, colorspec, sizeof(t_colorspec));
-
+#if (0)	/* Not correct for version 5 */
         if (colorspec->type == TC_LT && !ps_params->color)
             PS_linetype(colorspec->lt);
         else
+#endif
             PS_set_color(colorspec);
     }
 
@@ -897,10 +939,22 @@ EPSLATEX_linetype(int linetype)
 TERM_PUBLIC void
 EPSLATEX_layer(t_termlayer syncpoint)
 {
+    static int plotno = 0;
+
     switch (syncpoint) {
+
+    case TERM_LAYER_BEFORE_PLOT:
+	fprintf(gppsfile, "%% Begin plot #%d\n", ++plotno);
+	break;
+    
+    case TERM_LAYER_AFTER_PLOT:
+	PS_linetype(LT_UNDEFINED);	/* Forces a stroke and resets linetype */
+	fprintf(gppsfile, "%% End plot #%d\n", plotno);
+	break;
 
     case TERM_LAYER_RESET:        /* Start of plot; reset flag */
 	epslatex_text_layer = 0;
+	plotno = 0;
 	break;
 
     case TERM_LAYER_BACKTEXT: /* Start of "back" text layer */
@@ -910,6 +964,7 @@ EPSLATEX_layer(t_termlayer syncpoint)
 	    fputs("    }%\n", gpoutfile);
 	epslatex_text_layer = 1;
 	fputs("    \\gplgaddtomacro\\gplbacktext{%\n", gpoutfile);
+	tex_color_synced = FALSE;
 	break;
 
     case TERM_LAYER_FRONTTEXT:/* Start of "front" text layer */
@@ -919,6 +974,7 @@ EPSLATEX_layer(t_termlayer syncpoint)
 	    fputs("    }%\n", gpoutfile);
 	epslatex_text_layer = 2;
 	fputs("    \\gplgaddtomacro\\gplfronttext{%\n", gpoutfile);
+	tex_color_synced = FALSE;
 	break;
 
     case TERM_LAYER_END_TEXT:     /* Close off front or back macro before leaving */
@@ -941,6 +997,69 @@ EPSLATEX_layer(t_termlayer syncpoint)
 	break;
     }
 }
+
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void 
+EPSLATEX_boxed_text(unsigned int x, unsigned int y, int option)
+{
+    if (!gpoutfile)
+	return;
+
+    switch (option) {
+    case TEXTBOX_INIT:
+	/* Initialize bounding box for this text string */
+	PSLATEX_inbox = TRUE;
+	PSLATEX_saved = FALSE;
+	break;
+    case TEXTBOX_FINISH:
+	PSLATEX_inbox = FALSE;
+	break;
+    case TEXTBOX_OUTLINE:
+	fprintf(gpoutfile, "\t\\settowidth{\\gptboxwidth}{\\usebox{\\gptboxtext}}\n");
+	fprintf(gpoutfile, "\t\\advance\\gptboxwidth by 2\\fboxsep\n");
+	fprintf(gpoutfile, "\t\\put(%d,%d)", PSLATEX_xbox, PSLATEX_ybox);
+	switch (ps_justify) {
+	case LEFT:
+	    fprintf(gpoutfile, "{\\framebox[\\gptboxwidth][c]{\\usebox{\\gptboxtext}}}\n");
+	    break;
+	case CENTRE:
+	    fprintf(gpoutfile, "{\\makebox[0.5\\width][r]");
+	    fprintf(gpoutfile, "{\\framebox[\\gptboxwidth][c]{\\usebox{\\gptboxtext}}}}\n");
+	    break;
+	case RIGHT:
+	    fprintf(gpoutfile, "{\\makebox[-\\width][c]");
+	    fprintf(gpoutfile, "{\\framebox[\\gptboxwidth][c]{\\usebox{\\gptboxtext}}}}\n");
+	    break;
+	}
+	PSLATEX_inbox = FALSE;
+	break;
+    case TEXTBOX_BACKGROUNDFILL:
+	/* FIXME: should use background fill rather than white */
+	/* FIXME: I have zero idea why CENTER requires r while RIGHT requires c */
+	fprintf(gpoutfile, "\t\\put(%d,%d)", PSLATEX_xbox, PSLATEX_ybox);
+	switch (ps_justify) {
+	case LEFT:
+	    fprintf(gpoutfile, "{\\colorbox{white}{\\usebox{\\gptboxtext}}}\n");
+	    break;
+	case CENTRE:
+	    fprintf(gpoutfile, "{\\makebox[0.5\\width][r]");
+	    fprintf(gpoutfile, "{\\colorbox{white}{\\usebox{\\gptboxtext}}}}\n");
+	    break;
+	case RIGHT:
+	    fprintf(gpoutfile, "{\\makebox[-\\width][c]");
+	    fprintf(gpoutfile, "{\\colorbox{white}{\\usebox{\\gptboxtext}}}}\n");
+	    break;
+	}
+	break;
+    case TEXTBOX_MARGINS:
+	PSLATEX_xmargin = (double)x / 100.;
+	PSLATEX_ymargin = (double)y / 100.;
+	break;
+    default:
+	break;
+    }
+}
+#endif
 
 #endif /* TERM_BODY */
 
@@ -970,7 +1089,14 @@ TERM_TABLE_START(epslatex_driver)
     PS_image,
     0, 0, 0, /* Enhanced text mode not used */
     EPSLATEX_layer, /* Used to signal front/back text */
-    PS_path
+    PS_path,
+    0.0,	/* scale */
+    0,		/* hypertext */
+#ifdef EAM_BOXED_TEXT
+    EPSLATEX_boxed_text,
+#endif
+    NULL,
+    PS_dashtype
 TERM_TABLE_END(epslatex_driver)
 #undef LAST_TERM
 #define LAST_TERM epslatex_driver

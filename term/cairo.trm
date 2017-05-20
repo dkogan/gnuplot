@@ -1,5 +1,5 @@
 /* Hello, Emacs: this is -*-C-*- !
- * $Id: cairo.trm,v 1.51.2.3 2012/05/08 04:19:44 sfeam Exp $
+ * $Id: cairo.trm,v 1.71.2.5 2016/03/03 19:58:08 sfeam Exp $
  */
 
 /* GNUPLOT - cairo.trm */
@@ -70,6 +70,10 @@ TERM_PUBLIC void cairotrm_image __PROTO ((unsigned int M, unsigned int N, coordv
 TERM_PUBLIC int cairotrm_make_palette __PROTO ((t_sm_palette *palette));
 TERM_PUBLIC void cairotrm_set_color __PROTO ((t_colorspec *colorspec));
 TERM_PUBLIC void cairotrm_filled_polygon __PROTO ((int n, gpiPoint * corners));
+#ifdef EAM_BOXED_TEXT
+TERM_PUBLIC void cairotrm_boxed_text __PROTO ((unsigned int x, unsigned int y, int option));
+#endif
+TERM_PUBLIC void cairotrm_dashtype __PROTO ((int type, t_dashtype *custom_dash_pattern));
 #endif /* TERM_PROTO */
 
 #ifndef TERM_PROTO_ONLY
@@ -104,7 +108,7 @@ typedef struct cairo_params_t {
     float dash_length;
     rgb_color background;
     TBOOLEAN mono;
-    TBOOLEAN rounded;                 /* rounded linecaps and linejoins */
+    t_linecap linecap;           /* butt/rounded/square linecaps and linejoins */
     TBOOLEAN transparent;
     TBOOLEAN crop;
     char fontname[MAX_ID_LEN + 1];    /* name of font */
@@ -172,6 +176,7 @@ enum CAIROTRM_id {
     CAIROTRM_SIZE,
     CAIROTRM_ROUNDED,
     CAIROTRM_BUTT,
+    CAIROTRM_SQUARE,
     CAIROTRM_LINEWIDTH,
     CAIROTRM_DASHED,
     CAIROTRM_SOLID,
@@ -202,6 +207,7 @@ static struct gen_table cairotrm_opts[] = {
     {"si$ze", CAIROTRM_SIZE},
     {"round$ed", CAIROTRM_ROUNDED},
     {"butt", CAIROTRM_BUTT},
+    {"square", CAIROTRM_SQUARE},
     {"lw", CAIROTRM_LINEWIDTH},
     {"linew$idth", CAIROTRM_LINEWIDTH},
     {"dash$ed", CAIROTRM_DASHED},
@@ -239,10 +245,9 @@ TERM_PUBLIC void cairotrm_options()
 	char *font_setting = NULL;
 	int sep;
 	TBOOLEAN duplication = FALSE;
-	TBOOLEAN set_enhanced = FALSE, set_font = FALSE, set_size = FALSE;
-	TBOOLEAN set_capjoin = FALSE, set_fontscale = FALSE;
+	TBOOLEAN set_font = FALSE, set_size = FALSE;
+	TBOOLEAN set_capjoin = FALSE;
 	TBOOLEAN set_standalone = FALSE, set_header = FALSE;
-	TBOOLEAN set_colortext = FALSE;
 
 	char tmp_term_options[MAX_LINE_LEN+1] = "";
 
@@ -264,6 +269,12 @@ TERM_PUBLIC void cairotrm_options()
 	else {
 	    cairo_params = &cairopdf_params;
 	    cairo_params_default = &cairopdf_params_default;
+	}
+
+	/* Default to enhanced text mode */
+	if (!almost_equals(c_token-1, "termopt$ion") && !ISCAIROLATEX) {
+		cairo_params->enhanced = TRUE;
+		term->flags |= TERM_ENHANCED_TEXT;
 	}
 
 	while (!END_OF_COMMAND) {
@@ -298,8 +309,6 @@ TERM_PUBLIC void cairotrm_options()
 			c_token++;
 			cairo_params->enhanced = TRUE;
 			term->flags |= TERM_ENHANCED_TEXT;
-			if (set_enhanced) duplication=TRUE;
-			set_enhanced = TRUE;
 			break;
 		case CAIROTRM_NOENHANCED:
 			if (ISCAIROLATEX)
@@ -308,8 +317,6 @@ TERM_PUBLIC void cairotrm_options()
 			c_token++;
 			cairo_params->enhanced = FALSE;
 			term->flags &= ~TERM_ENHANCED_TEXT;
-			if (set_enhanced) duplication=TRUE;
-			set_enhanced = TRUE;
 			break;
 		case CAIROTRM_SIZE:
 			c_token++;
@@ -323,13 +330,19 @@ TERM_PUBLIC void cairotrm_options()
 		case CAIROTRM_ROUNDED:
 			c_token++;
 			if (set_capjoin) duplication=TRUE;
-			cairo_params->rounded = TRUE;
+			cairo_params->linecap = ROUNDED;
 			set_capjoin = TRUE;
 			break;
 		case CAIROTRM_BUTT:
 			c_token++;
 			if (set_capjoin) duplication=TRUE;
-			cairo_params->rounded = FALSE;
+			cairo_params->linecap = BUTT;
+			set_capjoin = TRUE;
+			break;
+		case CAIROTRM_SQUARE:
+			c_token++;
+			if (set_capjoin) duplication=TRUE;
+			cairo_params->linecap = SQUARE;
 			set_capjoin = TRUE;
 			break;
 		case CAIROTRM_LINEWIDTH:
@@ -339,12 +352,10 @@ TERM_PUBLIC void cairotrm_options()
 			    cairo_params->lw = cairo_params_default->lw;
 			break;
 		case CAIROTRM_DASHED:
+		case CAIROTRM_SOLID:
+			/* dashes always enabled in version 5 */
 			c_token++;
 			cairo_params->dashed = TRUE;
-			break;
-		case CAIROTRM_SOLID:
-			c_token++;
-			cairo_params->dashed = FALSE;
 			break;
 		case CAIROTRM_MONO:
 			c_token++;
@@ -367,7 +378,7 @@ TERM_PUBLIC void cairotrm_options()
 			cairo_params->fontscale = END_OF_COMMAND ? -1 : real_expression();
 			if (cairo_params->fontscale <= 0.0)
 			    cairo_params->fontscale = cairo_params_default->fontscale;
-			set_fontscale = TRUE;
+			/* set_fontscale = TRUE; */
 			break;
 		case CAIROTRM_TRANSPARENT:
 			c_token++;
@@ -448,7 +459,6 @@ TERM_PUBLIC void cairotrm_options()
 			if (!ISCAIROLATEX)
 				int_error(c_token,
 					  "extraneous argument in set terminal %s",term->name);
-			set_colortext = TRUE;
 			ps_params->blacktext = TRUE;
 			c_token++;
 			break;
@@ -456,7 +466,6 @@ TERM_PUBLIC void cairotrm_options()
 			if (!ISCAIROLATEX)
 				int_error(c_token,
 					  "extraneous argument in set terminal %s",term->name);
-			set_colortext = TRUE;
 			ps_params->blacktext = FALSE;
 			c_token++;
 			break;
@@ -523,7 +532,7 @@ TERM_PUBLIC void cairotrm_options()
 	/* Save options back into options string in normalized format */
 	if (cairo_params->transparent)
 		strncat(term_options, ISCAIROLATEX ? " nobackground" : " transparent", 
-			sizeof(term_options) - strlen(term_options));
+			sizeof(term_options) - strlen(term_options)-1);
 	else {
 		sprintf(tmp_term_options, " background \"#%02x%02x%02x\"", 
 			(int)(255 * cairo_params->background.r), 
@@ -533,28 +542,25 @@ TERM_PUBLIC void cairotrm_options()
 	}
 
 	if (cairo_params->crop)
-		strncat(term_options, " crop", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " crop", sizeof(term_options)-strlen(term_options)-1);
 
-	if (set_enhanced)
-		strncat(term_options, " enhanced", sizeof(term_options)-strlen(term_options));
+	strncat(term_options, cairo_params->enhanced ? " enhanced" : " noenhanced",
+		sizeof(term_options)-strlen(term_options)-1);
 
 	if (set_font) {
 		snprintf(tmp_term_options, sizeof(tmp_term_options), " font \"%s\"", font_setting);
 		free(font_setting);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	/* if (set_fontscale) */
 	{
 		snprintf(tmp_term_options, sizeof(tmp_term_options), " fontscale %.1f", cairo_params->fontscale);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (cairo_params->mono)
-		strncat(term_options, " monochrome", sizeof(term_options)-strlen(term_options));
-
-	if (cairo_params->dashed)
-		strncat(term_options, " dashed", sizeof(term_options)-strlen(term_options));
+		strncat(term_options, " monochrome", sizeof(term_options)-strlen(term_options)-1);
 
 	if (1 || set_size) {
 		if (cairo_params->explicit_units == CM)
@@ -572,22 +578,25 @@ TERM_PUBLIC void cairotrm_options()
 				sizeof(tmp_term_options),
 				" size %.2fin, %.2fin ",
 				cairo_params->width/72., cairo_params->height/72.);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (set_capjoin) {
-		strncat(term_options, cairo_params->rounded ? " rounded" : " butt",
-			sizeof(term_options)-strlen(term_options));
+		strncat(term_options, 
+			cairo_params->linecap == ROUNDED ? " rounded" 
+			: cairo_params->linecap == BUTT ? " butt"
+			: " square",
+			sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (cairo_params->lw != cairo_params_default->lw) {
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " linewidth %g", cairo_params->lw);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	if (cairo_params->dash_length != cairo_params_default->dash_length) {
 		snprintf(tmp_term_options,sizeof(tmp_term_options), " dashlength %g", cairo_params->dash_length);
-		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options));
+		strncat(term_options, tmp_term_options, sizeof(term_options)-strlen(term_options)-1);
 	}
 
 	/* sync settings with ps_params for latex terminal */
@@ -773,7 +782,7 @@ void cairotrm_graphics()
 	plot.yscale = 1.0;
 
 	/* update graphics state properties */
-	plot.rounded = cairo_params->rounded;
+	plot.linecap = cairo_params->linecap;
 
 	FPRINTF((stderr,"Graphics1\n"));
 
@@ -832,10 +841,9 @@ cairostream_write(void *closure, unsigned char *data, unsigned int length)
 	return CAIRO_STATUS_SUCCESS;
 }
 
-cairo_surface_t *
-cairopng_do_crop()
+void
+cairopng_write_cropped_image(cairo_surface_t *surface)
 {
-  cairo_surface_t *surface = cairo_get_target(plot.cr);
   unsigned char *data = cairo_image_surface_get_data(surface);
   int width = cairo_image_surface_get_width(surface);
   int height = cairo_image_surface_get_height(surface);
@@ -844,10 +852,6 @@ cairopng_do_crop()
 
   guint32 *row;
   guint32 BG = (cairo_params->transparent) ? 0x0 : ~0x0;
-
-  /* return unadulterated surface if we're not cropping */
-  if (!cairo_params->crop)
-	return(surface);
 
   /* Row-wise, top-down iteration */
   for (i = 0; i < height; i++) {
@@ -900,12 +904,17 @@ cairopng_do_crop()
   cairo_surface_t *clip = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 
   			clip_width, clip_height);
   cairo_t *clip_cr = cairo_create(clip);
-  cairo_set_source_surface(clip_cr, cairo_get_target(plot.cr),
+  cairo_set_source_surface(clip_cr, surface,
 			-GPMAX(x1 - padding / 2, 0),
 			-GPMAX(y1 - padding / 2, 0));
   cairo_rectangle(clip_cr, 0, 0, clip_width, clip_height);
   cairo_fill(clip_cr);
-  return clip;
+
+    /* Write out the clipped version of the surface and clean up */
+    cairo_surface_write_to_png_stream(clip,
+	    (cairo_write_func_t)cairostream_write, cairostream_error);
+    cairo_surface_destroy(clip);
+    cairo_destroy(clip_cr);
   }
 }
 
@@ -924,8 +933,13 @@ void cairotrm_text()
 	 * to be written */
 	cairo_show_page(plot.cr);
 	if (!strcmp(term->name,"pngcairo")) {
-		cairo_surface_write_to_png_stream(cairopng_do_crop(),
+	    cairo_surface_t *surface = cairo_get_target(plot.cr);
+	    if (cairo_params->crop) {
+		cairopng_write_cropped_image(surface);
+	    } else {
+		cairo_surface_write_to_png_stream(surface,
 			(cairo_write_func_t)cairostream_write, cairostream_error);
+	    }
 	}
 
 	FPRINTF((stderr,"status = %s\n",cairo_status_to_string(cairo_status(plot.cr))));
@@ -966,13 +980,13 @@ void cairotrm_put_text(unsigned int x, unsigned int y, const char * string)
 	/* if ignore_enhanced_text is set, draw with the normal routine.
 	 * This is meant to avoid enhanced syntax when the enhanced mode is on */
 	if (ignore_enhanced_text || !cairo_params->enhanced) {
-		gp_cairo_draw_text(&plot, x, term->ymax - y, string);
+		gp_cairo_draw_text(&plot, x, term->ymax - y, string, NULL, NULL);
 		return;
 	}
 
 	/* If there are no mark-up characters we can use the normal routine */
 	if (!strpbrk(string, "{}^_@&~")) {
-		gp_cairo_draw_text(&plot, x, term->ymax - y, string);
+		gp_cairo_draw_text(&plot, x, term->ymax - y, string, NULL, NULL);
 		return;
 	}
 
@@ -991,11 +1005,11 @@ void cairotrm_put_text(unsigned int x, unsigned int y, const char * string)
 	* closing brace, but we don't really expect to find one.
 	* If the return value is not the nul-terminator of the
 	* string, that can only mean that we did find an unmatched
-	* closing brace in the string. We inplot->crement past it (else
+	* closing brace in the string. We increment past it (else
 	* we get stuck in an infinite loop) and try again. */
 
 	while (*(string = enhanced_recursion((char*)string, TRUE, 
-			plot.fontname, plot.fontsize,
+			cairo_params->fontname, plot.fontsize,
 			0.0, TRUE, TRUE, 0))) {
 		cairotrm_enhanced_flush();
 
@@ -1006,6 +1020,11 @@ void cairotrm_put_text(unsigned int x, unsigned int y, const char * string)
 			break; /* end of string */
 		/* else carry on and process the rest of the string */
 	}
+
+	/* EAM FIXME  Jan 2015 This fixes a "key font gets stuck in bold mode" */
+	/* bug but I don't understand why it is needed. */
+	gp_cairo_enhanced_open(&plot, cairo_params->fontname, plot.fontsize, 
+				0.0, TRUE, TRUE, 0);
 
 	/* finish */
 	gp_cairo_enhanced_finish(&plot, x, term->ymax - y);
@@ -1033,15 +1052,14 @@ void cairotrm_linetype(int lt)
 {
 	gp_cairo_set_linetype(&plot, lt);
 
-	if (cairo_params->dashed || lt == -1)
-	    gp_cairo_set_linestyle(&plot,  GP_CAIRO_DASH);
-	else
-	    gp_cairo_set_linestyle(&plot,  GP_CAIRO_SOLID);
+	/* Version 5: always set solid lines at this point.  If a dashed */
+	/* line is wanted there will be a later call to term->dashtype() */
+	gp_cairo_set_linestyle(&plot,  GP_CAIRO_SOLID);
 
 	if (cairo_params->mono && lt >= -1)
-	    gp_cairo_set_color(&plot, gp_cairo_linetype2color( -1 ));
+	    gp_cairo_set_color(&plot, gp_cairo_linetype2color( -1 ), 0.0);
 	else
-	    gp_cairo_set_color(&plot, gp_cairo_linetype2color( lt ));
+	    gp_cairo_set_color(&plot, gp_cairo_linetype2color( lt ), 0.0);
 
 }
 
@@ -1050,29 +1068,25 @@ void cairotrm_linetype(int lt)
  * - _set_font("") restores the terminal's default font.*/
 int cairotrm_set_font (const char *font)
 {
-	char fontname[MAX_ID_LEN + 1] = "";
+	char *fontname = NULL;
 	int fontsize = 0;
 
-	if (!font || !(*font)) {
-		strncpy(fontname, "", sizeof(fontname));
-		fontsize = 0;
-	} else {
-		int sep;
-
-		sep = strcspn(font,",");
+	if (font && (*font)) {
+		int sep = strcspn(font,",");
 		if (sep > 0) {
-			strncpy(fontname, font, sep);
+			fontname = gp_strdup(font);
 			fontname[sep] = '\0';
 		}
 		if (font[sep] == ',')
 			sscanf(&(font[sep+1]), "%d", &fontsize);
 	}
 
-	if ( strlen(fontname) == 0 ) {
+	if (!fontname || !(*fontname)) {
+		free(fontname);
 		if ( strlen(cairo_params->fontname) == 0 )
-			strncpy(fontname, CAIROTRM_DEFAULT_FONTNAME, sizeof(fontname));
+			fontname = gp_strdup(CAIROTRM_DEFAULT_FONTNAME);
 		else
-			strncpy(fontname, cairo_params->fontname, sizeof(fontname));
+			fontname = gp_strdup(cairo_params->fontname);
 	}
 
 	if ( fontsize == 0 ) {
@@ -1085,8 +1099,9 @@ int cairotrm_set_font (const char *font)
 	/* Reset the term variables (hchar, vchar, h_tic, v_tic).
 	 * They may be taken into account in next plot commands */
 	gp_cairo_set_font(&plot, fontname, fontsize * cairo_params->fontscale);
-	gp_cairo_set_termvar(&plot, &(term->v_char),
-				    &(term->h_char));
+	gp_cairo_set_termvar(&plot, &(term->v_char), &(term->h_char));
+
+	free(fontname);
 
 	/* the returned int is not used anywhere */
 	return 1;
@@ -1143,6 +1158,7 @@ int cairotrm_make_palette(t_sm_palette * palette)
 void cairotrm_set_color(t_colorspec *colorspec)
 {
 	rgb_color rgb1;
+	double alpha = 0.0;
 
 	if (colorspec->type == TC_LT) {
 		rgb1 = gp_cairo_linetype2color(colorspec->lt);
@@ -1157,9 +1173,10 @@ void cairotrm_set_color(t_colorspec *colorspec)
 		rgb1.r = (double) ((colorspec->lt >> 16) & 0xff)/255;
 		rgb1.g = (double) ((colorspec->lt >> 8) & 0xff)/255;
 		rgb1.b = (double) ((colorspec->lt) & 0xff)/255;
+		alpha = (double) ((colorspec->lt >> 24) & 0xff)/255;
 	} else return;
 
-	gp_cairo_set_color(&plot, rgb1);
+	gp_cairo_set_color(&plot, rgb1, alpha);
 }
 
 
@@ -1222,6 +1239,20 @@ void cairotrm_image(unsigned int M, unsigned int N, coordval * image, gpiPoint *
 	free(image255);
 }
 
+#ifdef EAM_BOXED_TEXT
+void cairotrm_boxed_text(unsigned int x, unsigned int y, int option)
+{
+	if (option == TEXTBOX_INIT)
+	    y = term->ymax - y;
+	gp_cairo_boxed_text(&plot, x, y, option);
+}
+#endif
+
+void cairotrm_dashtype(int type, t_dashtype *custom_dash_pattern)
+{
+	gp_cairo_set_dashtype(&plot, type, custom_dash_pattern);
+}
+
 #endif /* TERM_BODY */
 
 #ifdef TERM_TABLE
@@ -1245,6 +1276,12 @@ TERM_TABLE_START (epscairo_driver)
     , cairotrm_image
     , cairotrm_enhanced_open, cairotrm_enhanced_flush, cairotrm_enhanced_writec
     , 0, 0, 1.0
+    , NULL /* hypertext */
+#ifdef EAM_BOXED_TEXT
+    , cairotrm_boxed_text
+#endif 
+    , NULL /* modify_plots */
+    , cairotrm_dashtype
 TERM_TABLE_END (epscairo_driver)
 
 #undef LAST_TERM
@@ -1274,6 +1311,12 @@ TERM_TABLE_START(cairolatex_driver)
     0, 0, 0, /* Enhanced text mode not used */
     EPSLATEX_layer, /* Used to signal front/back text */
     0, 1.0
+    , NULL /* hypertext */
+#ifdef EAM_BOXED_TEXT
+    , EPSLATEX_boxed_text
+#endif 
+    , NULL /* modify_plots */
+    , cairotrm_dashtype
 TERM_TABLE_END(cairolatex_driver)
 
 #undef LAST_TERM
@@ -1299,6 +1342,12 @@ TERM_TABLE_START (pdfcairo_driver)
     , cairotrm_image
     , cairotrm_enhanced_open, cairotrm_enhanced_flush, cairotrm_enhanced_writec
     , 0, 0, 1.0
+    , NULL /* hypertext */
+#ifdef EAM_BOXED_TEXT
+    , cairotrm_boxed_text
+#endif 
+    , NULL /* modify_plots */
+    , cairotrm_dashtype
 TERM_TABLE_END (pdfcairo_driver)
 
 #undef LAST_TERM
@@ -1324,6 +1373,12 @@ TERM_TABLE_START (pngcairo_driver)
     , cairotrm_image
     , cairotrm_enhanced_open, cairotrm_enhanced_flush, cairotrm_enhanced_writec
     , 0, 0, 1.0
+    , NULL /* hypertext */
+#ifdef EAM_BOXED_TEXT
+    , cairotrm_boxed_text
+#endif 
+    , NULL /* modify_plots */
+    , cairotrm_dashtype
 TERM_TABLE_END (pngcairo_driver)
 
 #undef LAST_TERM
@@ -1341,7 +1396,7 @@ START_HELP(epscairo)
 "?term epscairo",
 "?epscairo",
 " The `epscairo` terminal device generates encapsulated PostScript (*.eps) using",
-" the cairo and pango support libraries.  cairo verion >= 1.6 is required.",
+" the cairo and pango support libraries.  cairo version >= 1.6 is required.",
 "",
 " Please read the help for the `pdfcairo` terminal."
 ""
@@ -1366,17 +1421,17 @@ START_HELP(cairolatex)
 "                      {standalone | input}",
 "                      {blacktext | colortext | colourtext}",
 "                      {header <header> | noheader}",
-"                      {mono|color} {solid|dashed}",
+"                      {mono|color}",
 "                      {{no}transparent} {{no}crop} {background <rgbcolor>}",
 "                      {font <font>} {fontscale <scale>}",
-"                      {linewidth <lw>} {rounded|butt} {dashlength <dl>}",
+"                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
 "                      {size <XX>{unit},<YY>{unit}}",
 "",
 " The cairolatex terminal prints a plot like `terminal epscairo` or",
 " `terminal pdfcairo` but transfers the texts to LaTeX instead of including",
 " them in the graph. For reference of options not explained here see `pdfcairo`.",
 "",
-" `eps` and `pdf` select the type of grahics output. Use `eps` with",
+" `eps` and `pdf` select the type of graphics output. Use `eps` with",
 " latex/dvips and `pdf` for pdflatex.",
 "",
 " `blacktext` forces all text to be written in black even in color mode;",
@@ -1524,9 +1579,10 @@ START_HELP(pdfcairo)
 "",
 " Syntax:",
 "         set term pdfcairo",
-"                      {{no}enhanced} {mono|color} {solid|dashed}",
+"                      {{no}enhanced} {mono|color}",
 "                      {font <font>} {fontscale <scale>}",
-"                      {linewidth <lw>} {rounded|butt} {dashlength <dl>}",
+"                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
+"                      {background <rgbcolor>}",
 "                      {size <XX>{unit},<YY>{unit}}",
 "",
 " This terminal supports an enhanced text mode, which allows font and other",
@@ -1535,11 +1591,11 @@ START_HELP(pdfcairo)
 " gnuplot terminal types. See `enhanced` for more details.",
 "",
 " The width of all lines in the plot can be modified by the factor <lw>",
-" specified in `linewidth`. The default linewidth is 0.25 points.",
+" specified in `linewidth`. The default linewidth is 0.5 points.",
 " (1 \"PostScript\" point = 1/72 inch = 0.353 mm)",
 "",
-" `rounded` sets line caps and line joins to be rounded; `butt` is the",
-" default, butt caps and mitered joins.",
+" `rounded` sets line caps and line joins to be rounded;",
+" `butt` is the default, butt caps and mitered joins.",
 "",
 " The default size for the output is 5 inches x 3 inches. The `size` option",
 " changes this to whatever the user requests. By default the X and Y sizes are",
@@ -1611,10 +1667,10 @@ START_HELP(pngcairo)
 "",
 " Syntax:",
 "         set term pngcairo",
-"                      {{no}enhanced} {mono|color} {solid|dashed}",
+"                      {{no}enhanced} {mono|color}",
 "                      {{no}transparent} {{no}crop} {background <rgbcolor>",
 "                      {font <font>} {fontscale <scale>}",
-"                      {linewidth <lw>} {rounded|butt} {dashlength <dl>}",
+"                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
 "                      {size <XX>{unit},<YY>{unit}}",
 "",
 " This terminal supports an enhanced text mode, which allows font and other",
@@ -1624,8 +1680,8 @@ START_HELP(pngcairo)
 "",
 " The width of all lines in the plot can be modified by the factor <lw>.",
 "",
-" `rounded` sets line caps and line joins to be rounded; `butt` is the",
-" default, butt caps and mitered joins.",
+" `rounded` sets line caps and line joins to be rounded;",
+" `butt` is the default, butt caps and mitered joins.",
 "",
 " The default size for the output is 640 x 480 pixels. The `size` option",
 " changes this to whatever the user requests. By default the X and Y sizes are",

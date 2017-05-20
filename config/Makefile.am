@@ -8,9 +8,8 @@ all:
 EXTRA_DIST = README MacOSX Makefile.am.in buildvms.com config.cyg \
 config.dj2 config.mgw config.nt config.os2 config.oww config.wc \
 djconfig.sh make_vms.com makefile.cyg makefile.dj2 makefile.emx makefile.g \
-makefile.nt makefile.os2 makefile.unx makefile.vms makefile.wc \
-watcom/Makefile watcom/config.h cygwin/Makefile mingw/Makefile \
-msvc/Makefile 
+makefile.os2 makefile.vms makefile.wc watcom/Makefile watcom/config.h \
+cygwin/Makefile mingw/Makefile msvc/Makefile 
 ##m4-files-end
 
 Makefile.am: Makefile.am.in
