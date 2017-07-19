@@ -88,6 +88,7 @@ Conflicts: gnuplot-qt,
            gnuplot-x11
 Replaces: gnuplot-qt,
           gnuplot-x11
+Provides: gnuplot
 Description: Command-line driven interactive plotting program. No-X package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -108,7 +109,7 @@ Depends: gnuplot-data (= ${source:Version}),
 Suggests: gnuplot-doc
 Conflicts: gnuplot-x11,
            gnuplot-nox
-Provides: gnuplot-nox
+Provides: gnuplot-nox, gnuplot
 Replaces: gnuplot-x11,
           gnuplot-nox
 Description: Command-line driven interactive plotting program. QT-package
@@ -136,7 +137,7 @@ Depends: gnuplot-data (= ${source:Version}),
 Suggests: gnuplot-doc
 Conflicts: gnuplot-qt,
            gnuplot-nox
-Provides: gnuplot-nox
+Provides: gnuplot-nox, gnuplot
 Replaces: gnuplot-qt,
           gnuplot-nox
 Description: Command-line driven interactive plotting program. X-package
