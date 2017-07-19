@@ -2,10 +2,10 @@ Description: Strip username from output
  Strip username from output to make it reproducible.
 Author: Alexis Bienvenüe <pado@passoire.fr>
 
-Index: gnuplot-5.0.5/term/post.trm
+Index: gnuplot-5.0.6/term/post.trm
 ===================================================================
---- gnuplot-5.0.5.orig/term/post.trm
-+++ gnuplot-5.0.5/term/post.trm
+--- gnuplot-5.0.6.orig/term/post.trm
++++ gnuplot-5.0.6/term/post.trm
 @@ -1644,7 +1644,6 @@ SDict begin [\n\
    /Title (%s)\n\
    /Subject (gnuplot plot)\n\
