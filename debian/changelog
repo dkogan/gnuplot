@@ -1,3 +1,12 @@
+gnuplot (5.0.6+dfsg1-1) unstable; urgency=medium
+
+  * [f647cb6] Drop --parallel option in d/rules.
+  * [42fdf4e] Add Provides: gnuplot for all gnuplot-invariants.
+              (Closes: #827942)
+  * [8bbe1a9] Remove old Breaks/Replaces.
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 19 Jul 2017 21:04:50 +0200
+
 gnuplot (5.0.5+dfsg1-7) unstable; urgency=high
 
   * [02931b6] Fix memory corruption vulnerability. CVE-2017-9670.
