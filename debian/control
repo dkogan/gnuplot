@@ -62,8 +62,6 @@ Architecture: all
 Multi-Arch: foreign
 Section: doc
 Depends: ${misc:Depends}
-Breaks: gnuplot (<< 5.0.5+dfsg1-4~)
-Replaces: gnuplot (<< 5.0.5+dfsg1-4~)
 Description: Command-line driven interactive plotting program. Doc-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
