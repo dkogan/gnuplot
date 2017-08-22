@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: command.c,v 1.292.2.13 2016/08/19 16:14:08 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: command.c,v 1.292.2.17 2017/08/09 18:22:09 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - command.c */
@@ -1150,8 +1150,16 @@ do_command()
     memcpy(clause, &gp_input_line[do_start+1], do_end - do_start);
     clause[do_end - do_start - 1] = '\0';
 
-    if (empty_iteration(do_iterator))
+
+    /* Bug #1952:  Skip to first index satisfiying all iteration limits.
+     * Sometimes the start point of a nested iteration is not within the
+     * limits for all levels of nesting. In this case we need to advance
+     * through the iteration to find the first good set of indices.
+     * If there are none, forget the whole thing.
+     */
+    if (empty_iteration(do_iterator) && !next_iteration(do_iterator)) {
 	strcpy(clause, ";");
+    }
 
     do {
 	do_string(clause);
@@ -1342,7 +1350,7 @@ clause_reset_after_error()
 void
 timed_pause(double sleep_time)
 {
-#if defined(HAVE_USLEEP) && defined(USE_MOUSE)
+#if defined(HAVE_USLEEP) && defined(USE_MOUSE) && !defined(_WIN32)
     if (term->waitforinput)		/* If the terminal supports it */
 	while (sleep_time > 0.05) {	/* we poll 20 times a second */
 	    usleep(50000);		/* Sleep for 50 msec */
@@ -1586,6 +1594,9 @@ plot_command()
     add_udv_by_name("MOUSE_CTRL")->udv_undef = TRUE;
 #endif
     plotrequest();
+    /* Clear "hidden" flag for any plots that may have been toggled off */
+    if (term->modify_plots)
+	term->modify_plots(MODPLOTS_SET_VISIBLE, -1);
     SET_CURSOR_ARROW;
 }
 
@@ -1886,6 +1897,7 @@ save_command()
 	case SAVE_SET:
 	case SAVE_TERMINAL:
 	case SAVE_VARS:
+	case SAVE_FIT:
 	    c_token++;
 	    break;
 	default:
@@ -1921,6 +1933,9 @@ save_command()
 	break;
     case SAVE_VARS:
 	    save_variables(fp);
+	break;
+    case SAVE_FIT:
+	    save_fit(fp);
 	break;
     default:
 	    save_all(fp);
@@ -1976,6 +1991,9 @@ splot_command()
     add_udv_by_name("MOUSE_BUTTON")->udv_undef = TRUE;
 #endif
     plot3drequest();
+    /* Clear "hidden" flag for any plots that may have been toggled off */
+    if (term->modify_plots)
+	term->modify_plots(MODPLOTS_SET_VISIBLE, -1);
     SET_CURSOR_ARROW;
 }
 
@@ -2135,6 +2153,7 @@ test_command()
 }
 
 
+/* Begin DEPRECATED section */
 /* process the 'update' command */
 void
 update_command()
@@ -2154,6 +2173,7 @@ update_command()
     free(npfname);
     free(opfname);
 }
+/* End DEPRECATED section */
 
 /* the "import" command is only implemented if support is configured for */
 /* using functions from external shared objects as plugins. */

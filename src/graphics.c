@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graphics.c,v 1.464.2.31 2016/07/21 19:00:31 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graphics.c,v 1.464.2.38 2017/08/02 18:35:13 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graphics.c */
@@ -76,9 +76,6 @@ int    bar_layer = LAYER_FRONT;
 
 /* set by tic_callback - how large to draw polar radii */
 static double largest_polar_circle;
-
-/* used for filled points */
-static t_colorspec background_fill = BACKGROUND_COLORSPEC;
 
 /*}}} */
 
@@ -252,7 +249,7 @@ place_grid(int layer)
     }
 
     /* Radial lines */
-    if (polar_grid_angle) {
+    if (polar_grid_angle > 0) {
 	double theta = 0;
 	int ox = map_x(0);
 	int oy = map_y(0);
@@ -388,16 +385,30 @@ place_objects(struct object *listhead, int layer, int dimensions)
 	    double radius;
 	    BoundingBox *clip_save = clip_area;
 
-	    if (dimensions == 2 || e->center.scalex == screen) {
-		map_position_double(&e->center, &x1, &y1, "rect");
-		map_position_r(&e->extent, &radius, NULL, "rect");
+	    if (dimensions == 2) {
+		map_position_double(&e->center, &x1, &y1, "object");
+		map_position_r(&e->extent, &radius, NULL, "object");
 	    } else if (splot_map) {
 		int junkw, junkh;
-		map3d_position_double(&e->center, &x1, &y1, "rect");
-		map3d_position_r(&e->extent, &junkw, &junkh, "rect");
+		map3d_position_double(&e->center, &x1, &y1, "object");
+		map3d_position_r(&e->extent, &junkw, &junkh, "object");
 		radius = junkw;
-	    } else
-		break;
+	    } else /* General 3D splot */ {
+		if (e->center.scalex == screen)
+		    map_position_double(&e->center, &x1, &y1, "object");
+		else if (e->center.scalex == first_axes)
+		    map3d_position_double(&e->center, &x1, &y1, "object");
+		else
+		    break;
+		/* radius must not change with rotation */
+		if (e->extent.scalex == first_axes) {
+		    struct axis *axis = &axis_array[FIRST_X_AXIS];
+		    double axis_frac =  e->extent.x / (axis->max - axis->min);
+		    radius = axis_frac * xscaler * surface_scale;
+		} else {
+		    map_position_r(&e->extent, &radius, NULL, "object");
+		}
+	    }
 
 	    if ((e->center.scalex == screen || e->center.scaley == screen) 
 	    ||  (this_object->clip == OBJ_NOCLIP))
@@ -3319,7 +3330,7 @@ xtick2d_callback(
     if (grid.l_type > LT_NODRAW) {
 	(t->layer)(TERM_LAYER_BEGIN_GRID);
 	term_apply_lp_properties(&grid);
-	if (polar_grid_angle) {
+	if (polar_grid_angle > 0) {
 	    double x = place, y = 0, s = sin(0.1), c = cos(0.1);
 	    int i;
 	    int ogx = map_x(x);
@@ -3431,7 +3442,7 @@ ytick2d_callback(
     if (grid.l_type > LT_NODRAW) {
 	(t->layer)(TERM_LAYER_BEGIN_GRID);
 	term_apply_lp_properties(&grid);
-	if (polar_grid_angle) {
+	if (polar_grid_angle > 0) {
 	    double x = 0, y = place, s = sin(0.1), c = cos(0.1);
 	    int i;
 	    if (place > largest_polar_circle)
@@ -3692,10 +3703,14 @@ plot_border()
 {
     int min, max;
 
+	TBOOLEAN border_complete = ((draw_border & 15) == 15);
+
 	(*term->layer) (TERM_LAYER_BEGIN_BORDER);
 	term_apply_lp_properties(&border_lp);	/* border linetype */
 	if (border_complete)
 	    newpath();
+
+	/* Trace border anticlockwise from upper left */
 	(*term->move) (plot_bounds.xleft, plot_bounds.ytop);
 
 	if (border_west && axis_array[FIRST_Y_AXIS].ticdef.rangelimited) {
@@ -3725,9 +3740,9 @@ plot_border()
 	if (border_east && axis_array[SECOND_Y_AXIS].ticdef.rangelimited) {
 		max = AXIS_MAP(SECOND_Y_AXIS,axis_array[SECOND_Y_AXIS].data_max);
 		min = AXIS_MAP(SECOND_Y_AXIS,axis_array[SECOND_Y_AXIS].data_min);
-		(*term->move) (plot_bounds.xright, max);
-		(*term->vector) (plot_bounds.xright, min);
-		(*term->move) (plot_bounds.xright, plot_bounds.ybot);
+		(*term->move) (plot_bounds.xright, min);
+		(*term->vector) (plot_bounds.xright, max);
+		(*term->move) (plot_bounds.xright, plot_bounds.ytop);
 	} else if (border_east) {
 	    (*term->vector) (plot_bounds.xright, plot_bounds.ytop);
 	} else {
@@ -3737,8 +3752,8 @@ plot_border()
 	if (border_north && axis_array[SECOND_X_AXIS].ticdef.rangelimited) {
 		max = AXIS_MAP(SECOND_X_AXIS,axis_array[SECOND_X_AXIS].data_max);
 		min = AXIS_MAP(SECOND_X_AXIS,axis_array[SECOND_X_AXIS].data_min);
-		(*term->move) (min, plot_bounds.ytop);
-		(*term->vector) (max, plot_bounds.ytop);
+		(*term->move) (max, plot_bounds.ytop);
+		(*term->vector) (min, plot_bounds.ytop);
 		(*term->move) (plot_bounds.xright, plot_bounds.ytop);
 	} else if (border_north) {
 	    (*term->vector) (plot_bounds.xleft, plot_bounds.ytop);
@@ -4259,6 +4274,11 @@ plot_image_or_update_axes(void *plot, TBOOLEAN update_axes)
     TBOOLEAN project_points = FALSE;		/* True if 3D plot */
     int image_x_axis, image_y_axis, image_z_axis;
 
+    if (((struct surface_points *)plot)->plot_type == NODATA) {
+	int_warn(NO_CARET, "no image data");
+	return;
+    }
+
     if ((((struct surface_points *)plot)->plot_type == DATA3D)
     ||  (((struct surface_points *)plot)->plot_type == FUNC3D))
 	project_points = TRUE;
@@ -4307,7 +4327,7 @@ plot_image_or_update_axes(void *plot, TBOOLEAN update_axes)
      */
 #define GRIDX(X) AXIS_DE_LOG_VALUE(image_x_axis,points[X].x)
 #define GRIDY(Y) AXIS_DE_LOG_VALUE(image_y_axis,points[Y].y)
-#define GRIDZ(Z) AXIS_DE_LOG_VALUE(image_z_axis,points[Z].z)
+#define GRIDZ(Z) (project_points ? AXIS_DE_LOG_VALUE(image_z_axis,points[Z].z) : 0.0)
 
     if (project_points) {
 	map3d_xy_double(points[0].x, points[0].y, points[0].z, &p_start_corner[0], &p_start_corner[1]);

@@ -487,6 +487,9 @@
 /* Define if you want the Qt terminal. */
 #undef QTTERM
 
+/* only used for docs */
+#undef QTVER
+
 /* Define if you want to use the included readline function. */
 #undef READLINE
 

@@ -1,49 +1,54 @@
-		GNUPLOT Version 5.0.5 Release Notes
+		GNUPLOT Version 5.0.7 Release Notes
 		===================================
 
 Gnuplot version 5.0 was initially released in January 2015.
 Please see the NEWS and ChangeLog files for a complete list of bug fixes
 and minor changes accummulated since then.
 
-These release notes are for version 5.0 patchlevel 5 (5.0.5).
+These release notes are for version 5.0 patchlevel 7 (5.0.7).
 This release contains bug-fixes, a few changes back-ported from the
 development version, and a few new features.
 
-Release Notes date: 10-Oct-2016
+This will probably be the final release in the 5.0 series.  Development has
+shifted to versions 5.2 (next stable release) and 5.3 (development branch).
 
-This patchlevel 5.0.5 incremental release includes
-==================================================
+Release Notes date: 13-Aug-2017
 
-* NEW allow filename completion for system commands and pipes (backport from 5.1)
-* NEW option to plot with labels {rotate variable}
-* NEW command "set minussign"
-* NEW stats command "name" option now accepts "columnheader" or "columnheader(N)"
-* NEW command option "set colorbox invert"
-* CHANGE qt terminal force selection of outline font rather than bitmap font
-* CHANGE post terminal simplex/duplex output depends on PostScript level setting
-* CHANGE improved autoscaling of plot "with boxes"
-* CHANGE qt terminal sets TERM_POLYGON_PIXELS to avoid aliasing artifacts
-* CHANGE all stats and fit commands skip header records if "autotitle columnhead"
-* FIX Do not confuse EOF with 8-bit character 0x177 (E.g. in Cyrillic encodings).
-* FIX use blank line rather than 'u' flag in "set table" output of smoothed data
-* FIX order dependence of "fillcolor" keyword in plot commands
-* FIX svg - better vertical justification of rotated text
-* FIX wxt - file export widget correctly handles inactive plots
-* FIX qt - preserve leading and trailing whitespace in enhanced text strings
-* FIX various bugs affecting matrix data plotted "with image"
+Changes in 5.0.7
+================
+* NEW set term {pngcairo|pdfcairo} pointscale <factor>
+* NEW "save fit" back-ported from version 5.2 as a replacement for "update"
+* CHANGE deprecate "update" command (but do not remove it)
+* CHANGE allow placement of circles in 3D plots using axis coordinates
+* CHANGE ignore invalid z coordinate for 3D objects placed in "set view map"
+* CHANGE distinguish 'bind "shift-Button1"' from 'bind "Button1"'
+* CHANGE use Mingw-w64 and MSVC popen rather than built-in "fake" popen
+* FIX rangelimited y2 axis could produce spurious diagonal line across plot
+* FIX assignment of x/y dimensions in "binary record=(a,b) ... with image"
+* FIX negative array index caused by hidden3d degenerate polygon
+* FIX object clipping in "set view map"
+* FIX cairo terminals: scale textbox border linewidth by terminal linewidth
+* FIX canvas terminal: initialization of plot dimensions (affects first zoom)
+* FIX crash in stats if no usable data is found
+* FIX do not use LaTeX formatting in tabular output
+* FIX additional sanity checks for input data format
+* FIX more consistent handling of plot 'with table'
+* FIX incorrect, possibly empty, command string was saved for previous fit
+* FIX 2D images with logscale axes could fail (segfault)
+* FIX nested iteration containing an empty range
 
-
-NOTABLE NEW FEATURES IN PATCHLEVEL 5.0.5
+Notable new features in patchlevel 5.0.7
 ========================================
 
-New command "set minussign" uses unicode character U+2122 "MINUS SIGN" rather
-than an ascii hyphen when formatting numerical output.
+The "update" command is deprecated in favor of a new command "save fit".
+"update" will continue to be accepted in version 5.0 for compatibility but
+will be removed in a later version.
 
 Incremental releases 5.0.1, 5.0.2, etc are primarily intended to provide
 bug fixes rather than new features.
 
 
-FEATURES INTRODUCED IN VERSION 5
+Features introduced in version 5
 ================================
 
 * New plot styles "with parallelaxes" and labeled contours.
@@ -103,8 +108,8 @@ Many other additions are described in the "New Features" section of the
 documentation.
 
 
-CHANGES
-=======
+Differences between Version 4 and Version 5
+===========================================
 
 Gnuplot development assigns very high priority to backward compatibility
 with earlier versions.  For example any command script that worked in
@@ -167,14 +172,14 @@ A brief summary of potentially incompatible changes is given here.
 
 * Macro substitution is always enabled. I.e. "set/unset macros" has no effect.
 
-ONLINE DEMO PLOTS
+Online demo plots
 =================
 
 Demo plots illustrating new and old features are online at
   http://gnuplot.sourceforge.net/demo_5.0/
 
 
-KNOWN ISSUES
+Known issues
 ============
 
 * If you configure in the wxt terminal without also configuring in X11,
@@ -207,12 +212,8 @@ KNOWN ISSUES
 * Mouse double-click to export terminal coordinates to the X11 clipboard
   no longer works reliably, and may be deprecated in the future.
 
-* The "update" command for use with "fit" does not work as documented, and 
-  in practice works differently on different platforms.  Use with caution.
-  This command will probably be revised for subsequent gnuplot releases.
 
-
-		 NOTES TO PACKAGERS AND TESTERS 
+		NOTES TO PACKAGERS AND TESTERS 
 		===============================
 
 Obsolete or deprecated components
@@ -256,7 +257,7 @@ in addition to several platform-specific modes.
    support libraries
    To disable these terminals:
        ./configure --without-cairo
-       ./configure --with-cairo --disable-wxt
+       ./configure --with-cairo --disable-wxwidgets
 
 3) X11 (the "classic" interactive interface)
    This used to be the preferred interactive interface, but the newer
@@ -285,13 +286,13 @@ Options for generating interactive plots for web display
   Both allow zooming, toggling plot elements on/off, and user-scriptable
   hot keys.
 
-			OTHER NOTES
-			===========
+		OTHER NOTES
+		===========
 
 Installation
 ------------
 
-You can download a source tarball for gnuplot version 5.0.5 from the 
+You can download a source tarball for gnuplot version 5.0.7 from the 
 gnuplot development site on SourceForge.
 	http://sourceforge.net/projects/gnuplot
 
@@ -299,7 +300,7 @@ Installation instructions are available in the source itself; the short
 version for linux/unix-like systems is to unpack the tarball and then
 <PRE>
 build it:
-      cd gnuplot-5.0.5 ; ./configure ; make
+      cd gnuplot-5.0.7 ; ./configure ; make
 test it:
       make check
 install it:
