@@ -34,7 +34,7 @@ Build-Depends: autoconf,
                libwxgtk3.0-dev,
                zlib1g-dev,
                emacs25-nox | emacs25 | emacs24
-Standards-Version: 3.9.8
+Standards-Version: 4.0.0
 Vcs-Browser: https://anonscm.debian.org/cgit/debian-science/packages/gnuplot.git
 Vcs-Git: https://anonscm.debian.org/git/debian-science/packages/gnuplot.git
 Homepage: http://gnuplot.sourceforge.net/
@@ -84,9 +84,9 @@ Recommends: fonts-liberation,
 Suggests: gnuplot-doc
 Conflicts: gnuplot-qt,
            gnuplot-x11
+Provides: gnuplot
 Replaces: gnuplot-qt,
           gnuplot-x11
-Provides: gnuplot
 Description: Command-line driven interactive plotting program. No-X package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
@@ -107,7 +107,8 @@ Depends: gnuplot-data (= ${source:Version}),
 Suggests: gnuplot-doc
 Conflicts: gnuplot-x11,
            gnuplot-nox
-Provides: gnuplot-nox, gnuplot
+Provides: gnuplot-nox,
+          gnuplot
 Replaces: gnuplot-x11,
           gnuplot-nox
 Description: Command-line driven interactive plotting program. QT-package
@@ -135,7 +136,8 @@ Depends: gnuplot-data (= ${source:Version}),
 Suggests: gnuplot-doc
 Conflicts: gnuplot-qt,
            gnuplot-nox
-Provides: gnuplot-nox, gnuplot
+Provides: gnuplot-nox,
+          gnuplot
 Replaces: gnuplot-qt,
           gnuplot-nox
 Description: Command-line driven interactive plotting program. X-package
