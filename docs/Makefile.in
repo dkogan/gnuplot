@@ -320,6 +320,7 @@ LINUXSUID = @LINUXSUID@
 LN_S = @LN_S@
 LRELEASE = @LRELEASE@
 LTLIBOBJS = @LTLIBOBJS@
+LUA = @LUA@
 LUA_CFLAGS = @LUA_CFLAGS@
 LUA_LIBS = @LUA_LIBS@
 MAINT = @MAINT@
@@ -901,7 +902,7 @@ $(GNUPLOT_EXE):
 $(SRC_VERSION_O):
 	( cd ../src ; $(MAKE) version.o )
 @BUILD_LUA_TRUE@$(LUA_HELP): $(top_srcdir)/term/lua/gnuplot-tikz.lua
-@BUILD_LUA_TRUE@	$(AM_V_GEN)lua $< termhelp > $@
+@BUILD_LUA_TRUE@	$(AM_V_GEN) $(LUA) $< termhelp > $@
 
 allterm.h: $(CORETERM) $(LUA_HELP)
 	$(AM_V_GEN) for e in `egrep "^[ 	]*START_HELP" $(CORETERM) |\

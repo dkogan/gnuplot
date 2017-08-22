@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.311.2.15 2016/09/14 03:54:17 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.311.2.23 2017/04/19 21:31:43 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graph3d.c */
@@ -642,10 +642,18 @@ do_3dplot(
      */
 
     /* absolute or relative placement of xyplane along z */
-    if (xyplane.absolute)
-	base_z = AXIS_LOG_VALUE(0, xyplane.z);
-    else
+    if (xyplane.absolute) {
+	if (Z_AXIS.log) {
+	    if (xyplane.z <= 0)
+		base_z = Z_AXIS.min;
+	    else
+		base_z = AXIS_LOG_VALUE(FIRST_Z_AXIS, xyplane.z);
+	} else {
+	    base_z = xyplane.z;
+	}
+    } else {
 	base_z = Z_AXIS.min - (Z_AXIS.max - Z_AXIS.min) * xyplane.z;
+    }
 
     /* If we are to draw the bottom grid make sure zmin is updated properly. */
     if (X_AXIS.ticmode || Y_AXIS.ticmode || (draw_border & 0x00f)) {
@@ -756,6 +764,7 @@ do_3dplot(
 	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_BACK);
 
     /* Clipping in 'set view map' mode should be like 2D clipping */
+    /* FIXME:  Wasn't this already done in boundary3d?            */
     if (splot_map) {
 	int map_x1, map_y1, map_x2, map_y2;
 	map3d_xy(X_AXIS.min, Y_AXIS.min, base_z, &map_x1, &map_y1);
@@ -1761,6 +1770,7 @@ plot3d_points(struct surface_points *plot)
     int x, y;
     struct termentry *t = term;
     struct iso_curve *icrvs = plot->iso_crvs;
+    int interval = plot->lp_properties.p_interval;
 
     /* Set whatever we can that applies to every point in the loop */
     if (plot->lp_properties.p_type == PT_CHARACTER) {
@@ -1779,11 +1789,26 @@ plot3d_points(struct surface_points *plot)
 	    set_rgbcolor_const( plot->lp_properties.pm3d_color.lt );
 
 	for (i = 0; i < icrvs->p_count; i++) {
+	
+	    /* Only print 1 point per interval */
+	    if ((plot->plot_style == LINESPOINTS) && (interval) && (i % interval))
+		continue;
+
 	    point = &(icrvs->points[i]);
 	    if (point->type == INRANGE) {
 		map3d_xy(point->x, point->y, point->z, &x, &y);
 
 		if (!clip_point(x, y)) {
+
+		    /* A negative interval indicates we should blank */
+		    /* out the area behind the point symbol          */
+		    if (plot->plot_style == LINESPOINTS && interval < 0) {
+			(*t->set_color)(&background_fill);
+			(*t->pointsize)(pointsize * pointintervalbox);
+			(*t->point) (x, y, 6);
+			term_apply_lp_properties(&(plot->lp_properties));
+		    }
+
 		    check3d_for_variable_color(plot, point);
 
 		    if ((plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS)
@@ -2247,10 +2272,14 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
     } /* if (draw_border) */
 
     /* In 'set view map' mode, treat grid as in 2D plots */
-    if (splot_map && current_layer != abs(grid_layer))
+    if (splot_map && current_layer != abs(grid_layer)) {
+	clip_area = clip_save;
 	return;
-    if (whichgrid == BORDERONLY)
+    }
+    if (whichgrid == BORDERONLY) {
+	clip_area = clip_save;
 	return;
+    }
 
     /* Draw ticlabels and axis labels. x axis, first:*/
     if (X_AXIS.ticmode || X_AXIS.label.text) {
@@ -2531,6 +2560,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
     /* PLACE ZLABEL - along the middle grid Z axis - eh ? */
     if (Z_AXIS.label.text
 	&& (splot_map == FALSE)
+	&& (current_layer == LAYER_FRONT || whichgrid == ALLGRID)
 	&& (draw_surface
 	    || (draw_contour & CONTOUR_SRF)
 	    || strpbrk(pm3d.where,"st") != NULL
@@ -2971,7 +3001,10 @@ map3d_getposition(
     switch (pos->scalez) {
     case first_axes:
     case second_axes:
-	*zpos = axis_log_value_checked(FIRST_Z_AXIS, *zpos, what);
+	if (splot_map)
+	    *zpos = 1; /* Avoid failure if z=0 with logscale z */
+	else
+	    *zpos = axis_log_value_checked(FIRST_Z_AXIS, *zpos, what);
 	plot_coords = TRUE;
 	break;
     case graph:
@@ -3035,7 +3068,7 @@ map3d_position_r(
 {
     double xpos = pos->x;
     double ypos = pos->y;
-    double zpos = pos->z;
+    double zpos = (splot_map) ? 1 : pos->z;
 
     /* startpoint in graph coordinates */
     if (map3d_getposition(pos, what, &xpos, &ypos, &zpos) == 0) {
@@ -3054,6 +3087,8 @@ map3d_position_r(
 	    ypos = 0;
 	if (pos->scalez == graph)
 	    zpos = Z_AXIS.min;
+	else if (splot_map)
+	    zpos = 1;	/* Must be > 0 or logscale z fails */
 	else
 	    zpos = 0;
 	map3d_xy(xpos, ypos, zpos, &xoriginlocal, &yoriginlocal);

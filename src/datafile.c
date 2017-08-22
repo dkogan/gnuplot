@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: datafile.c,v 1.290.2.27 2016/09/03 23:18:57 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: datafile.c,v 1.290.2.33 2017/08/05 01:11:41 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - datafile.c */
@@ -1140,6 +1140,8 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	if (almost_equals(c_token, "bin$ary")) {
 	    if (df_filename[0] == '$')
 		int_error(c_token, "data blocks cannot be binary");
+	    if (!strcmp(df_filename,"+") || !strcmp(df_filename,"++"))
+		int_error(c_token, "pseudofiles '+' and '++' cannot be binary");
 	    c_token++;
 	    if (df_binary_file || set_skip) {
 		duplication=TRUE;
@@ -1983,7 +1985,7 @@ df_readascii(double v[], int max)
 		if (df_column[j].header) {
 		    if (df_longest_columnhead < strlen(df_column[j].header))
 			df_longest_columnhead = strlen(df_column[j].header);
-		    FPRINTF((stderr,"Col %d: \"%s\"\n",j,df_column[j].header));
+		    FPRINTF((stderr,"Col %d: \"%s\"\n",j+1,df_column[j].header));
 		}
 	    }
 	    df_already_got_headers = TRUE;
@@ -2124,6 +2126,16 @@ df_readascii(double v[], int max)
 		    evaluate_inside_using = TRUE;
 		    evaluate_at(use_spec[output].at, &a);
 		    evaluate_inside_using = FALSE;
+		    /* If column N contains the "missing" flag and is referenced by */
+		    /* using N then we caught it already.  Here we are checking for */
+		    /* indirect references like using ($N) or using "header_of_N".  */
+		    /* It does not catch deeper evaluations like using (2*f($N)).   */
+		    if ((a.type == CMPLX) && isnan(a.v.cmplx_val.real)
+		    && (a.v.cmplx_val.imag == DF_MISSING)) {
+			return_value = DF_MISSING;
+			v[output] = not_a_number();
+			continue;
+		    }
 		    if (undefined) {
 			return_value = DF_UNDEFINED;
 			v[output] = not_a_number();
@@ -2328,6 +2340,7 @@ df_determine_matrix_info(FILE *fin)
 	float fdummy;
 	off_t nc, nr;	/* off_t because they contribute to fseek offset */
 	off_t flength;
+	int ierr;
 
 	/* Read first value for number of columns. */
 	fdummy = df_read_a_float(fin);
@@ -2343,7 +2356,9 @@ df_determine_matrix_info(FILE *fin)
 
 	/* Read nc+1 value for corner_1 x. */
 	if (nc > 1) {
-	    fseek(fin, (nc-2)*sizeof(float), SEEK_CUR);
+	    ierr = fseek(fin, (nc-2)*sizeof(float), SEEK_CUR);
+	    if (ierr < 0)
+		int_error(NO_CARET, "seek error in binary input stream - %s", strerror(errno));
 	    fdummy = df_read_a_float(fin);
 	}
 	df_matrix_corner[1][0] = fdummy;
@@ -2352,14 +2367,18 @@ df_determine_matrix_info(FILE *fin)
 	df_matrix_corner[0][1] = df_read_a_float(fin);
 
 	/* Compute length of file and number of columns. */
-	fseek(fin, 0L, SEEK_END);
+	ierr = fseek(fin, 0L, SEEK_END);
+	if (ierr < 0)
+	    int_error(NO_CARET, "seek error in binary input stream - %s", strerror(errno));
 	flength = ftell(fin)/sizeof(float);
 	nr = flength/(nc + 1);
 	if (nr*(nc + 1) != flength)
 	    int_error(NO_CARET, "File doesn't factorize into full matrix");
 
 	/* Read last value for corner_1 y */
-	fseek(fin, -(nc + 1)*sizeof(float), SEEK_END);
+	ierr = fseek(fin, -(nc + 1)*sizeof(float), SEEK_END);
+	if (ierr < 0)
+	    int_error(NO_CARET, "seek error in binary input stream - %s", strerror(errno));
 	df_matrix_corner[1][1] = df_read_a_float(fin);
 
 	/* Set up scan information for df_readbinary(). */
@@ -2367,7 +2386,9 @@ df_determine_matrix_info(FILE *fin)
 	df_bin_record[0].scan_dim[1] = nr;
 
 	/* Reset counter file pointer. */
-	fseek(fin, 0L, SEEK_SET);
+	ierr = fseek(fin, 0L, SEEK_SET);
+	if (ierr < 0)
+	    int_error(NO_CARET, "seek error in binary input stream - %s", strerror(errno));
 
     } else {
 
@@ -2465,21 +2486,8 @@ df_determine_matrix_info(FILE *fin)
 void
 f_dollars(union argument *x)
 {
-    int column = x->v_arg.v.int_val;
-    struct value a;
-
-    if (column == -3)	/* pseudocolumn -3 means "last column" */
-	column = df_no_cols;
-
-    if (column == 0) {
-	push(Gcomplex(&a, (double) df_datum, 0.0));     /* $0 */
-    } else if (column > df_no_cols || df_column[column-1].good != DF_GOOD) {
-	undefined = TRUE;
-	/* Nov 2014: This is needed in case the value is referenced */
-	/* in an expression inside a 'using' clause.		    */
-	push(Gcomplex(&a, not_a_number(), 0.0));
-    } else
-	push(Gcomplex(&a, df_column[column-1].datum, 0.0));
+    push(&x->v_arg);
+    f_column(x);
 }
 
 /*}}} */
@@ -2538,13 +2546,16 @@ f_column(union argument *arg)
 	push(Gcomplex(&a, (double) df_datum, 0.0));
     else if (column == -3)	/* pseudocolumn -3 means "last column" */
 	push(Gcomplex(&a, df_column[df_no_cols - 1].datum, 0.0));
-    else if (column < 1
-	     || column > df_no_cols
-	     || df_column[column - 1].good != DF_GOOD
-	     ) {
+    else if (column < 1 || column > df_no_cols) {
 	undefined = TRUE;
 	/* Nov 2014: This is needed in case the value is referenced */
 	/* in an expression inside a 'using' clause.		    */
+	push(Gcomplex(&a, not_a_number(), 0.0));
+    } else if (df_column[column-1].good == DF_MISSING) {
+	/* Doesn't set undefined to TRUE although perhaps it should */
+	push(Gcomplex(&a, not_a_number(), (double)DF_MISSING));
+    } else if (df_column[column-1].good != DF_GOOD) {
+	undefined = TRUE;
 	push(Gcomplex(&a, not_a_number(), 0.0));
     } else
 	push(Gcomplex(&a, df_column[column - 1].datum, 0.0));
@@ -3535,8 +3546,8 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 	    df_matrix_file = FALSE;
 	    plot_option_array();
 	    set_record = TRUE;
-	    df_xpixels = df_bin_record[df_num_bin_records - 1].cart_dim[1];
-	    df_ypixels = df_bin_record[df_num_bin_records - 1].cart_dim[0];
+	    df_xpixels = df_bin_record[df_num_bin_records - 1].cart_dim[0];
+	    df_ypixels = df_bin_record[df_num_bin_records - 1].cart_dim[1];
 	    FPRINTF((stderr,"datafile.c:%d  record dimensions %d x %d\n", __LINE__,
 		df_xpixels, df_ypixels));
 	    continue;
@@ -5137,8 +5148,10 @@ df_readbinary(double v[], int max)
 		    evaluate_inside_using = TRUE;
 		    evaluate_at(use_spec[output].at, &a);
 		    evaluate_inside_using = FALSE;
-		    if (undefined)
+		    if (undefined) {
+			v[output] = not_a_number();
 			return DF_UNDEFINED; 
+		    }
 
 		    if (a.type == STRING) {
 			if (use_spec[output].expected_type == CT_STRING) {
@@ -5319,13 +5332,12 @@ df_generate_pseudodata()
     /* This code copied from that in second pass through eval_plots() */
     if (df_pseudodata == 1) {
 	static double t, t_min, t_max, t_step;
-	if (df_pseudorecord >= samples_1)
-	    return NULL;
 	if (df_pseudorecord == 0) {
+	    t_step = 0;
 	    if ((axis_array[SAMPLE_AXIS].range_flags & RANGE_SAMPLED)) {
 		t_min = axis_array[SAMPLE_AXIS].min;
 		t_max = axis_array[SAMPLE_AXIS].max;
-		/* FIXME:  Do we need to handle log-scaled SAMPLE_AXIS? */
+		t_step = axis_array[SAMPLE_AXIS].SAMPLE_INTERVAL;
 	    } else if (parametric || polar) {
 		t_min = axis_array[T_AXIS].min;
 		t_max = axis_array[T_AXIS].max;
@@ -5338,12 +5350,25 @@ df_generate_pseudodata()
 		t_max = X_AXIS.max;
 		axis_unlog_interval(x_axis, &t_min, &t_max, 1);
 	    }
-	    t_step = (t_max - t_min) / (samples_1 - 1);
+	    if (t_step == 0)	/* always true unless explicit sample interval was given */
+		t_step = (t_max - t_min) / (samples_1 - 1);
+	    if (t_step == 0)	/* prevent infinite loop if t_min == t_max */
+		t_step = 1;
 	}
 	t = t_min + df_pseudorecord * t_step;
-	/* FIXME:  Is it safe to assume SAMPLE_AXIS and x_axis are distinct? */
-	if (!parametric && !(axis_array[SAMPLE_AXIS].range_flags & RANGE_SAMPLED))
-	    t = AXIS_DE_LOG_VALUE(x_axis, t);
+
+	if ((axis_array[SAMPLE_AXIS].range_flags & RANGE_SAMPLED)) {
+	    /* This is the case of an explicit sampling range */
+	    if (!inrange(t, t_min, t_max))
+		return NULL;
+	} else {
+	    /* This is the usual case */
+	    if (df_pseudorecord >= samples_1)
+		return NULL;
+	    if (!parametric)
+		t = AXIS_DE_LOG_VALUE(x_axis, t);
+	}
+
 	if (df_current_plot && df_current_plot->sample_var)
 	    Gcomplex(&(df_current_plot->sample_var->udv_value), t, 0.0);
 	df_pseudovalue_0 = t;

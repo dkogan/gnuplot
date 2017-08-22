@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: plot.c,v 1.164.2.1 2014/12/31 04:32:09 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: plot.c,v 1.164.2.4 2017/05/22 12:31:01 markisch Exp $"); }
 #endif
 
 /* GNUPLOT - plot.c */
@@ -161,6 +161,8 @@ static int exit_status = EXIT_SUCCESS;
 
 /* Flag for asynchronous handling of Ctrl-C. Used by fit.c and Windows */
 TBOOLEAN ctrlc_flag = FALSE;
+/* Flag for (asynchronous) term signal on Windows. */
+TBOOLEAN terminate_flag = FALSE;
 
 #ifdef OS2
 # include <process.h>
@@ -279,7 +281,10 @@ main(int argc, char **argv)
 /* make sure that we really have revoked root access, this might happen if
    gnuplot is compiled without vga support but is installed suid by mistake */
 #ifdef __linux__
-    setuid(getuid());
+    if (setuid(getuid()) != 0) {
+	fprintf(stderr,"gnuplot: refusing to run at elevated privilege\n");
+	exit(EXIT_FAILURE);
+    }
 #endif
 
 #if defined(MSDOS) && !defined(_Windows) && !defined(__GNUC__)
@@ -512,6 +517,7 @@ main(int argc, char **argv)
 
 	memset(&sm_palette, 0, sizeof(sm_palette));
 	init_fit();		/* Initialization of fitting module */
+	init_special_chars();
 	init_session();
 
 	if (interactive && term != 0) {		/* not unknown */
