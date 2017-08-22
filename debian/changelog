@@ -1,3 +1,11 @@
+gnuplot (5.0.7+dfsg1-1) unstable; urgency=medium
+
+  * [bad529e] New upstream version 5.0.7+dfsg1
+  * [58ba113] Refresh patches
+  * [90944f4] Set Standards-Version: 4.0.0
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 22 Aug 2017 22:23:26 +0200
+
 gnuplot (5.0.6+dfsg1-1) unstable; urgency=medium
 
   * [f647cb6] Drop --parallel option in d/rules.
