@@ -5,11 +5,11 @@ Description: temporarly disable demo plugin
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.0.6/demo/Makefile.in
+Index: gnuplot-5.0.7/demo/Makefile.in
 ===================================================================
---- gnuplot-5.0.6.orig/demo/Makefile.in
-+++ gnuplot-5.0.6/demo/Makefile.in
-@@ -328,7 +328,6 @@ epslatex.ps epslatex.tex random.tmp stri
+--- gnuplot-5.0.7.orig/demo/Makefile.in
++++ gnuplot-5.0.7/demo/Makefile.in
+@@ -329,7 +329,6 @@ epslatex.ps epslatex.tex random.tmp stri
  
  BINARY_FILES = binary1 binary2 binary3
  SUBDIRS = $(PLUGIN_DIR)
@@ -17,7 +17,7 @@ Index: gnuplot-5.0.6/demo/Makefile.in
  DEMO = all.dem
  GNUPLOT = gnuplot
  EXTRA_DIST = Makefile.am.in lena-keypoints.bin scatter2.bin sine.bin \
-@@ -367,7 +366,6 @@ hexa.fnc line.fnc reflect.fnc gen-random
+@@ -368,7 +367,6 @@ hexa.fnc line.fnc reflect.fnc gen-random
  bldg.png GM1_bonds.r3d blutux.rgb lena.rgb sound.par sound2.par start.par \
  gnuplot.rot gnu-valley random-points gpdemos.tcl html 
  
@@ -25,10 +25,10 @@ Index: gnuplot-5.0.6/demo/Makefile.in
  all: all-recursive
  
  .SUFFIXES:
-Index: gnuplot-5.0.6/demo/Makefile.am
+Index: gnuplot-5.0.7/demo/Makefile.am
 ===================================================================
---- gnuplot-5.0.6.orig/demo/Makefile.am
-+++ gnuplot-5.0.6/demo/Makefile.am
+--- gnuplot-5.0.7.orig/demo/Makefile.am
++++ gnuplot-5.0.7/demo/Makefile.am
 @@ -9,7 +9,6 @@ epslatex.ps epslatex.tex random.tmp stri
  BINARY_FILES = binary1 binary2 binary3
  
@@ -44,10 +44,10 @@ Index: gnuplot-5.0.6/demo/Makefile.am
 -if BUILD_PLUGIN
 -PLUGIN_DIR = plugin
 -endif
-Index: gnuplot-5.0.6/demo/Makefile.am.in
+Index: gnuplot-5.0.7/demo/Makefile.am.in
 ===================================================================
---- gnuplot-5.0.6.orig/demo/Makefile.am.in
-+++ gnuplot-5.0.6/demo/Makefile.am.in
+--- gnuplot-5.0.7.orig/demo/Makefile.am.in
++++ gnuplot-5.0.7/demo/Makefile.am.in
 @@ -9,7 +9,6 @@ epslatex.ps epslatex.tex random.tmp stri
  BINARY_FILES = binary1 binary2 binary3
  
