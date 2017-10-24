@@ -6,7 +6,6 @@ Priority: optional
 Build-Depends: autoconf,
                automake,
                debhelper (>= 10),
-               dh-autoreconf,
                dh-lua,
                libcairo2-dev,
                libedit-dev,
