@@ -2,11 +2,11 @@ Description: Add missing linkage against X11 libs.
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.0.7/src/Makefile.am
+Index: gnuplot-5.2.0/src/Makefile.am
 ===================================================================
---- gnuplot-5.0.7.orig/src/Makefile.am
-+++ gnuplot-5.0.7/src/Makefile.am
-@@ -87,6 +87,8 @@ $(EXTRA_gnuplot_SOURCES)
+--- gnuplot-5.2.0.orig/src/Makefile.am
++++ gnuplot-5.2.0/src/Makefile.am
+@@ -93,6 +93,8 @@ $(EXTRA_gnuplot_SOURCES)
  
  if BUILD_WXWIDGETS
  gnuplot_SOURCES += wxterminal/wxt_gui.cpp

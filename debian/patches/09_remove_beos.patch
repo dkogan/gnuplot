@@ -2,34 +2,11 @@ Description: remove beos-specific code
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.0.7/configure.in
+Index: gnuplot-5.2.0/src/Makefile.am
 ===================================================================
---- gnuplot-5.0.7.orig/configure.in
-+++ gnuplot-5.0.7/configure.in
-@@ -1334,7 +1334,6 @@ AC_OUTPUT([Makefile
-            share/Makefile
-            share/LaTeX/Makefile
-            src/Makefile
--           src/beos/Makefile
-            src/wxterminal/Makefile
-            src/qtterminal/Makefile
-            term/Makefile
-@@ -1442,10 +1441,6 @@ if test "$is_msdos" = yes; then
-   AC_MSG_RESULT([  svga terminal (MSDOS/djgpp): yes])
- fi
- 
--if test "$build_src_beos_subdir" = yes; then
--  AC_MSG_RESULT([  be terminal (BeOS): yes])
--fi
--
- if test "$is_next" = yes; then
-   AC_MSG_RESULT([  next terminal: yes])
- fi
-Index: gnuplot-5.0.7/src/Makefile.am
-===================================================================
---- gnuplot-5.0.7.orig/src/Makefile.am
-+++ gnuplot-5.0.7/src/Makefile.am
-@@ -73,11 +73,7 @@ endif
+--- gnuplot-5.2.0.orig/src/Makefile.am
++++ gnuplot-5.2.0/src/Makefile.am
+@@ -75,11 +75,7 @@ getcolor_x11.o: getcolor.c
  bf_test_SOURCES = bf_test.c
  bf_test_LIBS = -lm
  
@@ -42,3 +19,34 @@ Index: gnuplot-5.0.7/src/Makefile.am
  
  EXTRA_gnuplot_SOURCES = strftime.c vms.c
  
+Index: gnuplot-5.2.0/configure.ac
+===================================================================
+--- gnuplot-5.2.0.orig/configure.ac
++++ gnuplot-5.2.0/configure.ac
+@@ -194,7 +194,6 @@ GP_MSDOS
+ GP_APPLE
+ GP_BEOS
+ GP_ALPHA
+-AM_CONDITIONAL(BUILD_SRC_BEOS_SUBDIR, test x$build_beos_subdir = xyes)
+ 
+ dnl _instead_ of -lm ...
+ AC_CHECK_FUNC(sin,,[AC_CHECK_LIB(m,sin)])
+@@ -1251,7 +1250,6 @@ AC_CONFIG_FILES([Makefile
+            share/Makefile
+            share/LaTeX/Makefile
+            src/Makefile
+-           src/beos/Makefile
+            src/wxterminal/Makefile
+            src/qtterminal/Makefile
+            term/Makefile
+@@ -1352,10 +1350,6 @@ if test "$is_msdos" = yes; then
+   AC_MSG_RESULT([  svga terminal (MSDOS/djgpp): yes])
+ fi
+ 
+-if test "$build_src_beos_subdir" = yes; then
+-  AC_MSG_RESULT([  be terminal (BeOS): yes])
+-fi
+-
+ if test "$with_caca" = yes; then
+   AC_MSG_RESULT([  caca terminal: yes (EXPERIMENTAL)])
+ else
