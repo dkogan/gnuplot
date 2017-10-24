@@ -1,5 +1,5 @@
 /*
- * $Id: fit.h,v 1.29.2.3 2017/07/23 05:09:39 sfeam Exp $
+ * $Id: fit.h,v 1.32 2017/05/20 01:27:30 sfeam Exp $
  */
 
 /* GNUPLOT - fit.h */

@@ -1,5 +1,5 @@
 /*
- * $Id: setshow.h,v 1.50.2.3 2017/05/22 11:54:08 markisch Exp $
+ * $Id: setshow.h,v 1.56 2016/11/18 08:20:57 markisch Exp $
  */
 
 /* GNUPLOT - setshow.h */
@@ -62,11 +62,12 @@ void reset_key __PROTO((void));
 void free_marklist __PROTO((struct ticmark * list));
 extern int enable_reset_palette;
 void reset_palette __PROTO((void));
+void reset_bars __PROTO((void));
 void rrange_to_xy __PROTO((void));
 void unset_monochrome __PROTO((void));
 
 /* Called from set_label(), plot2d.c and plot3d.c */
-extern void parse_label_options __PROTO((struct text_label *this_label, TBOOLEAN));
+extern void parse_label_options __PROTO((struct text_label *, int ndim));
 extern struct text_label * new_text_label __PROTO((int tag));
 extern void disp_value __PROTO((FILE *, struct value *, TBOOLEAN));
 extern struct ticmark * prune_dataticks __PROTO((struct ticmark *list));

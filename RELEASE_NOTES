@@ -1,191 +1,141 @@
-		GNUPLOT Version 5.0.7 Release Notes
-		===================================
+		GNUPLOT Version 5.2 Release Notes
+		=================================
 
-Gnuplot version 5.0 was initially released in January 2015.
-Please see the NEWS and ChangeLog files for a complete list of bug fixes
-and minor changes accummulated since then.
+Please see the ChangeLog file for a complete list of changes made during the
+course of development from 5.0 to 5.2.  Thank you to everyone who provided
+feedback and testing on the release candidates for this version.
 
-These release notes are for version 5.0 patchlevel 7 (5.0.7).
-This release contains bug-fixes, a few changes back-ported from the
-development version, and a few new features.
+Release Notes date: 30-Aug-2017
 
-This will probably be the final release in the 5.0 series.  Development has
-shifted to versions 5.2 (next stable release) and 5.3 (development branch).
-
-Release Notes date: 13-Aug-2017
-
-Changes in 5.0.7
-================
-* NEW set term {pngcairo|pdfcairo} pointscale <factor>
-* NEW "save fit" back-ported from version 5.2 as a replacement for "update"
-* CHANGE deprecate "update" command (but do not remove it)
-* CHANGE allow placement of circles in 3D plots using axis coordinates
-* CHANGE ignore invalid z coordinate for 3D objects placed in "set view map"
-* CHANGE distinguish 'bind "shift-Button1"' from 'bind "Button1"'
-* CHANGE use Mingw-w64 and MSVC popen rather than built-in "fake" popen
-* FIX rangelimited y2 axis could produce spurious diagonal line across plot
-* FIX assignment of x/y dimensions in "binary record=(a,b) ... with image"
-* FIX negative array index caused by hidden3d degenerate polygon
-* FIX object clipping in "set view map"
-* FIX cairo terminals: scale textbox border linewidth by terminal linewidth
-* FIX canvas terminal: initialization of plot dimensions (affects first zoom)
-* FIX crash in stats if no usable data is found
-* FIX do not use LaTeX formatting in tabular output
-* FIX additional sanity checks for input data format
-* FIX more consistent handling of plot 'with table'
-* FIX incorrect, possibly empty, command string was saved for previous fit
-* FIX 2D images with logscale axes could fail (segfault)
-* FIX nested iteration containing an empty range
-
-Notable new features in patchlevel 5.0.7
-========================================
-
-The "update" command is deprecated in favor of a new command "save fit".
-"update" will continue to be accepted in version 5.0 for compatibility but
-will be removed in a later version.
-
-Incremental releases 5.0.1, 5.0.2, etc are primarily intended to provide
-bug fixes rather than new features.
+CHANGES SINCE FINAL RELEASE CANDIDATE
+=====================================
+* NEW user-defined dashtypes in metapost terminal
+* NEW datablock contents may be accessed as an indexed array of strings
+* CHANGE allow explicit sample interval for u and v using pseudofile '++'
+* CHANGE decouple cbrange from color components in "with rgbimage"
+* FIX reconcile aspect ratio flags from "set view map" and "set view equal xy"
+* FIX GPVAL_* variables were not being updated in "set table" mode
+* FIX evaluation of nested iteration containing an empty range
 
 
-Features introduced in version 5
-================================
+FEATURES INTRODUCED IN VERSION 5.2
+==================================
 
-* New plot styles "with parallelaxes" and labeled contours.
+* NEW plot styles and options
+	o splot ... using <x>:<y>:<z>:<zlow>:<zhigh> with zerrorfill
+	o "set jitter" allows creation of bee swarm plots
+	o data filter "bins" sorts input into equal width bins on x
+	o "with points" and "with linespoints" accept `pointtype variable`
+	o hidden3d now treats 'image' and 'rgbimage' as occluding rectangles
+	o "smooth fnormal" plots normalized frequency
+	o allow sampling interval in range specifiers for pseudofiles '+' '++'
+	o "plot with table" can handle string-valued output columns
 
-* New coordinate system (Degrees, Minutes, Seconds) "set xdata geographic".
+* NEW polar mode improvements and extensions
+	o "set [m]ttics" places theta tics and labels on perimeter of polar grid
+	o "set rlabel" places a label above the r axis
+	o "set rrange [90:0]" plots in celestial horizontal coordinates
+	o "set border polar" uses border linetype for perimeter of polar plot
+	o "set theta <origin> <sense>" orientation of polar coordinate theta
+	o label, arrow, and object positions may be given in polar coordinates
 
-* The "fit" command can now handle functions with up to 12 variables, and
-  can take into account errors on x as well as errors on dependent variables.
-  Final covariance terms are stored in user-accessible variables.
-  Fitting options are now controlled by the command "set fit ..." rather than
-  by environmental variables.
+* NEW nonlinear coordinate systems
+	o "set nonlinear <axis> via f(axis) inverse g(axis)"
+	o "set log" re-implemented as special case of "set nonlinear"
 
-* The interpretation of columns in a "fit" command depends on new keywords
-  "error", "xyerror", "zerror".  In most cases the program can also recognize
-  version 4 syntax (no error keyword but last column contains zerror).
-  
-* The dot/dash pattern of a line can now be controlled independently
-  from other line properties using the keyword "dashtype".
+* NEW data type array[size]
+	o any element A[i] of an array may be an integer, complex, or string value
+	o operator |A| gives the cardinality of array A
 
-* The default color of individual line types can be changed using 
-  "set linetype" (introduced in 4.6). In version 5 a default overall color
-  sequence can be selected using "set colors {default|classic|podo}".
-  The "classic" sequence is red/green/blue/magenta/cyan/yellow as used by
-  older gnuplot versions.  The default and podo colors are chosen to be
-  more easily distinguished in print and in particular by people with color
-  vision problems.
+* NEW commands and command options
+	o "break" exits from iteration loop
+	o "continue" begins next iteration immediately
+	o "toggle {<plotno> | "plottitle" | all}"
+	o "set pm3d lighting" specifies lighting model with specular highlighting
+	o "set table OUTFILE {append}"
+	o "set minussign" and "set micro" (first appeared in 5.0.5)
+	o "set view azimuth <angle>" controls azimuth of the z axis in 3D plots
+	o "save fit <filename>" replaces deprecated command "update"
+	o "set style textbox" supports fillcolor and bordercolor
 
-* Text markup now supports bold and italic font settings in addition to
-  the subscript, superscript, font size and other options previously
-  provided by the "enhanced text" mode.  This mode is now the default.
+* NEW terminals and terminal options
+	o terminal domterm (supports in-line SVG in DomTerm terminal emulator)
+	o terminal sixelgd (sixel terminal graphics using gdlib)
+	o svg 'standalone' embeds images rather than including by reference
+	o windows terminal supports saving graph as bitmap
+	o windows graph windows can be docked to the wgnuplot text window
+	o wxt supports saving graph as EMF on Windows
+	o wxt supports printing on Windows
+	o dumb supports ANSI colors and filled polygons
 
-* Command scripts may place in-line data in a named data block for
-  repeated plotting.
-
-* Bit shift operators << and >>
-
-* RGB colors can include an alpha-channel for transparency.
-       # ARGBcolor = (Alpha << 24) + (Red << 16) + (Green << 8) + Blue
-
-* Secondary axes (x2, y2) can be locked to the primary axis via a mapping
-  function.  In the simplest case this guarantees that the primary and
-  secondary axis ranges are identical.  In the general case it allows you
-  to define a non-linear axis, something that previously was only possible
-  for the special case of log scaling.
-
-* The "import" command attaches a user-defined function name to a 
-  function provided by an extenal shared object (i.e. a plugin library).
-
-* Previous commands in the history list of an interactive session can be
-  reexecuted by number.  For example "history !5" will reexecute the 
-  command numbered 5 in the list reported by "history".
-
-* Hypertext labels in the interactive terminals including web display
-  using the HTML canvas or svg terminals.
-
-Many other additions are described in the "New Features" section of the
-documentation.
+* NEW gnuplot on Windows
+	o converts Unicode (BMP) input to current `set encoding`, including UTF-8
+	o the program is system DPI aware
 
 
-Differences between Version 4 and Version 5
-===========================================
+CHANGES FROM PREVIOUS VERSIONS
+==============================
+
+Backward compatibility
+----------------------
 
 Gnuplot development assigns very high priority to backward compatibility
-with earlier versions.  For example any command script that worked in
-version 4.0 is expected to continue to work for all version 4 releases
-including the most recent one (4.6.6).  However changes introduced in
-version 5 can affect the operation of some version 4 scripts. 
+with earlier versions.  However changes introduced in version 5 can affect
+the operation of some version 4 scripts.  Please see section
+"Differences from Version 4" in the User Manual.
 
-A brief summary of potentially incompatible changes is given here.
 
-* Earlier versions of gnuplot used the keyword "linetype" to mean both
-  the color and the solid/dot/dash pattern of a line.  Version 5 has
-  separate keywords "linecolor" and "dashtype".  You can use these keywords
-  directly in a plot command or assign any desired color and a dash pattern
-  to a linetype.  The program now provides a default set of 8 linetypes, all solid.
-  You can change these or add new linetypes as you please. You do not need
-  to change the current terminal or terminal mode in order to use dashed lines.
+Deprecated commands
+-------------------
 
-* The handling of input data containing NaN, Inf, an inconsistent number of
-  data columns, or other unexpected content has changed. See documentation
-  under "missing" for examples and figures. 
+The "update" command is still recognized in version 5.2 but is deprecated
+and will be removed in the next version. Use "save fit" instead.
 
-* Time coordinates are stored internally as the number of seconds relative
-  to the standard unix epoch 1-Jan-1970.  Earlier versions of gnuplot used
-  a different epoch internally (1-Jan-2000). This change resolves
-  inconsistencies introduced when time in seconds was generated externally.
-  The epoch convention used by a particular gnuplot installation can be
-  determined using the command `print strftime("%F",0)`.
-  Time is now stored to at least millisecond precision.
+Other minor changes
+-------------------
 
-* The function `timecolumn(N,"timeformat")` now has 2 parameters.
-  Because the second parameter is not associated with any particular data axis,
-  this allows using the `timecolumn` function to read time data for reasons
-  other than specifying the x or y coordinate.  Use of time formats
-  to generate axis tick labels is now controlled by "set {xy}tics time" rather
-  than by "set {xy}data time".  Thus prior calls to `set xdata time` or
-  `set timefmt x` are unnecessary for either input or output.
-  These older commands still work, but are deprecated.
+* Auto-placement of axis labels, title, and other text items
+  on the page has changed slightly since version 5.0
+* point style associated with "plot with labels" is shown in the key
+* text properties for the key title are separate from the key entries
+* order of margins in `set margins <left>, <right>, <bottom>, <top>`
+* Store and reuse x,y dimensions at the time image data is read in
+* Some STATS_foo variables are of type integer rather than real (complex) 
+* ^R starts a backward search when using the built-in readline
+* Only update axis->data_min/max if the point being stored is INRANGE
+* auto-generation of minitics on logscale axis has changed
+* revised printing dialogs on Windows
+* preserve whitespace following opening { in enhanced text strings
+* windows terminal provides better oversampling
+* New default "set key fixed" prevents 3D key box from rotating with plot
+* windows terminal also uses GDI+ for printing and copy-to-clipboard
+* raxis/polar grid can coexist with Cartesian axes
+* evaluation of norm(x) or x**y returns 0 on floating underflow
+* support for space-in-x11-raises-KDE3-konsole is now a configure option
+* don't use loadpath to choose output directory for "save"
+* GNUTERM may contain terminal options in addition to bare terminal name
+* RGB color components of "with rgbimage" are always in the range [0:255]
+  (i.e. not affected by "set cbrange")
 
-* The "reverse" keyword (e.g. "set xrange [*:*] reverse") now affects only
-  autoscaling.  It has no effect on explicit ranges. 
-  "set xrange [0:1] reverse" is _not_ the same as "set xrange [1:0]".
 
-* Options to the "fit" command are now given by "set fit ..." rather than
-  by setting environmental variables.  Fit can handle up to MAX_NUM_VAR
-  independent variables (currently 12).  Variables other than the first
-  two (x, y) have been dissociated from axis names.  This means, for example,
-  "set urange [U1:U2]" has no effect on fitting because "u" is not a fit
-  variable.  Use the command "set dummy ..." to assign names to fit variables
-  3 ... 12.
-
-* The `call` command is implemented by providing a set of variables ARGC,
-  ARG0, ..., ARG9. ARG0 holds the name of the script file being executed.
-  ARG1 to ARG9 are string variables and thus may either be referenced directly
-  or expanded as macros, e.g. @ARG1.  The older convention for referencing
-  call parameters as tokens $0 ... $9 is deprecated.
-
-* "unset xrange" (and other axis ranges) restores the default range.
-
-* "unset terminal" restores the original terminal of the current session.
-
-* Macro substitution is always enabled. I.e. "set/unset macros" has no effect.
-
-Online demo plots
+ONLINE DEMO PLOTS
 =================
 
 Demo plots illustrating new and old features are online at
-  http://gnuplot.sourceforge.net/demo_5.0/
+  http://gnuplot.sourceforge.net/demo_5.2/
 
 
-Known issues
+KNOWN ISSUES
 ============
 
-* If you configure in the wxt terminal without also configuring in X11,
-  you may need to set the environmental variable TERMLIBS:
-    TERMLIBS="-lX11"  ./configure
-  Version 3.0.0 of the wxgtk library is buggy; please use a newer version.
+* If you configure in the wxt terminal on linux you may need
+  to manually set the environmental variable TERMLIBS during configuration:
+
+    * TERMLIBS="-lX11"  ./configure
+
+* Some people have reported runtime problems when the wxt terminal uses 
+  wxgtk library versions 3.0.x.  If you have the option of linking against
+  wxgtk version 2.8 instead, this may be a better choice.
 
 * Compilation on Solaris may require adding -liconv to LIB_FLAGS
   Building the plugin demo with a SunPro Compiler requires changing the
@@ -213,7 +163,7 @@ Known issues
   no longer works reliably, and may be deprecated in the future.
 
 
-		NOTES TO PACKAGERS AND TESTERS 
+		 NOTES TO PACKAGERS AND TESTERS 
 		===============================
 
 Obsolete or deprecated components
@@ -229,12 +179,15 @@ The TeX tutorial produced by --with-tutorial is horribly out of date.
 deprecated syntax from old gnuplot versions.  However the result of
 using these deprecated commands may not match the old version output.
 
+Terminal drivers for Next/Openstep and Sun workstations are no longer
+included.  Legacy terminal for coreldraw is no longer built by default.
+
 
 Configuration options for interactive use
 -----------------------------------------
 
-The 5.0 source code supports three primary cross-platform output modes
-in addition to several platform-specific modes.
+The 5.2 source code supports three primary cross-platform interactive
+modes in addition to several platform-specific modes.
 
 1) Qt
    The qt terminal supports interactive display with menu-driven
@@ -286,13 +239,13 @@ Options for generating interactive plots for web display
   Both allow zooming, toggling plot elements on/off, and user-scriptable
   hot keys.
 
-		OTHER NOTES
-		===========
+			OTHER NOTES
+			===========
 
 Installation
 ------------
 
-You can download a source tarball for gnuplot version 5.0.7 from the 
+You can download a source tarball for gnuplot version 5.2.0 from the 
 gnuplot development site on SourceForge.
 	http://sourceforge.net/projects/gnuplot
 
@@ -300,7 +253,7 @@ Installation instructions are available in the source itself; the short
 version for linux/unix-like systems is to unpack the tarball and then
 <PRE>
 build it:
-      cd gnuplot-5.0.7 ; ./configure ; make
+      cd gnuplot-5.2.0 ; ./configure ; make
 test it:
       make check
 install it:
@@ -317,7 +270,7 @@ Support
 -------
 Please report all bugs and installation problems to the bug tracker
 on SourceForge:
-	http://sourceforge.net/p/gnuplot/bugs/
+	https://sourceforge.net/p/gnuplot/bugs/
 
 There is also an gnuplot discussion forum on usenet group
 	comp.graphics.apps.gnuplot
@@ -327,9 +280,9 @@ Development
 -----------
 Gnuplot development is ongoing. The development branch on SourceForge
 contains preliminary implementations of new features.
-The source for version 5.0 is held in a separate branch of the CVS repository
-tagged as "branch-5-0-stable".  Development continues in the main branch using
-the version number 5.1 (odd minor number), for eventual release as stable
-version 5.2 (even minor number).  Bugfixes to version 5.0 will appear in
-patchlevel releases 5.0.1, 5.0.2, etc., approximately twice a year or
+The source for version 5.2 is held in a separate branch of the CVS repository
+tagged as "branch-5-2-stable".  Development continues in the main branch using
+the version number 5.3 (odd minor number), for eventual release as stable
+version 5.4 (even minor number).  Bugfixes to version 5.2 will appear in
+patchlevel releases 5.2.1, 5.2.2, etc., approximately twice a year or
 as needed to correct a serious problem.

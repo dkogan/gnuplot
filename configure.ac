@@ -1,22 +1,24 @@
 dnl Process this file with autoconf to produce a configure script.
 dnl configure.in for gnuplot on Unix.
 dnl
-dnl $Id: configure.in,v 1.370.2.21 2017/08/10 15:51:23 sfeam Exp $
+dnl $Id: configure.ac,v 1.30.2.12 2017/09/03 03:43:58 sfeam Exp $
 dnl
 dnl this is actually major.minor ...
 dnl note that for a non-beta release, we need to disable DEVELOPMENT_RELEASE
 dnl
-AC_INIT(gnuplot, 5.0.7)
+AC_INIT([gnuplot],[5.2.0])
 AC_CONFIG_SRCDIR(src/graphics.c)
-AC_PREREQ(2.60)
+AC_PREREQ([2.69])
 AC_CONFIG_HEADERS(config.h:config.hin)
 dnl AC_DEFINE(DEVELOPMENT_VERSION,1,[Provide contact info for gnuplot develoment])
-AM_INIT_AUTOMAKE(1.7.9)
+AM_INIT_AUTOMAKE([1.10 subdir-objects])
 
 AM_MAINTAINER_MODE
 
 VERSION_MAJOR="`cat $srcdir/VERSION`"
 PATCHLEVEL="`cat $srcdir/PATCHLEVEL`"
+AC_DEFINE_UNQUOTED(VERSION_MAJOR,["$VERSION_MAJOR"],[The main version number])
+AC_DEFINE_UNQUOTED(PATCHLEVEL,["$PATCHLEVEL"],[The patch level, a.k.a. micro version number])
 
 dnl configure.in body
 
@@ -25,7 +27,7 @@ dnl Check for the const and inline keywords and ANSI style stringification
 dnl automake 1.12 dropped support for AM_C_PROTOTYPES and ansi2knr
 dnl But our code still tests for #ifdef PROTOTYPES, so define it here
 AC_DEFINE(PROTOTYPES,1,[Automake 1.12 dropped support for building without prototypes])
-AC_GNU_SOURCE
+AC_USE_SYSTEM_EXTENSIONS
 AC_PROG_CC
 AC_PROG_CPP
 AC_PROG_OBJC
@@ -81,7 +83,7 @@ AC_FUNC_FSEEKO
 AC_SYS_LARGEFILE
 
 AC_ARG_WITH(libcerf,dnl
-[  --without-libcerf      build without special functions from libcerf (default enabled)],,
+[  --without-libcerf       build without special functions from libcerf (default enabled)],,
   [test -z "${with_libcerf}" && with_libcerf=yes])
 
 if test "${with_libcerf}" = yes ; then
@@ -106,12 +108,11 @@ test x"$EMACS" = xt && EMACS=
 AC_CHECK_PROGS(EMACS, emacs xemacs, no)
 
 dnl Allow manual specification of tex
-AC_ARG_WITH(latex,[  --without-latex         disable latex support, (default enable)],[],[with_latex="yes"])
+AC_ARG_WITH(latex,[  --without-latex         disable installation of latex support files],[],[with_latex="yes"])
 if test "$with_latex" = yes; then
   AC_CHECK_PROGS(PLAINTEX, tex, no)
   AC_CHECK_PROGS(LATEX, latex latex2e, no)
   AC_CHECK_PROGS(PDFLATEX, pdflatex, no)
-  AC_CHECK_PROGS(LATEX2HTML, latex2html, no)
   test "$PLAINTEX" = "no" -o "$LATEX" = no -o "$PDFLATEX" = "no" && with_latex="no"
 else
     PLAINTEX="no"
@@ -121,6 +122,7 @@ fi
 AM_CONDITIONAL(HAVE_LATEX, test "$with_latex" != no)
 AC_CHECK_PROGS(DVIPS, dvips, no)
 AC_CHECK_PROGS(TROFF, troff, no)
+AC_CHECK_PROGS(LATEX2HTML, latex2html, no)
 
 AC_ARG_WITH(texdir,dnl
   [--with-texdir=DIR       where to install latex style files
@@ -171,6 +173,9 @@ if test "$no_x" != yes; then
   CPPFLAGS="$CPPFLAGS $X_CFLAGS"
   LIBRARIES_FOR_X="$X_LIBS -lX11 $X_EXTRA_LIBS"
   AC_DEFINE(X11,1,[ Define if you are using the X11 window system. ])
+  AC_ARG_WITH(x-dcop,dnl
+  [--with-x-dcop           gnuplot_x11 can use KDE3/DCOP for space-raises-console],
+  AC_DEFINE(USE_KDE3_DCOP,1,[ Define if gnuplot_x11 can use KDE3 DCOP to raise konsole]))
 fi
 AM_CONDITIONAL(BUILD_GNUPLOT_X11, test "$no_x" != yes)
 
@@ -184,15 +189,13 @@ AC_ARG_WITH(x-app-defaultdir,dnl
 dnl Operating systems.
 dnl FIXME AC_DEFINE(ISC22)
 dnl FIXME AC_DEFINE(KSR)
-dnl Check for MSDOS and djgpp, NeXT, Apple MacOsX (NeXT like), BeOS
+dnl Check for MSDOS and djgpp, Apple MacOsX, BeOS
 GP_MSDOS
-GP_NEXT
 GP_APPLE
 GP_BEOS
 GP_ALPHA
 AM_CONDITIONAL(BUILD_SRC_BEOS_SUBDIR, test x$build_beos_subdir = xyes)
 
-dnl Apparently, -lNeXT_s is needed on NeXT
 dnl _instead_ of -lm ...
 AC_CHECK_FUNC(sin,,[AC_CHECK_LIB(m,sin)])
 
@@ -216,12 +219,9 @@ AC_HEADER_STDBOOL
 
 if test "$ac_cv_header_math_h" = yes ; then
   AC_MSG_CHECKING([for struct exception in math.h])
-  AC_TRY_LINK([#include <math.h>],
-    [struct exception *x; x->type; x->name;],
-    [AC_MSG_RESULT(yes)
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <math.h>]], [[struct exception *x; x->type; x->name;]])],[AC_MSG_RESULT(yes)
      AC_DEFINE(HAVE_STRUCT_EXCEPTION_IN_MATH_H,1,
-               [ Define if math.h declares struct exception for matherr(). ])],
-    AC_MSG_RESULT(no))
+               [ Define if math.h declares struct exception for matherr(). ])],[AC_MSG_RESULT(no)])
 fi
 
 if test "$ac_cv_header_sys_stat_h" = yes; then
@@ -248,8 +248,7 @@ if test "$enable_plugins" != no; then
 fi
 AM_CONDITIONAL(BUILD_PLUGIN, test "$have_external_functions" = yes)
 
-dnl check if unistd actually declares anything. On NeXT 3.2 unistd is
-dnl conditionalized for _POSIX_SOURCE
+dnl check if unistd actually declares anything.
 AC_MSG_CHECKING(for unistd.h)
 AC_EGREP_HEADER(execv, unistd.h,
   [AC_DEFINE(HAVE_UNISTD_H) AC_MSG_RESULT(yes)],
@@ -257,13 +256,10 @@ AC_EGREP_HEADER(execv, unistd.h,
 
 dnl check if errno.h header declares errno
 AC_MSG_CHECKING(if errno variable is declared)
-AC_TRY_COMPILE(
-[#include <stdio.h>
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <stdio.h>
 #ifdef HAVE_ERRNO_H
 #include <errno.h>
-#endif],
-  errno=0,AC_MSG_RESULT(yes),
-  [AC_DEFINE(EXTERN_ERRNO,1,[ Define if <errno.h> declares errno. ])
+#endif]], [[errno=0]])],[AC_MSG_RESULT(yes)],[AC_DEFINE(EXTERN_ERRNO,1,[ Define if <errno.h> declares errno. ])
    AC_MSG_RESULT(no)])
 
 
@@ -274,7 +270,6 @@ AC_EGREP_HEADER(time_t,time.h,
   [AC_MSG_RESULT(yes)
    AC_DEFINE(HAVE_TIME_T_IN_TIME_H,1,
              [ Define if time_t is declared in time.h. ])])
-AC_TYPE_SIGNAL
  
 
 dnl Functions. Standard first, then others
@@ -291,7 +286,7 @@ AC_CHECK_FUNCS(atexit memcpy memmove memset \
   erf erfc gamma lgamma \
   getcwd poll pclose popen fdopen select sleep stpcpy \
   strcspn strdup strndup strnlen strcasecmp stricmp strncasecmp strnicmp \
-  sysinfo tcgetattr vfprintf doprnt usleep
+  sysinfo tcgetattr vfprintf doprnt uname usleep
 )
 
 AC_CHECK_FUNCS(snprintf, ,
@@ -316,11 +311,9 @@ dnl a trivial AC_CHECK_FUNCS(sigsetjmp) won't do
 dnl because sigsetjmp() might be a macro declared
 dnl in <setjmp.h>. (joze)
 AC_MSG_CHECKING(for sigsetjmp)
-AC_TRY_LINK([#include <setjmp.h>], [jmp_buf env; sigsetjmp(env, 1);],
-  [AC_MSG_RESULT(yes)
+AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <setjmp.h>]], [[jmp_buf env; sigsetjmp(env, 1);]])],[AC_MSG_RESULT(yes)
    AC_DEFINE(HAVE_SIGSETJMP,1,
-             [ Define if we have sigsetjmp(). ])],
-  AC_MSG_RESULT(no))
+             [ Define if we have sigsetjmp(). ])],[AC_MSG_RESULT(no)])
 
 if test "$ac_cv_func_pclose" = yes -a "$ac_cv_func_popen" = yes ; then
   AC_DEFINE(PIPES,1,[ Define if you do have the popen and pclose functions. ])
@@ -378,7 +371,7 @@ dnl TODO: simplify, get rid of GGI_SUPPORT
 dnl new ggi driver
 GGI_SUPPORT=no
 AC_ARG_WITH(ggi,dnl
-[  --with-ggi[=DIR]        enable the ggi driver],
+[  --with-ggi[=DIR]          enable the ggi driver],
   [if test "$withval" != no; then
      if test -d $withval/include; then
        CPPFLAGS="$CPPFLAGS -I$withval/include"
@@ -401,7 +394,7 @@ please add path to ggi/wmh.h to CPPFLAGS in Makefile]))
    fi])
 
 AC_ARG_WITH(xmi,dnl
-[  --with-xmi[=DIR]        ggi's xmi support for pm3d (EXPERIMENTAL)],
+[  --with-xmi[=DIR]          ggi's xmi support for pm3d (EXPERIMENTAL)],
   [if test "$withval" != no -a "$GGI_SUPPORT" = yes; then
      if test -d $withval/include; then
        CPPFLAGS="$CPPFLAGS -I$withval/include"
@@ -419,7 +412,7 @@ AC_ARG_WITH(readline,dnl
 [  --with-readline=builtin  use the built-in readline
   --with-readline=gnu      use the GNU readline library (default if present)
   --with-readline=bsd      use the NetBSD editline library (NB: does not handle UTF-8!)
-  --with-readline=DIR      specify the location of GNU readline
+  --with-readline=DIR      specify the location of readline/editline
   --without-readline       do not use any readline function], ,
   test -z "$with_readline" && with_readline=gnu)
 
@@ -433,15 +426,43 @@ if test "$with_readline" != no; then
   _libs="$LIBS"
   if test "$with_readline" != builtin; then
 
+    dnl check for terminal library
+    dnl this is a very cool solution from octave's configure.in
+    gp_tcap=""
+    for termlib in ncurses curses termcap terminfo termlib; do
+      AC_CHECK_LIB(${termlib}, tputs, [gp_tcap="$gp_tcap -l$termlib"])
+      case "$gp_tcap" in
+        *-l${termlib}*)
+          break
+        ;;
+      esac
+    done
+
+    dnl explicit path to readline/editline
+    if test "$with_readline" != gnu -a "$with_readline" != bsd; then
+      if test -d $with_readline/include; then
+        CPPFLAGS="$CPPFLAGS -I$with_readline/include"
+      fi
+      if test -d $with_readline/lib; then
+        LDFLAGS="$LDFLAGS -L$with_readline/lib"
+      fi
+      dnl Could be either libedit or readline!
+      if test ! -d $with_readline/include/readline; then
+        if test -d $with_readline/include/editline; then
+          AC_MSG_WARN([$with_readline contains libedit, not readline!])
+          with_readline=bsd
+        else
+          AC_MSG_ERROR([No readline found in $with_readline])
+        fi
+      fi
+    fi
+
     if test "$with_readline" = bsd; then
 
       AC_CHECK_LIB(edit, readline,
         [TERMLIBS="-ledit $TERMLIBS"],
 	 [AC_MSG_WARN([Could not find BSD editline library ])
 	  with_readline=builtin],)
-
-      AC_CHECK_LIB(curses, tputs,
-        [TERMLIBS="-lcurses $TERMLIBS"],,)
 
       if test "$ac_cv_lib_edit_readline" = yes; then
         AC_DEFINE(HAVE_LIBEDITLINE,1,
@@ -457,41 +478,15 @@ if test "$with_readline" != no; then
 
     else # !bsd
 
-    dnl check for terminal library
-    dnl this is a very cool solution from octave's configure.in
-    gp_tcap=""
-    for termlib in ncurses curses termcap terminfo termlib; do
-      AC_CHECK_LIB(${termlib}, tputs, [gp_tcap="$gp_tcap -l$termlib"])
-      case "$gp_tcap" in
-        *-l${termlib}*)
-          break
-        ;;
-      esac
-    done
-
-    if test "$with_readline" = gnu; then
-      AC_CHECK_LIB(readline, remove_history,
-        [TERMLIBS="-lreadline $gp_tcap $TERMLIBS"],, [${gp_tcap}])
-    else
-      if test -d $with_readline/include; then
-        CPPFLAGS="$CPPFLAGS -I$with_readline/include"
-      fi
-      if test -d $with_readline/lib; then
-        LDFLAGS="$LDFLAGS -L$with_readline/lib"
-      fi
-
-      AC_CHECK_LIB(readline, remove_history,
-        [TERMLIBS="-lreadline $gp_tcap $TERMLIBS"],,[${gp_tcap}])
-
-    fi
-
+    AC_CHECK_LIB(readline, remove_history,
+      [TERMLIBS="-lreadline $gp_tcap $TERMLIBS"],,[${gp_tcap}])
     if test "$ac_cv_lib_readline_remove_history" = no; then
       dnl OSX keeps history functions in a separate library
       AC_CHECK_LIB(history, remove_history,
-        TERMLIBS="-lreadline -lhistory $gp_tcap $TERMLIBS",
-	[ AC_MSG_WARN([GNU readline not found - falling back to builtin readline])
+        [TERMLIBS="-lreadline -lhistory $gp_tcap $TERMLIBS"],
+        [ AC_MSG_WARN([GNU readline not found - falling back to builtin readline])
           with_readline=builtin ]
-	,[${gp_tcap}])
+        ,[${gp_tcap}])
     fi
 
     dnl Work around some functions missing from the OSX readline library.
@@ -569,15 +564,15 @@ dnl check presence of gd library
 dnl we don't check for libfreetype and libjpeg locations - if gd requires
 dnl them, the gdlib-config scipt contains all the required information
 AC_ARG_WITH(gd,dnl
-[  --with-gd[=DIR]         where to find Tom Boutell's gd library],,
+[  --with-gd[=DIR]           location of gd library (png jpeg gif terminals)],,
   with_gd=yes)
 
 if test "$with_gd" != no; then
   AC_PATH_PROG([GDLIB_CONFIG], [gdlib-config])
   if test -n "$GDLIB_CONFIG"; then
-    libgd_CPPFLAGS=`gdlib-config --cflags`
-    libgd_LDFLAGS=`gdlib-config --ldflags`
-    libgd_LIBS=`gdlib-config --libs`
+    libgd_CPPFLAGS=`$GDLIB_CONFIG --cflags`
+    libgd_LDFLAGS=`$GDLIB_CONFIG --ldflags`
+    libgd_LIBS=`$GDLIB_CONFIG --libs`
   elif test -d "$with_gd"; then
     libgd_CPPFLAGS="-I$with_gd/include"
     libgd_LDFLAGS="-L$with_gd/lib"
@@ -642,71 +637,9 @@ AC_SEARCH_LIBS([iconv_open], [iconv],
   )]
 )
 
-dnl The Portable Document Format (PDF) terminal
-AC_ARG_WITH(pdf,dnl
-[  --with-pdf[=DIR]        enable pdf terminal 
-                          (requires PDFlib)],,
-  test -z "$with_pdf" && with_pdf=no)
-
-if test "$with_pdf" != no; then
-  AC_PATH_PROG([PDFLIB_CONFIG], [pdflib-config])
-  if test -n "$PDFLIB_CONFIG"; then
-    libpdf_CPPFLAGS=`pdflib-config --cflags`
-    # D'oh - libraries don't belong here
-    libpdf_LDFLAGS=`pdflib-config --ldflags |sed 's/ -l[[^ ]][[^ ]]*//g'`
-  elif test -d "$with_pdf"; then
-    libpdf_CPPFLAGS="-I$with_pdf/include"
-    libpdf_LDFLAGS="-L$with_pdf/lib"
-  fi
-
-  _cppflags="$CPPFLAGS"
-  _ldflags="$LDFLAGS"
-  _libs="$LIBS"
-  CPPFLAGS="$CPPFLAGS $libpdf_CPPFLAGS"
-  LDFLAGS="$LDFLAGS $libpdf_LDFLAGS"
-
-  AC_CHECK_LIB(pdf,PDF_get_majorversion,
-    [AC_DEFINE(HAVE_LIBPDF,1,[ Define if you have the PDFlib library. ])
-     AC_CHECK_HEADERS(pdflib.h,,
-       AC_MSG_WARN([please add path to pdflib.h to CPPFLAGS in Makefile]))
-    ],
-    with_pdf=no)
-
-  if test "$with_pdf" != no; then
-    AC_CHECK_LIB(pdf,PDF_begin_pattern, ,
-      [AC_DEFINE(HAVE_OLD_LIBPDF,1,[ Define if your PDFlib is too old to support patterns. ])
-      AC_MSG_WARN([your version of libpdf is too old!])
-      ])
-  fi
-
-  if test "$with_pdf" != no; then
-    AC_CHECK_LIB(pdf,PDF_setdashpattern, ,
-      [AC_DEFINE(HAVE_NODASH_LIBPDF,1,[ Define if your PDFlib doesn't support dash patterns. ])
-      AC_MSG_WARN([your version of libpdf is too old!])
-      ])
-  fi
-
-  if test "$with_pdf" != no; then
-    AC_CHECK_LIB(pdf,PDF_begin_document, ,
-      [AC_DEFINE(HAVE_LIBPDF_OPEN_FILE,1,[ Define if your PDFlib is too old to use PDF_begin_document. ])
-      AC_MSG_WARN([your version of libpdf is rather old.])
-      ])
-  fi
-
-  LIBS="$_libs"
-  if test "$with_pdf" = no; then
-    CPPFLAGS="$_cppflags"
-    LDFLAGS="$_ldflags"
-  else
-    TERMLIBS="$TERMLIBS -lpdf"
-  fi
-
-fi
-dnl end pdf
-
 dnl check presence of lua/TikZ support
 AC_ARG_WITH(lua,dnl
-[  --without-lua         disable lua/TikZ terminal (default enabled)],,
+[  --without-lua           disable lua/TikZ terminal (default enabled)],,
   [test -z "${with_lua}" && with_lua=yes])
 
 dnl Some distributions allow for parallel installation of different
@@ -802,18 +735,6 @@ if test "$with_caca" != no; then
 fi
 dnl end caca
 
-dnl Sun sunview
-AC_EGREP_CPP(yes,
-[#ifdef sun
-yes
-#endif
-],[AC_CHECK_LIB(suntool, window_create,
-     [AC_CHECK_HEADER(suntool/sunview.h,
-        [AC_DEFINE(SUN,1,
-                   [ Define if you want to use the sunview terminal (sun). ])
-         TERMLIBS="-lsuntool -lsunwindow -lpixrect $TERMLIBS"])],,
-    [-lsunwindow -lpixrect])])
-
 dnl Process rest of with and enable options
 
 dnl Use .gnuplot file in current directory
@@ -823,6 +744,14 @@ AC_ARG_WITH(cwdrc,dnl
 if test "$with_cwdrc" = yes; then
      AC_DEFINE(USE_CWDRC,1,
                [ Define if you want to read .gnuplot from current directory (SECURITY RISK!).])
+fi
+
+dnl Disable experimental support for nonlinear axes
+AC_ARG_WITH(nonlinear-axes,dnl
+[  --without-nonlinear-axes     disable support for nonlinear axes])
+if test "$with_nonlinear_axes" = no; then
+    AC_DEFINE(DISABLE_NONLINEAR_AXES, 1,
+               [ Define if you want to disable support for nonlinear axes ])
 fi
 
 dnl Sort help/subtopic tables by row or column
@@ -837,7 +766,7 @@ AC_ARG_WITH(row-help,dnl
 dnl Whether we want to create the LaTeX tutorial
 TUTORIAL=notutorial
 AC_ARG_WITH(tutorial,dnl
-[  --with-tutorial      process the LaTeX tutorial when building])
+[  --with-tutorial         process the LaTeX tutorial when building])
 dnl only if latex/2e is found
 if test "$with_latex" != no -a "$with_tutorial" = yes ; then
   TUTORIAL=tutorial
@@ -863,7 +792,7 @@ AC_ARG_ENABLE(x11-mbfonts,dnl
 
 dnl x11_external
 AC_ARG_ENABLE(x11_external,dnl
-[  --disable-x11-external        disable drawing to windows belonging to external apps],,
+[  --disable-x11-external  disable drawing to windows belonging to external apps],,
   test -z "$enable_x11_external" && enable_x11_external=yes)
 
 if test "$enable_x11_external" = yes; then
@@ -934,7 +863,7 @@ AC_ARG_ENABLE(boxed_text,dnl
 
 dnl disable the "space raises console" behaviour
 AC_ARG_ENABLE(raise-console,dnl
-[  --disable-raise-console        spacebar in plot window does not raise console],,
+[  --disable-raise-console spacebar in plot window does not raise console],,
   test -z "$enable_raise_console" && enable_raise_console=yes)
   if test "$enable_raise_console" != yes; then
       AC_DEFINE(DISABLE_SPACE_RAISES_CONSOLE,1,
@@ -955,7 +884,7 @@ dnl hidden3d compile-time options...
 dnl NOTE: have to check that they're not both turned on --- the code
 dnl doesn't allow that choice.
 AC_ARG_ENABLE(h3d-quadtree,dnl
-[  --disable-h3d-quadtree   disable quadtree optimization in hidden3d code],,
+[  --disable-h3d-quadtree  disable quadtree optimization in hidden3d code],,
   [test -z "${enable_h3d_quadtree}" && enable_h3d_quadtree=yes])
 if test "$enable_h3d_quadtree" = yes; then
      AC_DEFINE(HIDDEN3D_QUADTREE,1,
@@ -1013,7 +942,7 @@ if test "x${cxxerror}" != "xyes"; then
 fi
 
 AC_ARG_ENABLE(wxwidgets,dnl
-[  --disable-wxwidgets      wxWidgets terminal (default enabled)],,
+[  --disable-wxwidgets     wxWidgets terminal (default enabled)],,
   [test -z "${enable_wxwidgets}" && enable_wxwidgets=yes])
 
 if test "${enable_wxwidgets}" = yes ; then
@@ -1029,8 +958,7 @@ if test "${enable_wxwidgets}" = yes ; then
   dnl The user can specify another path for wx-config
   WXWIDGETS_PATH="${PATH}"
   AC_ARG_WITH(wx,dnl
-  [--with-wx=DIR   Where to find wx-config, the wxWidgets configuration program
-    (default search in $PATH)],
+  [--with-wx=DIR           Where to find wx-config, a wxWidgets confinguration tool],
     [ if test "${with_wx}" != "no" ; then
 	WXWIDGETS_PATH="${with_wx}:${PATH}"
      fi ])
@@ -1060,20 +988,11 @@ if test "${enable_wxwidgets}" = yes ; then
   fi
 
   dnl Check for Cairo
-  PKG_CHECK_MODULES_NOFAIL(CAIROPANGO, [cairo >= 0.9.0 pango >= 1.10 pangocairo >= 1.10])
+  PKG_CHECK_MODULES_NOFAIL(CAIROPANGO, [cairo >= 0.9.0 pango >= 1.22 pangocairo >= 1.10])
   if test $pkg_failed != no; then
     AC_MSG_WARN([The wxWidgets terminal will not be compiled.])
     enable_wxwidgets_ok=no
   fi
-
-  dnl Check for buggy Pango 1.10.2
-  PKG_CHECK_MODULES(PANGO_1_10_2, [pango = 1.10.2],
-    [AC_MSG_WARN(dnl
-[Pango 1.10.2 has been found. This version has a bug which gives unexpected
-results in the wxWidgets terminal. If you want to use this terminal, please
-install a different version of Pango.])
-    enable_wxwidgets_ok=no],
-    [HAVE_PANGO_1_10_2=0])
 fi
 
 if test "${enable_wxwidgets_ok}" = yes ; then
@@ -1116,7 +1035,7 @@ dnl  End wxWidgets terminal
 
 dnl  Allow to disable terminals requiring bitmap support.
 AC_ARG_WITH(bitmap_terminals,dnl
-[  --with-bitmap-terminals         dot-matrix printers and pbm])
+[  --with-bitmap-terminals dot-matrix printers and pbm])
 AS_IF([test "x${with_bitmap_terminals}" = "xyes"],,
   AC_DEFINE(NO_BITMAP_SUPPORT,1,
           [ Define to disable terminals that depend on code in bitmap.c ]))
@@ -1124,26 +1043,26 @@ AM_CONDITIONAL(BUILD_BITMAP, test "${with_bitmap_terminals}" = yes)
 
 dnl  Allow to include gpic terminal
 AC_ARG_WITH(gpic,dnl
-[  --with-gpic                     gpic terminal])
+[  --with-gpic             gpic terminal])
 AS_IF([test "x${with_gpic}" = "xyes"],
   AC_DEFINE(HAVE_GPIC,1,
           [ Define to include support for gpic terminal ],))
 
 dnl  Allow to include mif (FrameMaker 3) terminal
 AC_ARG_WITH(mif,dnl
-[  --with-mif                     mif terminal (FrameMaker 3)])
+[  --with-mif              mif terminal (FrameMaker 3)])
 AS_IF([test "x${with_mif}" = "xyes"],
   AC_DEFINE(HAVE_MIF,1,
           [ Define to include support for mif terminal ],))
 
 AC_ARG_WITH(cairo,dnl
-[  --without-cairo      cairo-based terminals (default enabled)],,
+[  --without-cairo         cairo-based terminals (default enabled)],,
   [test -z "${with_cairo}" && with_cairo=yes])
 
 if test "${with_cairo}" = yes ; then
   dnl cairo terminals
   PKG_CHECK_MODULES_NOFAIL(CAIROPDF,dnl
-       [cairo >= 1.2 cairo-pdf >= 1.2 pango >= 1.10 pangocairo >= 1.10 glib-2.0])
+       [cairo >= 1.2 cairo-pdf >= 1.2 pango >= 1.22 pangocairo >= 1.10 glib-2.0 >= 2.28])
   if test $pkg_failed != no; then
     AC_MSG_WARN([The cairo terminals will not be compiled.])
     with_cairo=no
@@ -1170,7 +1089,7 @@ AM_CONDITIONAL(BUILD_GPCAIRO, test "${build_gpcairo}" = yes)
 
 dnl Enable subsystem to generate statistical summary of file contents
 AC_ARG_ENABLE(stats,dnl
-[  --disable-stats          Do not provide command to generate statistical summary of data],
+[  --disable-stats         Omit calculation of statistical summary of data],
   [if test "$enableval" != no; then
     AC_DEFINE(USE_STATS,1,
                [ Define to add support for generating a statistical summary of data])
@@ -1181,7 +1100,7 @@ AC_ARG_ENABLE(stats,dnl
 
 dnl Enable parsing of deprecated syntax
 AC_ARG_ENABLE(backwards-compatibility,dnl
-[  --enable-backwards-compatibility       enable deprecated syntax ],
+[  --enable-backwards-compatibility       enable some deprecated syntax ],
   [if test "$enableval" = yes; then
     AC_DEFINE(BACKWARDS_COMPATIBLE,1,
                [ Define to allow use of certain deprecated syntax. ])
@@ -1308,13 +1227,11 @@ if test -n "${DIST_CONTACT}"; then
   AC_DEFINE_UNQUOTED([DIST_CONTACT],["$DIST_CONTACT"],[Contact address for modified and binary distributed gnuplot versions])
 fi
 
-dnl No configuration option for this one yet
-AC_DEFINE(MAX_PARALLEL_AXES,7, [Maximum number of parallel axes supported])
-
 dnl Substitute variables
 AC_SUBST(PACKAGE)
 AC_SUBST(VERSION_MAJOR)
 AC_SUBST(VERSION)
+AC_SUBST(PATCHLEVEL)
 AC_SUBST(GIHDIR)
 AC_SUBST(TEXDIR)
 AC_SUBST(LINUXSUID)
@@ -1324,7 +1241,7 @@ AC_SUBST(TUTORIAL)
 AC_SUBST(X11_APPDEFAULTS_DIR)
 
 dnl Write Makefiles and configuration header
-AC_OUTPUT([Makefile
+AC_CONFIG_FILES([Makefile
            config/Makefile
            demo/Makefile
            demo/plugin/Makefile
@@ -1338,8 +1255,9 @@ AC_OUTPUT([Makefile
            src/wxterminal/Makefile
            src/qtterminal/Makefile
            term/Makefile
-           tutorial/Makefile],
-          [test -z "$CONFIG_HEADERS" || echo timestamp >stamp-h])
+           tutorial/Makefile])
+AC_CONFIG_COMMANDS([default],[test -z "$CONFIG_HEADERS" || echo timestamp >stamp-h],[])
+AC_OUTPUT
 
 dnl Report configuration
 dnl Rationale:
@@ -1357,8 +1275,8 @@ AC_MSG_RESULT([gnuplot will be compiled with the following terminals:])
 AC_MSG_RESULT([])
 
 AC_MSG_RESULT([  Standalone terminals: yes (always builtin)])
-AC_MSG_RESULT([    canvas, cgm, context, corel, dumb, dxf, eepic, emf, emtex,])
-AC_MSG_RESULT([    epslatex, fig, hpgl,latex, metafont, metapost, mif, pcl5,])
+AC_MSG_RESULT([    canvas, cgm, context, dumb, dxf, eepic, emf, emtex,])
+AC_MSG_RESULT([    epslatex, fig, hpgl, latex, metafont, metapost, mif, pcl5,])
 AC_MSG_RESULT([    postscript, pslatex, pstex, pstricks, qms, svg,])
 AC_MSG_RESULT([    tek40xx, tek410x, texdraw, tgif, tkcanvas, tpic, vttek])
 AC_MSG_RESULT([])
@@ -1386,21 +1304,13 @@ if test "$no_x" != yes; then
     AC_MSG_RESULT([    (disable plotting to windows opened by external apps) ])
   fi
 
+  if test "$with_x_dcop" = yes; then
+    AC_MSG_RESULT([    (gnuplot_x11 can use KDE3/DCOP to raise konsole) ])
+  fi
+
   AC_MSG_RESULT([    (with application defaults, in $X11_APPDEFAULTS_DIR)])
 else
   AC_MSG_RESULT([  X Window System terminal: no (requires X libraries)])
-fi
-
-if test "$ac_cv_header_pdflib_h" = yes; then
-  AC_MSG_RESULT([  PDFlib pdf terminal: yes])
-  if test "$ac_cv_lib_pdf_PDF_begin_pattern" != yes; then
-    AC_MSG_RESULT([      (pattern fills not supported, libpdf too old)])
-  fi
-  if test "$ac_cv_lib_pdf_PDF_setdashpattern" != yes; then
-    AC_MSG_RESULT([      (dash patterns not supported, libpdf too old)])
-  fi
-else
-  AC_MSG_RESULT([  PDFlib pdf terminal: no (use --with-pdf to enable)])
 fi
 
 if test "$with_linux_vga" = yes; then
@@ -1446,14 +1356,10 @@ if test "$build_src_beos_subdir" = yes; then
   AC_MSG_RESULT([  be terminal (BeOS): yes])
 fi
 
-if test "$is_next" = yes; then
-  AC_MSG_RESULT([  next terminal: yes])
-fi
-
 if test "$with_caca" = yes; then
   AC_MSG_RESULT([  caca terminal: yes (EXPERIMENTAL)])
 else
-  AC_MSG_RESULT([  caca terminal: no (requires libcaca >= 0.99.beta15)])
+  AC_MSG_RESULT([  caca terminal: no (use --with-caca to enable)])
 fi
 
 if test "$gnuplot_framework_AquaTerm" = yes; then
@@ -1471,13 +1377,13 @@ if test "$ac_cv_lib_gd_gdImageJpeg" = yes &&
       AC_MSG_RESULT([  libgd-based png, jpeg, and gif terminals: yes (no animated gif)])
     fi
 else
-    AC_MSG_RESULT([  libgd-based png, jpeg, and gif terminals: no (see config.log) ])
+    AC_MSG_RESULT([  libgd-based png, jpeg, and gif terminals: no (requires libgd,  see config.log) ])
 fi
 
 if test "$with_cairo" = yes; then
   AC_MSG_RESULT([  cairo-based pdf and png terminals: yes ])
 else
-  AC_MSG_RESULT([  cairo-based terminals: no (requires cairo>1.2, pango>1.10)])
+  AC_MSG_RESULT([  cairo-based terminals: no (requires cairo>=1.2, pango>=1.22, glib>=2.28)])
 fi
 
 if test "$with_lua" = yes; then
@@ -1493,7 +1399,7 @@ if test "$enable_wxwidgets_ok" = yes; then
     AC_MSG_RESULT([  wxt terminal: yes ])
   fi
 else
-  AC_MSG_RESULT([  wxt terminal: no (requires C++, wxWidgets>2.6, cairo>0.9, pango>1.10)])
+  AC_MSG_RESULT([  wxt terminal: no (requires C++, wxWidgets>2.6, cairo>0.9, pango>1.22)])
 fi
 
 if test "$enable_qt_ok" = yes; then
@@ -1511,7 +1417,7 @@ AC_MSG_RESULT([])
 AC_MSG_RESULT([  Additional platform-specific or older terminals omitted by default:])
 AC_MSG_RESULT([   gpic, mif (FrameMaker 3), hp2623a, hp2648, imagen, kyocera ])
 AC_MSG_RESULT([   pm (makefile.os2), be (BeOS), svga (MSDOS/djgpp)])
-AC_MSG_RESULT([   sun, windows (several options)])
+AC_MSG_RESULT([   windows (several options)])
 
 AC_MSG_RESULT([])
 AC_MSG_RESULT([gnuplot will be compiled with the following configurable features:])
@@ -1528,8 +1434,6 @@ if test "$enable_raise_console" = yes; then
 else
   AC_MSG_RESULT([  Treat <space> in plot window like any other key: yes])
 fi
-
-AC_MSG_RESULT([  Maximum number of parallel axes: 5 ])
 
 if test "$enable_objects" = yes; then
   AC_MSG_RESULT([  Placement of rectangles and other objects: yes ])
@@ -1625,12 +1529,6 @@ AC_MSG_RESULT([])
 AC_MSG_RESULT([gnuplot will install the following additional materials:])
 AC_MSG_RESULT([])
 
-if test "$TUTORIAL" = tutorial; then
-  AC_MSG_RESULT([  LaTeX tutorial: yes])
-else
-  AC_MSG_RESULT([  LaTeX tutorial: no])
-fi
-
 if test "$with_latex" != no; then
   AC_MSG_RESULT([  cfg file for epslatex terminal: yes])
   if test "$with_lua" != no; then
@@ -1645,9 +1543,9 @@ else
   AC_MSG_RESULT([  TeX *.sty for lua/tikz terminal: no])
 fi
 
-AC_MSG_RESULT([  Help file: yes (always), in $GIHDIR/gnuplot.gih])
+AC_MSG_RESULT([  Help file: $GIHDIR/gnuplot.gih])
 
-AC_MSG_RESULT([  PostScript prologue files: yes (always)])
+AC_MSG_RESULT([  PostScript prologue files: $GIHDIR/PostScript/])
 
 dnl end config report
 

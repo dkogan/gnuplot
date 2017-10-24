@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: tabulate.c,v 1.22.2.2 2016/09/06 17:07:27 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: tabulate.c,v 1.26.2.1 2017/07/20 18:32:13 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - tabulate.c */
@@ -62,6 +62,7 @@ static char *RCSid() { return RCSid("$Id: tabulate.c,v 1.22.2.2 2016/09/06 17:07
 FILE *table_outfile = NULL;
 udvt_entry *table_var = NULL;
 TBOOLEAN table_mode = FALSE;
+char *table_sep = NULL;
 
 static char *expand_newline __PROTO((const char *in));
 static TBOOLEAN imploded __PROTO((curve_points *this_plot));
@@ -94,9 +95,11 @@ output_number(double coord, int axis, char *buffer) {
 	    gstrftime(buffer+1, BUFFERSIZE-1, axis_array[axis].formatstring, coord);
 	while (strchr(buffer,'\n')) {*(strchr(buffer,'\n')) = ' ';}
 	strcat(buffer,"\"");
+#if !defined(NONLINEAR_AXES) || (NONLINEAR_AXES == 0)
     } else if (axis_array[axis].log) {
 	double x = pow(axis_array[axis].base, coord);
 	gprintf(buffer, BUFFERSIZE, axis_array[axis].formatstring, 1.0, x);
+#endif
     } else
 	gprintf(buffer, BUFFERSIZE, axis_array[axis].formatstring, 1.0, coord);
     strcat(buffer, " ");
@@ -456,10 +459,10 @@ print_3dtable(int pcount)
 			    ? 'o' : 'u');
 		    strappend(&line, &size, len, buffer);
 		    print_line(line);
-		} /* for(point) */
-	    } /* for(icrvs) */
+		} /* for (point) */
+	    } /* for (icrvs) */
 	    print_line("");
-	} /* if(draw_surface) */
+	} /* if (draw_surface) */
 
 	if (draw_contour) {
 	    int number = 0;
@@ -525,6 +528,7 @@ imploded(curve_points *this_plot)
 	/* These smooth styles called cp_implode() */
 	case SMOOTH_UNIQUE:
 	case SMOOTH_FREQUENCY:
+	case SMOOTH_FREQUENCY_NORMALISED:
 	case SMOOTH_CUMULATIVE:
 	case SMOOTH_CUMULATIVE_NORMALISED:
 	case SMOOTH_CSPLINES:
@@ -540,4 +544,43 @@ imploded(curve_points *this_plot)
 	    break;
     }
     return FALSE;
+}
+
+/*
+ * Called from plot2d.c (get_data) for "plot with table"
+ */
+TBOOLEAN
+tabulate_one_line(double v[MAXDATACOLS], struct value str[MAXDATACOLS], int ncols)
+{
+    int col;
+    FILE *outfile = (table_outfile) ? table_outfile : gpoutfile;
+
+    if (table_var == NULL) {
+	char sep = (table_sep && *table_sep) ? *table_sep : '\t';
+	for (col = 0; col < ncols; col++) {
+	    if (str[col].type == STRING)
+		fprintf(outfile, " %s%c", str[col].v.string_val, sep);
+	    else
+		fprintf(outfile, " %g%c", v[col], sep);
+	}
+	fprintf(outfile, "\n");
+    } else {
+	char buf[64]; /* buffer large enough to hold %g + 2 extra chars */
+	char sep = (table_sep && *table_sep) ? *table_sep : '\t';
+	size_t size = sizeof(buf);
+	char *line = (char *) gp_alloc(size, "");
+	size_t len = 0;
+
+	line[0] = NUL;
+	for (col = 0; col < ncols; col++) {
+	    if (str[col].type == STRING)
+		snprintf(buf, sizeof(buf), " %s%c", str[col].v.string_val, sep);
+	    else
+		snprintf(buf, sizeof(buf), " %g%c", v[col], sep);
+	    len = strappend(&line, &size, len, buf);
+	}
+	append_to_datablock(&table_var->udv_value, line);
+    }
+ 
+    return TRUE;
 }
