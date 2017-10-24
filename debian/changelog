@@ -1,3 +1,17 @@
+gnuplot (5.2.0+dfsg1-1) unstable; urgency=medium
+
+  * [c18c6fb] New upstream version 5.2.0+dfsg1. (Closes: #835028)
+  * [aa8da08] Refresh patches
+  * [18d13de] Do not install pm3d as it disappeared from the tarball
+  * [66c2e6b] Set Standards-Version: 4.1.1
+  * [0256d7c] Remove confusing lines in description. (Closes: #872564)
+  * [9322b62] Remove Testsuite: autopkgtest from d/conrol
+  * [8319624] Install gp_type.h into gnuplot-doc package. (Closes: #836213)
+  * [1d6993e] Remove dh-autoreconf from dependencies
+  * [6a0c630] Update symlinks on aglfn.txt
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 24 Oct 2017 22:06:34 +0200
+
 gnuplot (5.0.7+dfsg1-1) unstable; urgency=medium
 
   * [bad529e] New upstream version 5.0.7+dfsg1
