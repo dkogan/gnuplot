@@ -2,7 +2,6 @@ Source: gnuplot
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
 Uploaders: Anton Gladky <gladk@debian.org>
 Section: math
-Testsuite: autopkgtest
 Priority: optional
 Build-Depends: autoconf,
                automake,
