@@ -44,7 +44,7 @@ Architecture: all
 Depends: gnuplot-qt | gnuplot-x11 | gnuplot-nox,
          ${misc:Depends}
 Suggests: gnuplot-doc
-Description: Command-line driven interactive plotting program, version 5
+Description: Command-line driven interactive plotting program.
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
  for many printers, (La)TeX, (x)fig, Postscript, and so on. The X11-output
@@ -54,8 +54,7 @@ Description: Command-line driven interactive plotting program, version 5
  C-like language. Can perform smoothing, spline-fitting, or nonlinear fits,
  and can work with complex numbers.
  .
- This package is for transition and to install a full-featured gnuplot
- supporting the X11-output.
+ This metapackage is to install a full-featured gnuplot (-qt, -x11 or -nox).
 
 Package: gnuplot-doc
 Architecture: all
@@ -65,8 +64,7 @@ Depends: ${misc:Depends}
 Description: Command-line driven interactive plotting program. Doc-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
- for many printers, (La)TeX, (x)fig, Postscript, and so on. The X11-output
- is packaged in gnuplot-x11.
+ for many printers, (La)TeX, (x)fig, Postscript, and so on.
  .
  Data files and self-defined functions can be manipulated by the internal
  C-like language. Can perform smoothing, spline-fitting, or nonlinear fits,
@@ -121,12 +119,10 @@ Description: Command-line driven interactive plotting program. QT-package
  and can work with complex numbers.
  .
  This package contains the terminal driver that enables gnuplot to plot
- images interactively under X11. Most users will want this, it is however
- packaged separately so that low-end systems don't need X installed to use
- gnuplot.
+ images interactively using Qt.
  .
  The package provides gnuplot-x11 and gnuplot-nox terminals plus an
- additional QT-terminal for output (not default one).
+ additional QT-terminal for output.
 
 Package: gnuplot-x11
 Architecture: any
@@ -143,17 +139,14 @@ Replaces: gnuplot-qt,
 Description: Command-line driven interactive plotting program. X-package
  Gnuplot is a portable command-line driven interactive data and function
  plotting utility that supports lots of output formats, including drivers
- for many printers, (La)TeX, (x)fig, Postscript, and so on. The X11-output
- is packaged in gnuplot-x11.
+ for many printers, (La)TeX, (x)fig, Postscript, and so on.
  .
  Data files and self-defined functions can be manipulated by the internal
  C-like language. Can perform smoothing, spline-fitting, or nonlinear fits,
  and can work with complex numbers.
  .
  This package contains the terminal driver that enables gnuplot to plot
- images interactively under X11. Most users will want this, it is however
- packaged separately so that low-end systems don't need X installed to use
- gnuplot.
+ images interactively under X11.
 
 Package: gnuplot-data
 Architecture: all
