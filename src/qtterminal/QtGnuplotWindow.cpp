@@ -153,7 +153,10 @@ void QtGnuplotWindow::on_keyAction()
 void QtGnuplotWindow::print()
 {
 	QPrinter printer;
-	if (QPrintDialog(&printer, this).exec() == QDialog::Accepted)
+	printer.setDocName(tr("gnuplot-qt graph"));
+	QPrintDialog dialog(&printer, this);
+	dialog.setOption(QAbstractPrintDialog::PrintPageRange, false);
+	if (dialog.exec() == QDialog::Accepted)
 		m_widget->print(printer);
 }
 
@@ -296,10 +299,8 @@ void QtGnuplotWindow::processEvent(QtGnuplotEventType type, QDataStream& in)
 		in >> pos;
 		move(pos);
 	}
-#ifdef _WIN32
 	else if (type == GEPID)
 		in >> m_pid;
-#endif
 	else
 		m_widget->processEvent(type, in);
 }

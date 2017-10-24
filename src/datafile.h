@@ -1,5 +1,5 @@
 /*
- * $Id: datafile.h,v 1.49.2.2 2016/08/25 04:28:36 sfeam Exp $
+ * $Id: datafile.h,v 1.52.2.1 2017/07/20 18:32:12 sfeam Exp $
  */
 
 /* GNUPLOT - datafile.h */
@@ -104,6 +104,7 @@ extern struct udft_entry ydata_func; /* deprecated "thru" function */
 
 /* Returned to caller by df_readline() */
 extern char *df_tokens[];
+extern struct value df_strings[];	/* used only by TABLESTYLE */
 
 /* number of columns in first row of data return to user in STATS_columns */
 extern int df_last_col;
@@ -139,6 +140,7 @@ extern char *df_key_title;
 int df_open __PROTO((const char *, int, struct curve_points *));
 int df_readline __PROTO((double [], int));
 void df_close __PROTO((void));
+void df_init __PROTO((void));
 char * df_fgets __PROTO((FILE *));
 void df_showdata __PROTO((void));
 int df_2dbinary __PROTO((struct curve_points *));
