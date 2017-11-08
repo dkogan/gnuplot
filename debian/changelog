@@ -1,3 +1,12 @@
+gnuplot (5.2.2+dfsg1-1) unstable; urgency=medium
+
+  * [d1fb5bb] Update d/copyright
+  * [e346cfa] Update d/watch
+  * [9c49e48] New upstream version 5.2.2+dfsg1
+  * [133babd] Refresh patches
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 08 Nov 2017 21:00:44 +0100
+
 gnuplot (5.2.0+dfsg1-2) unstable; urgency=medium
 
   * [44dc17e] Replace libgd2-dev by libgd-dev in BD
