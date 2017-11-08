@@ -5,8 +5,6 @@ Files-Excluded:
   docs/README.ja
   docs/figure_missing.pdf
   docs/gnuplot.pdf
-  src/NeXT
-  src/OpenStep
   src/win
   win
   src/os2
