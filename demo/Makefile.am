@@ -26,26 +26,28 @@ check-prepare:
 check-local: check-noninteractive
 
 check-interactive: check-prepare $(BINARY_FILES)
-	FIT_LOG=
 	@if test -z "$(GNUTERM)" ; then \
 	  ( bdir=`pwd` ; PATH=$$bdir/../src:$$PATH \
+	    FIT_LOG="" \
 	    GNUPLOT_DRIVER_DIR=$$bdir/../src \
 	    GNUPLOT_LIB=$(srcdir) $(GNUPLOT) $(DEMO) ); \
 	else \
 	  ( bdir=`pwd` ; PATH=$$bdir/../src:$$PATH \
+	    FIT_LOG="" \
 	    GNUPLOT_DRIVER_DIR=$$bdir/../src \
 	    GNUTERM="$(GNUTERM)" \
 	    GNUPLOT_LIB=$(srcdir) $(GNUPLOT) $(DEMO) ); \
 	fi
 
 check-noninteractive: check-prepare $(BINARY_FILES)
-	FIT_LOG=
 	@if test -z "$(GNUTERM)" ; then \
 	  ( bdir=`pwd` ; PATH=$$bdir/../src:$$PATH \
+	    FIT_LOG="" \
 	    GNUPLOT_DRIVER_DIR=$$bdir/../src \
 	    GNUPLOT_LIB=$(srcdir) $(GNUPLOT) $(DEMO) </dev/null ); \
 	else \
 	  ( bdir=`pwd` ; PATH=$$bdir/../src:$$PATH\
+	    FIT_LOG="" \
 	    GNUPLOT_DRIVER_DIR=$$bdir/../src \
 	    GNUTERM="$(GNUTERM)" \
 	    GNUPLOT_LIB=$(srcdir) $(GNUPLOT) $(DEMO) </dev/null ); \
@@ -93,20 +95,20 @@ matrix_index.dem mgr.dem molecule.dem monotonic_spline.dem mouselab_1.dem \
 mouselab_2.dem mouselabels.dem mousevariables.dem multiaxis.dem \
 multimsh.dem multipalette.dem multiplt.dem named_var.dem nokey.dem \
 nonlinear1.dem nonlinear2.dem nonlinear3.dem nonlinear4.dem nonlinear5.dem \
-orbits.dem parallel.dem param.dem piecewise.dem pm3dcolors.dem pm3d.dem \
-pm3dgamma.dem pm3d_lighting.dem pointsize.dem polar.dem poldat.dem \
-prob2.dem probably_tux.dem prob.dem rainbow.dem random.dem rectangle.dem \
-rgba_lines.dem rgbalpha.dem rgb_variable.dem rotate_labels.dem rugplot.dem \
-running_avg.dem sampling.dem scatter.dem simple.dem singulr.dem \
-smooth.dem smooth_splines.dem solar_params.dem solar_path.dem \
-special_chars.dem spline.dem stats.dem steps.dem stringvar.dem \
-surface1.dem surface2.dem textbox.dem textcolor.dem textrotate.dem \
-tics.dem timedat.dem transparent.dem transparent_solids.dem ttics.dem \
-using.dem utf8.dem varcolor.dem vector.dem violinplot.dem volatile.dem \
-world2.dem world.dem zerror.dem demo.edf density.fnc hexa.fnc line.fnc \
-reflect.fnc gen-random.inc stat.inc GM1_sugar.pdb bldg.png GM1_bonds.r3d \
-blutux.rgb lena.rgb sound.par sound2.par start.par gnuplot.rot gnu-valley \
-random-points gpdemos.tcl html 
+nonlinear6.dem orbits.dem parallel.dem param.dem piecewise.dem \
+pm3dcolors.dem pm3d.dem pm3dgamma.dem pm3d_lighting.dem pointsize.dem \
+polar.dem poldat.dem prob2.dem probably_tux.dem prob.dem rainbow.dem \
+random.dem rectangle.dem rgba_lines.dem rgbalpha.dem rgb_variable.dem \
+rotate_labels.dem rugplot.dem running_avg.dem sampling.dem scatter.dem \
+simple.dem singulr.dem smooth.dem smooth_splines.dem solar_params.dem \
+solar_path.dem special_chars.dem spline.dem stats.dem steps.dem \
+stringvar.dem surface1.dem surface2.dem textbox.dem textcolor.dem \
+textrotate.dem tics.dem timedat.dem transparent.dem transparent_solids.dem \
+ttics.dem using.dem utf8.dem varcolor.dem vector.dem violinplot.dem \
+volatile.dem world2.dem world.dem zerror.dem demo.edf density.fnc \
+hexa.fnc line.fnc reflect.fnc gen-random.inc stat.inc GM1_sugar.pdb \
+bldg.png GM1_bonds.r3d blutux.rgb lena.rgb sound.par sound2.par start.par \
+gnuplot.rot gnu-valley random-points gpdemos.tcl html 
 ##m4-files-end
 
 Makefile.am: Makefile.am.in

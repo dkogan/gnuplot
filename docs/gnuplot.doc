@@ -1,4 +1,4 @@
-C RCS $Id: gnuplot.doc,v 1.1084.2.14 2017/09/03 03:38:37 sfeam Exp $
+C RCS $Id: gnuplot.doc,v 1.1084.2.23 2017/11/02 21:43:55 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -927,8 +927,8 @@ C  need @ in table, so end and restart the table !
  toward zero (-5/2 yields -2).
 
  The integer expression "1/0" may be used to generate an "undefined" flag,
- which causes a point to ignored.  Or you can use the pre-defined variable NaN
- to achieve the same result.  See `using` for an example.
+ which causes a point to be ignored.  Or you can use the pre-defined variable
+ NaN to achieve the same result.  See `using` for an example.
 =NaN
 
  Gnuplot can also perform simple operations on strings and string variables.
@@ -1079,7 +1079,7 @@ C  need @ in table, so end and restart the table !
 ^<tbody>
 ^<tr>    <td>gprintf("format",x,...)</td>    <td>any</td>    <td>string result from applying gnuplot's format parser</td></tr>
 ^<tr>    <td>sprintf("format",x,...)</td>    <td>multiple</td>    <td>string result from C-language sprintf</td></tr>
-^<tr>    <td>strlen("string")</td>    <td>string</td>    <td>int length of string in bytes</td></tr>
+^<tr>    <td>strlen("string")</td>    <td>string</td>    <td>number of characters in string</td></tr>
 ^<tr>    <td>strstrt("string","key")</td>    <td>strings</td>    <td>int index of first character of substring "key"</td></tr>
 ^<tr>    <td>substr("string",beg,end)</td>    <td>multiple</td>    <td>string "string"[beg:end]</td></tr>
 ^<tr>    <td>strftime("timeformat",t)</td>    <td>any</td>    <td>string result from applying gnuplot's time parser</td></tr>
@@ -1578,11 +1578,14 @@ C marker below is used to signal this to doc2html:
 4 strlen
 ?expressions functions strlen
 ?strlen
-#strlen("string") & string & int length of string in bytes\\
-%strlen("string")@string@int length of string in bytes
- `strlen("string")` returns the length of the string in bytes.  If the current 
- encoding supports multibyte characters, this may be larger than the number of
- characters in the string.
+#strlen("string") & string & number of characters in string\\
+%strlen("string")@string@number of characters in string
+ `strlen("string")` returns the number of characters in a string taking into
+ account the current encoding.  If the current encoding supports multibyte
+ characters (SJIS UTF8), this may be less than the number of bytes in the string.
+ If the string contains multibyte UTF8 characters but the current encoding is set
+ set to something other than UTF8, strlen("utf8string") will return a value that
+ is larger than the actual number of characters.
 4 strstrt
 ?expressions functions strstrt
 ?strstrt
@@ -2529,14 +2532,21 @@ Ffigure_newsyntax
 
 ?scope
 =scope
- The scope of an iteration variable is private to that iteration.
+ With one exception, gnuplot variables are global.
+ There is a single, persistent, list of active variables indexed by name.  
+ Assignment to a variable creates or replaces an entry in that list.
+ The only way to remove a variable from that list is the `undefine` command.
+
+ The single exception to this is the variable used in an iteration specifier.
+ The scope of the iteration variable is private to that iteration.
  You cannot permanently change the value of the iteration variable inside the
  iterated clause.  If the iteration variable has a value prior to iteration,
  that value will be retained or restored at the end of the iteration.
- E.g. the following clause will iterate 10 times, after which i is again "A".
+ For example, the following commands will print 1 2 3 4 5 6 7 8 9 10 A.
 
       i = "A"
-      do for [i=1:10] { i=10 }
+      do for [i=1:10] { print i; i=10; }
+      print i
 
 2 linetypes, colors, and styles
 ?linetypes
@@ -4053,12 +4063,17 @@ Ffigure_scaled_image
  values for the red, green, and blue components.  Thus 5D data (x,y,r,g,b) is
  needed for `plot` and 6D data (x,y,z,r,g,b) for `splot`.  The individual red,
  green, and blue components are assumed to lie in the range [0:255].
+ This matches the convention used in PNG and JPEG files (see `binary filetype`).
+ However some data files use an alternative convention in which RGB components
+ are floating point values in the range [0:1]. To use the `rgbimage` style with
+ such data, the color component values must be rescaled to the range [0:255].
 
  The `rgbalpha` style handles input pixels that contain alpha channel 
  (transparency) information in addition to the red, green, and blue components.
  Thus 6D data (x,y,r,g,b,a) is needed for `plot` and 7D data (x,y,z,r,g,b,a)
  for `splot`.  The r, g, b, and alpha components are assumed to lie in the range
- [0:255].
+ [0:255].  To plot data for which RGBA components are floating point values in
+ the range [0:1] you must rescale the components to lie in the range [0:255].
 3 transparency
 ?image transparency
 ?transparency
@@ -6554,11 +6569,13 @@ Ffigure_fenceplot
  The bandwidth used in the previous plot is stored in variable 
  GPVAL_KDENSITY_BANDWIDTH.
 4 special-filenames
+?special-filenames
 ?commands plot datafile special-filenames
 ?plot datafile special-filenames
 ?plot special-filenames
 ?datafile special-filenames
-?special-filenames
+?special-filenames ++
+?special-filenames +
 ?+
 ?++
  There are a few filenames that have a special meaning:  '', '-', '+' and '++'.
@@ -6592,7 +6609,6 @@ Ffigure_fenceplot
 
        plot $MYDATA, [t=-3:25:1] '+' using (t):(f(t)) 
 
-?special-filenames ++
  The pseudo-file '++' returns 2 columns of data forming a regular grid of [u,v]
  coordinates with the number of points along u controlled by `set samples` and
  the number of points along v controlled by `set isosamples`.  You must set
@@ -6630,6 +6646,13 @@ Ffigure_fenceplot
  (If you use both `'-'` and `''` on the same `plot` command, you'll need to
  have two sets of inline data, as in the example above.)
 
+4 piped-data
+?commands plot datafile piped-data
+?plot datafile piped-data
+?plot piped-data
+?piped-data
+?pipes
+=pipes
  On systems with a popen function, the datafile can be piped through a shell
  command by starting the file name with a '<'.  For example,
 
@@ -12208,6 +12231,24 @@ Ffigure_multiple_keys
  at the center of the polar plot to indicate that the plot lines and axes do
  not reach 0.  The axis line is drawn using the same line type as the plot
  border.  See `polar`, `rrange`, `rtics`, `rlabel`, `set grid`.
+3 rgbmax
+?commands set rgbmax
+?set rgbmax
+?rgbmax
+?unset rgbmax
+=rgbimage
+ Syntax:
+      set rgbmax {1.0 | 255}
+      unset rgbmax
+ The red/green/blue color components of an rgbimage plot are by default
+ interpreted as integers in the range [0:255].  `set rgbmax 1.0` tells the
+ program that data values used to generate the color components of a plot
+ with `rgbimage` or `rgbalpha` are floating point values in the range [0:1].
+ `unset rgbmax` returns to the default integer range [0:255].
+
+ Warning: This command is EXPERIMENTAL. Details may change.
+ In particular, future gnuplot versions may implement rgbmax as a per-file
+ or per-plot property rather than a global setting.
 3 rlabel
 ?commands set rlabel
 ?rlabel
@@ -12930,13 +12971,15 @@ Ffigure_multiple_keys
  rather than creating an actual plot on the current terminal. The flag character
  is "i" if the point is in the active range, "o" if it is out-of-range, or "u"
  if it is undefined.  The data format is determined by the format of the axis
- tickmarks (see `set format`), and the columns are separated by single spaces.
+ tickmarks (see `set format`). Columns are by default separated by whitespace.
+ See `with table` for a description of how to write a table to a csv file.
  This can be useful if you want to generate contours and then save them for
  further use.  The same method can be used to save interpolated data
  (see `set samples` and `set dgrid3d`).
 
  Syntax:
        set table {"outfile" | $datablock} {append}
+                 {separator {space|tab|comma|"<char>"}
        plot <whatever>
        unset table
 
@@ -12972,6 +13015,12 @@ Ffigure_multiple_keys
 
       plot <file> using ("File 1"):1:2:3 with table
       plot <file> using (sprintf("%4.2f",$1)) : (sprintf("%4.2f",$3)) with table
+
+=csv
+ To create a csv file use
+      set table "tab.csv" separator comma
+      plot <foo> using 1:2:3:4 with table
+
 3 terminal
 ?commands set terminal
 ?commands show terminal
@@ -13850,6 +13899,7 @@ Ffigure_multiple_keys
                   | ({"<label>"} <pos> {<level>} {,{"<label>"}...) }
                  {format "formatstring"} {font "name{,<size>}"} {{no}enhanced}
                  { numeric | timedate | geographic }
+                 {{no}logscale}
                  { rangelimited }
                  { textcolor <colorspec> }
        unset xtics
@@ -13903,10 +13953,32 @@ Ffigure_multiple_keys
  being displayed;  otherwise it has no effect.  Any previously specified tic
  frequency or position {and labels} are retained.
 
- Positions of the tics are calculated automatically by default or if the
- `autofreq` option is given; otherwise they may be specified in either of
- two forms:
+ Tic positions are calculated automatically by default or if the `autofreq`
+ option is given. 
 
+ A series of tic positions can be specified by giving either a tic interval
+ alone, or a start point, interval, and end point (see `xtics series`).
+
+ Individual tic positions can be specified individually by providing an
+ eplicit list of positions, where each position may have an associated
+ text label. See `xtics list`.
+ 
+ However they are specified, tics will only be plotted when in range.
+
+ Format (or omission) of the tic labels is controlled by `set format`, unless
+ the explicit text of a label is included in the `set xtics ("<label>")` form.
+
+ Minor (unlabeled) tics can be added automatically by the `set mxtics`
+ command, or at explicit positions by the `set xtics ("" <pos> 1, ...)` form.
+
+ The appearance of the tics (line style, line width etc.) is determined by the
+ border line (see `set border`), even if the tics are drawn at the axes.
+4 xtics series
+?set xtics series
+?xtics series
+ Syntax
+      set xtics <incr>
+      set xtics <start>, <incr>, <end>
  The implicit <start>, <incr>, <end> form specifies that a series of tics will
  be plotted on the axis between the values <start> and <end> with an increment
  of <incr>.  If <end> is not given, it is assumed to be infinity.  The
@@ -13943,13 +14015,22 @@ Ffigure_multiple_keys
  Make tics at 1, 100, 1e4, 1e6, 1e8.
        set logscale x; set xtics 1,100,1e8
 
- The explicit ("<label>" <pos> <level>, ...) form allows arbitrary tic
+4 xtics list
+?set xtics list
+?set xtics add
+?xtics list
+?xtics add
+ Syntax
+      set xtics {add} ("label1" <pos1> <level1>, "label2" <pos2> <level2>, ...) 
+
+ The explicit ("label" <pos> <level>, ...) form allows arbitrary tic
  positions or non-numeric tic labels.  In this form, the tics do not
  need to be listed in numerical order.  Each tic has a
- position, optionally with a label.  Note that the label is
- a string enclosed by quotes.  It may be a constant string, such as
- "hello", may contain formatting information for converting the
- position into its label, such as "%3f clients", or may be empty, "".
+ position, optionally with a label.
+
+ The label is a string enclosed by quotes or a string-valued expression.
+ It may contain formatting information for converting the position into its
+ label, such as "%3f clients", or it may be the empty string "".
  See `set format` for more information.  If no string is given, the
  default label (numerical) is used.
 
@@ -13982,17 +14063,6 @@ Ffigure_multiple_keys
 
  This will automatically generate tic marks every 0.5 along x, but will
  also add an explicit labeled tic mark at pi.
-
- However they are specified, tics will only be plotted when in range.
-
- Format (or omission) of the tic labels is controlled by `set format`, unless
- the explicit text of a label is included in the `set xtics ("<label>")` form.
-
- Minor (unlabeled) tics can be added automatically by the `set mxtics`
- command, or at explicit positions by the `set xtics ("" <pos> 1, ...)` form.
-
- The appearance of the tics (line style, line width etc.) is determined by the
- border line (see `set border`), even if the tics are drawn at the axes.
 4 xtics timedata
 ?set xtics timedata
 ?xtics timedata tics
@@ -14053,6 +14123,30 @@ Ffigure_multiple_keys
  If the xtics are left in the default state (`set xtics numeric`) the coordinate
  will be reported as a decimal number of degrees, and `format` will be assumed
  to contain normal numeric format specifiers rather than the special set above.
+
+ To output degrees/minutes/seconds in a context other than axis tics, such as
+ placing labels on a map, you can use the relative time format specifiers
+ %tH %tM %tS for strptime.  See `time_specifiers`, `strptime`.
+4 xtics logscale
+?set xtics logscale
+?xtics logscale
+=logscale
+ If the `logscale` attribute is set for a tic series along a log-scaled axis,
+ the tic interval is interpreted as a multiplicative factor rather than a
+ constant. For example:
+      # generate a series of tics at y=20 y=200 y=2000 y=20000
+      set log y
+      set ytics 20, 10, 50000 logscale
+ Note that no tic is placed at y=50000 because it is not in the series 2*10^x.
+ If the logscale property is disabled, the tic increment will be treated as
+ an additive constant even for a log-scaled axis.  For example:
+      # generate a series of tics at y=20 y=40 y=60 ... y=200
+      set log y
+      set yrange [20:200]
+      set ytics 20 nologscale
+ The `logscale` attribute is set automatically by the `set log` command,
+ so normally you do not need this keyword unless you want to force a 
+ constant tic interval as in the second example above.
 4 xtics rangelimited
 ?set xtics rangelimited
 ?xtics rangelimited
