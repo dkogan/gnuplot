@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: command.c,v 1.354.2.3 2017/08/30 18:37:06 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: command.c,v 1.354.2.8 2017/11/04 21:01:45 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - command.c */
@@ -3135,11 +3135,11 @@ is_history_command(const char *line)
     const char str[] = "hi$story";
 
     /* skip leading whitespace */
-    while (isblank((unsigned char) line[start]))
+    while (isspace((unsigned char) line[start]))
 	start++;
 
     /* find end of "token" */
-    while ((line[start + length] != NUL) && !isblank((unsigned char) line[start + length]))
+    while ((line[start + length] != NUL) && !isspace((unsigned char) line[start + length]))
 	length++;
 
     for (i = 0; i < length + after; i++) {
@@ -3636,10 +3636,6 @@ do_system_func(const char *cmd, char **output)
 #endif /* VMS || PIPES */
 
 }
-
-#if defined(_WIN32) && !defined(WEXITSTATUS)
-#define WEXITSTATUS(error) (error)
-#endif
 
 static int
 report_error(int ierr)

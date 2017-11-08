@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.1 2017/08/05 17:02:28 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.4 2017/09/15 18:40:38 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graph3d.c */
@@ -623,8 +623,9 @@ do_3dplot(
     struct termentry *t = term;
     int surface;
     struct surface_points *this_plot = NULL;
-    int xl, yl;
-    int xl_save, yl_save, xl_prev, yl_prev;
+    int xl = 0, yl = 0;
+    int xl_prev = 0, yl_prev = 0;
+    int xl_save, yl_save;
     transform_matrix mat;
     int key_count;
     TBOOLEAN key_pass = FALSE;
@@ -995,14 +996,20 @@ do_3dplot(
 	    draw_this_surface = (draw_surface && !this_plot->opt_out_of_surface);
 
 	    /* User-specified key locations can use the 2D code */
-	    if (this_plot->title_position && this_plot->title_position->scalex != character) {
+	    if (this_plot->title_position) {
 		xl_prev = xl;
 		yl_prev = yl;
-		map3d_position(this_plot->title_position, &xl, &yl, "key sample");
-		xl -=  (key->just == GPKEY_LEFT) ? key_text_left : key_text_right;
+		if (this_plot->title_position->scalex != character) {
+		    map3d_position(this_plot->title_position, &xl, &yl, "key sample");
+		    xl -=  (key->just == GPKEY_LEFT) ? key_text_left : key_text_right;
+		} else { 
+		    /* Option to label the end of the curve on the plot itself */
+		    attach_title_to_plot((struct curve_points *)this_plot, key);
+		}
 	    }
 
-	    if (lkey) {
+	    if (lkey
+	    &&  (!this_plot->title_position || this_plot->title_position->scalex != character)) {
 		if (key->textcolor.type != TC_DEFAULT)
 		    /* Draw key text in same color as key title */
 		    apply_pm3dcolor(&key->textcolor);
@@ -1128,7 +1135,8 @@ do_3dplot(
 	    }			/* switch(plot-style) plot proper */
 
 	    /* Next draw the key sample */
-	    if (lkey)
+	    if (lkey
+	    &&  (!this_plot->title_position || this_plot->title_position->scalex != character))
 	    switch (this_plot->plot_style) {
 	    case BOXES:	/* can't do boxes in 3d yet so use impulses */
 	    case FILLEDCURVES:
@@ -1207,15 +1215,15 @@ do_3dplot(
 
 	    }			/* switch(plot-style) key sample */
 
-	    /* move down one line in the key... */
-	    if (lkey)
-		NEXT_KEY_LINE();
-
-	    /* but not if the plot title was drawn somewhere else */
-	    if (this_plot->title_position && this_plot->title_position->scalex != character) {
+	    /* If the title went somewhere other than the key,
+	     * restore the previous key position.
+	     * Else move down one line in the key.
+	     */
+	    if (this_plot->title_position) {
 		xl = xl_prev;
 		yl = yl_prev;
-	    }
+	    } else if (lkey)
+		NEXT_KEY_LINE();
 
 	    /* Draw contours for previous surface */
 	    if (draw_contour && this_plot->contours != NULL) {

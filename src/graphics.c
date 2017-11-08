@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: graphics.c,v 1.554.2.7 2017/08/23 01:01:37 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: graphics.c,v 1.554.2.12 2017/10/31 01:23:30 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - graphics.c */
@@ -55,6 +55,7 @@ static char *RCSid() { return RCSid("$Id: graphics.c,v 1.554.2.7 2017/08/23 01:0
 #include "plot2d.h"		/* for boxwidth */
 #include "term_api.h"
 #include "util.h"
+#include "util3d.h"
 
 
 /* Externally visible/modifiable status variables */
@@ -70,6 +71,9 @@ t_position boff = {first_axes, first_axes, first_axes, 0.0, 0.0, 0.0};
 double bar_size = 1.0;
 int    bar_layer = LAYER_FRONT;
 struct lp_style_type bar_lp;
+
+/* 'set rgbmax {0|255}' */
+double rgbmax = 255;
 
 /* key placement is calculated in boundary, so we need file-wide variables
  * To simplify adjustments to the key, we set all these once [depends on
@@ -127,13 +131,13 @@ static int histeps_compare __PROTO((SORTFUNC_ARGS p1, SORTFUNC_ARGS p2));
 static void get_arrow __PROTO((struct arrow_def* arrow, int* sx, int* sy, int* ex, int* ey));
 static void map_position_double __PROTO((struct position* pos, double* x, double* y, const char* what));
 
-static void attach_title_to_plot __PROTO((struct curve_points *this_plot, legend_key *key));
-
 #ifdef EAM_OBJECTS
 static void plot_circles __PROTO((struct curve_points *plot));
 static void plot_ellipses __PROTO((struct curve_points *plot));
 static void do_rectangle __PROTO((int dimensions, t_object *this_object, fill_style_type *fillstyle));
 #endif
+
+static double rgbscale __PROTO((double rawvalue));
 
 static void draw_polar_circle __PROTO((double place));
 
@@ -700,12 +704,14 @@ do_plot(struct curve_points *plots, int pcount)
 	    ignore_enhanced(this_plot->title_no_enhanced);
 		/* don't write filename or function enhanced */
 	    if (localkey && this_plot->title && !this_plot->title_is_suppressed) {
-		if (!this_plot->title_position) {
+		/* If title is "at {end|beg}" do not draw it in the key */
+		if (!this_plot->title_position
+		||  this_plot->title_position->scalex != character) {
 		    key_count++;
 		    if (key->invert)
 			yl = key->bounds.ybot + yl_ref + key_entry_height/2 - yl;
+		    do_key_sample(this_plot, key, this_plot->title, xl, yl);
 		}
-		do_key_sample(this_plot, key, this_plot->title, xl, yl);
 	    }
 	    ignore_enhanced(FALSE);
 	}
@@ -1416,7 +1422,9 @@ plot_betweencurves(struct curve_points *plot)
 
 		if ((x1-xmid)*(xmid-x2) > 0)
 		    finish=2;
-	    } else if ((yu1-yl1)*(yu2-yl2) < 0) {
+	    } else if ((yu1-yl1) == 0 && (yu2-yl2) == 0) {
+		/* nothing */
+	    } else if ((yu1-yl1)*(yu2-yl2) <= 0) {
 	        /* Cheap test for intersection in the general case */
 	        xmid = (x1*(yl2-yu2) + x2*(yu1-yl1))
 		     / ((yu1-yl1) + (yl2-yu2));
@@ -3871,8 +3879,9 @@ plot_border()
 	(*term->move) (plot_bounds.xleft, plot_bounds.ytop);
 
 	if (border_west && axis_array[FIRST_Y_AXIS].ticdef.rangelimited) {
-		max = AXIS_MAP(FIRST_Y_AXIS,axis_array[FIRST_Y_AXIS].data_max);
-		min = AXIS_MAP(FIRST_Y_AXIS,axis_array[FIRST_Y_AXIS].data_min);
+		y_axis = FIRST_Y_AXIS;
+		max = map_y(axis_array[FIRST_Y_AXIS].data_max);
+		min = map_y(axis_array[FIRST_Y_AXIS].data_min);
 		(*term->move) (plot_bounds.xleft, max);
 		(*term->vector) (plot_bounds.xleft, min);
 		(*term->move) (plot_bounds.xleft, plot_bounds.ybot);
@@ -3883,8 +3892,9 @@ plot_border()
 	}
 
 	if (border_south && axis_array[FIRST_X_AXIS].ticdef.rangelimited) {
-		max = AXIS_MAP(FIRST_X_AXIS,axis_array[FIRST_X_AXIS].data_max);
-		min = AXIS_MAP(FIRST_X_AXIS,axis_array[FIRST_X_AXIS].data_min);
+		x_axis = FIRST_X_AXIS;
+		max = map_x(axis_array[FIRST_X_AXIS].data_max);
+		min = map_x(axis_array[FIRST_X_AXIS].data_min);
 		(*term->move) (min, plot_bounds.ybot);
 		(*term->vector) (max, plot_bounds.ybot);
 		(*term->move) (plot_bounds.xright, plot_bounds.ybot);
@@ -3895,8 +3905,9 @@ plot_border()
 	}
 
 	if (border_east && axis_array[SECOND_Y_AXIS].ticdef.rangelimited) {
-		max = AXIS_MAP(SECOND_Y_AXIS,axis_array[SECOND_Y_AXIS].data_max);
-		min = AXIS_MAP(SECOND_Y_AXIS,axis_array[SECOND_Y_AXIS].data_min);
+		y_axis = SECOND_Y_AXIS;
+		max = map_y(axis_array[SECOND_Y_AXIS].data_max);
+		min = map_y(axis_array[SECOND_Y_AXIS].data_min);
 		(*term->move) (plot_bounds.xright, min);
 		(*term->vector) (plot_bounds.xright, max);
 		(*term->move) (plot_bounds.xright, plot_bounds.ytop);
@@ -3907,8 +3918,9 @@ plot_border()
 	}
 
 	if (border_north && axis_array[SECOND_X_AXIS].ticdef.rangelimited) {
-		max = AXIS_MAP(SECOND_X_AXIS,axis_array[SECOND_X_AXIS].data_max);
-		min = AXIS_MAP(SECOND_X_AXIS,axis_array[SECOND_X_AXIS].data_min);
+		x_axis = SECOND_X_AXIS;
+		max = map_x(axis_array[SECOND_X_AXIS].data_max);
+		min = map_x(axis_array[SECOND_X_AXIS].data_min);
 		(*term->move) (max, plot_bounds.ytop);
 		(*term->vector) (min, plot_bounds.ytop);
 		(*term->move) (plot_bounds.xright, plot_bounds.ytop);
@@ -4109,30 +4121,49 @@ place_parallel_axes(struct curve_points *first_plot, int pcount, int layer)
  * Label the curve by placing its title at one end of the curve.
  * This option is independent of the plot key, but uses the same
  * color/font/text options controlled by "set key".
+ * This routine is shared by 2D and 3D plots.
  */
-static void
+void
 attach_title_to_plot(struct curve_points *this_plot, legend_key *key)
 {
-    struct termentry *t = term;
+    struct coordinate *points;
+    int npoints;
     int index, x, y;
+    TBOOLEAN is_3D;
 
     if (this_plot->plot_type == NODATA)
 	return;
 
+    /* This routine handles both 2D and 3D plots */
+    if (this_plot->plot_type == DATA3D || this_plot->plot_type == FUNC3D) {
+	points = ((struct surface_points *)this_plot)->iso_crvs->points;
+	npoints = ((struct surface_points *)this_plot)->iso_crvs->p_count;
+	is_3D = TRUE;
+    } else {
+	points = this_plot->points;
+	npoints = this_plot->p_count;
+	is_3D = FALSE;
+    }
+
     /* beginning or end of plot trace */
     if (this_plot->title_position->x > 0) {
-	for (index=this_plot->p_count-1; index > 0; index--)
-	    if (this_plot->points[index].type == INRANGE)
+	for (index = npoints-1; index > 0; index--)
+	    if (points[index].type == INRANGE)
 		break;
     } else {
-	for (index=0; index < this_plot->p_count-1; index++)
-	    if (this_plot->points[index].type == INRANGE)
+	for (index=0; index < npoints-1; index++)
+	    if (points[index].type == INRANGE)
 		break;
     }
-    if (this_plot->points[index].type != INRANGE)
+    if (points[index].type != INRANGE)
 	return;
-    x = map_x(this_plot->points[index].x);
-    y = map_y(this_plot->points[index].y);
+
+    if (is_3D) {
+	map3d_xy(points[index].x, points[index].y, points[index].z, &x, &y);
+    } else {
+	x = map_x(points[index].x);
+	y = map_y(points[index].y);
+    }
 
     if (key->textcolor.type == TC_VARIABLE)
 	/* Draw key text in same color as plot */
@@ -4142,7 +4173,7 @@ attach_title_to_plot(struct curve_points *this_plot, legend_key *key)
 	apply_pm3dcolor(&key->textcolor);
     else
 	/* Draw key text in black */
-	(*t->linetype)(LT_BLACK);
+	(*term->linetype)(LT_BLACK);
 
     write_multiline(x, y, this_plot->title,
     	(JUSTIFY)this_plot->title_position->y,
@@ -4438,14 +4469,17 @@ check_for_variable_color(struct curve_points *plot, double *colorvalue)
 	return FALSE;
 }
 
-
-/* Similar to HBB's comment above, this routine is shared with
- * graph3d.c, so it shouldn't be in this module (graphics.c).
- * However, I feel that 2d and 3d graphing routines should be
- * made as much in common as possible.  They seem to be
- * bifurcating a bit too much.  (Dan Sebald)
+/* rgbscale
+ * RGB image color components are normally in the range [0:255] but some
+ * data conventions may use [0:1] instead.  This does the conversion.
  */
-#include "util3d.h"
+static double
+rgbscale( double component )
+{
+    if (rgbmax != 255.)
+	component = 255. * component/rgbmax;
+    return component > 255 ? 255 : component < 0 ? 0 : component;
+}
 
 /* process_image:
  *

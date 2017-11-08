@@ -1,12 +1,12 @@
 dnl Process this file with autoconf to produce a configure script.
 dnl configure.in for gnuplot on Unix.
 dnl
-dnl $Id: configure.ac,v 1.30.2.12 2017/09/03 03:43:58 sfeam Exp $
+dnl $Id: configure.ac,v 1.30.2.17 2017/11/04 21:01:45 sfeam Exp $
 dnl
 dnl this is actually major.minor ...
 dnl note that for a non-beta release, we need to disable DEVELOPMENT_RELEASE
 dnl
-AC_INIT([gnuplot],[5.2.0])
+AC_INIT([gnuplot],[5.2.2])
 AC_CONFIG_SRCDIR(src/graphics.c)
 AC_PREREQ([2.69])
 AC_CONFIG_HEADERS(config.h:config.hin)
@@ -146,11 +146,11 @@ if test "$with_latex" = yes; then
     [texdir is not given and there is no kpsexpand, please tell where to install])
   dnl texdir has priority
   if test "$TEXDIR" = "no"; then
-    if test "x$prefix" != "xNONE"; then
-      TEXDIR=${prefix}/share/texmf
-    else
-      TEXDIR=`$KPSEXPAND '$TEXMFLOCAL'`
-      if test "x$TEXDIR" = "x" -o "$TEXDIR" = "\$TEXMFLOCAL"; then
+    TEXDIR=`$KPSEXPAND '$TEXMFLOCAL'`
+    if test "x$TEXDIR" = "x" -o "$TEXDIR" = "\$TEXMFLOCAL"; then
+      if test "x$prefix" != "xNONE"; then
+        TEXDIR=${prefix}/share/texmf
+      else
         TEXDIR=${ac_default_prefix}/share/texmf
       fi
     fi
@@ -227,6 +227,8 @@ fi
 if test "$ac_cv_header_sys_stat_h" = yes; then
   AC_HEADER_STAT
 fi
+
+AC_HEADER_SYS_WAIT
 
 dnl Check for external functions plugin infrastructure
 AC_ARG_ENABLE(plugins,dnl
@@ -997,7 +999,7 @@ fi
 
 if test "${enable_wxwidgets_ok}" = yes ; then
   WX_CXXFLAGS="`$WX_CONFIG --cxxflags | sed 's/-fno-exceptions//'` $CAIROPANGO_CFLAGS"
-  WX_LIBS="`$WX_CONFIG --libs` $CAIROPANGO_LIBS"
+  WX_LIBS="`$WX_CONFIG --libs` $CAIROPANGO_LIBS $LIBRARIES_FOR_X"
 
   dnl Check for fork(), used for the 'persist' effect
   AC_FUNC_FORK

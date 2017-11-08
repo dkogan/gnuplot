@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: show.c,v 1.385.2.1 2017/06/10 18:05:14 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: show.c,v 1.385.2.3 2017/10/10 03:55:44 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - show.c */
@@ -59,6 +59,7 @@ static char *RCSid() { return RCSid("$Id: show.c,v 1.385.2.1 2017/06/10 18:05:14
 #include "plot3d.h"
 #include "save.h"
 #include "tables.h"
+#include "tabulate.h"
 #include "util.h"
 #include "term_api.h"
 #include "variable.h"
@@ -123,6 +124,7 @@ static void show_palette_colornames __PROTO((void));
 static void show_colorbox __PROTO((void));
 static void show_pointsize __PROTO((void));
 static void show_pointintervalbox __PROTO((void));
+static void show_rgbmax __PROTO((void));
 static void show_encoding __PROTO((void));
 static void show_decimalsign __PROTO((void));
 static void show_fit __PROTO((void));
@@ -160,6 +162,7 @@ static void show_loadpath __PROTO((void));
 static void show_fontpath __PROTO((void));
 static void show_zero __PROTO((void));
 static void show_datafile __PROTO((void));
+static void show_table __PROTO((void));
 static void show_micro __PROTO((void));
 static void show_minus_sign __PROTO((void));
 #ifdef USE_MOUSE
@@ -382,6 +385,9 @@ show_command()
     case S_POINTSIZE:
 	show_pointsize();
 	break;
+    case S_RGBMAX:
+	show_rgbmax();
+	break;
     case S_DECIMALSIGN:
 	show_decimalsign();
 	break;
@@ -575,6 +581,9 @@ show_command()
 	break;
     case S_DATAFILE:
 	show_datafile();
+	break;
+    case S_TABLE:
+	show_table();
 	break;
 #ifdef USE_MOUSE
     case S_MOUSE:
@@ -797,6 +806,7 @@ show_all()
     show_pm3d();
     show_pointsize();
     show_pointintervalbox();
+    show_rgbmax();
     show_encoding();
     show_decimalsign();
     show_fit();
@@ -2531,6 +2541,14 @@ show_pointintervalbox()
     fprintf(stderr, "\tpointintervalbox is %g\n", pointintervalbox);
 }
 
+/* process 'show rgbmax' command */
+static void
+show_rgbmax()
+{
+    SHOW_ALL_NL;
+    fprintf(stderr, "\tRGB image color components are in range [0:%g]\n", rgbmax);
+}
+
 
 /* process 'show encoding' command */
 static void
@@ -3101,6 +3119,23 @@ show_datafile()
 
     if (!END_OF_COMMAND)
 	c_token++;
+}
+
+/* process 'show table' command */
+static void
+show_table()
+{
+    char foo[2] = {0,0};
+    foo[0] = (table_sep && *table_sep) ? *table_sep : '\t';
+    SHOW_ALL_NL;
+    if (table_mode)
+	fprintf(stderr, "\ttable mode is on, field separator %s\n",
+		foo[0] == '\t' ? "tab" :
+		foo[0] == ',' ? "comma" :
+		foo[0] == ' ' ? "whitespace" :
+		foo);
+    else
+	fprintf(stderr, "\ttable mode is off\n");
 }
 
 #ifdef USE_MOUSE

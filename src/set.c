@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.558.2.3 2017/08/12 06:55:45 markisch Exp $"); }
+static char *RCSid() { return RCSid("$Id: set.c,v 1.558.2.6 2017/10/10 03:55:43 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - set.c */
@@ -110,7 +110,7 @@ static void set_margin __PROTO((t_position *));
 static void set_minus_sign __PROTO((void));
 static void set_micro __PROTO((void));
 static void set_missing __PROTO((void));
-static void set_separator __PROTO((void));
+static void set_separator __PROTO((char **));
 static void set_datafile_commentschars __PROTO((void));
 static void set_monochrome __PROTO((void));
 #ifdef USE_MOUSE
@@ -132,6 +132,7 @@ static void set_object __PROTO((void));
 static void set_obj __PROTO((int, int));
 #endif
 static void set_psdir __PROTO((void));
+static void set_rgbmax __PROTO((void));
 static void set_samples __PROTO((void));
 static void set_size __PROTO((void));
 static void set_style __PROTO((void));
@@ -375,7 +376,7 @@ set_command()
 	    if (almost_equals(++c_token,"miss$ing"))
 		set_missing();
 	    else if (almost_equals(c_token,"sep$arators"))
-		set_separator();
+		set_separator(&df_separators);
 	    else if (almost_equals(c_token,"com$mentschars"))
 		set_datafile_commentschars();
 	    else if (almost_equals(c_token,"bin$ary"))
@@ -449,6 +450,9 @@ set_command()
 #endif
 	case S_SAMPLES:
 	    set_samples();
+	    break;
+	case S_RGBMAX:
+	    set_rgbmax();
 	    break;
 	case S_SIZE:
 	    set_size();
@@ -2881,11 +2885,11 @@ set_minus_sign()
 }
 
 static void
-set_separator()
+set_separator(char **xx_separators)
 {
     c_token++;
-    free(df_separators);
-    df_separators = NULL;
+    free(*xx_separators);
+    *xx_separators = NULL;
 
     if (END_OF_COMMAND)
 	return;
@@ -2893,12 +2897,12 @@ set_separator()
     if (almost_equals(c_token, "white$space")) {
 	c_token++;
     } else if (equals(c_token, "comma")) {
-	df_separators = gp_strdup(",");
+	*xx_separators = gp_strdup(",");
 	c_token++;
     } else if (equals(c_token, "tab") || equals(c_token, "\'\\t\'")) {
-	df_separators = gp_strdup("\t");
+	*xx_separators = gp_strdup("\t");
 	c_token++;
-    } else if (!(df_separators = try_to_get_string())) {
+    } else if (!(*xx_separators = try_to_get_string())) {
 	int_error(c_token, "expected \"<separator_char>\"");
     }
 }
@@ -4531,6 +4535,18 @@ set_obj(int tag, int obj_type)
 }
 #endif
 
+static void
+set_rgbmax()
+{
+    c_token++;
+    if (END_OF_COMMAND)
+	rgbmax = 255;
+    else
+	rgbmax = real_expression();
+    if (rgbmax <= 0)
+	rgbmax = 255;
+}
+
 /* process 'set samples' command */
 static void
 set_samples()
@@ -4845,6 +4861,10 @@ set_table()
 	if (!(table_outfile = fopen(tablefile, (append ? "a" : "w"))))
 	   os_error(filename_token, "cannot open table output file");
 	free(tablefile);
+    }
+
+    if (almost_equals(c_token,"sep$arator")) {
+	set_separator(&table_sep);
     }
 
     table_mode = TRUE;
@@ -6411,8 +6431,10 @@ parse_label_options( struct text_label *this_label, int ndim)
 	    this_label->rotate = rotate;
 	if (set_layer)
 	    this_label->layer = layer;
-	if (set_font)
+	if (set_font) {
+	    free(this_label->font);
 	    this_label->font = font;
+	}
 	if (set_textcolor)
 	    this_label->textcolor = textcolor;
 	if ((loc_lp.flags & LP_NOT_INITIALIZED) == 0)
