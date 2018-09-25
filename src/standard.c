@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: standard.c,v 1.34 2016/01/15 05:06:51 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: standard.c,v 1.33 2015/01/20 02:10:43 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - standard.c */

@@ -1,5 +1,5 @@
 /*
- * $Id: external.h,v 1.3 2016/07/21 10:13:27 markisch Exp $
+ * $Id: external.h,v 1.2 2016/05/08 13:19:44 markisch Exp $
  */
 /* GNUPLOT - external.h */
 

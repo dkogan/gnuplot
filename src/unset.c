@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: unset.c,v 1.254.2.2 2017/10/10 03:55:45 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - unset.c */
 
 /*[
@@ -815,6 +811,8 @@ unset_cntrparam()
     contour_order = DEFAULT_CONTOUR_ORDER;
     contour_levels = DEFAULT_CONTOUR_LEVELS;
     contour_levels_kind = LEVELS_AUTO;
+    contour_firstlinetype = 0;
+    contour_sortlevels = FALSE;
 }
 
 /* process 'unset cntrlabel' command */
@@ -944,6 +942,7 @@ unset_grid()
 	axis_array[i].gridminor = FALSE;
     }
     polar_grid_angle = 0;
+    grid_vertical_lines = FALSE;
 }
 
 
@@ -1436,7 +1435,6 @@ unset_pm3d()
     /* reset styles, required to 'plot something' after e.g. 'set pm3d map' */
     if (data_style == PM3DSURFACE) data_style = POINTSTYLE;
     if (func_style == PM3DSURFACE) func_style = LINES;
-    pm3d.border.l_type = LT_NODRAW;
 }
 
 

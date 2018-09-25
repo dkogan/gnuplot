@@ -1,5 +1,5 @@
 /*
- * $Id: readline.h,v 1.12 2016/05/25 14:20:47 markisch Exp $
+ * $Id: readline.h,v 1.11 2008/12/12 21:06:13 sfeam Exp $
  */
 
 /* GNUPLOT - readline.h */
@@ -59,6 +59,12 @@ char *readline(const char *);
 
 #elif defined(HAVE_LIBREADLINE) || defined(HAVE_LIBEDITLINE)
 int getc_wrapper(FILE* fp);
+#endif
+
+#if defined(HAVE_LIBREADLINE) && defined(HAVE_READLINE_SIGNAL_HANDLER)
+void wrap_readline_signal_handler(void);
+#else
+#define wrap_readline_signal_handler()
 #endif
 
 #endif /* GNUPLOT_READLINE_H */

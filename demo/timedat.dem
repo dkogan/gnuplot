@@ -1,5 +1,5 @@
 #
-# $Id: timedat.dem,v 1.13.2.2 2017/09/25 19:59:17 sfeam Exp $
+# $Id: timedat.dem,v 1.13.2.1 2017/09/03 23:32:22 sfeam Exp $
 #
 
 set title "Fsteps plot\nwith date and time as x-values"

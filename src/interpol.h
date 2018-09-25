@@ -1,5 +1,5 @@
 /*
- * $Id: interpol.h,v 1.11 2017/03/16 18:16:12 sfeam Exp $
+ * $Id: interpol.h,v 1.10 2015/06/26 20:51:18 sfeam Exp $
  */
 
 /* GNUPLOT - interpol.h */

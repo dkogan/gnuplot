@@ -1,5 +1,5 @@
 /*
- * $Id: variable.h,v 1.18 2017/05/05 06:09:32 sfeam Exp $
+ * $Id: variable.h,v 1.17 2008/03/18 00:16:33 sfeam Exp $
  */
 
 /* GNUPLOT - variable.h */

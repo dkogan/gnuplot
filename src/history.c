@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: history.c,v 1.41 2016/07/21 05:50:38 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - history.c */
 
 /*[
@@ -351,6 +347,7 @@ history_search_prefix(const char *string, int direction)
 }
 #endif
 
+#ifdef GNUPLOT_HISTORY
 
 /* routine to read history entries from a file,
  * this complements write_history and is necessary for
@@ -390,6 +387,7 @@ gp_read_history(const char *filename)
 	return errno;
     }
 }
+#endif
 
 
 #ifdef USE_READLINE

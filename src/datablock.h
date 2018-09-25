@@ -1,5 +1,5 @@
 /*
- * $Id: datablock.h,v 1.3.4.1 2017/08/30 18:37:06 sfeam Exp $
+ * $Id: datablock.h,v 1.3 2014/04/05 06:17:08 markisch Exp $
  */
 void datablock_command __PROTO((void));
 char **get_datablock __PROTO((char *name));

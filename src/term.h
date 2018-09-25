@@ -1,5 +1,5 @@
 /*
- * $Id: term.h,v 1.72.2.1 2017/05/22 20:39:19 sfeam Exp $
+ * $Id: term.h,v 1.72 2017/05/18 21:18:57 sfeam Exp $
  */
 
 /* GNUPLOT - term.h */

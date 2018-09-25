@@ -1,5 +1,5 @@
 /*
- * $Id: jitter.c,v 1.4 2015/12/19 21:45:35 sfeam Exp $
+ * $Id: jitter.c,v 1.3 2015/10/29 19:24:55 sfeam Exp $
  */
 /*
  * This file contains routines used to support the "set jitter" option.

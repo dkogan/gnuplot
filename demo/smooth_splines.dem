@@ -1,5 +1,5 @@
 #
-# $Id: smooth_splines.dem,v 1.1 2017/01/04 01:00:24 sfeam Exp $
+# $Id: smooth_splines.dem,v 1.11 2016/11/05 22:07:21 sfeam Exp $
 #
 # First part of old mgr.dem
 # show same data with various spline smoothing choices

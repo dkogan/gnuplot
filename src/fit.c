@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: fit.c,v 1.170.2.2 2017/07/28 01:35:23 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: fit.c,v 1.170.2.1 2017/07/22 22:07:58 sfeam Exp $"); }
 #endif
 
 /*  NOTICE: Change of Copyright Status

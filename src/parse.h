@@ -1,5 +1,5 @@
 /*
- * $Id: parse.h,v 1.39 2017/04/19 06:20:45 sfeam Exp $
+ * $Id: parse.h,v 1.38 2017/02/04 23:59:27 sfeam Exp $
  */
 
 /* GNUPLOT - parse.h */

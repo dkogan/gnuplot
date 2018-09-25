@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.4 2017/09/15 18:40:38 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - graph3d.c */
 
 /*[
@@ -55,6 +51,7 @@ static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.4 2017/09/15 18:40
 #include "alloc.h"
 #include "axis.h"
 #include "command.h"
+#include "contour.h"
 #include "gadgets.h"
 #include "hidden3d.h"
 #include "misc.h"
@@ -859,7 +856,9 @@ do_3dplot(
     if (timelabel.text) {
 	unsigned int x, y;
 	x = t->v_char;
-	y = timelabel_bottom ? page_bounds.ybot : page_bounds.ytop;
+	y = timelabel_bottom
+	  ? yoffset * Y_AXIS.max + t->v_char
+	  : plot_bounds.ytop - t->v_char;
 	do_timelabel(x,y);
     }
 
@@ -1230,13 +1229,10 @@ do_3dplot(
 		struct gnuplot_contours *cntrs = this_plot->contours;
 		struct lp_style_type thiscontour_lp_properties;
 		static char *thiscontour_label = NULL;
+		TBOOLEAN save_hidden3d;
 		int ic = 1;	/* ic will index the contour linetypes */
 
 		thiscontour_lp_properties = this_plot->lp_properties;
-		/* EAM April 2015 - Disabled this, but I'm not really sure */
-		/* Maybe this is now a dashtype correction?                */
-		/* thiscontour_lp_properties.l_type += (hidden3d ? 1 : 0); */
-
 		term_apply_lp_properties(&(thiscontour_lp_properties));
 
 		while (cntrs) {
@@ -1250,22 +1246,27 @@ do_3dplot(
 			    set_color( cb2gray( z2cb(cntrs->z) ) );
 			else {
 			    struct lp_style_type ls = thiscontour_lp_properties;
-			    if (thiscontour_lp_properties.l_type == LT_COLORFROMCOLUMN) {
-		    		thiscontour_lp_properties.l_type = 0;
-			    }
+			    int contour_linetype;
 			    ic++;	/* Increment linetype used for contour */
-			    if (prefer_line_styles) {
-				lp_use_properties(&ls, this_plot->hidden3d_top_linetype + ic);
-			    } else {
-				/* The linetype itself is passed to hidden3d processing */
-				/* EAM Apr 2015 - not sure why this is "ic -1" but otherwise */
-				/* hidden3d contours are colored off by one (Bug #1603).     */
-				thiscontour_lp_properties.l_type = 
-					this_plot->hidden3d_top_linetype + ic -1;
-				/* otherwise the following would be sufficient */
-				load_linetype(&ls, this_plot->hidden3d_top_linetype + ic);
-			    }
+
+			    /* First contour line type defaults to surface linetype + 1  */
+			    /* but can be changed using 'set cntrparams firstlinetype N' */
+			    if (contour_firstlinetype > 0)
+				contour_linetype = contour_firstlinetype + ic - 2;
+			    else
+				contour_linetype = this_plot->hidden3d_top_linetype + ic;
+
+			    /* hidden3d processing looks directly at l_type */
+			    /* for other purposes the line color is set by load_linetype */
+			    if (hidden3d)
+				thiscontour_lp_properties.l_type = contour_linetype - 1;
+			    load_linetype(&ls, contour_linetype);
+
 			    thiscontour_lp_properties.pm3d_color = ls.pm3d_color;
+			    thiscontour_lp_properties.l_width = ls.l_width
+							      * this_plot->lp_properties.l_width;
+			    thiscontour_lp_properties.d_type = ls.d_type;
+			    thiscontour_lp_properties.custom_dash_pattern = ls.custom_dash_pattern;
 			    term_apply_lp_properties(&thiscontour_lp_properties);
 			}
 
@@ -1317,7 +1318,11 @@ do_3dplot(
 			/* treat all the above like 'lines' */
 		    case LINES:
 		    case PM3DSURFACE:
+			save_hidden3d = hidden3d;
+			if (this_plot->opt_out_of_hidden3d)
+			    hidden3d = FALSE;
 			cntr3d_lines(cntrs, &thiscontour_lp_properties);
+			hidden3d = save_hidden3d;
 			break;
 
 		    case LINESPOINTS:
@@ -2046,8 +2051,8 @@ cntr3d_labels(struct gnuplot_contours *cntr, char *level_text, struct text_label
 /* map xmin | xmax to 0 | 1 and same for y
  * 0.1 avoids any rounding errors
  */
-#define MAP_HEIGHT_X(x) ( (int) (((x)-X_AXIS.min)/(X_AXIS.max-X_AXIS.min)+0.1) )
-#define MAP_HEIGHT_Y(y) ( (int) (((y)-Y_AXIS.min)/(Y_AXIS.max-Y_AXIS.min)+0.1) )
+#define MAP_HEIGHT_X(x) ( ((x)-X_AXIS.min)/(X_AXIS.max-X_AXIS.min) > 0.9 ? 1 : 0 )
+#define MAP_HEIGHT_Y(y) ( ((y)-Y_AXIS.min)/(Y_AXIS.max-Y_AXIS.min) > 0.9 ? 1 : 0 )
 
 /* if point is at corner, update height[][] and depth[][]
  * we are still assuming that extremes of surfaces are at corners,
@@ -2642,6 +2647,16 @@ xtick_callback(
 	draw3d_line(&v1, &v3, &grid);
 	(t->layer)(TERM_LAYER_END_GRID);
     }
+    /* Vertical grid lines (in yz plane) */
+    if (grid_vertical_lines && grid.l_type > LT_NODRAW) {
+	vertex v4, v5;
+	double which_face = (surface_rot_x > 90 && surface_rot_x < 270) ? xaxis_y : other_end;
+	(t->layer)(TERM_LAYER_BEGIN_GRID);
+	map3d_xyz(place, which_face, Z_AXIS.min, &v4);
+	map3d_xyz(place, which_face, ceiling_z, &v5);
+	draw3d_line(&v4, &v5, &grid);
+	(t->layer)(TERM_LAYER_END_GRID);
+    }
     if ((X_AXIS.ticmode & TICS_ON_AXIS)
 	&& !Y_AXIS.log
 	&& inrange (0.0, Y_AXIS.min, Y_AXIS.max)
@@ -2762,6 +2777,16 @@ ytick_callback(
 	(t->layer)(TERM_LAYER_BEGIN_GRID);
 	map3d_xyz(other_end, place, base_z, &v3);
 	draw3d_line(&v1, &v3, &grid);
+	(t->layer)(TERM_LAYER_END_GRID);
+    }
+    /* Vertical grid lines (in xz plane) */
+    if (grid_vertical_lines && grid.l_type > LT_NODRAW) {
+	vertex v4, v5;
+	double which_face = (surface_rot_x > 90 && surface_rot_x < 270) ? yaxis_x : other_end;
+	(t->layer)(TERM_LAYER_BEGIN_GRID);
+	map3d_xyz(which_face, place, Z_AXIS.min, &v4);
+	map3d_xyz(which_face, place, ceiling_z, &v5);
+	draw3d_line(&v4, &v5, &grid);
 	(t->layer)(TERM_LAYER_END_GRID);
     }
     if (Y_AXIS.ticmode & TICS_ON_AXIS

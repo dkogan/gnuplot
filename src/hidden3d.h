@@ -1,5 +1,5 @@
 /*
- * $Id: hidden3d.h,v 1.14 2017/02/16 23:52:30 sfeam Exp $
+ * $Id: hidden3d.h,v 1.13 2013/06/27 19:37:14 sfeam Exp $
  */
 
 /* GNUPLOT - hidden3d.h */

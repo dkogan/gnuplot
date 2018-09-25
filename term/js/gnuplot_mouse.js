@@ -1,5 +1,5 @@
 /*
- * $Id: gnuplot_mouse.js,v 1.28 2017/02/17 21:27:53 sfeam Exp $
+ * $Id: gnuplot_mouse.js,v 1.27 2017/02/17 20:42:17 sfeam Exp $
  */
     gnuplot.mouse_version = " 17 February 2017";
 
