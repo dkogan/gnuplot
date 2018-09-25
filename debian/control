@@ -147,6 +147,7 @@ Description: Command-line driven interactive plotting program. X-package
  images interactively under X11.
 
 Package: gnuplot-data
+Multi-Arch: foreign
 Architecture: all
 Section: doc
 Depends: aglfn,
