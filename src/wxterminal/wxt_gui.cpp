@@ -1,5 +1,5 @@
 /*
- * $Id: wxt_gui.cpp,v 1.170 2017/04/14 18:01:06 sfeam Exp $
+ * $Id: wxt_gui.cpp,v 1.169 2017/03/02 01:22:07 sfeam Exp $
  */
 
 /* GNUPLOT - wxt_gui.cpp */
@@ -3925,6 +3925,10 @@ int wxt_waitforinput(int options)
 					      NULL /* not watching for write-ready */,
 					      NULL /* not watching for exceptions */,
 					      timeout );
+		if (n_changed_fds < 0 && errno == EINTR) {
+			wrap_readline_signal_handler();
+			continue;
+		}
 
 		if (n_changed_fds < 0) {
 			if (paused_for_mouse)

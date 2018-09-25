@@ -1,5 +1,5 @@
 /*
- * $Id: gp_time.h,v 1.9.4.1 2017/09/25 19:59:19 sfeam Exp $
+ * $Id: gp_time.h,v 1.9 2013/04/05 18:36:53 sfeam Exp $
  */
 
 /* GNUPLOT - gp_time.h */

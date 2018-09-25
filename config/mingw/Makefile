@@ -1,5 +1,5 @@
 # Hello, emacs: this is a -*- Makefile -*-
-# $Id: Makefile,v 1.72.2.4 2017/07/31 02:02:24 sfeam Exp $
+# $Id: Makefile,v 1.72.2.3 2017/07/30 08:24:24 markisch Exp $
 #
 # GNUPLOT Makefile for MinGW/MSYS or MinGW-w64/MSYS2 on Windows 
 #

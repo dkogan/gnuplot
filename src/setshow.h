@@ -1,5 +1,5 @@
 /*
- * $Id: setshow.h,v 1.56 2016/11/18 08:20:57 markisch Exp $
+ * $Id: setshow.h,v 1.55 2015/12/19 21:45:35 sfeam Exp $
  */
 
 /* GNUPLOT - setshow.h */

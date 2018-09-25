@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: show.c,v 1.385.2.3 2017/10/10 03:55:44 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - show.c */
 
 /*[
@@ -1360,6 +1356,11 @@ show_contour()
 		contour_format, clabel_font ? clabel_font : "");
 	fprintf(stderr, "\ton-plot labels placed at segment %d with interval %d\n",
 		clabel_start, clabel_interval);
+	if (contour_firstlinetype > 0)
+		fprintf(stderr, "\tfirst contour linetype will be %d\n", contour_firstlinetype);
+	else
+		fprintf(stderr, "\tfirst contour linetype will be chosen automatically\n");
+	fprintf(stderr, "\tcontour levels will be %ssorted\n", contour_sortlevels ? "" : "un");
     }
 }
 
@@ -1683,6 +1684,8 @@ show_grid()
     fprintf(stderr, "\n\tMinor grid drawn with");
     save_linetype(stderr, &(mgrid_lp), FALSE);
     fputc('\n', stderr);
+    if (grid_vertical_lines)
+	fprintf(stderr, "\tVertical grid lines in 3D plots\n");
     if (polar_grid_angle)
 	fprintf(stderr, "\tGrid radii drawn every %f %s\n",
 		polar_grid_angle / ang2rad,
@@ -2382,7 +2385,6 @@ show_palette()
 	case C_MODEL_RGB: fputs( "RGB\n", stderr ); break;
 	case C_MODEL_HSV: fputs( "HSV\n", stderr ); break;
 	case C_MODEL_CMY: fputs( "CMY\n", stderr ); break;
-	case C_MODEL_YIQ: fputs( "YIQ\n", stderr ); break;
 	case C_MODEL_XYZ: fputs( "XYZ\n", stderr ); break;
 	}
 	fprintf(stderr,"\tgamma is %.4g\n", sm_palette.gamma );

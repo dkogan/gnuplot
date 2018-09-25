@@ -1,5 +1,5 @@
 /*
- * $Id: plot.h,v 1.56 2017/05/20 16:43:19 markisch Exp $
+ * $Id: plot.h,v 1.55 2014/01/04 02:55:06 markisch Exp $
  */
 
 /* GNUPLOT - plot.h */

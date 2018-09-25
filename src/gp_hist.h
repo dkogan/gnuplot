@@ -1,5 +1,5 @@
 /*
- * $Id: gp_hist.h,v 1.17 2016/05/25 21:44:28 markisch Exp $
+ * $Id: gp_hist.h,v 1.16 2016/05/25 21:28:39 markisch Exp $
  */
 
 /* GNUPLOT - gp_hist.h */

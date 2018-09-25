@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: graphics.c,v 1.554.2.12 2017/10/31 01:23:30 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - graphics.c */
 
 /*[
@@ -1059,19 +1055,19 @@ plot_lines(struct curve_points *plot)
 	/* rgb variable  -  color read from data column */
 	check_for_variable_color(plot, &plot->varcolor[i]);
 
+	/* Only map and plot the point if it is well-behaved (not UNDEFINED).
+	 * Note that map_x or map_y can hit NaN during eval_link_function(),
+	 * in which case the coordinate value is garbage so we set UNDEFINED.
+	 */
+	if (plot->points[i].type != UNDEFINED) {
+	    x = map_x(plot->points[i].x);
+	    y = map_y(plot->points[i].y);
+	    if (invalid_coordinate(x,y))
+		plot->points[i].type = UNDEFINED;
+	}
+
 	switch (plot->points[i].type) {
-	case INRANGE:{
-
-		x = map_x(plot->points[i].x);
-		y = map_y(plot->points[i].y);
-
-		/* map_x or map_y can hit NaN during eval_link_function(), in which */
-		/* case the coordinate value is garbage and undefined is TRUE.      */
-		if (invalid_coordinate(x,y))
-		    plot->points[i].type = UNDEFINED;
-		if (plot->points[i].type == UNDEFINED)
-		    break;
-
+	case INRANGE:
 		if (prev == INRANGE) {
 		    (*t->vector) (x, y);
 		} else if (prev == OUTRANGE) {
@@ -1079,23 +1075,24 @@ plot_lines(struct curve_points *plot)
 		    if (!clip_lines1) {
 			(*t->move) (x, y);
 		    } else {
-			edge_intersect(plot->points, i, &ex, &ey);
-			(*t->move) (map_x(ex), map_y(ey));
+			if (edge_intersect(plot->points, i, &ex, &ey))
+			    (*t->move) (map_x(ex), map_y(ey));
+			else
+			    (*t->move) (x, y);
 			(*t->vector) (x, y);
 		    }
 		} else {	/* prev == UNDEFINED */
 		    (*t->move) (x, y);
 		    (*t->vector) (x, y);
 		}
-
 		break;
-	    }
-	case OUTRANGE:{
+
+	case OUTRANGE:
 		if (prev == INRANGE) {
 		    /* from inrange to outrange */
 		    if (clip_lines1) {
-			edge_intersect(plot->points, i, &ex, &ey);
-			(*t->vector) (map_x(ex), map_y(ey));
+			if (edge_intersect(plot->points, i, &ex, &ey))
+			    (*t->vector) (map_x(ex), map_y(ey));
 		    }
 		} else if (prev == OUTRANGE) {
 		    /* from outrange to outrange */
@@ -1107,11 +1104,10 @@ plot_lines(struct curve_points *plot)
 		    }
 		}
 		break;
-	    }
+
 	default:		/* just a safety */
-	case UNDEFINED:{
+	case UNDEFINED:
 		break;
-	    }
 	}
 	prev = plot->points[i].type;
     }
@@ -1768,7 +1764,10 @@ plot_bars(struct curve_points *plot)
 
 	    /* By here everything has been mapped */
 	    /* First draw the main part of the error bar */
-	    draw_clip_line(xM, ylowM, xM, yhighM);
+	    if (polar) /* only relevant to polar mode "with yerrorbars" */
+		draw_clip_line(xlowM, ylowM, xhighM, yhighM);
+	    else
+		draw_clip_line(xM, ylowM, xM, yhighM);
 
 	    /* Even if error bars are dotted, the end lines are always solid */
 	    if ((bar_lp.flags & LP_ERRORBAR_SET) != 0)
@@ -2414,16 +2413,17 @@ plot_vectors(struct curve_points *plot)
 {
     int i;
     int x1, y1, x2, y2;
-    struct termentry *t = term;
     struct coordinate points[2];
-    double ex, ey;
-    double lx[2], ly[2];
     arrow_style_type ap;
+    BoundingBox *clip_save = clip_area;
 
     /* Normally this is only necessary once because all arrows equal */
     ap = plot->arrow_properties;
     term_apply_lp_properties(&ap.lp_properties);
     apply_head_properties(&ap);
+
+    /* Clip to plot */
+    clip_area = &plot_bounds;
 
     for (i = 0; i < plot->p_count; i++) {
 
@@ -2445,58 +2445,15 @@ plot_vectors(struct curve_points *plot)
 	/* variable color read from extra data column. */
 	check_for_variable_color(plot, &plot->varcolor[i]);
 
-	if (inrange(points[1].x, X_AXIS.min, X_AXIS.max)
-	    && inrange(points[1].y, Y_AXIS.min, Y_AXIS.max)) {
-	    /* to inrange */
-	    points[1].type = INRANGE;
-	    x2 = map_x(points[1].x);
-	    y2 = map_y(points[1].y);
-	    if (points[0].type == INRANGE) {
-		x1 = map_x(points[0].x);
-		y1 = map_y(points[0].y);
-		(*t->arrow) (x1, y1, x2, y2, ap.head);
-	    } else if (points[0].type == OUTRANGE) {
-		/* from outrange to inrange */
-		if (clip_lines1) {
-		    edge_intersect(points, 1, &ex, &ey);
-		    x1 = map_x(ex);
-		    y1 = map_y(ey);
-		    if (ap.head & END_HEAD)
-			(*t->arrow) (x1, y1, x2, y2, END_HEAD);
-		    else
-			(*t->arrow) (x1, y1, x2, y2, NOHEAD);
-		}
-	    }
-	} else {
-	    /* to outrange */
-	    points[1].type = OUTRANGE;
-	    if (points[0].type == INRANGE) {
-		/* from inrange to outrange */
-		if (clip_lines1) {
-		    x1 = map_x(points[0].x);
-		    y1 = map_y(points[0].y);
-		    edge_intersect(points, 1, &ex, &ey);
-		    x2 = map_x(ex);
-		    y2 = map_y(ey);
-		    if (ap.head & BACKHEAD)
-			(*t->arrow) (x2, y2, x1, y1, BACKHEAD);
-		    else
-			(*t->arrow) (x1, y1, x2, y2, NOHEAD);
-		}
-	    } else if (points[0].type == OUTRANGE) {
-		/* from outrange to outrange */
-		if (clip_lines2) {
-		    if (two_edge_intersect(points, 1, lx, ly)) {
-			x1 = map_x(lx[0]);
-			y1 = map_y(ly[0]);
-			x2 = map_x(lx[1]);
-			y2 = map_y(ly[1]);
-			(*t->arrow) (x1, y1, x2, y2, NOHEAD);
-		    }
-		}
-	    }
-	}
+	/* draw_clip_arrow does the hard work for us */
+	x1 = map_x(points[0].x);
+	y1 = map_y(points[0].y);
+	x2 = map_x(points[1].x);
+	y2 = map_y(points[1].y);
+	draw_clip_arrow(x1, y1, x2, y2, ap.head);
     }
+
+    clip_area = clip_save;
 }
 
 
@@ -3078,13 +3035,15 @@ plot_boxplot(struct curve_points *plot)
 }
 
 
-/* FIXME
- * there are LOADS of == style double comparisons in here!
- */
-/* single edge intersection algorithm */
-/* Given two points, one inside and one outside the plot, return
- * the point where an edge of the plot intersects the line segment defined
- * by the two points.
+/* Given two successive data points, one inside and one outside the plot,
+ * return the point where an edge of the plot intersects the line segment
+ * connecting the two points.
+ * Return value bit field: LEFT_EDGE RIGHT_EDGE TOP_EDGE BOTTOM_EDGE
+ *                      0: zero-length segment (don't draw it)
+ * FIXME:
+ *	This was written assuming linear axes (pre-v5 logscale treatment
+ *	stored already-logged values so the axis acted as if were linear).
+ *	It is currently always wrong for nonlinear axes, including logscale.
  */
 static int
 edge_intersect(
@@ -3099,9 +3058,7 @@ edge_intersect(
     double x, y;		/* possible intersection point */
 
     if (points[i].type == INRANGE) {
-	/* swap points around so that ix/ix/iz are INRANGE and
-	 * ox/oy/oz are OUTRANGE
-	 */
+	/* swap points so that ix/ix/iz are INRANGE and ox/oy/oz are OUTRANGE */
 	x = ix;
 	ix = ox;
 	ox = x;
@@ -3109,13 +3066,13 @@ edge_intersect(
 	iy = oy;
 	oy = y;
     }
-    /* nasty degenerate cases, effectively drawing to an infinity point (?)
-     * cope with them here, so don't process them as a "real" OUTRANGE point
-     *
+
+    /* Nasty degenerate cases, effectively drawing to an infinity point (?).
      * If more than one coord is -VERYLARGE, then can't ratio the "infinities"
      * so drop out by returning the INRANGE point.
-     *
-     * Obviously, only need to test the OUTRANGE point (coordinates) */
+     * We only need to test the OUTRANGE point 
+     * FIXME:  not sure this case can happen in version 5.
+     */
     if (ox == -VERYLARGE || oy == -VERYLARGE) {
 	*ex = ix;
 	*ey = iy;
@@ -3133,8 +3090,8 @@ edge_intersect(
 	*ey = Y_AXIS.min;
 	return BOTTOM_EDGE;
     }
-    /*
-     * Can't have case (ix == ox && iy == oy) as one point
+
+    /* Can't have case (ix == ox && iy == oy) as one point
      * is INRANGE and one point is OUTRANGE.
      */
     if (iy == oy) {
@@ -3206,14 +3163,11 @@ edge_intersect(
 	}
     }
 
-    /* If we reach here, the inrange point is on the edge, and
-     * the line segment from the outrange point does not cross any
-     * other edges to get there. In this case, we return the inrange
-     * point as the 'edge' intersection point. This will basically draw
-     * line.
+    /* If we reach here, either the outrange point is UNDEFINED
+     * or the inrange point is on an edge and the line segment from the
+     * outrange point does not cross any other edges to get there.
+     * The zero value return indicates no line should be drawn.
      */
-    *ex = ix;
-    *ey = iy;
     return 0;
 }
 
@@ -3227,6 +3181,7 @@ edge_intersect(
  * to draw (zero intersections), and TRUE when there is something to
  * draw (the one-point case is a degenerate of the two-point case and we do
  * not distinguish it - we draw it anyway).
+ * FIXME:  Assumes linear axis scaling
  */
 static TBOOLEAN			/* any intersection? */
 two_edge_intersect(

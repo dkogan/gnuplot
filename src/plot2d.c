@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.430.2.16 2017/11/01 18:06:45 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - plot2d.c */
 
 /*[
@@ -229,17 +225,26 @@ plotrequest()
     if (parametric && strcmp(set_dummy_var[0], "u") == 0)
 	strcpy(set_dummy_var[0], "t");
 
-    /* initialise the arrays from the 'set' scalars */
+    /* initialize the arrays from the 'set' scalars */
+    axis_init(&axis_array[FIRST_X_AXIS], FALSE);
+    axis_init(&axis_array[FIRST_Y_AXIS], TRUE);
+    axis_init(&axis_array[SECOND_X_AXIS], FALSE);
+    axis_init(&axis_array[SECOND_Y_AXIS], TRUE);
+    axis_init(&axis_array[T_AXIS], FALSE);
+    axis_init(&axis_array[U_AXIS], FALSE);
+    axis_init(&axis_array[V_AXIS], FALSE);
+    axis_init(&axis_array[POLAR_AXIS], TRUE);
+    axis_init(&axis_array[COLOR_AXIS], TRUE);
 
-    AXIS_INIT2D(FIRST_X_AXIS, 0);
-    AXIS_INIT2D(FIRST_Y_AXIS, 1);
-    AXIS_INIT2D(SECOND_X_AXIS, 0);
-    AXIS_INIT2D(SECOND_Y_AXIS, 1);
-    AXIS_INIT2D(T_AXIS, 0);
-    AXIS_INIT2D(U_AXIS, 0);
-    AXIS_INIT2D(V_AXIS, 0);
-    AXIS_INIT2D(POLAR_AXIS, 1);
-    AXIS_INIT2D(COLOR_AXIS, 1);
+    /* Always be prepared to restore the autoscaled values on "refresh"
+     * Dima Kogan April 2018
+     * FIXME: Could we fold this into axis_init?
+     */
+    for (axis = 0; axis < NUMBER_OF_MAIN_VISIBLE_AXES; axis++) {
+	AXIS *this_axis = &axis_array[axis];
+	if (this_axis->set_autoscale != AUTOSCALE_NONE)
+	    this_axis->range_flags |= RANGE_WRITEBACK;
+    }
 
 #ifdef NONLINEAR_AXES
     /* Nonlinear mapping of x or y via linkage to a hidden primary axis. */
@@ -319,19 +324,6 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 	    if (x_axis->set_autoscale || y_axis->set_autoscale)
 		process_image(this_plot, IMG_UPDATE_AXES);
 	    continue;
-	}
-
-	/* FIXME: I don't think this test does what the comment says. */
-	/*
-	 * If the state has been set to autoscale since the last plot,
-	 * mark everything INRANGE and re-evaluate the axis limits now.
-	 * Otherwise test INRANGE/OUTRANGE against previous data limits.
-	 */
-	if (!this_plot->noautoscale) {
-	    if (x_axis->set_autoscale & AUTOSCALE_MIN && x_axis->data_min < x_axis->min)
-		 x_axis->min = axis_log_value(x_axis, x_axis->data_min);
-	    if (x_axis->set_autoscale & AUTOSCALE_MAX && x_axis->data_max > x_axis->max)
-		 x_axis->max = axis_log_value(x_axis, x_axis->data_max);
 	}
 
 	for (i=0; i<this_plot->p_count; i++) {
@@ -3120,14 +3112,14 @@ eval_plots()
 			if (axis_array[SAMPLE_AXIS].linked_to_primary) {
 			    AXIS *vis = axis_array[SAMPLE_AXIS].linked_to_primary->linked_to_secondary;
 			    t = eval_link_function(vis, t_min + i * t_step);
-			} else
+			} else {
 			    t = t_min + i * t_step;
 
-			/* Zero is often a special point in a function domain.	*/
-			/* Make sure we don't miss it due to round-off error.	*/
-			/* NB: This is a stricter test than CheckZero(). 	*/
-			if ((fabs(t) < 1.e-9) && (fabs(t_step) > 1.e-6))
-			    t = 0.0;
+			    /* Zero is often a special point in a function domain. */
+			    /* Make sure we don't miss it due to round-off error.  */
+			    if ((fabs(t) < 1.e-9) && (fabs(t_step) > 1.e-6))
+				t = 0.0;
+			}
 
 			/* parametric/polar => NOT a log quantity */
 			x = (!parametric && !polar)
@@ -3341,6 +3333,7 @@ eval_plots()
 	if (axis_array[FIRST_X_AXIS].max == -VERYLARGE ||
 	    axis_array[FIRST_X_AXIS].min == VERYLARGE)
 	    int_error(NO_CARET, "all points undefined!");
+	axis_revert_and_unlog_range(FIRST_X_AXIS);
     } else {
 	assert(uses_axis[SECOND_X_AXIS]);
     }
@@ -3348,11 +3341,10 @@ eval_plots()
 	if (axis_array[SECOND_X_AXIS].max == -VERYLARGE ||
 	    axis_array[SECOND_X_AXIS].min == VERYLARGE)
 	    int_error(NO_CARET, "all points undefined!");
+	axis_revert_and_unlog_range(SECOND_X_AXIS);
     } else {
 	assert(uses_axis[FIRST_X_AXIS]);
     }
-    axis_revert_and_unlog_range(FIRST_X_AXIS);
-    axis_revert_and_unlog_range(SECOND_X_AXIS);
 
     /* For nonlinear axes, but must also be compatible with "set link x".   */
     /* min/max values were tracked during input for the visible axes.       */

@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.558.2.6 2017/10/10 03:55:43 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - set.c */
 
 /*[
@@ -1207,9 +1203,23 @@ set_cntrparam()
 	contour_order = DEFAULT_CONTOUR_ORDER;
 	contour_levels = DEFAULT_CONTOUR_LEVELS;
 	contour_levels_kind = LEVELS_AUTO;
-    } else if (almost_equals(c_token, "p$oints")) {
+	contour_firstlinetype = 0;
+	return;
+    }
+
+    while (!END_OF_COMMAND) {
+    if (almost_equals(c_token, "p$oints")) {
 	c_token++;
 	contour_pts = int_expression();
+    } else if (almost_equals(c_token, "first$linetype")) {
+	c_token++;
+	contour_firstlinetype = int_expression();
+    } else if (almost_equals(c_token, "sort$ed")) {
+	c_token++;
+	contour_sortlevels = TRUE;
+    } else if (almost_equals(c_token, "unsort$ed")) {
+	c_token++;
+	contour_sortlevels = FALSE;
     } else if (almost_equals(c_token, "li$near")) {
 	c_token++;
 	contour_kind = CONTOUR_KIND_LINEAR;
@@ -1291,6 +1301,7 @@ set_cntrparam()
 	contour_order = order;
     } else
 	int_error(c_token, "expecting 'linear', 'cubicspline', 'bspline', 'points', 'levels' or 'order'");
+    }
 }
 
 /* process 'set cntrlabel' command */
@@ -2060,7 +2071,7 @@ set_grid()
 	    axis_array[POLAR_AXIS].gridmajor = TRUE;	/* Enable both circles and radii */
 	    polar_grid_angle = 30*DEG2RAD;
 	    c_token++;
-	    if (isanumber(c_token) || type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
+	    if (might_be_numeric(c_token)) {
 		double ang = real_expression();
 		polar_grid_angle = (ang > 2.*M_PI) ? DEG2RAD*ang : ang2rad*ang;
 	    }
@@ -2072,6 +2083,12 @@ set_grid()
 	    c_token++;
 	} else if (equals(c_token,"front")) {
 	    grid_layer = LAYER_FRONT;
+	    c_token++;
+	} else if (almost_equals(c_token,"vert$ical")) {
+	    grid_vertical_lines = TRUE;
+	    c_token++;
+	} else if (almost_equals(c_token,"novert$ical")) {
+	    grid_vertical_lines = FALSE;
 	    c_token++;
 	} else if (almost_equals(c_token,"layerd$efault")
 		|| equals(c_token, "behind")) {
@@ -2110,6 +2127,7 @@ set_hidden3d()
     c_token++;
     set_hidden3doptions();
     hidden3d = TRUE;
+    SET_REFRESH_OK(E_REFRESH_NOT_OK,0);
 }
 
 
@@ -2774,9 +2792,16 @@ set_logscale()
 		dummy = "x"; break;
 	    }
 
-	    /* Avoid a warning message trigger by default axis range [-10:10] */
+	    /* Avoid a warning message triggered by default axis range [-10:10] */
 	    if (axis_array[axis].set_min <= 0 && axis_array[axis].set_max > 0)
 		axis_array[axis].set_min = 0.1;
+
+	    /* Also forgive negative axis limits if we are currently autoscaling */
+	    if ((axis_array[axis].set_autoscale != AUTOSCALE_NONE)
+	    &&  (axis_array[axis].set_min <= 0 || axis_array[axis].set_max <= 0)) {
+		axis_array[axis].set_min = 0.1;
+		axis_array[axis].set_max = 10.;
+	    }
 
 	    if (newbase == 10.) {
 		sprintf(command, "set nonlinear %s via log10(%s) inv 10**%s",
@@ -4695,7 +4720,7 @@ set_style()
 		c_token--;
 	    } else if (almost_equals(c_token,"ang$le")) {
 		c_token++;
-		if (isanumber(c_token) || type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
+		if (might_be_numeric(c_token)) {
 		    default_ellipse.o.ellipse.orientation = real_expression();
 		    c_token--;
 		}
@@ -5692,7 +5717,9 @@ set_tic_prop(struct axis *this_axis)
 	    } else if (equals(c_token,"format")) {
 		char *format;
 		++c_token;
-		if (!((format = try_to_get_string())))
+		if (END_OF_COMMAND)
+		    format = gp_strdup(DEF_FORMAT);
+		else if (!((format = try_to_get_string())))
 		    int_error(c_token,"expected format");
 		free(this_axis->formatstring);
 		this_axis->formatstring  = format;

@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: misc.c,v 1.212 2017/04/19 06:20:45 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - misc.c */
 
 /*[
@@ -145,7 +141,10 @@ static void
 prepare_call(int calltype)
 {
     struct udvt_entry *udv;
+    struct value *ARGV;
     int argindex;
+    int argv_size;
+
     if (calltype == 2) {
 	call_argc = 0;
 	while (!END_OF_COMMAND && call_argc <= 9) {
@@ -208,14 +207,29 @@ prepare_call(int calltype)
     /* FIXME:  If we defined these on entry, we could use get_udv* here */
     udv = add_udv_by_name("ARGC");
     Ginteger(&(udv->udv_value), call_argc);
+
     udv = add_udv_by_name("ARG0");
     gpfree_string(&(udv->udv_value));
     Gstring(&(udv->udv_value), gp_strdup(lf_head->name));
+
+    udv = add_udv_by_name("ARGV");
+    gpfree_array(&(udv->udv_value));
+    gpfree_string(&(udv->udv_value));
+
+    argv_size = GPMIN(call_argc, 9);
+    udv->udv_value.type = ARRAY;
+    ARGV = udv->udv_value.v.value_array = gp_alloc((argv_size + 1) * sizeof(t_value), "array_command");
+    ARGV[0].v.int_val = argv_size;
+
     for (argindex = 1; argindex <= 9; argindex++) {
-	char *arg = gp_strdup(call_args[argindex-1]);
+	char *arg = call_args[argindex-1];
+
 	udv = add_udv_by_name(argname[argindex]);
 	gpfree_string(&(udv->udv_value));
-	Gstring(&(udv->udv_value), arg ? arg : gp_strdup(""));
+	Gstring(&(udv->udv_value), arg ? gp_strdup(arg) : gp_strdup(""));
+
+	if (argindex <= argv_size)
+	    Gstring(&ARGV[argindex], arg ? gp_strdup(arg) : gp_strdup(""));
     }
 }
 
@@ -453,11 +467,13 @@ lf_pop()
 	if ((udv = get_udv_by_name("ARGC"))) {
 	    Ginteger(&(udv->udv_value), call_argc);
 	}
+
 	if ((udv = get_udv_by_name("ARG0"))) {
 	    gpfree_string(&(udv->udv_value));
 	    Gstring(&(udv->udv_value),
 		(lf->prev && lf->prev->name) ? gp_strdup(lf->prev->name) : gp_strdup(""));
 	}
+
 	for (argindex = 1; argindex <= 9; argindex++) {
 	    if ((udv = get_udv_by_name(argname[argindex]))) {
 		gpfree_string(&(udv->udv_value));
@@ -467,6 +483,24 @@ lf_pop()
 		    Gstring(&(udv->udv_value), gp_strdup(call_args[argindex-1]));
 	    }
 	}
+
+	if ((udv = get_udv_by_name("ARGV")) && udv->udv_value.type == ARRAY) {
+	    struct value *ARGV;
+	    int argv_size = GPMIN(call_argc, 9);
+
+	    gpfree_array(&(udv->udv_value));
+	    udv->udv_value.type = ARRAY;
+	    ARGV = udv->udv_value.v.value_array = gp_alloc((argv_size + 1) * sizeof(t_value), "array_command");
+	    ARGV[0].v.int_val = argv_size;
+
+	    for (argindex = 1; argindex <= argv_size; argindex++) {
+		if (!call_args[argindex - 1])
+		    ARGV[argindex].type = NOTDEFINED;
+		else
+		    Gstring(&ARGV[argindex], gp_strdup(call_args[argindex-1]));
+	    }
+	}
+
     }
 
     interactive = lf->interactive;
@@ -1298,6 +1332,7 @@ parse_fillstyle(struct fill_style_type *fs, int def_style, int def_density, int 
 
 	if (almost_equals(c_token, "trans$parent")) {
 	    transparent = TRUE;
+	    fs->filldensity = 50;
 	    c_token++;
 	    continue;
 	}
@@ -1316,9 +1351,11 @@ parse_fillstyle(struct fill_style_type *fs, int def_style, int def_density, int 
 		fs->fillstyle = i;
 		set_fill = TRUE;
 		c_token++;
-		
-		if (isanumber(c_token) || is_function(c_token)
-                ||  type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
+
+		if (!transparent)
+		    fs->filldensity = 100;
+
+		if (might_be_numeric(c_token)) {
 		    if (fs->fillstyle == FS_SOLID) {
 			/* user sets 0...1, but is stored as an integer 0..100 */
 			fs->filldensity = 100.0 * real_expression() + 0.5;

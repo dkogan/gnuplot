@@ -1,7 +1,3 @@
-/* Hello, Emacs: this is -*-C-*- !
- * $Id: post.trm,v 1.297.2.3 2017/10/31 00:19:23 sfeam Exp $
- */
-
 /* GNUPLOT - post.trm */
 
 /*[
@@ -274,8 +270,8 @@ static void PS_skip_image __PROTO((int bytes, int x0, int y0, int dx, int dy));
 static void PS_dump_header_to_file __PROTO((char *name));
 #endif
 
-static float ps_fontsize;
-static float ps_fontsize_previous;
+static float ps_fontsize = 14.;
+static float ps_fontsize_previous = 0.;
 
 /* for enhanced mode, we keep a separate font name and size, which
  * is restored to the default value on font of ""
@@ -1171,6 +1167,8 @@ PS_options()
 		set_fontsize = TRUE;
 		/* We have font size specified */
 		ps_params->fontsize = real_expression();
+		if (ps_params->fontsize <= 0)
+		    ps_params->fontsize = 14;
 	    }
 	    break;
 	}
@@ -2834,6 +2832,14 @@ ENHPS_put_text(unsigned int x, unsigned int y, const char *str)
 	fputs("grestore\n", gppsfile);
     ps_path_count = 0;
     PS_relative_ok = FALSE;
+
+    /* Apr 2018: Unlike other terminals, this leaves the last-used font
+     * in the enhanced text string active.  For a long time we dealt with
+     * this by calling term->set_font("") in ignore_enhanced(), but that
+     * introduces other side effects and has no benefit (I think!) for 
+     * other terminals.  Try doing it here instead.
+     */
+    PS_set_font("");
 }
 
 static void
@@ -2957,10 +2963,6 @@ make_color_model_code()
 	"  } ifelse} def\n",
 	"/Constrain {\n",
 	"  dup 0 lt {0 exch pop}{dup 1 gt {1 exch pop} if} ifelse} def\n",
-	"/YIQ2RGB {\n",
-	"  3 copy -1.702 mul exch -1.105 mul add add Constrain 4 1 roll\n",
-	"  3 copy -0.647 mul exch -0.272 mul add add Constrain 5 1 roll\n",
-	"  0.621 mul exch -0.956 mul add add Constrain 3 1 roll } def\n",
 	"/CMY2RGB {",
 	"  1 exch sub exch 1 exch sub 3 2 roll 1 exch sub 3 1 roll exch } def\n",
 	"/XYZ2RGB {",
@@ -3013,9 +3015,6 @@ write_color_space(t_sm_palette *palette)
 	break;
     case C_MODEL_CMY:
 	fputs("(CMY)", gppsfile);
-	break;
-    case C_MODEL_YIQ:
-	fputs("(YIQ)", gppsfile);
 	break;
     case C_MODEL_XYZ:
 	fputs("(XYZ)", gppsfile);

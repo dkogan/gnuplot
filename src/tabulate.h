@@ -1,5 +1,5 @@
 /*
- * $Id: tabulate.h,v 1.2.4.1 2017/07/20 18:32:13 sfeam Exp $
+ * $Id: tabulate.h,v 1.2 2014/04/05 06:17:09 markisch Exp $
  */
 
 /* GNUPLOT - tabulate.h */

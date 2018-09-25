@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: hidden3d.c,v 1.118 2017/03/05 05:55:25 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: hidden3d.c,v 1.117 2017/02/16 23:52:29 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - hidden3d.c */

@@ -1,5 +1,5 @@
 /*
- * $Id: eval.h,v 1.51 2016/09/19 04:40:30 sfeam Exp $
+ * $Id: eval.h,v 1.50 2016/08/13 00:16:11 sfeam Exp $
  */
 
 /* GNUPLOT - eval.h */

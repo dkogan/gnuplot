@@ -1,5 +1,5 @@
 /*
- * $Id: syscfg.h,v 1.62.2.2 2017/11/04 21:01:46 sfeam Exp $
+ * $Id: syscfg.h,v 1.62.2.1 2017/07/30 07:52:31 markisch Exp $
  */
 
 /* GNUPLOT - syscfg.h */

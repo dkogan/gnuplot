@@ -1,4 +1,4 @@
-/* $Id: driver.h,v 1.23 2016/01/10 00:39:58 sfeam Exp $ */
+/* $Id: driver.h,v 1.22 2006/10/08 21:11:08 sfeam Exp $ */
 
 /* GNUPLOT - driver.h */
 

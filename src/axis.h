@@ -1,8 +1,3 @@
-/*
- * $Id: axis.h,v 1.166.2.5 2017/10/09 01:06:33 sfeam Exp $
- *
- */
-
 /*[
  * Copyright 2000, 2004   Thomas Williams, Colin Kelley
  *
@@ -353,6 +348,9 @@ extern int grid_layer;
 /* Whether to draw the axis tic labels and tic marks in front of everything else */
 extern TBOOLEAN grid_tics_in_front;
 
+/* Whether to draw vertical grid lines in 3D */
+extern TBOOLEAN grid_vertical_lines;
+
 /* Whether or not to draw a separate polar axis in polar mode */
 extern TBOOLEAN raxis;
 
@@ -405,7 +403,7 @@ extern struct axis THETA_AXIS;
 #define axis_map(axis, variable)		\
     (int) ((axis)->term_lower + ((variable) - (axis)->min) * (axis)->term_scale + 0.5)
 #define axis_mapback(axis, pos) \
-    (((double)(pos) - axis->term_lower)/axis->term_scale + axis->min)
+    (((double)(pos) - (axis)->term_lower)/(axis)->term_scale + (axis)->min)
 
 #if defined(NONLINEAR_AXES) && (NONLINEAR_AXES > 0)
 
@@ -438,37 +436,6 @@ extern struct axis THETA_AXIS;
     (axis->log ? axis_undo_log(axis,coordinate): (coordinate))
 
 #endif /* (NONLINEAR_AXES > 0) */
-
-/* April 2015:  I'm not 100% sure, but I believe there is no longer
- * any need to treat 2D and 3D axis initialization differently
- */
-#define AXIS_INIT3D(axis, islog_override, infinite) \
-        axis_init((&axis_array[axis]), infinite)
-
-#define AXIS_INIT2D(axis, infinite) \
-        axis_init((&axis_array[axis]), infinite)
-
-/* AXIS_INIT2D_REFRESH and AXIS_UPDATE2D_REFRESH(axis) are for volatile data */
-#define AXIS_INIT2D_REFRESH(axis, infinite)				\
-do {									\
-    AXIS *this = axis_array + axis;					\
-									\
-    this->autoscale = this->set_autoscale;				\
-    this->min = (infinite && (this->set_autoscale & AUTOSCALE_MIN))	\
-	? VERYLARGE : AXIS_LOG_VALUE(axis, this->set_min);		\
-    this->max = (infinite && (this->set_autoscale & AUTOSCALE_MAX))	\
-	? -VERYLARGE : AXIS_LOG_VALUE(axis, this->set_max);		\
-    this->log_base = this->log ? log(this->base) : 0;			\
-} while(0)
-
-#define AXIS_UPDATE2D_REFRESH(axis)					\
-do {									\
-    AXIS *this_axis = axis_array + axis;				\
-    if ((this_axis->set_autoscale & AUTOSCALE_MIN) == 0)		\
-	this_axis->min = AXIS_LOG_VALUE(axis, this_axis->set_min);	\
-    if ((this_axis->set_autoscale & AUTOSCALE_MAX) == 0)		\
-	this_axis->max = AXIS_LOG_VALUE(axis, this_axis->set_max);	\
-} while (0)
 
 /* Simplest form of autoscaling (no check on autoscale constraints).
  * Used by refresh_bounds() and refresh_3dbounds().

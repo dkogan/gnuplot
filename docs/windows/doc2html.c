@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: doc2html.c,v 1.10 2017/05/14 04:08:12 markisch Exp $"); }
+static char *RCSid() { return RCSid("$Id: doc2html.c,v 1.9 2016/01/16 12:33:43 broeker Exp $"); }
 #endif
 
 /* GNUPLOT - doc2html.c */

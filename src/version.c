@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: version.c,v 1.114.2.12 2017/11/02 04:14:15 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - version.c */
 
 /*[
@@ -40,13 +36,13 @@ static char *RCSid() { return RCSid("$Id: version.c,v 1.114.2.12 2017/11/02 04:1
 
 
 const char gnuplot_version[] = "5.2";
-const char gnuplot_patchlevel[] = "2";
+const char gnuplot_patchlevel[] = "4";
 #ifdef DEVELOPMENT_VERSION
 #include "timestamp.h"
 #else
-const char gnuplot_date[] = "2017-11-01 ";
+const char gnuplot_date[] = "2018-06-01 ";
 #endif
-const char gnuplot_copyright[] = "Copyright (C) 1986-1993, 1998, 2004, 2007-2017";
+const char gnuplot_copyright[] = "Copyright (C) 1986-1993, 1998, 2004, 2007-2018";
 
 const char faq_location[] = FAQ_LOCATION;
 

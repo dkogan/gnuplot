@@ -180,7 +180,7 @@ diff -ru docs/tex2ja.awk.ORG docs/tex2ja.awk
 +++ docs/tex2ja.awk	2008-06-24 19:12:09.000000000 +0900
 @@ -0,0 +1,54 @@
 +#
-+# $Id: term-ja.diff,v 1.56.2.1 2017/08/31 15:45:14 sfeam Exp $
++# $Id: tex2ja.awk,v 1.5 2008-06-22 20:22:11+09 shige Exp $
 +# doc2tex の出力の後処理スクリプト
 +# tex2ja.awk
 +# 06/20 2008
@@ -3469,7 +3469,7 @@ diff -ru term/lua/gnuplot-tikz-ja.help.ORG term/lua/gnuplot-tikz-ja.help
 --- term/lua/gnuplot-tikz-ja.help.ORG	2017-08-31 13:47:00.113868000 +0900
 +++ term/lua/gnuplot-tikz-ja.help	2017-08-31 13:47:00.113066000 +0900
 @@ -0,0 +1,173 @@
-+/* $Id: term-ja.diff,v 1.56.2.1 2017/08/31 15:45:14 sfeam Exp $ */
++/* $Id: gnuplot-tikz-ja.help,v 1.1 2014-12-12 13:26:57+09 shige Exp $ */
 +#ifdef JAPANESE_DOC
 +"2 lua tikz",
 +"?set terminal lua tikz",

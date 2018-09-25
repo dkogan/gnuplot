@@ -1,5 +1,5 @@
 /*
- * $Id: stdfn.h,v 1.56 2017/01/29 06:30:08 markisch Exp $
+ * $Id: stdfn.h,v 1.55 2017/01/28 10:10:10 markisch Exp $
  */
 
 /* GNUPLOT - stdfn.h */

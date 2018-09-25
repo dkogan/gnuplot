@@ -1,5 +1,5 @@
 /*
- * $Id: internal.h,v 1.27 2016/09/19 04:40:30 sfeam Exp $
+ * $Id: internal.h,v 1.26 2016/02/07 22:15:36 sfeam Exp $
  */
 
 /* GNUPLOT - internal.h */

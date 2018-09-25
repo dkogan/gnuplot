@@ -1,12 +1,12 @@
 dnl Process this file with autoconf to produce a configure script.
 dnl configure.in for gnuplot on Unix.
 dnl
-dnl $Id: configure.ac,v 1.30.2.17 2017/11/04 21:01:45 sfeam Exp $
+dnl $Id: configure.ac,v 1.30.2.16 2017/11/02 04:14:15 sfeam Exp $
 dnl
 dnl this is actually major.minor ...
 dnl note that for a non-beta release, we need to disable DEVELOPMENT_RELEASE
 dnl
-AC_INIT([gnuplot],[5.2.2])
+AC_INIT([gnuplot],[5.2.4])
 AC_CONFIG_SRCDIR(src/graphics.c)
 AC_PREREQ([2.69])
 AC_CONFIG_HEADERS(config.h:config.hin)
@@ -501,6 +501,14 @@ if test "$with_readline" != no; then
         [${TERMLIBS}])
     AC_SEARCH_LIBS(rl_reset_after_signal, readline,
 	AC_DEFINE(HAVE_READLINE_RESET,1,[ Define if your libreadline has rl_reset_after_signal]),
+	,
+        [${TERMLIBS}])
+    AC_SEARCH_LIBS(_rl_signal_handler, readline,
+	AC_DEFINE(HAVE_READLINE_SIGNAL_HANDLER,1,[ Define if your libreadline has _rl_signal_handler]),
+	,
+        [${TERMLIBS}])
+    AC_SEARCH_LIBS(rl_pending_signal, readline,
+	AC_DEFINE(HAVE_READLINE_PENDING_SIGNAL,1,[ Define if your libreadline has rl_pending_signal]),
 	,
         [${TERMLIBS}])
     # Warning: rl_complete_with_tilde_expansion is an int, not a function.
