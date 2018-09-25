@@ -1,3 +1,16 @@
+gnuplot (5.2.4+dfsg1-1) unstable; urgency=medium
+
+  * [f3f183f] New upstream version 5.2.4+dfsg1
+  * [cf7b08a] Update VCS-fields
+  * [ea46284] Set Standards-Version to 4.2.1
+  * [5c0ea2f] Set compat level 11
+  * [012d6c0] Fix typo in patch description
+  * [3cc70aa] Add missing spaces in the postinst-scripts.
+              (Closes: #900501, #900504)
+  * [9c353c1] Add Multi-Arch: foreign for gnuplot-data. (Closes: #887473)
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 25 Sep 2018 22:00:40 +0200
+
 gnuplot (5.2.2+dfsg1-2) unstable; urgency=medium
 
   * [0bc35ea] Fix installation of non-arch files. (Closes: #881223)
