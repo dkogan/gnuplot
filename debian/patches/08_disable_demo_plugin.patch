@@ -1,4 +1,4 @@
-Description: temporarly disable demo plugin
+Description: temporarily disable demo plugin
  this patch should be removed, when a new 
  version appears, where already no binaries
  in demo/plugin folder.
