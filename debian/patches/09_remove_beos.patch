@@ -2,10 +2,10 @@ Description: remove beos-specific code
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.2.2/src/Makefile.am
+Index: gnuplot-5.2.5/src/Makefile.am
 ===================================================================
---- gnuplot-5.2.2.orig/src/Makefile.am
-+++ gnuplot-5.2.2/src/Makefile.am
+--- gnuplot-5.2.5.orig/src/Makefile.am
++++ gnuplot-5.2.5/src/Makefile.am
 @@ -75,11 +75,7 @@ getcolor_x11.o: getcolor.c
  bf_test_SOURCES = bf_test.c
  bf_test_LIBS = -lm
@@ -19,10 +19,10 @@ Index: gnuplot-5.2.2/src/Makefile.am
  
  EXTRA_gnuplot_SOURCES = strftime.c vms.c
  
-Index: gnuplot-5.2.2/configure.ac
+Index: gnuplot-5.2.5/configure.ac
 ===================================================================
---- gnuplot-5.2.2.orig/configure.ac
-+++ gnuplot-5.2.2/configure.ac
+--- gnuplot-5.2.5.orig/configure.ac
++++ gnuplot-5.2.5/configure.ac
 @@ -194,7 +194,6 @@ GP_MSDOS
  GP_APPLE
  GP_BEOS
@@ -31,7 +31,7 @@ Index: gnuplot-5.2.2/configure.ac
  
  dnl _instead_ of -lm ...
  AC_CHECK_FUNC(sin,,[AC_CHECK_LIB(m,sin)])
-@@ -1253,7 +1252,6 @@ AC_CONFIG_FILES([Makefile
+@@ -1260,7 +1259,6 @@ AC_CONFIG_FILES([Makefile
             share/Makefile
             share/LaTeX/Makefile
             src/Makefile
@@ -39,7 +39,7 @@ Index: gnuplot-5.2.2/configure.ac
             src/wxterminal/Makefile
             src/qtterminal/Makefile
             term/Makefile
-@@ -1354,10 +1352,6 @@ if test "$is_msdos" = yes; then
+@@ -1361,10 +1359,6 @@ if test "$is_msdos" = yes; then
    AC_MSG_RESULT([  svga terminal (MSDOS/djgpp): yes])
  fi
  
