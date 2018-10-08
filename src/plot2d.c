@@ -1328,7 +1328,7 @@ store2d_point(
     dummy_type = cp->type;
 
     if (polar) {
-	double theta = x * ang2rad;
+	double theta = x;
 	AXIS *theta_axis = &axis_array[T_AXIS];
 
 	/* "x" is really the polar angle theta,	so check it against trange. */
@@ -2923,8 +2923,10 @@ eval_plots()
 	if (empty_iteration(plot_iterator) && this_plot)
 	    this_plot->plot_type = NODATA;
 	if (forever_iteration(plot_iterator) && (this_plot->plot_type == NODATA)) {
-	    fprintf(stderr,"Ending * iteration at %d\n",plot_iterator->iteration);
-	    ;
+	    FPRINTF((stderr,"Ending * iteration at %d\n",plot_iterator->iteration));
+	    /* Clearing the plot title ensures that it will not appear in the key */
+	    free (this_plot->title);
+	    this_plot->title = NULL;
 	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == FUNC)) {
 	    int_error(NO_CARET,"unbounded iteration in function plot");
 	} else if (next_iteration(plot_iterator)) {
@@ -3060,7 +3062,8 @@ eval_plots()
 
 		/* Check for a sampling range. */
 		/* Only relevant to function plots, and only needed in second pass. */
-		init_sample_range(axis_array + x_axis);
+		if (!parametric)
+		    init_sample_range(axis_array + x_axis);
 		sample_range_token = parse_range(SAMPLE_AXIS);
 		dummy_func = &plot_func;
 
@@ -3109,12 +3112,13 @@ eval_plots()
 			double x, temp;
 			struct value a;
 			double t = t_min + i * t_step;
-			if (axis_array[SAMPLE_AXIS].linked_to_primary) {
+
+			if (parametric || polar) {
+			    /* SAMPLE_AXIS is not relevant in parametric mode */
+			} else if (axis_array[SAMPLE_AXIS].linked_to_primary) {
 			    AXIS *vis = axis_array[SAMPLE_AXIS].linked_to_primary->linked_to_secondary;
 			    t = eval_link_function(vis, t_min + i * t_step);
 			} else {
-			    t = t_min + i * t_step;
-
 			    /* Zero is often a special point in a function domain. */
 			    /* Make sure we don't miss it due to round-off error.  */
 			    if ((fabs(t) < 1.e-9) && (fabs(t_step) > 1.e-6))
@@ -3128,13 +3132,14 @@ eval_plots()
 			(void) Gcomplex(&plot_func.dummy_values[0], x, 0.0);
 			evaluate_at(plot_func.at, &a);
 
+			/* Imaginary values are treated as UNDEFINED */
 			if (undefined || (fabs(imag(&a)) > zero)) {
 			    this_plot->points[i].type = UNDEFINED;
 			    continue;
-			} else {
-			    /* Jan 2010 - initialize all fields! */
-			    memset(&this_plot->points[i], 0, sizeof(struct coordinate));
 			}
+
+			/* Jan 2010 - initialize all fields! */
+			memset(&this_plot->points[i], 0, sizeof(struct coordinate));
 
 			temp = real(&a);
 
@@ -3144,12 +3149,10 @@ eval_plots()
 			this_plot->points[i].type = INRANGE;
 
 			if (parametric) {
-			    /* we cannot do range-checking now, since for
-			     * the x function we did not know which axes
-			     * we were using
-			     * DO NOT TAKE LOGS YET - do it in parametric_fixup
+			    /* The syntax is plot x, y XnYnaxes
+			     * so we do not know the actual plot axes until
+			     * the y plot and cannot do range-checking now.
 			     */
-			    /* ignored, actually... */
 			    this_plot->points[i].x = t;
 			    this_plot->points[i].y = temp;
 			    if (boxwidth >= 0 && boxwidth_is_absolute )
@@ -3477,10 +3480,9 @@ parametric_fixup(struct curve_points *start_plot, int *plot_num)
 
 	    assert(xp->p_count == yp->p_count);
 
-	    /* because syntax is   plot x(t), y(t) axes ..., only
+	    /* IMPORTANT: because syntax is   plot x(t), y(t) XnYnaxes ..., only
 	     * the y function axes are correct
 	     */
-
 
 	    /*
 	     * Go through all the points assigning the y's from xp to be
@@ -3597,8 +3599,15 @@ parse_plot_title(struct curve_points *this_plot, char *xtitle, char *ytitle, TBO
 	    evaluate_inside_using = TRUE;
 	    temp = try_to_get_string();
 	    evaluate_inside_using = FALSE;
-	    if (!this_plot->title_is_suppressed && !(this_plot->title = temp))
+	    if (!this_plot->title_is_suppressed) {
+		if (!temp)
 		    int_error(c_token, "expecting \"title\" for plot");
+		if (this_plot->plot_style == HISTOGRAMS
+		&&  histogram_opts.type == HT_STACKED_IN_TOWERS)
+		    df_key_title = temp;
+		else
+		    this_plot->title = temp;
+	    }
 	}
 	if (equals(c_token,"at")) {
 	    int save_token = ++c_token;

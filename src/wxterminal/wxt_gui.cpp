@@ -790,8 +790,11 @@ void wxtFrame::OnConfig( wxCommandEvent& WXUNUSED( event ) )
 /* toolbar event : Help */
 void wxtFrame::OnHelp( wxCommandEvent& WXUNUSED( event ) )
 {
-	wxMessageBox( wxString(wxT("You are using an interactive terminal ")
-		wxT("based on wxWidgets for the interface, Cairo ")
+	wxMessageBox( wxString(wxT("You are using an interactive terminal based on ")
+#ifdef WXT_MULTITHREADED
+		wxT("multithreaded ")
+#endif
+		wxT("wxWidgets for the interface, Cairo ")
 		wxT("for the drawing facilities, and Pango for the text layouts.\n")
 		wxT("Please note that toolbar icons in the terminal ")
 		wxT("don't reflect the whole range of mousing ")
@@ -2067,11 +2070,8 @@ void wxt_init()
 #ifdef HAVE_LOCALE_H
 	/* when wxGTK was initialised above, GTK+ also set the locale of the
 	 * program itself;  we must revert it */
-	if (wxt_status == STATUS_UNINITIALIZED) {
-		extern char *current_locale;
-		setlocale(LC_NUMERIC, "C");
-		setlocale(LC_TIME, current_locale);
-	}
+	setlocale(LC_NUMERIC, "C");
+	setlocale(LC_TIME, current_locale);
 #endif
 
 	/* accept the following commands from gnuplot */
