@@ -1,3 +1,10 @@
+gnuplot (5.2.5+dfsg1-1) unstable; urgency=medium
+
+  * [137a0e5] New upstream version 5.2.5+dfsg1
+  * [f05b8a6] Refresh patches
+
+ -- Anton Gladky <gladk@debian.org>  Mon, 08 Oct 2018 10:16:45 +0200
+
 gnuplot (5.2.4+dfsg1-1) unstable; urgency=medium
 
   * [f3f183f] New upstream version 5.2.4+dfsg1
