@@ -1136,8 +1136,11 @@ get_3ddata(struct surface_points *this_plot)
 
 	    /* At this point we have stored the point coordinates. Now we need to copy */
 	    /* x,y,z into the text_label structure and add the actual text string.     */
-	    if (this_plot->plot_style == LABELPOINTS)
-		store_label(this_plot->labels, cp, xdatum, df_tokens[3], color);
+	    if (this_plot->plot_style == LABELPOINTS) {
+		/* Aug 2018: only store INRANGE labels. This is a CHANGE. */
+		if (cp->type == INRANGE)
+		    store_label(this_plot->labels, cp, xdatum, df_tokens[3], color);
+	    }
 
 	    if (this_plot->plot_style == RGBIMAGE || this_plot->plot_style == RGBA_IMAGE) {
 		/* We will autoscale the RGB components to  a total range [0:255]
@@ -1745,6 +1748,11 @@ eval_3dplots()
 			    set_labelstyle = TRUE;
 			    continue;
 			}
+		    } else if (this_plot->lp_properties.p_type == PT_CHARACTER) {
+			if  (equals(c_token, ","))
+			    break;
+			else
+			    continue;
 		    }
 		}
 
@@ -2254,7 +2262,7 @@ eval_3dplots()
 	update_primary_axis_range(&axis_array[FIRST_Z_AXIS]);
 	extend_primary_ticrange(&axis_array[FIRST_Z_AXIS]);
     } else {
-	axis_checked_extend_empty_range(FIRST_Z_AXIS, splot_map ? NULL : "All points y value undefined");
+	axis_checked_extend_empty_range(FIRST_Z_AXIS, splot_map ? NULL : "All points z value undefined");
 	axis_revert_and_unlog_range(FIRST_Z_AXIS);
     }
 

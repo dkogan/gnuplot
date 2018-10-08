@@ -2183,7 +2183,10 @@ df_readascii(double v[], int max)
 			v[output] = not_a_number();
 			continue;
 		    }
-		    if (undefined) {
+
+		    /* June 2018: CHANGE.  For consistency with function plots,	*/
+		    /* treat imaginary result as UNDEFINED.			*/
+		    if (undefined || (a.type == CMPLX && fabs(imag(&a)) > zero)) {
 			return_value = DF_UNDEFINED;
 			v[output] = not_a_number();
 			continue;
@@ -2597,7 +2600,7 @@ f_column(union argument *arg)
     } else
 	column = (int) real(&a);
 
-    if (column == -2)
+    if (column == -2)		/* pseudocolumn -2 means "index" */
 	push(Ginteger(&a, df_current_index));
     else if (column == -1)
 	push(Ginteger(&a, line_count));
@@ -2624,7 +2627,6 @@ f_column(union argument *arg)
 void
 df_reset_after_error()
 {
-    reset_numeric_locale();
     evaluate_inside_using = FALSE;
 }
 
@@ -2676,10 +2678,8 @@ f_stringcolumn(union argument *arg)
     if (column == -3)	/* pseudocolumn -3 means "last column" */
 	column = df_no_cols;
 
-    if (column == -2) {
-	char temp_string[32];
-	sprintf(temp_string, "%d", df_current_index);
-	push(Gstring(&a, temp_string ));
+    if (column == -2) {	/* pseudocolumn -2 means "index" */
+	push(Gstring(&a, indexname));
     } else if (column == -1) {
 	char temp_string[32];
 	sprintf(temp_string, "%d", line_count);
@@ -5230,9 +5230,14 @@ df_readbinary(double v[], int max)
 			    df_tokens[output] = df_stringexpression[output] = s;
 			}
 			gpfree_string(&a);
-		    }
-		    else
+		    } else if (a.type == CMPLX && (fabs(imag(&a)) > zero)) {
+			/* June 2018: CHANGE. For consistency with function plots, */
+			/* imaginary results are treated as UNDEFINED.		   */
+			v[output] = not_a_number();
+			return DF_UNDEFINED;
+		    } else {
 			v[output] = real(&a);
+		    }
 
 		} else if (column == DF_SCAN_PLANE) {
 		    if ((df_current_plot->plot_style == IMAGE)

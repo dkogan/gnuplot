@@ -948,12 +948,29 @@ C  need @ in table, so end and restart the table !
  The syntax "string"[beg:end] is exactly equivalent to calling the built-in
  string-valued function substr("string",beg,end), except that you cannot
  omit either beg or end from the function call.
+3 Complex arithmetic
+?complex arithmetic
+?complex
+ Arithmetic operations and most built-in functions support the use of complex
+ arguments.  Complex constants are expressed as {<real>,<imag>}, where <real>
+ and <imag> must be numerical constants.  Thus {0,1} represents 'i'.
+ The real and imaginary components of complex value x can be extracted as
+ real(x) and imag(x). The modulus is given by abs(x).
+
+ Gnuplot's standard 2D and 3D plot styles can plot only real values; if you 
+ need to plot a complex-valued function f(x) with non-zero imaginary components
+ you must choose between plotting real(f(x)) or abs(f(x)).  For examples of
+ representing complex values using color, see the 
+^ <a href="http://www.gnuplot.info/demo/complex_trig.html">
+ complex trigonometric function demos (complex_trig.dem)
+^ </a>
+
 3 Constants
 ?constants
 ?expressions constants
 ?octal
 ?hexadecimal
-?complex
+?complex constants
  Integer constants are interpreted via the C library routine strtoll().
  This means that constants beginning with "0" are interpreted as octal,
  and constants beginning with "0x" or "0X" are interpreted as hexadecimal.
@@ -1245,28 +1262,28 @@ C marker below is used to signal this to doc2html:
 4 besj0
 ?expressions functions besj0
 ?besj0
-#besj0(x) & int or real &  $J_{0}$ Bessel function of $x$, in radians \\
+# besj0(x) & int or real &  $J_{0}$ Bessel function of $x$, in radians \\
 %besj0(x)@int or real@$J sub 0$ Bessel function of $x$, in radians
  The `besj0(x)` function returns the J0th Bessel function of its argument.
  `besj0` expects its argument to be in radians.
 4 besj1
 ?expressions functions besj1
 ?besj1
-#besj1(x) & int or real & $J_{1}$ Bessel function of $x$, in radians \\
+# besj1(x) & int or real & $J_{1}$ Bessel function of $x$, in radians \\
 %besj1(x)@int or real@$J sub 1$ Bessel function of $x$, in radians
  The `besj1(x)` function returns the J1st Bessel function of its argument.
  `besj1` expects its argument to be in radians.
 4 besy0
 ?expressions functions besy0
 ?besy0
-#besy0(x) & int or real & $Y_{0}$ Bessel function of $x$, in radians \\
+# besy0(x) & int or real & $Y_{0}$ Bessel function of $x$, in radians \\
 %besy0(x)@int or real@$Y sub 0$ Bessel function of $x$, in radians
  The `besy0(x)` function returns the Y0th Bessel function of its argument.
  `besy0` expects its argument to be in radians.
 4 besy1
 ?expressions functions besy1
 ?besy1
-#besy1(x) & int or real & $Y_{1}$ Bessel function of $x$, in radians \\
+# besy1(x) & int or real & $Y_{1}$ Bessel function of $x$, in radians \\
 %besy1(x)@int or real@$Y sub 1$ Bessel function of $x$, in radians
  The `besy1(x)` function returns the Y1st Bessel function of its argument.
  `besy1` expects its argument to be in radians.
@@ -3138,6 +3155,10 @@ Ffigure_newsyntax
 
       A = "c=1"; @A   # will not expand to c=1
 
+ Macro expansion inside a bracketed iteration occurs before the loop is
+ executed; i.e. @A will always act as the original value of A even if A itself
+ is reassigned inside the loop.
+
  For execution of complete commands the `evaluate` command may also be handy.
 3 String variables, macros, and command line substitution
 ?mixing_macros_backquotes
@@ -4498,7 +4519,7 @@ Ffigure_yerrorlines
 
  If there are multiple curves in the splot command each new curve may occlude
  all previous curves.  To get proper depth sorting so that curves can only be
- occluded by curves closer to the viewer, use the command `set pm3d depthorder`.
+ occluded by curves closer to the viewer, use `set pm3d depthorder base`.
  Unfortunately this causes all the filled areas to be drawn after all of the
  corresponding lines of z values.  In order to see both the lines and the
  depth-sorted fill areas you probably will need to make the fill areas 
@@ -4801,6 +4822,8 @@ Ffigure_fenceplot
 
  When gnuplot exits to the controlling shell, the return value is not usually
  informative. This variant of the command allows you to return a specific value.
+ This command is EXPERIMENTAL. Details may change;  appearance in version 5.4
+ is not guaranteed.
 
       exit status <value>
 
@@ -6147,9 +6170,11 @@ Ffigure_fenceplot
 ?every
  The `every` keyword allows a periodic sampling of a data set to be plotted.
 
- In the discussion a "point" is a datum defined by a single record in the file;
- a "block" of data is a set of consecutive records with blank lines before and
- after the block.
+ For ordinary files a "point" single record (line); a "block" of data is a set
+ of consecutive records with blank lines before and after the block.
+
+ For matrix data a "block" and "point" correspond to "row" and "column".
+ See `matrix every`.
 
  Syntax:
        plot 'file' every {<point_incr>}
@@ -6362,9 +6387,9 @@ Ffigure_fenceplot
 ?plot acsplines
 ?smooth acsplines
 ?acsplines
- The `acsplines` option approximates the data with a "natural smoothing spline".
- After the data are made monotonic in x (see `smooth unique`), a curve is
- piecewise constructed from segments of cubic polynomials whose coefficients
+ The `smooth acsplines` option approximates the data with a natural smoothing
+ spline.  After the data are made monotonic in x (see `smooth unique`), a curve
+ is piecewise constructed from segments of cubic polynomials whose coefficients
  are found by fitting to the individual data points weighted by the value,
  if any, given in the third column of the using spec.  The default is equivalent
  to
@@ -6393,7 +6418,7 @@ Ffigure_fenceplot
 ?plot bezier
 ?smooth bezier
 ?bezier
- The `bezier` option approximates the data with a Bezier curve of degree n
+ The `smooth bezier` option approximates the data with a Bezier curve of degree n
  (the number of data points) that connects the endpoints.
 5 bins
 ?data-file smooth bins
@@ -6411,8 +6436,8 @@ Ffigure_fenceplot
 ?plot csplines
 ?smooth csplines
 ?csplines
- The `csplines` option connects consecutive points by natural cubic splines
- after rendering the data monotonic (see `smooth unique`).
+ The `smooth csplines` option connects consecutive points by natural cubic
+ splines after rendering the data monotonic (see `smooth unique`).
 5 mcsplines
 ?commands plot datafile smooth mcsplines
 ?plot datafile smooth mcsplines
@@ -6422,9 +6447,9 @@ Ffigure_fenceplot
 ?plot mcsplines
 ?smooth mcsplines
 ?mcsplines
- The `mcsplines` option connects consecutive points by cubic splines constrained
- such that the smoothed function preserves the monotonicity and convexity of the
- original data points.  This reduces the effect of outliers.
+ The `smooth mcsplines` option connects consecutive points by cubic splines
+ constrained such that the smoothed function preserves the monotonicity and
+ convexity of the original data points.  This reduces the effect of outliers.
  FN Fritsch & RE Carlson (1980) "Monotone Piecewise Cubic Interpolation",
  SIAM Journal on Numerical Analysis 17: 238–246.
 5 sbezier
@@ -6436,8 +6461,8 @@ Ffigure_fenceplot
 ?plot sbezier
 ?smooth sbezier
 ?sbezier
- The `sbezier` option first renders the data monotonic (`unique`) and then
- applies the `bezier` algorithm.
+ The `smooth sbezier` option first renders the data monotonic (`unique`) and
+ then applies the `bezier` algorithm.
 5 unique
 ?commands plot datafile smooth unique
 ?plot datafile smooth unique
@@ -6447,7 +6472,7 @@ Ffigure_fenceplot
 ?plot unique
 ?smooth unique
 ?unique
- The `unique` option makes the data monotonic in x; points with the same
+ The `smooth unique` option makes the data monotonic in x; points with the same
  x-value are replaced by a single point having the average y-value.  The
  resulting points are then connected by straight line segments.
 5 unwrap
@@ -6459,11 +6484,11 @@ Ffigure_fenceplot
 ?plot unwrap
 ?smooth unwrap
 ?unwrap
- The `unwrap` option modifies the input data so that any two successive
- points will not differ by more than pi; a point whose y value is
- outside this range will be incremented or decremented by multiples of
- 2pi until it falls within pi of the previous point. This operation is
- useful for making wrapped phase measurements continuous over time.
+ The `smooth unwrap` option modifies the input data so that any two successive
+ points will not differ by more than pi; a point whose y value is outside this
+ range will be incremented or decremented by multiples of 2pi until it falls
+ within pi of the previous point. This operation is useful for making wrapped
+ phase measurements continuous over time.
 5 frequency
 ?commands plot datafile smooth frequency
 ?plot datafile smooth frequency
@@ -6474,8 +6499,8 @@ Ffigure_fenceplot
 ?smooth frequency
 ?frequency
 =histogram
- The `frequency` option makes the data monotonic in x; points with the same
- x-value are replaced by a single point having the summed y-values.
+ The `smooth frequency` option makes the data monotonic in x; points with the
+ same x-value are replaced by a single point having the summed y-values.
  To plot a histogram of the number of data values in equal size bins,
  set the y-value to 1.0 so that the sum is a count of occurrences in that bin.
  This is done implicitly if only a single column is provided.
@@ -6497,8 +6522,8 @@ Ffigure_fenceplot
 ?plot fnormal
 ?smooth fnormal
 ?fnormal
- The `fnormal` option work just like the `frequency` option, but produces a
- normalized histogram. It makes the data monotonic in x and normalises the
+ The `smooth fnormal` option work just like the `frequency` option, but produces
+ a normalized histogram. It makes the data monotonic in x and normalises the
  y-values so they all sum to 1. Points with the same x-value are replaced by a
  single point containing the sumed y-values. To plot a histogram of the number
  of data values in equal size bins, set the y-value to 1.0 so that the sum is a
@@ -6517,8 +6542,8 @@ Ffigure_fenceplot
 ?plot cumulative
 ?smooth cumulative
 ?cumulative
- The `cumulative` option makes the data monotonic in x; points with the same
- x-value are replaced by a single point containing the cumulative sum of 
+ The `smooth cumulative` option makes the data monotonic in x; points with the
+ same x-value are replaced by a single point containing the cumulative sum of 
  y-values of all data points with lower x-values (i.e. to the left of the
  current data point). This can be used to obtain a cumulative distribution 
  function from data.
@@ -6535,14 +6560,13 @@ Ffigure_fenceplot
 ?plot cnormal
 ?smooth cnormal
 ?cnormal
- The `cnormal` option makes the data monotonic in x and normalises the
- y-values onto the range [0:1].  Points with the same x-value are
- replaced by a single point containing the cumulative sum of y-values
- of all data points with lower x-values (i.e. to the left of the
- current data point) divided by the total sum of all y-values. This can
- be used to obtain a normalised cumulative distribution function from
- data (useful when comparing sets of samples with differing numbers of
- members).
+ The `smooth cnormal` option makes the data monotonic in x and normalises the
+ y-values onto the range [0:1].  Points with the same x-value are replaced by
+ a single point containing the cumulative sum of y-values of all data points
+ with lower x-values (i.e. to the left of the current data point) divided by
+ the total sum of all y-values. This can be used to obtain a normalised
+ cumulative distribution function from data (useful when comparing sets of
+ samples with differing numbers of members).
  See also
 ^ <a href="http://www.gnuplot.info/demo/smooth.html">
  smooth.dem
@@ -6557,8 +6581,8 @@ Ffigure_fenceplot
 ?plot kdensity
 ?smooth kdensity
 ?kdensity
- The `kdensity` option is a way to plot a kernel density estimate (which is a
- smooth histogram) for a random collection of points, using Gaussian kernels.
+ The `smooth kdensity` option is a way to plot a kernel density estimate
+ (a smooth histogram) for a random collection of points, using Gaussian kernels.
  A Gaussian is placed at the location of each point in the first column and
  the sum of all these Gaussians is plotted as a function. The value in the
  second column is taken as weight of the Gaussian. To obtain a normalized
@@ -7626,6 +7650,7 @@ Ffigure_fenceplot
  The following are _not_ affected by `reset`.
       `set term` `set output` `set loadpath` `set fontpath` `set linetype`
       `set encoding` `set decimalsign` `set locale` `set psdir` `set fit`
+      `set multiplot`
 
  Note that `reset` does not necessarily return settings to the state they
  were in at program entry, because the default values may have been altered by
@@ -7771,7 +7796,7 @@ Ffigure_fenceplot
        set arrow {<tag>} from <position> length <coord> angle <ang>
        set arrow <tag> arrowstyle | as <arrow_style>
        set arrow <tag> {nohead | head | backhead | heads}
-                       {size <headlength>,<headangle>{,<backangle>}}
+                       {size <headlength>,<headangle>{,<backangle>}} {fixed}
                        {filled | empty | nofilled | noborder}
                        {front | back}
                        {linestyle | ls <line_style>}
@@ -8031,20 +8056,20 @@ Ffigure_fenceplot
             4096   polar       no effect
 #\begin{tabular}{|c|c|c|} \hline
 #\multicolumn{3}{|c|}{Graph Border Encoding} \\ \hline \hline
-#Bit & plot & splot \\ \hline
-#1 & bottom & bottom left front \\
-#2 & left & bottom left back \\
-#4 & top & bottom right front \\
-#8 & right & bottom right back \\
-#16 & no effect & left vertical \\
-#32 & no effect & back vertical \\
-#64 & no effect & right vertical \\
-#128 & no effect & front vertical \\
-#256 & no effect & top left back \\
-#512 & no effect & top right back \\
-#1024 & no effect & top left front \\
-#2048 & no effect & top right front \\
-#4096 & polar & no effect \\
+# Bit & plot & splot \\ \hline
+# 1 & bottom & bottom left front \\
+# 2 & left & bottom left back \\
+# 4 & top & bottom right front \\
+# 8 & right & bottom right back \\
+# 16 & no effect & left vertical \\
+# 32 & no effect & back vertical \\
+# 64 & no effect & right vertical \\
+# 128 & no effect & front vertical \\
+# 256 & no effect & top left back \\
+# 512 & no effect & top right back \\
+# 1024 & no effect & top left front \\
+# 2048 & no effect & top right front \\
+# 4096 & polar & no effect \\
 %c c c .
 %Bit@plot@splot
 %_
@@ -9858,7 +9883,7 @@ Ffigure_missing
 =beeswarm
  Syntax:
        set jitter {overlap <yposition>} {spread <factor>} {wrap <limit>}
-                  {swarm|square}
+                  {swarm|square|vertical}
  Examples:
        set jitter                    # jitter points within 1 character width
        set jitter overlap 1.5        # jitter points within 1.5 character width
@@ -9877,6 +9902,8 @@ Ffigure_missing
  The optional keyword `square` adjusts the y coordinate of displaced points
  in addition to their x coordinate so that the points lie in distinct layers
  separated by at least the `overlap` distance.
+
+ To jitter along y (only) rather than along x, use keyword `vertical`.
 
  The maximum displacement (in character units) can be limited using the `wrap`
  keyword.
@@ -12474,7 +12501,7 @@ Ffigure_multiple_keys
 
  Syntax:
        set style arrow <index> default
-       set style arrow <index> {nohead | head | heads}
+       set style arrow <index> {nohead | head | backhead | heads}
                                {size <length>,<angle>{,<backangle>} {fixed}}
                                {filled | empty | nofilled | noborder}
                                {front | back}
@@ -14014,7 +14041,7 @@ Ffigure_multiple_keys
  Individual tic positions can be specified individually by providing an
  eplicit list of positions, where each position may have an associated
  text label. See `xtics list`.
- 
+
  However they are specified, tics will only be plotted when in range.
 
  Format (or omission) of the tic labels is controlled by `set format`, unless
@@ -14776,6 +14803,23 @@ Ffigure_multiple_keys
 
  These triplets are then converted into `gnuplot` iso-curves and then
  `gnuplot` proceeds in the usual manner to do the rest of the plotting.
+5 every
+?datafile matrix every
+?matrix every
+ The `every` keyword has special meaning when used with matrix data.
+ Rather than applying to blocks of single points, it applies to rows and
+ column values.
+ Syntax:
+       plot 'file' every {<column_incr>}
+                           {:{<row_incr>}
+                             {:{<start_column>}
+                               {:{<start_row>}
+                                 {:{<end_column>}
+                                   {:<end_row>}}}}}
+ Examples:
+       plot 'file' matrix every :::N::N     # plot all values in row N of matrix
+       plot 'file' matrix every ::3::7:     # plot columns 3 to 7 of all rows
+       plot 'file' matrix every ::3:2:7:4   # submatrix of columns 3-7 rows 2-4
 5 examples
 ?commands plot datafile matrix examples
 ?commands splot datafile matrix examples
