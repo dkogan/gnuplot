@@ -1,8 +1,3 @@
-/* Hello, Emacs, this is -*-C-*-
- * $Id: dumb.trm,v 1.38.2.4 2017/07/08 05:21:44 sfeam Exp $
- *
- */
-
 /* GNUPLOT - dumb.trm */
 
 /*[
@@ -623,7 +618,7 @@ DUMB_put_text(unsigned int x, unsigned int y, const char *str)
 {
     int i, length;
 
-    if ((unsigned int) y > dumb_ymax)
+    if (y > dumb_ymax)
 	return;
 
     length = gp_strlen(str);
@@ -631,7 +626,7 @@ DUMB_put_text(unsigned int x, unsigned int y, const char *str)
 	x = GPMAX(0, dumb_xmax - length);
 
 #ifdef DUMB_UTF8
-    for (i = 0; i < length; i++, x++) {
+    for (i = 0; i < length && x < dumb_xmax; i++, x++) {
 	utf8_copy_one( (char *)(&DUMB_PIXEL(x, y)), gp_strchrn(str,i));
 #ifndef NO_DUMB_COLOR_SUPPORT
 	memcpy(&dumb_colors[dumb_xmax * y + x], &dumb_color, sizeof(t_colorspec));
@@ -646,10 +641,16 @@ DUMB_put_text(unsigned int x, unsigned int y, const char *str)
 
 TERM_PUBLIC void
 DUMB_arrow(
-    unsigned int sx, unsigned int sy,
-    unsigned int ex, unsigned int ey,
+    unsigned int usx, unsigned int usy,
+    unsigned int uex, unsigned int uey,
     int head)	/* mostly ignored */
 {
+    /* we have GOT to ditch this unsigned coord madness! */
+    int sx = (int)(usx);
+    int sy = (int)(usy);
+    int ex = (int)(uex);
+    int ey = (int)(uey);
+
     char saved_pen;
     char saved_x;
     char saved_y;
@@ -666,8 +667,18 @@ DUMB_arrow(
     dumb_y = sy;
     DUMB_vector(ex, ey);
 
+    /* Arrow tail */
+    if ((head & BACKHEAD)) {
+	char tailsym;
+	if (ex > sx) tailsym = '<';
+	else if (ex < sx) tailsym = '>';
+	else if (ey > sy) tailsym = 'v';
+	else tailsym = '^';
+	dumb_set_pixel(sx, sy, tailsym);
+    }
+
     /* Arrow head */
-    if (head != NOHEAD) {
+    if ((head & END_HEAD)) {
 	char headsym;
 	if (ex > sx) headsym = '>';
 	else if (ex < sx) headsym = '<';
@@ -749,7 +760,7 @@ ENHdumb_FLUSH()
 
 	/* print the string fragment, perhaps invisibly */
 	/* NB: base expresses offset from current y pos */
-	if (ENHdumb_show) {
+	if (ENHdumb_show && y < dumb_ymax) {
 #ifdef DUMB_UTF8
 	    for (i = 0; i < len && x < dumb_xmax; i++, x++) {
 		utf8_copy_one( (char *)(&DUMB_PIXEL(x, y)), gp_strchrn(str,i));
@@ -780,12 +791,20 @@ ENHdumb_FLUSH()
 TERM_PUBLIC void
 ENHdumb_put_text(unsigned int x, unsigned int y, const char *str)
 {
+    int length;
+
     /* If no enhanced text processing is needed, we can use the plain  */
     /* vanilla put_text() routine instead of this fancy recursive one. */
     if (ignore_enhanced_text || !strpbrk(str, "{}^_@&~")) {
 	DUMB_put_text(x,y,str);
 	return;
     }
+
+    length = estimate_strlen(str);
+    if (x + length > dumb_xmax)
+	x = GPMAX(0, dumb_xmax - length);
+    if (y > dumb_ymax)
+	return;
 
     /* Set up global variables needed by enhanced_recursion() */
     enhanced_fontscale = 1.0;

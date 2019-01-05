@@ -1,5 +1,5 @@
 /*
- * $Id: wxt_term.h,v 1.30 2016/11/15 08:16:12 markisch Exp $
+ * $Id: wxt_term.h,v 1.29 2015/07/13 17:54:44 sfeam Exp $
  */
 
 /* GNUPLOT - wxt_term.h */

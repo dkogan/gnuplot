@@ -1,5 +1,5 @@
 /*
- * $Id: util3d.h,v 1.22 2016/04/16 04:01:06 sfeam Exp $
+ * $Id: util3d.h,v 1.21 2015/10/31 04:36:56 sfeam Exp $
  */
 
 /* GNUPLOT - util3d.h */

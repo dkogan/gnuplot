@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: gplt_x11.c,v 1.258 2017/04/14 19:25:07 sfeam Exp $"); }
-#endif
-
 #define MOUSE_ALL_WINDOWS 1
 
 /* GNUPLOT - gplt_x11.c */
@@ -1611,7 +1607,7 @@ record()
 	case X11_GR_MAKE_PALETTE:
 	    if (have_pm3d) {
 		char cmapidx[6] = "e";
-		int cm_index;
+		unsigned int cm_index;
 	        cmap_struct *csp;
 		/* Get and process palette */
 		scan_palette_from_buf();
@@ -6337,7 +6333,7 @@ pr_window(plot_struct *plot)
 	plot->gheight = gattr.height;
 	if (!plot->window) {
 	    plot->window = XCreateWindow(dpy, plot->external_container, plot->x, plot->y, plot->width,
-					 plot->height, 0, dep, InputOutput, vis, 0, NULL);
+					 plot->height, 0, dep, InputOutput, gattr.visual, 0, NULL);
 		gp_execute_GE_plotdone(plot->window); /* notify main program, send WINDOWID */
 	}
     }

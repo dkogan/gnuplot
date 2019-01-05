@@ -1,5 +1,5 @@
 /*
- * $Id: boundary.c,v 1.50.2.1 2017/09/10 21:41:42 sfeam Exp $
+ * $Id: boundary.c,v 1.50 2017/03/09 07:10:52 sfeam Exp $
  */
 
 /* GNUPLOT - boundary.c */
@@ -231,9 +231,12 @@ boundary(struct curve_points *plots, int count)
 	if (vertical_timelabel) {
 	    timelabel_textheight = timelabel_textwidth * t->v_char;
 	    timelabel_textwidth = (timelin + 1.5) * t->h_char;
+	    timelabel.place.y = 0;
 	} else {
 	    timelabel_textheight = timelin * t->v_char;
 	    timelabel_textwidth = timelabel_textwidth * t->h_char;
+	    /* save textheight for use in do_key_bounds() */
+	    timelabel.place.y = timelabel_textheight;
 	}
     }
 
@@ -628,9 +631,10 @@ boundary(struct curve_points *plots, int count)
 	} else
 	    current_aspect_ratio = aspect_ratio;
 
-	/* Set aspect ratio if valid and sensible */
-	/* EAM Mar 2008 - fixed borders take precedence over centering */
-	if (current_aspect_ratio >= 0.01 && current_aspect_ratio <= 100.0) {
+	if (current_aspect_ratio < 0.001 || current_aspect_ratio > 1000.0)
+	    int_warn(NO_CARET, "extreme aspect ratio");
+	if (TRUE) {
+	    /* Apply despite the warning */
 	    double current = ((double) (plot_bounds.ytop - plot_bounds.ybot))
 			   / (plot_bounds.xright - plot_bounds.xleft);
 	    double required = (current_aspect_ratio * t->v_tic) / t->h_tic;
@@ -852,6 +856,8 @@ do_key_bounds(legend_key *key)
 	} else if (key->margin == GPKEY_BMARGIN) {
 	    /* align bottom first since bmargin may be manual */
 	    key->bounds.ybot = yoffset * t->ymax + t->v_tic;
+	    if (timelabel.rotate == 0 && timelabel_bottom && timelabel.place.y > 0)
+		key->bounds.ybot += (int)(timelabel.place.y);
 	    key->bounds.ytop = key->bounds.ybot + key_height;
 	} else {
 	    if (key->vpos == JUST_TOP) {
@@ -1248,7 +1254,7 @@ do_key_sample(
     } else if (this_plot->lp_properties.l_type == LT_NODRAW) {
 	;
 
-    } else if ((this_plot->plot_style & PLOT_STYLE_HAS_ERRORBAR) &&  this_plot->plot_type == DATA) {
+    } else if ((this_plot->plot_style & PLOT_STYLE_HAS_ERRORBAR) && this_plot->plot_type != FUNC) {
 	/* errors for data plots only */
 	if ((bar_lp.flags & LP_ERRORBAR_SET) != 0)
 	    term_apply_lp_properties(&bar_lp);
@@ -1261,7 +1267,7 @@ do_key_sample(
 	draw_clip_line(xl + key_sample_left, yl, xl + key_sample_right, yl);
     }
 
-    if ((this_plot->plot_type == DATA)
+    if ((this_plot->plot_type == DATA || this_plot->plot_type == KEYENTRY)
 	&& (this_plot->plot_style & PLOT_STYLE_HAS_ERRORBAR)
 	&& (this_plot->plot_style != CANDLESTICKS)
 	&& (bar_size > 0.0)) {

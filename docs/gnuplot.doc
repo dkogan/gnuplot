@@ -1,6 +1,6 @@
-C RCS $Id: gnuplot.doc,v 1.1084.2.23 2017/11/02 21:43:55 sfeam Exp $
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
+C Copyright (C) 2004 - 2019 various authors
 C
 1 gnuplot
 ?gnuplot
@@ -24,7 +24,7 @@ C
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2017 various authors</p>
+^     Copyright (C) 2004 - 2019 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
 ^      Mailing list for bug reports: <tt>gnuplot-bugs@lists.sourceforge.net</tt><br>
 ^      Web access (preferred): <tt>http://sourceforge.net/projects/gnuplot</tt></p>
@@ -211,6 +211,10 @@ C
 ^ </a>
 #b The symbol used for individual points in a plot can be controlled by data values
 ## (see `pointtype variable`)
+#b Extra lines to customize the key can be added by substituting `keyentry` in
+## place of a filename or function in `plot` and `splot` commands.
+## This produces a line in the key without generating a corresponding plot.
+## See `keyentry`.
 #end
 4 New data pre-processing filters
 ?new filters
@@ -391,11 +395,12 @@ C
  such as `set xrange [0:1]`.  If you want to reverse the direction of the
  x axis in such a case, say instead `set xrange [1:0]`.
 
- * The `call` command is implemented by providing a set of variables ARGC,
- ARG0, ..., ARG9. ARG0 holds the name of the script file being executed.
- ARG1 to ARG9 are string variables and thus may either be referenced directly
- or expanded as macros, e.g. @ARG1.  The older convention for referencing
- call parameters as tokens $0 ... $9 is deprecated.
+ * The `call` command is provides a set of variables ARGC, ARG0, ..., ARG9.
+ ARG0 holds the name of the script file being executed.  ARG1 to ARG9 are string
+ variables and thus may either be referenced directly or expanded as macros,
+ e.g. @ARG1.  The contents of ARG0 ... ARG9 may alternatively be accessed as
+ array elements ARGV[0] ... ARGV[ARGC].  An older gnuplot convention of
+ referencing call parameters as tokens $0 ... $9 is deprecated.  
 
  * The optional bandwidth for the kernel density smoothing option is taken from
  a keyword rather than a data column.  See `smooth kdensity`.
@@ -947,12 +952,29 @@ C  need @ in table, so end and restart the table !
  The syntax "string"[beg:end] is exactly equivalent to calling the built-in
  string-valued function substr("string",beg,end), except that you cannot
  omit either beg or end from the function call.
+3 Complex arithmetic
+?complex arithmetic
+?complex
+ Arithmetic operations and most built-in functions support the use of complex
+ arguments.  Complex constants are expressed as {<real>,<imag>}, where <real>
+ and <imag> must be numerical constants.  Thus {0,1} represents 'i'.
+ The real and imaginary components of complex value x can be extracted as
+ real(x) and imag(x). The modulus is given by abs(x).
+
+ Gnuplot's standard 2D and 3D plot styles can plot only real values; if you 
+ need to plot a complex-valued function f(x) with non-zero imaginary components
+ you must choose between plotting real(f(x)) or abs(f(x)).  For examples of
+ representing complex values using color, see the 
+^ <a href="http://www.gnuplot.info/demo/complex_trig.html">
+ complex trigonometric function demos (complex_trig.dem)
+^ </a>
+
 3 Constants
 ?constants
 ?expressions constants
 ?octal
 ?hexadecimal
-?complex
+?complex constants
  Integer constants are interpreted via the C library routine strtoll().
  This means that constants beginning with "0" are interpreted as octal,
  and constants beginning with "0x" or "0X" are interpreted as hexadecimal.
@@ -1244,28 +1266,28 @@ C marker below is used to signal this to doc2html:
 4 besj0
 ?expressions functions besj0
 ?besj0
-#besj0(x) & int or real &  $J_{0}$ Bessel function of $x$, in radians \\
+# besj0(x) & int or real &  $J_{0}$ Bessel function of $x$, in radians \\
 %besj0(x)@int or real@$J sub 0$ Bessel function of $x$, in radians
  The `besj0(x)` function returns the J0th Bessel function of its argument.
  `besj0` expects its argument to be in radians.
 4 besj1
 ?expressions functions besj1
 ?besj1
-#besj1(x) & int or real & $J_{1}$ Bessel function of $x$, in radians \\
+# besj1(x) & int or real & $J_{1}$ Bessel function of $x$, in radians \\
 %besj1(x)@int or real@$J sub 1$ Bessel function of $x$, in radians
  The `besj1(x)` function returns the J1st Bessel function of its argument.
  `besj1` expects its argument to be in radians.
 4 besy0
 ?expressions functions besy0
 ?besy0
-#besy0(x) & int or real & $Y_{0}$ Bessel function of $x$, in radians \\
+# besy0(x) & int or real & $Y_{0}$ Bessel function of $x$, in radians \\
 %besy0(x)@int or real@$Y sub 0$ Bessel function of $x$, in radians
  The `besy0(x)` function returns the Y0th Bessel function of its argument.
  `besy0` expects its argument to be in radians.
 4 besy1
 ?expressions functions besy1
 ?besy1
-#besy1(x) & int or real & $Y_{1}$ Bessel function of $x$, in radians \\
+# besy1(x) & int or real & $Y_{1}$ Bessel function of $x$, in radians \\
 %besy1(x)@int or real@$Y sub 1$ Bessel function of $x$, in radians
  The `besy1(x)` function returns the Y1st Bessel function of its argument.
  `besy1` expects its argument to be in radians.
@@ -3013,6 +3035,7 @@ Ffigure_newsyntax
  Note: The program can be configured to look first in the current directory,
  but this is not recommended because it is bad security practice.
 2 String constants and string variables
+?string
 ?strings
 ?string variables
  In addition to string constants, most gnuplot commands also accept a string
@@ -3030,7 +3053,7 @@ Ffigure_newsyntax
        plot 'data.4' title graph(4)
 
  Since integers are promoted to strings when operated on by the string
- concatenation operator, the following method also works:
+ concatenation operator ('.' character), the following method also works:
 
        N = 4
        plot 'data.'.N title "Title for plot #".N
@@ -3135,6 +3158,10 @@ Ffigure_newsyntax
  and will not be expanded in time
 
       A = "c=1"; @A   # will not expand to c=1
+
+ Macro expansion inside a bracketed iteration occurs before the loop is
+ executed; i.e. @A will always act as the original value of A even if A itself
+ is reassigned inside the loop.
 
  For execution of complete commands the `evaluate` command may also be handy.
 3 String variables, macros, and command line substitution
@@ -4496,7 +4523,7 @@ Ffigure_yerrorlines
 
  If there are multiple curves in the splot command each new curve may occlude
  all previous curves.  To get proper depth sorting so that curves can only be
- occluded by curves closer to the viewer, use the command `set pm3d depthorder`.
+ occluded by curves closer to the viewer, use `set pm3d depthorder base`.
  Unfortunately this causes all the filled areas to be drawn after all of the
  corresponding lines of z values.  In order to see both the lines and the
  depth-sorted fill areas you probably will need to make the fill areas 
@@ -4799,6 +4826,8 @@ Ffigure_fenceplot
 
  When gnuplot exits to the controlling shell, the return value is not usually
  informative. This variant of the command allows you to return a specific value.
+ This command is EXPERIMENTAL. Details may change;  appearance in version 5.4
+ is not guaranteed.
 
       exit status <value>
 
@@ -5649,6 +5678,7 @@ Ffigure_fenceplot
        plot-element:
             {<iteration>}
             <definition> | {sampling-range} <function> | <data source>
+                         | keyentry
             {axes <axes>} {<title-spec>}
             {with <style>}
 
@@ -6145,9 +6175,11 @@ Ffigure_fenceplot
 ?every
  The `every` keyword allows a periodic sampling of a data set to be plotted.
 
- In the discussion a "point" is a datum defined by a single record in the file;
- a "block" of data is a set of consecutive records with blank lines before and
- after the block.
+ For ordinary files a "point" single record (line); a "block" of data is a set
+ of consecutive records with blank lines before and after the block.
+
+ For matrix data a "block" and "point" correspond to "row" and "column".
+ See `matrix every`.
 
  Syntax:
        plot 'file' every {<point_incr>}
@@ -6360,9 +6392,9 @@ Ffigure_fenceplot
 ?plot acsplines
 ?smooth acsplines
 ?acsplines
- The `acsplines` option approximates the data with a "natural smoothing spline".
- After the data are made monotonic in x (see `smooth unique`), a curve is
- piecewise constructed from segments of cubic polynomials whose coefficients
+ The `smooth acsplines` option approximates the data with a natural smoothing
+ spline.  After the data are made monotonic in x (see `smooth unique`), a curve
+ is piecewise constructed from segments of cubic polynomials whose coefficients
  are found by fitting to the individual data points weighted by the value,
  if any, given in the third column of the using spec.  The default is equivalent
  to
@@ -6391,7 +6423,7 @@ Ffigure_fenceplot
 ?plot bezier
 ?smooth bezier
 ?bezier
- The `bezier` option approximates the data with a Bezier curve of degree n
+ The `smooth bezier` option approximates the data with a Bezier curve of degree n
  (the number of data points) that connects the endpoints.
 5 bins
 ?data-file smooth bins
@@ -6409,8 +6441,8 @@ Ffigure_fenceplot
 ?plot csplines
 ?smooth csplines
 ?csplines
- The `csplines` option connects consecutive points by natural cubic splines
- after rendering the data monotonic (see `smooth unique`).
+ The `smooth csplines` option connects consecutive points by natural cubic
+ splines after rendering the data monotonic (see `smooth unique`).
 5 mcsplines
 ?commands plot datafile smooth mcsplines
 ?plot datafile smooth mcsplines
@@ -6420,9 +6452,9 @@ Ffigure_fenceplot
 ?plot mcsplines
 ?smooth mcsplines
 ?mcsplines
- The `mcsplines` option connects consecutive points by cubic splines constrained
- such that the smoothed function preserves the monotonicity and convexity of the
- original data points.  This reduces the effect of outliers.
+ The `smooth mcsplines` option connects consecutive points by cubic splines
+ constrained such that the smoothed function preserves the monotonicity and
+ convexity of the original data points.  This reduces the effect of outliers.
  FN Fritsch & RE Carlson (1980) "Monotone Piecewise Cubic Interpolation",
  SIAM Journal on Numerical Analysis 17: 238–246.
 5 sbezier
@@ -6434,8 +6466,8 @@ Ffigure_fenceplot
 ?plot sbezier
 ?smooth sbezier
 ?sbezier
- The `sbezier` option first renders the data monotonic (`unique`) and then
- applies the `bezier` algorithm.
+ The `smooth sbezier` option first renders the data monotonic (`unique`) and
+ then applies the `bezier` algorithm.
 5 unique
 ?commands plot datafile smooth unique
 ?plot datafile smooth unique
@@ -6445,7 +6477,7 @@ Ffigure_fenceplot
 ?plot unique
 ?smooth unique
 ?unique
- The `unique` option makes the data monotonic in x; points with the same
+ The `smooth unique` option makes the data monotonic in x; points with the same
  x-value are replaced by a single point having the average y-value.  The
  resulting points are then connected by straight line segments.
 5 unwrap
@@ -6457,11 +6489,11 @@ Ffigure_fenceplot
 ?plot unwrap
 ?smooth unwrap
 ?unwrap
- The `unwrap` option modifies the input data so that any two successive
- points will not differ by more than pi; a point whose y value is
- outside this range will be incremented or decremented by multiples of
- 2pi until it falls within pi of the previous point. This operation is
- useful for making wrapped phase measurements continuous over time.
+ The `smooth unwrap` option modifies the input data so that any two successive
+ points will not differ by more than pi; a point whose y value is outside this
+ range will be incremented or decremented by multiples of 2pi until it falls
+ within pi of the previous point. This operation is useful for making wrapped
+ phase measurements continuous over time.
 5 frequency
 ?commands plot datafile smooth frequency
 ?plot datafile smooth frequency
@@ -6472,8 +6504,8 @@ Ffigure_fenceplot
 ?smooth frequency
 ?frequency
 =histogram
- The `frequency` option makes the data monotonic in x; points with the same
- x-value are replaced by a single point having the summed y-values.
+ The `smooth frequency` option makes the data monotonic in x; points with the
+ same x-value are replaced by a single point having the summed y-values.
  To plot a histogram of the number of data values in equal size bins,
  set the y-value to 1.0 so that the sum is a count of occurrences in that bin.
  This is done implicitly if only a single column is provided.
@@ -6495,8 +6527,8 @@ Ffigure_fenceplot
 ?plot fnormal
 ?smooth fnormal
 ?fnormal
- The `fnormal` option work just like the `frequency` option, but produces a
- normalized histogram. It makes the data monotonic in x and normalises the
+ The `smooth fnormal` option work just like the `frequency` option, but produces
+ a normalized histogram. It makes the data monotonic in x and normalises the
  y-values so they all sum to 1. Points with the same x-value are replaced by a
  single point containing the sumed y-values. To plot a histogram of the number
  of data values in equal size bins, set the y-value to 1.0 so that the sum is a
@@ -6515,8 +6547,8 @@ Ffigure_fenceplot
 ?plot cumulative
 ?smooth cumulative
 ?cumulative
- The `cumulative` option makes the data monotonic in x; points with the same
- x-value are replaced by a single point containing the cumulative sum of 
+ The `smooth cumulative` option makes the data monotonic in x; points with the
+ same x-value are replaced by a single point containing the cumulative sum of 
  y-values of all data points with lower x-values (i.e. to the left of the
  current data point). This can be used to obtain a cumulative distribution 
  function from data.
@@ -6533,14 +6565,13 @@ Ffigure_fenceplot
 ?plot cnormal
 ?smooth cnormal
 ?cnormal
- The `cnormal` option makes the data monotonic in x and normalises the
- y-values onto the range [0:1].  Points with the same x-value are
- replaced by a single point containing the cumulative sum of y-values
- of all data points with lower x-values (i.e. to the left of the
- current data point) divided by the total sum of all y-values. This can
- be used to obtain a normalised cumulative distribution function from
- data (useful when comparing sets of samples with differing numbers of
- members).
+ The `smooth cnormal` option makes the data monotonic in x and normalises the
+ y-values onto the range [0:1].  Points with the same x-value are replaced by
+ a single point containing the cumulative sum of y-values of all data points
+ with lower x-values (i.e. to the left of the current data point) divided by
+ the total sum of all y-values. This can be used to obtain a normalised
+ cumulative distribution function from data (useful when comparing sets of
+ samples with differing numbers of members).
  See also
 ^ <a href="http://www.gnuplot.info/demo/smooth.html">
  smooth.dem
@@ -6555,8 +6586,8 @@ Ffigure_fenceplot
 ?plot kdensity
 ?smooth kdensity
 ?kdensity
- The `kdensity` option is a way to plot a kernel density estimate (which is a
- smooth histogram) for a random collection of points, using Gaussian kernels.
+ The `smooth kdensity` option is a way to plot a kernel density estimate
+ (a smooth histogram) for a random collection of points, using Gaussian kernels.
  A Gaussian is placed at the location of each point in the first column and
  the sum of all these Gaussians is plotted as a function. The value in the
  second column is taken as weight of the Gaussian. To obtain a normalized
@@ -7624,6 +7655,7 @@ Ffigure_fenceplot
  The following are _not_ affected by `reset`.
       `set term` `set output` `set loadpath` `set fontpath` `set linetype`
       `set encoding` `set decimalsign` `set locale` `set psdir` `set fit`
+      `set multiplot`
 
  Note that `reset` does not necessarily return settings to the state they
  were in at program entry, because the default values may have been altered by
@@ -7769,7 +7801,7 @@ Ffigure_fenceplot
        set arrow {<tag>} from <position> length <coord> angle <ang>
        set arrow <tag> arrowstyle | as <arrow_style>
        set arrow <tag> {nohead | head | backhead | heads}
-                       {size <headlength>,<headangle>{,<backangle>}}
+                       {size <headlength>,<headangle>{,<backangle>}} {fixed}
                        {filled | empty | nofilled | noborder}
                        {front | back}
                        {linestyle | ls <line_style>}
@@ -8029,20 +8061,20 @@ Ffigure_fenceplot
             4096   polar       no effect
 #\begin{tabular}{|c|c|c|} \hline
 #\multicolumn{3}{|c|}{Graph Border Encoding} \\ \hline \hline
-#Bit & plot & splot \\ \hline
-#1 & bottom & bottom left front \\
-#2 & left & bottom left back \\
-#4 & top & bottom right front \\
-#8 & right & bottom right back \\
-#16 & no effect & left vertical \\
-#32 & no effect & back vertical \\
-#64 & no effect & right vertical \\
-#128 & no effect & front vertical \\
-#256 & no effect & top left back \\
-#512 & no effect & top right back \\
-#1024 & no effect & top left front \\
-#2048 & no effect & top right front \\
-#4096 & polar & no effect \\
+# Bit & plot & splot \\ \hline
+# 1 & bottom & bottom left front \\
+# 2 & left & bottom left back \\
+# 4 & top & bottom right front \\
+# 8 & right & bottom right back \\
+# 16 & no effect & left vertical \\
+# 32 & no effect & back vertical \\
+# 64 & no effect & right vertical \\
+# 128 & no effect & front vertical \\
+# 256 & no effect & top left back \\
+# 512 & no effect & top right back \\
+# 1024 & no effect & top left front \\
+# 2048 & no effect & top right front \\
+# 4096 & polar & no effect \\
 %c c c .
 %Bit@plot@splot
 %_
@@ -8314,57 +8346,88 @@ Ffigure_fenceplot
                                   | discrete <z1> {,<z2>{,<z3>...}}
                                   | incremental <start>, <incr> {,<end>}
                                 }
+                         {{un}sorted}
+                         {firstlinetype N}
                        }
                      }
        show contour
 
  This command has two functions.  First, it sets the values of z for which
- contour points are to be determined (by linear interpolation between data
- points or function isosamples.)  Second, it controls the way contours are
- drawn between the points determined to be of equal z.  <n> should be an
- integral constant expression and <z1>, <z2> ... any constant expressions.
- The parameters are:
+ contours are to be determined.  The number of contour levels <n> should be an
+ integral constant expression. <z1>, <z2> ... are real-valued expressions.
+ Second, it controls the appearance of the individual contour lines.
 
- `linear`, `cubicspline`, `bspline`---Controls type of approximation or
+ Keywords controlling the smoothness of contour lines:
+
+ `linear`, `cubicspline`, `bspline`--- Controls type of approximation or
  interpolation.  If `linear`, then straight line segments connect points of
  equal z magnitude.  If `cubicspline`, then piecewise-linear contours are
  interpolated between the same equal z points to form somewhat smoother
  contours, but which may undulate.  If `bspline`, a guaranteed-smoother curve
  is drawn, which only approximates the position of the points of equal-z.
 
- `points`---Eventually all drawings are done with piecewise-linear strokes.
+ `points`--- Eventually all drawings are done with piecewise-linear strokes.
  This number controls the number of line segments used to approximate the
  `bspline` or `cubicspline` curve.  Number of cubicspline or bspline
  segments (strokes) = `points` * number of linear segments.
 
- `order`---Order of the bspline approximation to be used.  The bigger this
+ `order`--- Order of the bspline approximation to be used.  The bigger this
  order is, the smoother the resulting contour.  (Of course, higher order
  bspline curves will move further away from the original piecewise linear
  data.)  This option is relevant for `bspline` mode only.  Allowed values are
  integers in the range from 2 (linear) to 10.
 
- `levels`--- Selection of contour levels,  controlled by `auto` (default),
- `discrete`, `incremental`, and <n>, number of contour levels.
+ Keywords controlling the selection of contour levels:
 
- For `auto`, <n> specifies a nominal number of levels; the actual number will
- be adjusted to give simple labels. If the surface is bounded by zmin and zmax,
- contours will be generated at integer multiples of dz between zmin and zmax,
- where dz is 1, 2, or 5 times some power of ten (like the step between two
- tic marks).
+ `levels auto`--- This is the default. <n> specifies a nominal number of levels;
+ the actual number will be adjusted to give simple labels. If the surface is
+ bounded by zmin and zmax, contours will be generated at integer multiples
+ of dz between zmin and zmax, where dz is 1, 2, or 5 times some power of ten
+ (like the step between two tic marks).
 
- For `levels discrete`, contours will be generated at z = <z1>, <z2> ... as
+ `levels discrete`--- Contours will be generated at z = <z1>, <z2> ... as
  specified; the number of discrete levels sets the number of contour levels.
  In `discrete` mode, any `set cntrparam levels <n>` are ignored.
 
- For `incremental`, contours are generated at values of z beginning at <start>
- and increasing by <increment>, until the number of contours is reached. <end>
- is used to determine the number of contour levels, which will be changed by
- any subsequent `set cntrparam levels <n>`.  If the z axis is logarithmic,
+ `levels incremental`--- Contours are generated at values of z beginning at
+ <start> and increasing by <increment>, until the number of contours is reached.
+ <end> is used to determine the number of contour levels, which will be changed
+ by any subsequent `set cntrparam levels <n>`.  If the z axis is logarithmic,
  <increment> will be interpreted as a factor, just like in `set ztics`.
 
- If the command `set cntrparam` is given without any arguments specified,  the
- defaults are used: linear, 5 points, order 4, 5 auto levels.
+ Keywords controlling the assignment of linetype to contours:
 
+ By default the contours are generated in the reverse order specified
+ (`unsorted`).  Thus `set cntrparam levels increment 0, 10, 100` will create
+ 11 contours levels starting with 100 and ending with 0.  Adding the keyword
+ `sorted` re-orders the contours by increasing numerical value, which in this
+ case would mean the first contour is drawn at 0.
+
+ By default contours are drawn using successive linetypes starting with the
+ next linetype after that used for the corresponding surface.
+ Thus `splot x*y lt 5` would use lt 6 for the first contour generated.
+ If `hidden3d` mode is active then each surface uses two linetypes.  In this
+ case using default settings would cause the first contour to use the same
+ linetype as the hidden surface, which is undesirable.  This can be avoided
+ in either of two ways.
+ (1) Use `set hidden3d offset N` to change the linetype used for the hidden
+ surface.  A good choice would be `offset -1` since that will avoid all the
+ contour linetypes.
+ (2) Use the `set cntrparam firstlinetype N` option to specify a block of
+ linetypes used for contour lines independent of whatever was used for the
+ surface.  This is particularly useful if you want to customize the set of
+ contour linetypes.  N <= 0 restores the default.
+
+ If the command `set cntrparam` is given without any arguments specified
+ all options are reset to the default:
+       set cntrparam order 4 points 5
+       set cntrparam levels auto 5 unsorted 
+       set cntrparam firstlinetype 0
+
+4 Examples
+?commands set cntrparam examples
+?set cntrparam examples
+?cntrparam examples
  Examples:
        set cntrparam bspline
        set cntrparam points 7
@@ -8385,6 +8448,18 @@ Ffigure_fenceplot
 
  To set the start and increment while retaining the number of levels:
        set cntrparam levels incremental 100,50
+
+ To define and use a customized block of contour linetypes
+       set linetype 100 lc "red" dt '....'
+       do for [L=101:199] {
+           if (L%10 == 0) {
+               set linetype L lc "black" dt solid lw 2
+           } else {
+               set linetype L lc "gray" dt solid lw 1
+           }
+       }
+       set cntrparam firstlinetype 100
+       set cntrparam sorted levels incremental 0, 1, 100
 
  See also `set contour` for control of where the contours are drawn, and
  `set cntrlabel` for control of the format of the contour labels and linetypes.
@@ -8642,13 +8717,13 @@ Ffigure_missing
 ^ <a href="http://www.gnuplot.info/demo/mgr.html">
  imageNaN demo.
 ^ </a>
- As of version 5.0.6 this is also true for the missing value flag.
- Earlier versions failed to recognize the missing value flag if the plot
- command specified `using ($N)` rather than `using N`.  Note, however, that
- even in current gnuplot using a "missing" value for computation will result
- in NaN. I.e. a `missing` string in either columns 1 or 2 will cause
- `using ($1+$2)` to evaluate as NaN.  If you nevertheless want to treat this
- as missing data, use the command `set datafile missing NaN`.
+ Similarly gnuplot now notices the missing value flag in column N whether
+ the plot command specifies `using N` or `using ($N)` or `using (func($N))`.
+ However if the "missing" value is encountered during evaluation of some more
+ complicated expression, e.g. `using (column(strcol(1))`, it may evaluate to
+ NaN and be treated as invalid data rather than as a missing data point.
+ If you nevertheless want to treat this as missing data, use the command
+ `set datafile missing NaN`.
 4 set datafile separator
 ?set datafile separator
 ?show datafile separator
@@ -9346,8 +9421,8 @@ Ffigure_missing
 
 @start table - first is interactive cleartext form
        Format       Explanation
-       %a           abbreviated name of day of the week
-       %A           full name of day of the week
+       %a           short name of day of the week (ignored on input)
+       %A           full name of day of the week (ignored on input)
        %b or %h     abbreviated name of the month
        %B           full name of the month
        %d           day of the month, 01--31
@@ -9367,8 +9442,8 @@ Ffigure_missing
        %S           second, integer 00--60 on output, (double) on input
        %T           shorthand for "%H:%M:%S" (only output)
        %U           week of the year (week starts on Sunday)
-       %w           day of the week, 0--6 (Sunday = 0)
-       %W           week of the year (week starts on Monday)
+       %w           day of the week, 0--6 (Sunday = 0) (ignored on input)
+       %W           week of the year (week starts on Monday) (ignored on input)
        %y           year, 0-68 for 2000-2068, 69-99 for 1969-1999
        %Y           year, 4-digit
 #\begin{tabular}{|cl|} \hline
@@ -9580,6 +9655,7 @@ Ffigure_missing
                 {{no}{m}cbtics}
                 {polar {<angle>}}
                 {layerdefault | front | back}
+                {{no}vertical}
                 {<line-properties-major> {, <line-properties-minor>}}
        unset grid
        show grid
@@ -9615,6 +9691,10 @@ Ffigure_missing
  hidden line removal machinery instead. These options actually affect
  not only the grid, but also the lines output by `set border` and the
  various ticmarks (see `set xtics`).
+
+ In 3D plots grid lines at x- and y- axis tic positions are by default drawn
+ only on the base plane parallel to z=0.  The `vertical` keyword activates
+ drawing grid lines in the xz and yz planes also, running from zmin to zmax.
 
  Z grid lines are drawn on the bottom of the plot.  This looks better if a
  partial box is drawn around the plot---see `set border`.
@@ -9808,7 +9888,7 @@ Ffigure_missing
 =beeswarm
  Syntax:
        set jitter {overlap <yposition>} {spread <factor>} {wrap <limit>}
-                  {swarm|square}
+                  {swarm|square|vertical}
  Examples:
        set jitter                    # jitter points within 1 character width
        set jitter overlap 1.5        # jitter points within 1.5 character width
@@ -9827,6 +9907,8 @@ Ffigure_missing
  The optional keyword `square` adjusts the y coordinate of displaced points
  in addition to their x coordinate so that the points lie in distinct layers
  separated by at least the `overlap` distance.
+
+ To jitter along y (only) rather than along x, use keyword `vertical`.
 
  The maximum displacement (in character units) can be limited using the `wrap`
  keyword.
@@ -9929,15 +10011,13 @@ Ffigure_missing
  borders.  Entering `set key default` returns the key to its default
  configuration.
 
- The key is drawn as a sequence of lines, with one plot described on each
- line.  On the right-hand side (or the left-hand side, if `reverse` is
- selected) of each line is a representation that attempts to mimic the way the
- curve is plotted.  On the other side of each line is the text description
- (the line title), obtained from the `plot` command.  The lines are vertically
- arranged so that an imaginary straight line divides the left- and right-hand
- sides of the key.  It is the coordinates of the top of this line that are
- specified with the `set key` command.  In a `plot`, only the x and y
- coordinates are used to specify the line position.
+ Each plot is represented in the key by a single line containing a line or
+ symbol or shape representing the plot style and a corresponding title.
+ Using the keyword `notitle` in the plot command will suppress generation of
+ the line.  Contour plots generated additional entries in the key, one for
+ each contour (see `cntrlabel`). You can add extra lines to the key by inserting
+ a dummy plot command that uses the keyword `keyentry` rather than a filename
+ or a function.  See `keyentry`.
 
  When using the TeX/LaTeX group of terminals or terminals in which formatting
  information is embedded in the string, `gnuplot` can only estimate the width
@@ -9965,7 +10045,6 @@ Ffigure_missing
  If `splot` is being used to draw contours, by default a separate key entry is
  generated for each contour level with a distinct line type.
  To modify this see `set cntrlabel`.
-
 4 key examples
 ?set key examples
 ?key examples
@@ -9985,6 +10064,23 @@ Ffigure_missing
  This places the key in the bottom left corner, left-justifies the text,
  gives it a title, and draws a box around it in linetype 3:
        set key left bottom Left title 'Legend' box 3
+
+Ffigure_keyentry
+4 extra key entries
+?key entries
+?keyentry
+ Normally each plot autogenerates a single line entry in the key.  If you need
+ more control over what appears in the key you can use the `keyentry` keyword
+ in the `plot` or `splot` command to insert extra lines.  Instead of providing
+ a filename or function to plot, use `keyentry` as a placeholder followed by
+ plot style information (used to generate a key symbol) and a title.
+ Example:
+      plot $HEATMAP matrix with image notitle, \
+           keyentry with boxes fc palette cb 0 title "no effect", \
+           keyentry with boxes fc palette cb 1 title "threshold", \
+           keyentry with boxes fc palette cb 3 title "typical range", \
+           keyentry with labels nopoint title "as reported in [12]", \
+           keyentry with boxes fc palette cb 5 title "strong effect"
 4 key autotitle
 ?commands set key autotitle
 ?set key autotitle
@@ -11409,6 +11505,7 @@ Ffigure_multiple_keys
  commands.  Currently the default range for these parametric variables is
  [-5:5].  Setting the ranges to something more meaningful is expected.
 3 paxis
+?paxis
 ?commands set paxis
 ?set paxis
 ?show paxis
@@ -11451,10 +11548,6 @@ Ffigure_multiple_keys
                   { corners2color
                     { mean|geomean|harmean|rms|median|min|max|c1|c2|c3|c4 }
                   }
-                  { {no}lighting {primary <fraction>} {specular <fraction>}}
-                  { hidden3d {<linestyle>} | nohidden3d }
-                  { implicit | explicit }
-                  { map }
                 }
        show pm3d
        unset pm3d
@@ -11755,7 +11848,7 @@ Ffigure_multiple_keys
                     | functions <R>,<G>,<B>
                   }
                   { cubehelix {start <val>} {cycles <val>} {saturation <val>} }
-                  { model { RGB | HSV | CMY | YIQ | XYZ } }
+                  { model { RGB | HSV | CMY | XYZ } }
                   { positive | negative }
                   { nops_allcF | ps_allcF }
                   { maxcolors <maxcolors> }
@@ -11830,25 +11923,22 @@ Ffigure_multiple_keys
  palette.
 
  RGB color space might not be the most useful color space to work in.  For that
- reason you may change the color space with `model` to one of `RGB`, `HSV`,
- `CMY`, `YIQ` and `XYZ`.  Using color names for `set palette defined` tables
- and a color space other than RGB will result in funny colors.  All explanation
- have been written for RGB color space, so please note, that `R` can be `H`,
- `C`, `Y`, or `X`, depending on the actual color space (`G` and `B`
- accordingly).
+ reason you may change the color space `model` to one of `RGB`, `HSV`, `CMY`.
+ Using color names for `set palette defined` tables and a color space other than
+ RGB will result in funny colors.  All explanation have been written for
+ RGB color space, so please note, that `R` can be `H` or `C`, 
+ depending on the actual color space (`G` and `B` accordingly).
 
  All values for all color spaces are limited to [0,1].
 
- RGB stands for Red, Green and Blue;  CMY stands for Cyan, Magenta and Yellow;
- HSV stands for Hue, Saturation, and Value;  YIQ is the color model used by
- the U.S. Commercial Color Television Broadcasting, it is basically an RGB
- recoding with downward compatibility for black and white television;
- XYZ are the three primary colors of the color model defined by the 'Commission
- Internationale de l'Eclairage' (CIE).
+ RGB stands for Red, Green, Blue;  CMY stands for Cyan, Magenta, Yellow;
+ HSV stands for Hue, Saturation, Value.
  For more information on color models see:
 ^ <a href="http://en.wikipedia.org/wiki/Color_space">
            http://en.wikipedia.org/wiki/Color_space
 ^ </a>
+ Note: Earlier gnuplot versions accepted YIQ and XYZ color space models also,
+ but the implementation was never complete or correct.
 
 4 rgbformulae
 ?commands set palette rgbformulae
@@ -11912,8 +12002,7 @@ Ffigure_multiple_keys
  as color space.  Use `show colornames` for a list of known color names.
 
  Please note, that even if written as <r>, this might actually be the
- <H> component in HSV color space or <X> in CIE-XYZ space, or ...
- depending on the selected color model.
+ <H> component in HSV color space depending on the selected color model.
 
  The <gray> values have to form an ascending sequence of real numbers; the
  sequence will be automatically rescaled to [0,1].
@@ -11972,7 +12061,7 @@ Ffigure_multiple_keys
        set palette model HSV functions gray, 1, 1
 
  A nice black to gold palette:
-       set palette model XYZ functions gray**0.35, gray**0.5, gray**0.8
+       set palette model RGB functions 1.1*gray**0.25, gray**0.75, 0
 
  A gamma-corrected black and white palette
        gamma = 2.2
@@ -12426,7 +12515,7 @@ Ffigure_multiple_keys
 
  Syntax:
        set style arrow <index> default
-       set style arrow <index> {nohead | head | heads}
+       set style arrow <index> {nohead | head | backhead | heads}
                                {size <length>,<angle>{,<backangle>} {fixed}}
                                {filled | empty | nofilled | noborder}
                                {front | back}
@@ -12507,6 +12596,7 @@ Ffigure_multiple_keys
        set style boxplot {range <r> | fraction <f>}
                          {{no}outliers} {pointtype <p>}
                          {candlesticks | financebars}
+                         {medianlinewidth <width>}
                          {separation <x>}
                          {labels off | auto | x | x2}
                          {sorted | unsorted}
@@ -12535,6 +12625,11 @@ Ffigure_multiple_keys
 
  By default boxplots are drawn in a style similar to candlesticks, but you have
  the option of using instead a style similar to finance bars.
+
+ A crossbar indicating the median is drawn using the same line type as box
+ boundary.  If you want a thicker line for the median
+       set style boxplot medianlinewidth 2.0
+ If you want no median line, set this to 0.
 
  If the using specification for a boxplot contains a fourth column, the values
  in that column will be interpreted as the discrete leveles of a factor 
@@ -12990,11 +13085,15 @@ Ffigure_multiple_keys
  Data block names start with '$', see also `inline data`. You must explicitly
  `unset table` in order to go back to normal plotting on the current terminal.
 
- See also `plot with table`.
+ The `separator` character can be used to output csv (comma separated value)
+ files.  This mode only affects plot style `with table`.  See `plot with table`.
 
 4 plot with table
 ?plot with table
 ?with table
+?csv
+ This discussion applies only to the special plot style `with table`.
+
  To avoid any style-dependent processing of the input data being tabulated
  (smoothing, errorbar expansion, secondary range checking, etc), or to increase
  the number of columns that can be tabulated, use the keyword "table" instead of
@@ -13962,7 +14061,7 @@ Ffigure_multiple_keys
  Individual tic positions can be specified individually by providing an
  eplicit list of positions, where each position may have an associated
  text label. See `xtics list`.
- 
+
  However they are specified, tics will only be plotted when in range.
 
  Format (or omission) of the tic labels is controlled by `set format`, unless
@@ -14560,6 +14659,7 @@ Ffigure_multiple_keys
        splot {<ranges>}
              {<iteration>}
              <function> | {{<file name> | <datablock name>} {datafile-modifiers}}
+                        | keyentry
              {<title-spec>} {with <style>}
              {, {definitions{,}} <function> ...}
 
@@ -14724,6 +14824,23 @@ Ffigure_multiple_keys
 
  These triplets are then converted into `gnuplot` iso-curves and then
  `gnuplot` proceeds in the usual manner to do the rest of the plotting.
+5 every
+?datafile matrix every
+?matrix every
+ The `every` keyword has special meaning when used with matrix data.
+ Rather than applying to blocks of single points, it applies to rows and
+ column values.
+ Syntax:
+       plot 'file' every {<column_incr>}
+                           {:{<row_incr>}
+                             {:{<start_column>}
+                               {:{<start_row>}
+                                 {:{<end_column>}
+                                   {:<end_row>}}}}}
+ Examples:
+       plot 'file' matrix every :::N::N     # plot all values in row N of matrix
+       plot 'file' matrix every ::3::7:     # plot columns 3 to 7 of all rows
+       plot 'file' matrix every ::3:2:7:4   # submatrix of columns 3-7 rows 2-4
 5 examples
 ?commands plot datafile matrix examples
 ?commands splot datafile matrix examples

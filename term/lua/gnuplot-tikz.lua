@@ -35,12 +35,6 @@
   This software is provided "as is" without express or implied warranty
   to the extent permitted by applicable law.
 
-
-
-  $Date: 2016/07/23 03:34:41 $
-  $Author: sfeam $
-  $Rev: 100 $
-
 ]]--
 
 
@@ -80,9 +74,8 @@ pgf.DEFAULT_FONT_V_CHAR = 308
 
 pgf.STYLE_FILE_BASENAME = "gnuplot-lua-tikz"  -- \usepackage{gnuplot-lua-tikz}
 
-pgf.REVISION = string.sub("$Rev: 102 $",7,-3)
-pgf.REVISION_DATE = string.gsub("$Date: 2016/07/23 03:34:41 $",
-                                "$Date: ([0-9]+).([0-9]+).([0-9]+) .*","%1/%2/%3")
+pgf.REVISION = "107"
+pgf.REVISION_DATE = "2018/06/29 00:58:15"
 
 pgf.styles = {}
 
@@ -268,7 +261,7 @@ pgf.write_graph_begin = function (font, noenv)
   end
   gp.write(string.format("%s[gnuplot%s]\n", gfx.format[gfx.opt.tex_format].begintikzpicture, global_opt))
   gp.write(string.format("%%%% generated with GNUPLOT %sp%s (%s; terminal rev. %s, script rev. %s)\n",
-      term.gp_version, term.gp_patchlevel, _VERSION, string.sub(term.lua_term_revision,7,-3), pgf.REVISION))
+      term.gp_version, term.gp_patchlevel, _VERSION, string.sub(term.lua_term_revision,7,-2), pgf.REVISION))
   if not gfx.opt.notimestamp then
     gp.write(string.format("%%%% %s\n", os.date()))
   end
@@ -603,7 +596,7 @@ f_context:write([[
 %%
 \usemodule[tikz]
 
-\usetikzlibrary[arrows,patterns,plotmarks,backgrounds]
+\usetikzlibrary[arrows,patterns,plotmarks,backgrounds,fit]
 
 \edef\tikzatcode{\the\catcode`\@}
 \edef\tikzbarcode{\the\catcode`\|}
@@ -633,13 +626,13 @@ f_tex:write([[
 %%  plain TeX wrapper for gnuplot-tikz style file
 %%
 \input tikz.tex
-\usetikzlibrary{arrows,patterns,plotmarks,backgrounds}
+\usetikzlibrary{arrows,patterns,plotmarks,backgrounds,fit}
 
 \edef\tikzatcode{\the\catcode`\@}
 \catcode`\@=11
 
 ]])
-f_tex:write("\\input "..name_common.."\n\n")
+f_tex:write("\\input "..name_common.."\n")
 f_tex:write([[
 
 \catcode`\@=\tikzatcode
@@ -1385,8 +1378,10 @@ gfx.TEXT_ANCHOR = {
   ["right"]  = "gp node right"
 }
 
-gfx.HEAD_STR = {"", "->", "<-", "<->"}
-
+-- expand bit patterns to integers
+gfx.HEAD_STR = {"", "->", "<-", "<->", 
+                ",draw opacity=0", "->,draw opacity=0", "<-,draw opacity=0", "<->,draw opacity=0",
+		""}
 
 -- conversion factors in `cm'
 gfx.units = {
@@ -1556,7 +1551,7 @@ gfx.check_dashtype = function()
     if type(gfx.dashtype_idx) == type(1) then
       if gfx.dashtype_idx == -1 or gfx.dashtype_idx == -2 then
         pgf.set_dashtype(pgf.styles.dashtypes_axes[math.abs(gfx.dashtype_idx)][1])
-      elseif gfx.dashtype_idx > 0 then
+      elseif gfx.dashtype_idx >= 0 then
         pgf.set_dashtype(pgf.styles.dashtypes[(gfx.dashtype_idx % #pgf.styles.dashtypes) + 1][1])
       end
     else

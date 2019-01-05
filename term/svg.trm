@@ -1,7 +1,3 @@
-/* Hello, Emacs, this is -*-C-*-
- * $Id: svg.trm,v 1.187.2.1 2017/06/14 18:29:44 sfeam Exp $
- */
-
 /*------------------------------------------------------------------------------------------------------------------------------------
 	GNUPLOT - svg.trm
 
@@ -523,6 +519,9 @@ SVG_options ()
         SVG_domterm = FALSE;
     }
 
+    /* Minimal initialization in case we error out of options parsing */
+    SVG_set_font("");
+
     while (!END_OF_COMMAND) {
 	if (almost_equals(c_token, "s$ize")) {
 	    double value;
@@ -959,7 +958,7 @@ SVG_write_preamble ()
 	fprintf(gpoutfile,"<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\"",
 		0, 0, (int)(term->xmax/SVG_SCALE), (int)(term->ymax/SVG_SCALE));
 	fprintf(gpoutfile," fill=\"#%06x\" stroke=\"black\" stroke-width=\"1\"\n",
-		SVG_background>0 ? SVG_background : 0xffffff);
+		SVG_background >= 0 ? SVG_background : 0xffffff);
 	fprintf(gpoutfile,"onclick=\"gnuplot_svg.toggleCoordBox(evt)\"  onmousemove=\"gnuplot_svg.moveCoordBox(evt)\"/>\n");
 	fprintf(gpoutfile,"\n<!-- Also track mouse when it is on a plot element -->\n");
 	fprintf(gpoutfile,"<g id=\"gnuplot_canvas\" onclick=\"gnuplot_svg.toggleCoordBox(evt)\" onmousemove=\"gnuplot_svg.moveCoordBox(evt)\">\n\n");
@@ -989,7 +988,7 @@ SVG_write_preamble ()
     fprintf (gpoutfile,
 	     "\n"
 	     /* dot: */
-	     "\t<circle id='gpDot' r='0.5' stroke-width='0.5'/>\n"
+	     "\t<circle id='gpDot' r='0.5' stroke-width='0.5' stroke='currentColor'/>\n"
 	     /*  0 plus */
 	     "\t<path id='gpPt0' stroke-width='%.3f' stroke='currentColor' d='M-1,0 h2 M0,-1 v2'/>\n"
 	     /*  1 X */
@@ -1628,23 +1627,27 @@ SVG_set_color(t_colorspec *colorspec)
     SVG_alpha = 0.0;
 
     if (colorspec->type == TC_LT) {
-	SVG_linecolor = SVG_pens[SVG_Pen_RealID (colorspec->lt)].color;
+        if (SVG_linecolor != SVG_pens[SVG_Pen_RealID (colorspec->lt)].color) {
+	    SVG_linecolor = SVG_pens[SVG_Pen_RealID (colorspec->lt)].color;
+	    SVG_PathClose();
+	}
 	SVG_color_mode = TC_LT;
 	return;
-    } else if (colorspec->type == TC_FRAC)
+    } else if (colorspec->type == TC_FRAC) {
 	rgb255maxcolors_from_gray( colorspec->value, &rgb255 );
-    else if (colorspec->type == TC_RGB) {
+    } else if (colorspec->type == TC_RGB) {
 	rgb255.r = colorspec->lt >> 16 & 0xff;
 	rgb255.g = colorspec->lt >> 8 & 0xff;
 	rgb255.b = colorspec->lt & 0xff;
 	SVG_alpha = (double)(colorspec->lt >> 24 & 0xff) / 255.;
-    } else
+    } else {
 	return;
+    }
 
     SVG_color_mode = TC_RGB;
 
     if (rgb255.r != SVG_red || rgb255.g != SVG_green || rgb255.b != SVG_blue) {
-	/* pm3d color has changed. We've to start a new path
+	/* pm3d color has changed. We must start a new path
 	 * with a different line color. This is necessary when
 	 * using "linetype palette". */
 	SVG_PathClose();
@@ -1740,13 +1743,12 @@ SVG_layer(t_termlayer syncpoint)
 		    panel[0] = 'a' + multiplot_current_panel();
 
 		fprintf(gpoutfile, "\t<g id=\"%s_plot_%d%s\" ", name,SVG_plotno,panel);
-		if (SVG_hypertext_text && *SVG_hypertext_text) {
+		if (SVG_hypertext_text && *SVG_hypertext_text)
 		    fprintf(gpoutfile, "><title>%s</title>\n", SVG_hypertext_text);
-		    free(SVG_hypertext_text);
-		    SVG_hypertext_text = NULL;
-		} else {
+		else
 		    fprintf(gpoutfile, "><title>%s_plot_%d%s</title>\n", name,SVG_plotno,panel);
-		}
+		free(SVG_hypertext_text);
+		SVG_hypertext_text = NULL;
 		SVG_LineType = LT_UNDEFINED; /* Force a new group on next stroke */
 		break;
 
@@ -2044,6 +2046,10 @@ ENHsvg_writec(int c)
 		*enhanced_cur_text++ = c;
 		break;
     }
+
+    /* Split output stream into chunks rather than overflow the buffer */
+    if ((enhanced_cur_text - enhanced_text) >= sizeof(enhanced_text)-1)
+	ENHsvg_FLUSH();
 }
 
 TERM_PUBLIC void
@@ -2067,7 +2073,7 @@ SVG_hypertext( int type, const char *text )
 
     free(SVG_hypertext_text);
     if (text) {
-	char *buffer = gp_alloc(5*strlen(text),"escape");
+	char *buffer = gp_alloc(2+5*strlen(text),"escape");
 	enhanced_cur_text = buffer;
 	do { ENHsvg_writec(*text); }
 	    while (*text++);

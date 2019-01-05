@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: plot2d.c,v 1.430.2.16 2017/11/01 18:06:45 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - plot2d.c */
 
 /*[
@@ -229,17 +225,26 @@ plotrequest()
     if (parametric && strcmp(set_dummy_var[0], "u") == 0)
 	strcpy(set_dummy_var[0], "t");
 
-    /* initialise the arrays from the 'set' scalars */
+    /* initialize the arrays from the 'set' scalars */
+    axis_init(&axis_array[FIRST_X_AXIS], FALSE);
+    axis_init(&axis_array[FIRST_Y_AXIS], TRUE);
+    axis_init(&axis_array[SECOND_X_AXIS], FALSE);
+    axis_init(&axis_array[SECOND_Y_AXIS], TRUE);
+    axis_init(&axis_array[T_AXIS], FALSE);
+    axis_init(&axis_array[U_AXIS], FALSE);
+    axis_init(&axis_array[V_AXIS], FALSE);
+    axis_init(&axis_array[POLAR_AXIS], TRUE);
+    axis_init(&axis_array[COLOR_AXIS], TRUE);
 
-    AXIS_INIT2D(FIRST_X_AXIS, 0);
-    AXIS_INIT2D(FIRST_Y_AXIS, 1);
-    AXIS_INIT2D(SECOND_X_AXIS, 0);
-    AXIS_INIT2D(SECOND_Y_AXIS, 1);
-    AXIS_INIT2D(T_AXIS, 0);
-    AXIS_INIT2D(U_AXIS, 0);
-    AXIS_INIT2D(V_AXIS, 0);
-    AXIS_INIT2D(POLAR_AXIS, 1);
-    AXIS_INIT2D(COLOR_AXIS, 1);
+    /* Always be prepared to restore the autoscaled values on "refresh"
+     * Dima Kogan April 2018
+     * FIXME: Could we fold this into axis_init?
+     */
+    for (axis = 0; axis < NUMBER_OF_MAIN_VISIBLE_AXES; axis++) {
+	AXIS *this_axis = &axis_array[axis];
+	if (this_axis->set_autoscale != AUTOSCALE_NONE)
+	    this_axis->range_flags |= RANGE_WRITEBACK;
+    }
 
 #ifdef NONLINEAR_AXES
     /* Nonlinear mapping of x or y via linkage to a hidden primary axis. */
@@ -319,19 +324,6 @@ refresh_bounds(struct curve_points *first_plot, int nplots)
 	    if (x_axis->set_autoscale || y_axis->set_autoscale)
 		process_image(this_plot, IMG_UPDATE_AXES);
 	    continue;
-	}
-
-	/* FIXME: I don't think this test does what the comment says. */
-	/*
-	 * If the state has been set to autoscale since the last plot,
-	 * mark everything INRANGE and re-evaluate the axis limits now.
-	 * Otherwise test INRANGE/OUTRANGE against previous data limits.
-	 */
-	if (!this_plot->noautoscale) {
-	    if (x_axis->set_autoscale & AUTOSCALE_MIN && x_axis->data_min < x_axis->min)
-		 x_axis->min = axis_log_value(x_axis, x_axis->data_min);
-	    if (x_axis->set_autoscale & AUTOSCALE_MAX && x_axis->data_max > x_axis->max)
-		 x_axis->max = axis_log_value(x_axis, x_axis->data_max);
 	}
 
 	for (i=0; i<this_plot->p_count; i++) {
@@ -1336,7 +1328,7 @@ store2d_point(
     dummy_type = cp->type;
 
     if (polar) {
-	double theta = x * ang2rad;
+	double theta = x;
 	AXIS *theta_axis = &axis_array[T_AXIS];
 
 	/* "x" is really the polar angle theta,	so check it against trange. */
@@ -2151,9 +2143,19 @@ eval_plots()
 		/* include modifiers in default title */
 		this_plot->token = end_token = c_token - 1;
 
-	    } else {
+	    } else if (equals(c_token, "keyentry")) {
+		c_token++;
+		if (*tp_ptr)
+		    this_plot = *tp_ptr;
+		else {          /* no memory malloc()'d there yet */
+		    this_plot = cp_alloc(MIN_CRV_POINTS);
+		    *tp_ptr = this_plot;
+		}
+		this_plot->plot_type = KEYENTRY;
+		this_plot->plot_style = LABELPOINTS;
+		this_plot->token = end_token = c_token - 1;
 
-		/* function to plot */
+	    } else { /* function to plot */
 
 		some_functions = TRUE;
 		if (parametric) /* working on x parametric function */
@@ -2330,7 +2332,7 @@ eval_plots()
 		    if (this_plot->plot_style == IMAGE
 		    ||  this_plot->plot_style == RGBIMAGE
 		    ||  this_plot->plot_style == RGBA_IMAGE) {
-			if (this_plot->plot_type == FUNC)
+			if (this_plot->plot_type != DATA)
 			    int_error(c_token, "This plot style is only for data files");
 			else
 			    get_image_options(&this_plot->image_properties);
@@ -2436,8 +2438,10 @@ eval_plots()
 		    else
 			load_linetype(&lp, line_num+1);
 
-		    if (this_plot->plot_style == BOXPLOT)
+		    if (this_plot->plot_style == BOXPLOT) {
 			lp.p_type = boxplot_opts.pointtype;
+			lp.p_size = PTSZ_DEFAULT;
+		    }
 
 		    new_lt = lp_parse(&lp, LP_ADHOC,
 				     this_plot->plot_style & PLOT_STYLE_HAS_POINT);
@@ -2565,8 +2569,10 @@ eval_plots()
 		else
 		    load_linetype(&this_plot->lp_properties, line_num+1);
 
-		if (this_plot->plot_style == BOXPLOT)
+		if (this_plot->plot_style == BOXPLOT) {
 		    this_plot->lp_properties.p_type = boxplot_opts.pointtype;
+		    this_plot->lp_properties.p_size = PTSZ_DEFAULT;
+		}
 
 		lp_parse(&this_plot->lp_properties, LP_ADHOC,
 			 this_plot->plot_style & PLOT_STYLE_HAS_POINT);
@@ -2931,8 +2937,10 @@ eval_plots()
 	if (empty_iteration(plot_iterator) && this_plot)
 	    this_plot->plot_type = NODATA;
 	if (forever_iteration(plot_iterator) && (this_plot->plot_type == NODATA)) {
-	    fprintf(stderr,"Ending * iteration at %d\n",plot_iterator->iteration);
-	    ;
+	    FPRINTF((stderr,"Ending * iteration at %d\n",plot_iterator->iteration));
+	    /* Clearing the plot title ensures that it will not appear in the key */
+	    free (this_plot->title);
+	    this_plot->title = NULL;
 	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == FUNC)) {
 	    int_error(NO_CARET,"unbounded iteration in function plot");
 	} else if (next_iteration(plot_iterator)) {
@@ -3068,12 +3076,15 @@ eval_plots()
 
 		/* Check for a sampling range. */
 		/* Only relevant to function plots, and only needed in second pass. */
-		init_sample_range(axis_array + x_axis);
+		if (!parametric)
+		    init_sample_range(axis_array + x_axis);
 		sample_range_token = parse_range(SAMPLE_AXIS);
 		dummy_func = &plot_func;
 
 		if (almost_equals(c_token, "newhist$ogram")) {
 		    /* Make sure this isn't interpreted as a function */
+		    name_str = "";
+		} else if (equals(c_token, "keyentry")) {
 		    name_str = "";
 		} else {
 		    /* Allow replacement of the dummy variable in a function */
@@ -3117,17 +3128,18 @@ eval_plots()
 			double x, temp;
 			struct value a;
 			double t = t_min + i * t_step;
-			if (axis_array[SAMPLE_AXIS].linked_to_primary) {
+
+			if (parametric || polar) {
+			    /* SAMPLE_AXIS is not relevant in parametric mode */
+			} else if (axis_array[SAMPLE_AXIS].linked_to_primary) {
 			    AXIS *vis = axis_array[SAMPLE_AXIS].linked_to_primary->linked_to_secondary;
 			    t = eval_link_function(vis, t_min + i * t_step);
-			} else
-			    t = t_min + i * t_step;
-
-			/* Zero is often a special point in a function domain.	*/
-			/* Make sure we don't miss it due to round-off error.	*/
-			/* NB: This is a stricter test than CheckZero(). 	*/
-			if ((fabs(t) < 1.e-9) && (fabs(t_step) > 1.e-6))
-			    t = 0.0;
+			} else {
+			    /* Zero is often a special point in a function domain. */
+			    /* Make sure we don't miss it due to round-off error.  */
+			    if ((fabs(t) < 1.e-9) && (fabs(t_step) > 1.e-6))
+				t = 0.0;
+			}
 
 			/* parametric/polar => NOT a log quantity */
 			x = (!parametric && !polar)
@@ -3136,13 +3148,14 @@ eval_plots()
 			(void) Gcomplex(&plot_func.dummy_values[0], x, 0.0);
 			evaluate_at(plot_func.at, &a);
 
+			/* Imaginary values are treated as UNDEFINED */
 			if (undefined || (fabs(imag(&a)) > zero)) {
 			    this_plot->points[i].type = UNDEFINED;
 			    continue;
-			} else {
-			    /* Jan 2010 - initialize all fields! */
-			    memset(&this_plot->points[i], 0, sizeof(struct coordinate));
 			}
+
+			/* Jan 2010 - initialize all fields! */
+			memset(&this_plot->points[i], 0, sizeof(struct coordinate));
 
 			temp = real(&a);
 
@@ -3152,12 +3165,10 @@ eval_plots()
 			this_plot->points[i].type = INRANGE;
 
 			if (parametric) {
-			    /* we cannot do range-checking now, since for
-			     * the x function we did not know which axes
-			     * we were using
-			     * DO NOT TAKE LOGS YET - do it in parametric_fixup
+			    /* The syntax is plot x, y XnYnaxes
+			     * so we do not know the actual plot axes until
+			     * the y plot and cannot do range-checking now.
 			     */
-			    /* ignored, actually... */
 			    this_plot->points[i].x = t;
 			    this_plot->points[i].y = temp;
 			    if (boxwidth >= 0 && boxwidth_is_absolute )
@@ -3341,6 +3352,7 @@ eval_plots()
 	if (axis_array[FIRST_X_AXIS].max == -VERYLARGE ||
 	    axis_array[FIRST_X_AXIS].min == VERYLARGE)
 	    int_error(NO_CARET, "all points undefined!");
+	axis_revert_and_unlog_range(FIRST_X_AXIS);
     } else {
 	assert(uses_axis[SECOND_X_AXIS]);
     }
@@ -3348,11 +3360,10 @@ eval_plots()
 	if (axis_array[SECOND_X_AXIS].max == -VERYLARGE ||
 	    axis_array[SECOND_X_AXIS].min == VERYLARGE)
 	    int_error(NO_CARET, "all points undefined!");
+	axis_revert_and_unlog_range(SECOND_X_AXIS);
     } else {
 	assert(uses_axis[FIRST_X_AXIS]);
     }
-    axis_revert_and_unlog_range(FIRST_X_AXIS);
-    axis_revert_and_unlog_range(SECOND_X_AXIS);
 
     /* For nonlinear axes, but must also be compatible with "set link x".   */
     /* min/max values were tracked during input for the visible axes.       */
@@ -3485,10 +3496,9 @@ parametric_fixup(struct curve_points *start_plot, int *plot_num)
 
 	    assert(xp->p_count == yp->p_count);
 
-	    /* because syntax is   plot x(t), y(t) axes ..., only
+	    /* IMPORTANT: because syntax is   plot x(t), y(t) XnYnaxes ..., only
 	     * the y function axes are correct
 	     */
-
 
 	    /*
 	     * Go through all the points assigning the y's from xp to be
@@ -3605,8 +3615,15 @@ parse_plot_title(struct curve_points *this_plot, char *xtitle, char *ytitle, TBO
 	    evaluate_inside_using = TRUE;
 	    temp = try_to_get_string();
 	    evaluate_inside_using = FALSE;
-	    if (!this_plot->title_is_suppressed && !(this_plot->title = temp))
+	    if (!this_plot->title_is_suppressed) {
+		if (!temp)
 		    int_error(c_token, "expecting \"title\" for plot");
+		if (this_plot->plot_style == HISTOGRAMS
+		&&  histogram_opts.type == HT_STACKED_IN_TOWERS)
+		    df_key_title = temp;
+		else
+		    this_plot->title = temp;
+	    }
 	}
 	if (equals(c_token,"at")) {
 	    int save_token = ++c_token;

@@ -1,5 +1,5 @@
 /*
- * $Id: datablock.c,v 1.8.2.2 2017/08/30 18:37:06 sfeam Exp $
+ * $Id: datablock.c,v 1.8.2.1 2017/06/05 20:40:28 sfeam Exp $
  */
 /* GNUPLOT - datablock.c */
 

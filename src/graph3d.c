@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.4 2017/09/15 18:40:38 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - graph3d.c */
 
 /*[
@@ -55,6 +51,7 @@ static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.4 2017/09/15 18:40
 #include "alloc.h"
 #include "axis.h"
 #include "command.h"
+#include "contour.h"
 #include "gadgets.h"
 #include "hidden3d.h"
 #include "misc.h"
@@ -71,6 +68,7 @@ static char *RCSid() { return RCSid("$Id: graph3d.c,v 1.365.2.4 2017/09/15 18:40
 static int key_entry_height;	/* bigger of t->v_char, pointsize*t->v_tick */
 static int key_title_height;
 static int key_title_extra;	/* allow room for subscript/superscript */
+static int key_title_width;
 
 /* is contouring wanted ? */
 t_contour_placement draw_contour = CONTOUR_NONE;
@@ -154,7 +152,7 @@ static void key_sample_line __PROTO((int xl, int yl));
 static void key_sample_point __PROTO((int xl, int yl, int pointtype));
 static void key_sample_line_pm3d __PROTO((struct surface_points *plot, int xl, int yl));
 static void key_sample_point_pm3d __PROTO((struct surface_points *plot, int xl, int yl, int pointtype));
-static void key_sample_fill __PROTO((int xl, int yl, struct fill_style_type *fs));
+static void key_sample_fill __PROTO((int xl, int yl, struct surface_points *this_plot));
 static TBOOLEAN can_pm3d = FALSE;
 static void key_text __PROTO((int xl, int yl, char *text));
 static void check3d_for_variable_color __PROTO((struct surface_points *plot, struct coordinate *point));
@@ -222,6 +220,10 @@ static double xaxis_y, yaxis_x, zaxis_x, zaxis_y;
 static double back_x, back_y;
 static double right_x, right_y;
 static double front_x, front_y;
+
+/* There is a global flag splot_map for projection onto xy plane. */
+/* These are for projections onto the xz or yz plane */
+static TBOOLEAN xz_projection, yz_projection;
 
 #ifdef USE_MOUSE
 int axis3d_o_x, axis3d_o_y, axis3d_x_dx, axis3d_x_dy, axis3d_y_dx, axis3d_y_dy;
@@ -302,7 +304,7 @@ boundary3d(struct surface_points *plots, int count)
 {
     legend_key *key = &keyT;
     struct termentry *t = term;
-    int ytlen, i;
+    int i;
 
     titlelin = 0;
 
@@ -315,12 +317,13 @@ boundary3d(struct surface_points *plots, int count)
 	/* is this reasonable ? */
 	key_entry_height = t->v_char * key->vert_factor;
     }
-    /* count max_len key and number keys (plot-titles and contour labels) with len > 0 */
+
+    /* Approximate width of titles is used to determine number of rows, cols
+     * The actual widths will be recalculated later
+     */
     max_ptitl_len = find_maxl_keys3d(plots, count, &ptitl_cnt);
-    ytlen = label_width(key->title.text, &i) - (key->swidth + 2);
+    key_title_width = label_width(key->title.text, &i) - (key->swidth + 2);
     ktitle_lines = i;
-    if (ytlen > max_ptitl_len)
-	max_ptitl_len = ytlen;
     key_col_wth = (max_ptitl_len + 4) * t->h_char + key_sample_width;
 
     if (lmargin.scalex == screen)
@@ -704,6 +707,20 @@ do_3dplot(
     if (Z_AXIS.min == Z_AXIS.max)
 	int_error(NO_CARET,"z_min3d should not equal z_max3d!");
 
+    /* Special case projections of the xz or yz plane */
+    /* Place x or y axis to the left of the plot */
+    if (!splot_map && (surface_rot_x == 90 || surface_rot_x == 270)) {
+	if (surface_rot_z ==  0 || surface_rot_z == 180) {
+	    base_z = floor_z;
+	    xz_projection = TRUE;
+	} else if (surface_rot_z == 90 || surface_rot_z == 270) {
+	    base_z = ceiling_z;
+	    yz_projection = TRUE;
+	}
+    } else {
+	xz_projection = yz_projection = FALSE;
+    }
+
     term_start_plot();
     (term->layer)(TERM_LAYER_3DPLOT);
 
@@ -859,7 +876,9 @@ do_3dplot(
     if (timelabel.text) {
 	unsigned int x, y;
 	x = t->v_char;
-	y = timelabel_bottom ? page_bounds.ybot : page_bounds.ytop;
+	y = timelabel_bottom
+	  ? yoffset * Y_AXIS.max + t->v_char
+	  : plot_bounds.ytop - t->v_char;
 	do_timelabel(x,y);
     }
 
@@ -987,7 +1006,7 @@ do_3dplot(
 	    /* Sync point for start of new curve (used by svg, post, ...) */
 	    (term->layer)(TERM_LAYER_BEFORE_PLOT);
 
-	    if (!key_pass)
+	    if (!key_pass && this_plot->plot_type != KEYENTRY)
 	    if (can_pm3d && PM3D_IMPLICIT == pm3d.implicit)
 		pm3d_draw_one(this_plot);
 
@@ -1023,7 +1042,7 @@ do_3dplot(
 	    term_apply_lp_properties(&(this_plot->lp_properties));
 
 	    /* First draw the graph plot itself */
-	    if (!key_pass)
+	    if (!key_pass && this_plot->plot_type != KEYENTRY)
 	    switch (this_plot->plot_style) {
 	    case BOXES:		/* can't do boxes in 3d yet so use impulses */
 	    case FILLEDCURVES:	/* same, but maybe we could dummy up ZERRORFILL? */
@@ -1203,7 +1222,8 @@ do_3dplot(
 		break;
 
 	    case ZERRORFILL:
-		key_sample_fill(xl, yl, &this_plot->fill_properties);
+		apply_pm3dcolor(&this_plot->fill_properties.border_color);
+		key_sample_fill(xl, yl, this_plot);
 		term_apply_lp_properties(&this_plot->lp_properties);
 		key_sample_line(xl, yl);
 		break;
@@ -1230,13 +1250,10 @@ do_3dplot(
 		struct gnuplot_contours *cntrs = this_plot->contours;
 		struct lp_style_type thiscontour_lp_properties;
 		static char *thiscontour_label = NULL;
+		TBOOLEAN save_hidden3d;
 		int ic = 1;	/* ic will index the contour linetypes */
 
 		thiscontour_lp_properties = this_plot->lp_properties;
-		/* EAM April 2015 - Disabled this, but I'm not really sure */
-		/* Maybe this is now a dashtype correction?                */
-		/* thiscontour_lp_properties.l_type += (hidden3d ? 1 : 0); */
-
 		term_apply_lp_properties(&(thiscontour_lp_properties));
 
 		while (cntrs) {
@@ -1250,22 +1267,27 @@ do_3dplot(
 			    set_color( cb2gray( z2cb(cntrs->z) ) );
 			else {
 			    struct lp_style_type ls = thiscontour_lp_properties;
-			    if (thiscontour_lp_properties.l_type == LT_COLORFROMCOLUMN) {
-		    		thiscontour_lp_properties.l_type = 0;
-			    }
+			    int contour_linetype;
 			    ic++;	/* Increment linetype used for contour */
-			    if (prefer_line_styles) {
-				lp_use_properties(&ls, this_plot->hidden3d_top_linetype + ic);
-			    } else {
-				/* The linetype itself is passed to hidden3d processing */
-				/* EAM Apr 2015 - not sure why this is "ic -1" but otherwise */
-				/* hidden3d contours are colored off by one (Bug #1603).     */
-				thiscontour_lp_properties.l_type = 
-					this_plot->hidden3d_top_linetype + ic -1;
-				/* otherwise the following would be sufficient */
-				load_linetype(&ls, this_plot->hidden3d_top_linetype + ic);
-			    }
+
+			    /* First contour line type defaults to surface linetype + 1  */
+			    /* but can be changed using 'set cntrparams firstlinetype N' */
+			    if (contour_firstlinetype > 0)
+				contour_linetype = contour_firstlinetype + ic - 2;
+			    else
+				contour_linetype = this_plot->hidden3d_top_linetype + ic;
+
+			    /* hidden3d processing looks directly at l_type */
+			    /* for other purposes the line color is set by load_linetype */
+			    if (hidden3d)
+				thiscontour_lp_properties.l_type = contour_linetype - 1;
+			    load_linetype(&ls, contour_linetype);
+
 			    thiscontour_lp_properties.pm3d_color = ls.pm3d_color;
+			    thiscontour_lp_properties.l_width = ls.l_width
+							      * this_plot->lp_properties.l_width;
+			    thiscontour_lp_properties.d_type = ls.d_type;
+			    thiscontour_lp_properties.custom_dash_pattern = ls.custom_dash_pattern;
 			    term_apply_lp_properties(&thiscontour_lp_properties);
 			}
 
@@ -1317,7 +1339,11 @@ do_3dplot(
 			/* treat all the above like 'lines' */
 		    case LINES:
 		    case PM3DSURFACE:
+			save_hidden3d = hidden3d;
+			if (this_plot->opt_out_of_hidden3d)
+			    hidden3d = FALSE;
 			cntr3d_lines(cntrs, &thiscontour_lp_properties);
+			hidden3d = save_hidden3d;
 			break;
 
 		    case LINESPOINTS:
@@ -2046,8 +2072,8 @@ cntr3d_labels(struct gnuplot_contours *cntr, char *level_text, struct text_label
 /* map xmin | xmax to 0 | 1 and same for y
  * 0.1 avoids any rounding errors
  */
-#define MAP_HEIGHT_X(x) ( (int) (((x)-X_AXIS.min)/(X_AXIS.max-X_AXIS.min)+0.1) )
-#define MAP_HEIGHT_Y(y) ( (int) (((y)-Y_AXIS.min)/(Y_AXIS.max-Y_AXIS.min)+0.1) )
+#define MAP_HEIGHT_X(x) ( ((x)-X_AXIS.min)/(X_AXIS.max-X_AXIS.min) > 0.9 ? 1 : 0 )
+#define MAP_HEIGHT_Y(y) ( ((y)-Y_AXIS.min)/(Y_AXIS.max-Y_AXIS.min) > 0.9 ? 1 : 0 )
 
 /* if point is at corner, update height[][] and depth[][]
  * we are still assuming that extremes of surfaces are at corners,
@@ -2256,7 +2282,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		    int count;
 		    int iso;
 
-		    if (plot->plot_type == NODATA)
+		    if (plot->plot_type == NODATA || plot->plot_type == KEYENTRY)
 			continue;
 		    if (plot->plot_type == DATA3D) {
 			if (!plot->has_grid_topology)
@@ -2266,6 +2292,9 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 			iso = iso_samples_2;
 
 		    count = curve->p_count;
+		    if (count == 0)
+			continue;
+
 		    check_corner_height(curve->points, height, depth);
 		    check_corner_height(curve->points + count - 1, height, depth);
 		    while (--iso)
@@ -2352,6 +2381,10 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	map3d_xyz(mid_x, xaxis_y, base_z, &v0);
 	map3d_xyz(mid_x, other_end, base_z, &v1);
 
+	/* Unusual case: 2D projection of the xz plane */
+	if (!splot_map && xz_projection)
+	    map3d_xyz(mid_x, xaxis_y, Z_AXIS.max+Z_AXIS.min-base_z, &v1);
+
 	tic_unitx = (v1.x - v0.x) / xyscaler;
 	tic_unity = (v1.y - v0.y) / xyscaler;
 	tic_unitz = (v1.z - v0.z) / xyscaler;
@@ -2400,7 +2433,10 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		    map3d_xyz(mid_x, xaxis_y, base_z, &v1);
 		}
 
-		if (X_AXIS.ticmode & TICS_ON_AXIS) {
+		if (xz_projection) {
+		    v1.x -= 4. * t->h_tic * tic_unitx;
+		    v1.y -= 4. * t->h_tic * tic_unity;
+		} else if (X_AXIS.ticmode & TICS_ON_AXIS) {
 		    v1.x += 2. * t->h_tic * ((X_AXIS.tic_in) ? 1.0 : -1.0) * tic_unitx;
 		    v1.y += 2. * t->h_tic * ((X_AXIS.tic_in) ? 1.0 : -1.0) * tic_unity;
 		} else {
@@ -2439,6 +2475,10 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 
 	map3d_xyz(yaxis_x, mid_y, base_z, &v0);
 	map3d_xyz(other_end, mid_y, base_z, &v1);
+
+	/* Unusual case: 2D projection of the yz plane */
+	if (!splot_map && yz_projection)
+	    map3d_xyz(yaxis_x, mid_y, Z_AXIS.max+Z_AXIS.min-base_z, &v1);
 
 	tic_unitx = (v1.x - v0.x) / xyscaler;
 	tic_unity = (v1.y - v0.y) / xyscaler;
@@ -2502,7 +2542,10 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 			map3d_xyz(yaxis_x, mid_y, base_z, &v1);
 		    }
 
-		    if (Y_AXIS.ticmode & TICS_ON_AXIS) {
+		    if (yz_projection) {
+			v1.x -= 4. * t->h_tic * tic_unitx;
+			v1.y -= 4. * t->h_tic * tic_unity;
+		    } else if (Y_AXIS.ticmode & TICS_ON_AXIS) {
 			v1.x += 2. * t->h_tic * ((Y_AXIS.tic_in) ? 1.0 : -1.0) * tic_unitx;
 			v1.y += 2. * t->h_tic * ((Y_AXIS.tic_in) ? 1.0 : -1.0) * tic_unity;
 		    } else {
@@ -2600,7 +2643,10 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	} else {
 	    map3d_xyz(zaxis_x, zaxis_y, mid_z, &v1);
 	    TERMCOORD(&v1, x, y);
-	    x -= 7 * t->h_char;
+	    if (fabs(azimuth) > 80)
+		y += 2 * sgn(azimuth) * t->v_char;
+	    else
+		x -= 7 * t->h_char;
 	}
 
 	if (Z_AXIS.label.tag == ROTATE_IN_3D_LABEL_TAG) {
@@ -2640,6 +2686,16 @@ xtick_callback(
 	/* to save mapping twice, map non-axis y */
 	map3d_xyz(place, other_end, base_z, &v3);
 	draw3d_line(&v1, &v3, &grid);
+	(t->layer)(TERM_LAYER_END_GRID);
+    }
+    /* Vertical grid lines (in yz plane) */
+    if (grid_vertical_lines && grid.l_type > LT_NODRAW) {
+	vertex v4, v5;
+	double which_face = (surface_rot_x > 90 && surface_rot_x < 270) ? xaxis_y : other_end;
+	(t->layer)(TERM_LAYER_BEGIN_GRID);
+	map3d_xyz(place, which_face, Z_AXIS.min, &v4);
+	map3d_xyz(place, which_face, ceiling_z, &v5);
+	draw3d_line(&v4, &v5, &grid);
 	(t->layer)(TERM_LAYER_END_GRID);
     }
     if ((X_AXIS.ticmode & TICS_ON_AXIS)
@@ -2699,8 +2755,8 @@ xtick_callback(
 	/* get offset */
 	map3d_position_r(&(this_axis->ticdef.offset), &offsetx, &offsety, "xtics");
 
-	/* allow manual justification of tick labels, but only for "set view map" */
-	if (splot_map && this_axis->manual_justify)
+	/* allow manual justification of tick labels, but only for projections */
+	if ((splot_map || xz_projection) && this_axis->manual_justify)
 	    just = this_axis->tic_pos;
 	else if (tic_unitx * xscaler < -0.9)
 	    just = LEFT;
@@ -2764,6 +2820,16 @@ ytick_callback(
 	draw3d_line(&v1, &v3, &grid);
 	(t->layer)(TERM_LAYER_END_GRID);
     }
+    /* Vertical grid lines (in xz plane) */
+    if (grid_vertical_lines && grid.l_type > LT_NODRAW) {
+	vertex v4, v5;
+	double which_face = (surface_rot_x > 90 && surface_rot_x < 270) ? yaxis_x : other_end;
+	(t->layer)(TERM_LAYER_BEGIN_GRID);
+	map3d_xyz(which_face, place, Z_AXIS.min, &v4);
+	map3d_xyz(which_face, place, ceiling_z, &v5);
+	draw3d_line(&v4, &v5, &grid);
+	(t->layer)(TERM_LAYER_END_GRID);
+    }
     if (Y_AXIS.ticmode & TICS_ON_AXIS
 	&& !X_AXIS.log
 	&& inrange (0.0, X_AXIS.min, X_AXIS.max)
@@ -2821,8 +2887,8 @@ ytick_callback(
 	/* get offset */
 	map3d_position_r(&(this_axis->ticdef.offset), &offsetx, &offsety, "ytics");
 
-	/* allow manual justification of tick labels, but only for "set view map" */
-	if (splot_map && this_axis->manual_justify)
+	/* allow manual justification of tick labels, but only for projections */
+	if ((splot_map || yz_projection) && this_axis->manual_justify)
 	    just = this_axis->tic_pos;
 	else if (tic_unitx * xscaler < -0.9)
 	    just = (this_axis->index == FIRST_Y_AXIS) ? LEFT : RIGHT;
@@ -2906,7 +2972,8 @@ ztick_callback(
     draw3d_line(&v1, &v2, &border_lp);
 
     if (text) {
-	unsigned int x1, y1;
+	int x1, y1;
+	int just;
 	int offsetx, offsety;
 
 	/* Skip label if we've already written a user-specified one here */
@@ -2923,18 +2990,31 @@ ztick_callback(
 
 	/* get offset */
 	map3d_position_r(&(this_axis->ticdef.offset), &offsetx, &offsety, "ztics");
-
 	TERMCOORD(&v1, x1, y1);
-	x1 -= (term->h_tic) * 2;
-	if (!this_axis->tic_in)
-	    x1 -= (term->h_tic) * this_axis->ticscale;
+
+	if (fabs(azimuth) > 80) {
+	    /* Z axis is (nearly) horizontal */
+	    y1 += sgn(azimuth) * (term->v_tic) * 2;
+	} else {
+	    /* the normal case */
+	    x1 -= (term->h_tic) * 2;
+	    if (!this_axis->tic_in)
+		x1 -= (term->h_tic) * this_axis->ticscale;
+	}
+
+	/* allow manual justification of tick labels, but only for projections */
+	if ((xz_projection || yz_projection) && this_axis->manual_justify)
+	    just = this_axis->tic_pos;
+	else
+	    just = RIGHT;
+
 	/* User-specified different color for the tics text */
 	if (this_axis->ticdef.textcolor.type == TC_Z)
 	    this_axis->ticdef.textcolor.value = place;
 	if (this_axis->ticdef.textcolor.type != TC_DEFAULT)
 	    apply_pm3dcolor(&(this_axis->ticdef.textcolor));
 	ignore_enhanced(!this_axis->ticdef.enhanced);
-	write_multiline(x1+offsetx, y1+offsety, text, RIGHT, JUST_CENTRE,
+	write_multiline(x1+offsetx, y1+offsety, text, just, JUST_CENTRE,
 			0, this_axis->ticdef.font);
 	ignore_enhanced(FALSE);
 	term_apply_lp_properties(&border_lp);
@@ -3186,8 +3266,9 @@ key_sample_point(int xl, int yl, int pointtype)
 }
 
 static void
-key_sample_fill(int xl, int yl, struct fill_style_type *fs)
+key_sample_fill(int xl, int yl, struct surface_points *this_plot)
 {
+    struct fill_style_type *fs = &this_plot->fill_properties;
     int style = style_from_fill(fs);
     unsigned int x = xl + key_sample_left;
     unsigned int y = yl - key_entry_height/4;
@@ -3531,6 +3612,14 @@ do_3dkey_layout(legend_key *key, int *xinkey, int *yinkey)
     key_width = key_col_wth * (key_cols - 1) + key_size_right + key_size_left;
     key_height = key_title_height + key_title_extra
 		+ key_entry_height * key_rows + key->height_fix * t->v_char;
+
+    /* Make room for extra long title */
+    if (key_width < key_title_width)
+	key_width = key_title_width;
+
+    /* Make room for extra long title */
+    if (key_width < key_title_width)
+	key_width = key_title_width;
 
     /* Now that we know the size of the key, we can position it as requested */
     if (key->region == GPKEY_USER_PLACEMENT) {

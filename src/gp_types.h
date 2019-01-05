@@ -1,5 +1,5 @@
 /*
- * $Id: gp_types.h,v 1.73.2.1 2017/09/25 19:59:19 sfeam Exp $
+ * $Id: gp_types.h,v 1.73 2016/11/05 21:21:07 sfeam Exp $
  */
 
 /* GNUPLOT - gp_types.h */
@@ -61,7 +61,7 @@ enum MODE_PLOT_TYPE {
 };
 
 enum PLOT_TYPE {
-	FUNC, DATA, FUNC3D, DATA3D, NODATA
+	FUNC, DATA, FUNC3D, DATA3D, NODATA, KEYENTRY
 };
 
 /* we explicitly assign values to the types, such that we can

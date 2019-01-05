@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: datafile.c,v 1.344.2.8 2017/10/09 20:36:01 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - datafile.c */
 
 /*[
@@ -1002,6 +998,7 @@ initialize_use_spec()
 	    free_at(use_spec[i].at);
 	    use_spec[i].at = NULL;  /* no expression */
 	}
+	use_spec[i].depends_on_column = -1;  /* we don't know of any dependence */
 	df_axis[i] = NO_AXIS; /* no timefmt for this output column */
     }
 }
@@ -1259,7 +1256,8 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	/* Allow this plot not to affect autoscaling */
 	if (almost_equals(c_token, "noauto$scale")) {
 	    c_token++;
-	    plot->noautoscale = TRUE;
+	    if (plot)
+		plot->noautoscale = TRUE;
 	    continue;
 	}
 
@@ -1275,6 +1273,8 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     /* Mar 2009:  This may no longer be the best place for this!  */
     if ((&keyT)->auto_titles == COLUMNHEAD_KEYTITLES) {
 	if (df_no_use_specs == 1)
+	    column_for_key_title = use_spec[0].column;
+	else if (plot && plot->plot_style == HISTOGRAMS)
 	    column_for_key_title = use_spec[0].column;
 	else if (plot && plot->plot_type == DATA3D)
 	    column_for_key_title = use_spec[2].column;
@@ -1657,15 +1657,29 @@ plot_option_using(int max_using)
 		/* do not increment c+token ; let while() find the : */
 
 	    } else if (equals(c_token, "(")) {
+		int i;
+		struct use_spec_s *spec = &use_spec[df_no_use_specs];
+
 		fast_columns = 0;       /* corey@cac */
 		dummy_func = NULL;      /* no dummy variables active */
-		/* this will match ()'s: */
 		at_highest_column_used = NO_COLUMN_HEADER;
-		use_spec[df_no_use_specs].at = perm_at();
+
+		spec->at = perm_at();
 		if (no_cols < at_highest_column_used)
 		    no_cols = at_highest_column_used;
+
+		/* Try to detect dependence on a particular column so that
+		 * if it contains a "missing value" placeholder we can skip
+		 * evaluation altogether.
+		 */
+		for (i = 0; i < spec->at->a_count; i++) {
+		    if (spec->at->actions[i].index == DOLLARS)
+			spec->depends_on_column = (int)spec->at->actions[i].arg.v_arg.v.int_val;
+		}
+
 		/* Catch at least the simplest case of 'autotitle columnhead' using an expression */
-		use_spec[df_no_use_specs++].column = at_highest_column_used;
+		spec->column = at_highest_column_used;
+		df_no_use_specs++;
 
 	    /* It would be nice to handle these like any other      */
 	    /* internal function via perm_at() but it doesn't work. */
@@ -2140,22 +2154,40 @@ df_readascii(double v[], int max)
 		if (use_spec[output].at) {
 		    struct value a;
 		    TBOOLEAN timefield = FALSE;
-		    /* no dummy values to set up prior to... */
+
+		    /* Don't try to evaluate an expression that depends on a
+		     * data field value that is missing.
+		     */
+		    if (use_spec[output].depends_on_column > 0) {
+			if ((use_spec[output].depends_on_column > df_no_cols)
+			|| df_column[use_spec[output].depends_on_column-1].good == DF_MISSING) {
+			    FPRINTF((stderr,
+				"df_readascii: skipping evaluation that uses missing value in $%d\n",
+				use_spec[output].depends_on_column));
+			    v[output] = not_a_number();
+			    return_value = DF_MISSING;
+			    continue;
+			}
+		    }
+
 		    a.type = NOTDEFINED;
 		    evaluate_inside_using = TRUE;
 		    evaluate_at(use_spec[output].at, &a);
 		    evaluate_inside_using = FALSE;
-		    /* If column N contains the "missing" flag and is referenced by */
-		    /* using N then we caught it already.  Here we are checking for */
-		    /* indirect references like using ($N) or using "header_of_N".  */
-		    /* It does not catch deeper evaluations like using (2*f($N)).   */
+		    /* If column N contains the "missing" flag and is referenced by
+		     * 'using N' or 'using (func($N)) then we caught it already.
+		     * Here we check for indirect references like 'using "header_of_N"'.
+		     */
 		    if ((a.type == CMPLX) && isnan(a.v.cmplx_val.real)
 		    && (a.v.cmplx_val.imag == DF_MISSING)) {
 			return_value = DF_MISSING;
 			v[output] = not_a_number();
 			continue;
 		    }
-		    if (undefined) {
+
+		    /* June 2018: CHANGE.  For consistency with function plots,	*/
+		    /* treat imaginary result as UNDEFINED.			*/
+		    if (undefined || (a.type == CMPLX && fabs(imag(&a)) > zero)) {
 			return_value = DF_UNDEFINED;
 			v[output] = not_a_number();
 			continue;
@@ -2569,7 +2601,7 @@ f_column(union argument *arg)
     } else
 	column = (int) real(&a);
 
-    if (column == -2)
+    if (column == -2)		/* pseudocolumn -2 means "index" */
 	push(Ginteger(&a, df_current_index));
     else if (column == -1)
 	push(Ginteger(&a, line_count));
@@ -2596,7 +2628,6 @@ f_column(union argument *arg)
 void
 df_reset_after_error()
 {
-    reset_numeric_locale();
     evaluate_inside_using = FALSE;
 }
 
@@ -2648,10 +2679,8 @@ f_stringcolumn(union argument *arg)
     if (column == -3)	/* pseudocolumn -3 means "last column" */
 	column = df_no_cols;
 
-    if (column == -2) {
-	char temp_string[32];
-	sprintf(temp_string, "%d", df_current_index);
-	push(Gstring(&a, temp_string ));
+    if (column == -2) {	/* pseudocolumn -2 means "index" */
+	push(Gstring(&a, indexname));
     } else if (column == -1) {
 	char temp_string[32];
 	sprintf(temp_string, "%d", line_count);
@@ -2953,9 +2982,14 @@ df_set_key_title_columnhead(struct curve_points *plot)
     } else if (!END_OF_COMMAND && isanumber(c_token)) {
 	column_for_key_title = int_expression();
     } else {
-	if (!plot) /* stats "name" option rather than plot title */
+	if (!plot) {
+	    /* stats "name" option rather than plot title */
 	    column_for_key_title = use_spec[0].column;
-	else if (df_no_use_specs == 1)
+	    return;
+	}
+	if (df_no_use_specs == 1)
+	    column_for_key_title = use_spec[0].column;
+	else if (plot->plot_style == HISTOGRAMS)
 	    column_for_key_title = use_spec[0].column;
 	else if (plot->plot_type == DATA3D)
 	    column_for_key_title = use_spec[2].column;
@@ -5197,9 +5231,14 @@ df_readbinary(double v[], int max)
 			    df_tokens[output] = df_stringexpression[output] = s;
 			}
 			gpfree_string(&a);
-		    }
-		    else
+		    } else if (a.type == CMPLX && (fabs(imag(&a)) > zero)) {
+			/* June 2018: CHANGE. For consistency with function plots, */
+			/* imaginary results are treated as UNDEFINED.		   */
+			v[output] = not_a_number();
+			return DF_UNDEFINED;
+		    } else {
 			v[output] = real(&a);
+		    }
 
 		} else if (column == DF_SCAN_PLANE) {
 		    if ((df_current_plot->plot_style == IMAGE)
@@ -5584,10 +5623,13 @@ df_generate_ascii_array_entry()
 	return NULL;
 
     entry = &(df_array->udv_value.v.value_array[df_array_index]);
-    if (entry->type == STRING)
-	sprintf(df_line, "%d \"%s\"", df_array_index, entry->v.string_val);
-    else
-	sprintf(df_line, "%d %g", df_array_index, real(entry));
+    if (entry->type == STRING) {
+	while (max_line_len < strlen(entry->v.string_val))
+	    df_line = gp_realloc(df_line, max_line_len *= 2, "datafile line buffer");
+	snprintf(df_line, max_line_len-1, "%d \"%s\"", df_array_index, entry->v.string_val);
+    } else {
+	snprintf(df_line, max_line_len-1, "%d %g", df_array_index, real(entry));
+    }
 	
     return df_line;
 }

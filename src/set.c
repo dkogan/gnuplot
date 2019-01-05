@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: set.c,v 1.558.2.6 2017/10/10 03:55:43 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - set.c */
 
 /*[
@@ -113,9 +109,7 @@ static void set_missing __PROTO((void));
 static void set_separator __PROTO((char **));
 static void set_datafile_commentschars __PROTO((void));
 static void set_monochrome __PROTO((void));
-#ifdef USE_MOUSE
 static void set_mouse __PROTO((void));
-#endif
 static void set_offsets __PROTO((void));
 static void set_origin __PROTO((void));
 static void set_output __PROTO((void));
@@ -396,11 +390,9 @@ set_command()
 	    } else
 		int_error(c_token,"expecting datafile modifier");
 	    break;
-#ifdef USE_MOUSE
 	case S_MOUSE:
 	    set_mouse();
 	    break;
-#endif
 	case S_MONOCHROME:
 	    set_monochrome();
 	    break;
@@ -1035,7 +1027,7 @@ set_border()
 	    border_layer = LAYER_BEHIND;
 	    c_token++;
 	} else if (equals(c_token,"polar")) {
-	    draw_border |= 4096;
+	    draw_border |= 0x1000;
 	    c_token++;
 	} else {
 	    int save_token = c_token;
@@ -1119,6 +1111,10 @@ set_boxplot()
 		int_error(c_token-1,"expecting 'x', 'x2', 'auto' or 'off'");
 	    c_token++;
 	}
+	else if (almost_equals(c_token, "median$linewidth")) {
+	    c_token++;
+	    boxplot_opts.median_linewidth = real_expression();
+	}
 	else if (almost_equals(c_token, "so$rted")) {
 	    boxplot_opts.sort_factors = TRUE;
 	    c_token++;
@@ -1167,7 +1163,7 @@ set_clabel()
     c_token++;
     clabel_onecolor = FALSE;
     if ((new_format = try_to_get_string())) {
-	strncpy(contour_format, new_format, sizeof(contour_format));
+	safe_strncpy(contour_format, new_format, sizeof(contour_format));
 	free(new_format);
     }
 }
@@ -1207,9 +1203,23 @@ set_cntrparam()
 	contour_order = DEFAULT_CONTOUR_ORDER;
 	contour_levels = DEFAULT_CONTOUR_LEVELS;
 	contour_levels_kind = LEVELS_AUTO;
-    } else if (almost_equals(c_token, "p$oints")) {
+	contour_firstlinetype = 0;
+	return;
+    }
+
+    while (!END_OF_COMMAND) {
+    if (almost_equals(c_token, "p$oints")) {
 	c_token++;
 	contour_pts = int_expression();
+    } else if (almost_equals(c_token, "first$linetype")) {
+	c_token++;
+	contour_firstlinetype = int_expression();
+    } else if (almost_equals(c_token, "sort$ed")) {
+	c_token++;
+	contour_sortlevels = TRUE;
+    } else if (almost_equals(c_token, "unsort$ed")) {
+	c_token++;
+	contour_sortlevels = FALSE;
     } else if (almost_equals(c_token, "li$near")) {
 	c_token++;
 	contour_kind = CONTOUR_KIND_LINEAR;
@@ -1291,6 +1301,7 @@ set_cntrparam()
 	contour_order = order;
     } else
 	int_error(c_token, "expecting 'linear', 'cubicspline', 'bspline', 'points', 'levels' or 'order'");
+    }
 }
 
 /* process 'set cntrlabel' command */
@@ -1308,7 +1319,7 @@ set_cntrlabel()
 	    char *new;
 	    c_token++;
 	    if ((new = try_to_get_string()))
-		strncpy(contour_format,new,sizeof(contour_format));
+		safe_strncpy(contour_format,new,sizeof(contour_format));
 	    free(new);
 	} else if (equals(c_token, "font")) {
 	    char *ctmp;
@@ -2060,7 +2071,7 @@ set_grid()
 	    axis_array[POLAR_AXIS].gridmajor = TRUE;	/* Enable both circles and radii */
 	    polar_grid_angle = 30*DEG2RAD;
 	    c_token++;
-	    if (isanumber(c_token) || type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
+	    if (might_be_numeric(c_token)) {
 		double ang = real_expression();
 		polar_grid_angle = (ang > 2.*M_PI) ? DEG2RAD*ang : ang2rad*ang;
 	    }
@@ -2072,6 +2083,12 @@ set_grid()
 	    c_token++;
 	} else if (equals(c_token,"front")) {
 	    grid_layer = LAYER_FRONT;
+	    c_token++;
+	} else if (almost_equals(c_token,"vert$ical")) {
+	    grid_vertical_lines = TRUE;
+	    c_token++;
+	} else if (almost_equals(c_token,"novert$ical")) {
+	    grid_vertical_lines = FALSE;
 	    c_token++;
 	} else if (almost_equals(c_token,"layerd$efault")
 		|| equals(c_token, "behind")) {
@@ -2110,6 +2127,7 @@ set_hidden3d()
     c_token++;
     set_hidden3doptions();
     hidden3d = TRUE;
+    SET_REFRESH_OK(E_REFRESH_NOT_OK,0);
 }
 
 
@@ -2774,9 +2792,16 @@ set_logscale()
 		dummy = "x"; break;
 	    }
 
-	    /* Avoid a warning message trigger by default axis range [-10:10] */
+	    /* Avoid a warning message triggered by default axis range [-10:10] */
 	    if (axis_array[axis].set_min <= 0 && axis_array[axis].set_max > 0)
 		axis_array[axis].set_min = 0.1;
+
+	    /* Also forgive negative axis limits if we are currently autoscaling */
+	    if ((axis_array[axis].set_autoscale != AUTOSCALE_NONE)
+	    &&  (axis_array[axis].set_min <= 0 || axis_array[axis].set_max <= 0)) {
+		axis_array[axis].set_min = 0.1;
+		axis_array[axis].set_max = 10.;
+	    }
 
 	    if (newbase == 10.) {
 		sprintf(command, "set nonlinear %s via log10(%s) inv 10**%s",
@@ -2969,10 +2994,10 @@ set_monochrome()
 	int_error(c_token, "unrecognized option");
 }
 
-#ifdef USE_MOUSE
 static void
 set_mouse()
 {
+#ifdef USE_MOUSE
     char *ctmp;
 
     c_token++;
@@ -3103,8 +3128,11 @@ set_mouse()
 #ifdef OS2
     PM_update_menu_items();
 #endif
+#else /* USE_MOUSE */
+    c_token++;
+    int_warn(NO_CARET, "this copy of gnuplot has no mouse support");
+#endif /* USE_MOUSE */
 }
-#endif
 
 /* process 'set offsets' command */
 static void
@@ -3742,13 +3770,14 @@ set_palette()
 	    }
 	    case S_PALETTE_MODEL: { /* "mo$del" */
 		int model;
-
 		++c_token;
 		if (END_OF_COMMAND)
 		    int_error( c_token, "expected color model" );
 		model = lookup_table(&color_model_tbl[0],c_token);
 		if (model == -1)
 		    int_error(c_token,"unknown color model");
+		if (model == C_MODEL_XYZ)
+		    int_warn(c_token,"CIE/XYZ not supported");
 		sm_palette.cmodel = model;
 		continue;
 	    }
@@ -3932,6 +3961,12 @@ set_pm3d()
 		continue;
 	    case S_PM3D_DEPTH: /* "dep$thorder" */
 		pm3d.direction = PM3D_DEPTH;
+		if (equals(c_token+1, "base")) {
+		    pm3d.base_sort = TRUE;
+		    c_token++;
+		} else {
+		    pm3d.base_sort = FALSE;
+		}
 		continue;
 	    /* flush scans: left, right or center */
 	    case S_PM3D_FLUSH:  /* "fl$ush" */
@@ -4695,7 +4730,7 @@ set_style()
 		c_token--;
 	    } else if (almost_equals(c_token,"ang$le")) {
 		c_token++;
-		if (isanumber(c_token) || type_udv(c_token) == INTGR || type_udv(c_token) == CMPLX) {
+		if (might_be_numeric(c_token)) {
 		    default_ellipse.o.ellipse.orientation = real_expression();
 		    c_token--;
 		}
@@ -5692,7 +5727,9 @@ set_tic_prop(struct axis *this_axis)
 	    } else if (equals(c_token,"format")) {
 		char *format;
 		++c_token;
-		if (!((format = try_to_get_string())))
+		if (END_OF_COMMAND)
+		    format = gp_strdup(DEF_FORMAT);
+		else if (!((format = try_to_get_string())))
 		    int_error(c_token,"expected format");
 		free(this_axis->formatstring);
 		this_axis->formatstring  = format;

@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: plot3d.c,v 1.263.2.7 2017/09/15 18:40:27 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - plot3d.c */
 
 /*[
@@ -244,13 +240,23 @@ plot3drequest()
 	strcpy(set_dummy_var[1], "v");
     }
 
-    /* put stuff into arrays to simplify access */
-    AXIS_INIT3D(FIRST_X_AXIS, 0, 0);
-    AXIS_INIT3D(FIRST_Y_AXIS, 0, 0);
-    AXIS_INIT3D(FIRST_Z_AXIS, 0, 1);
-    AXIS_INIT3D(U_AXIS, 1, 0);
-    AXIS_INIT3D(V_AXIS, 1, 0);
-    AXIS_INIT3D(COLOR_AXIS, 0, 1);
+    /* initialize the arrays from the 'set' scalars */
+    axis_init(&axis_array[FIRST_X_AXIS], FALSE);
+    axis_init(&axis_array[FIRST_Y_AXIS], FALSE);
+    axis_init(&axis_array[FIRST_Z_AXIS], TRUE);
+    axis_init(&axis_array[U_AXIS], FALSE);
+    axis_init(&axis_array[V_AXIS], FALSE);
+    axis_init(&axis_array[COLOR_AXIS], TRUE);
+
+    /* Always be prepared to restore the autoscaled values on "refresh"
+     * Dima Kogan April 2018
+     * FIXME: Could we fold this into axis_init?
+     */
+    for (axis = 0; axis < NUMBER_OF_MAIN_VISIBLE_AXES; axis++) {
+	AXIS *this_axis = &axis_array[axis];
+	if (this_axis->set_autoscale != AUTOSCALE_NONE)
+	    this_axis->range_flags |= RANGE_WRITEBACK;
+    }
 
 #ifdef NONLINEAR_AXES
     /* Nonlinear mapping of x or y via linkage to a hidden primary axis. */
@@ -351,44 +357,55 @@ refresh_3dbounds(struct surface_points *first_plot, int nplots)
 	    continue;
 	}
 
-	for ( this_curve = this_plot->iso_crvs; this_curve; this_curve = this_curve->next) {
+	for (this_curve = this_plot->iso_crvs; this_curve; this_curve = this_curve->next) {
 
-	for (i=0; i<this_curve->p_count; i++) {
-	    struct coordinate GPHUGE *point = &this_curve->points[i];
-
-	    if (point->type == UNDEFINED)
-		continue;
+	    /* VECTOR plots consume two iso_crvs structures, one for heads and one for tails.
+	     * Only the first one has the true point count; the second one claims zero.
+	     * FIXME: Maybe we should change this?
+	     */
+	    int n_points;
+	    if (this_plot->plot_style == VECTOR)
+		n_points = this_plot->iso_crvs->p_count;
 	    else
-		point->type = INRANGE;
+		n_points = this_curve->p_count;
 
-	    /* If the state has been set to autoscale since the last plot,
-	     * mark everything INRANGE and re-evaluate the axis limits now.
-	     * Otherwise test INRANGE/OUTRANGE against previous axis limits.
-	     */
+	    for (i=0; i<n_points; i++) {
+		struct coordinate *point = &this_curve->points[i];
 
-	    /* This autoscaling logic is parallel to that in
-	     * refresh_bounds() in plot2d.c
-	     */
-	    if (!this_plot->noautoscale) {
-		autoscale_one_point(x_axis, point->x);
-		autoscale_one_point(y_axis, point->y);
-	    }
-	    if (!inrange(point->x, x_axis->min, x_axis->max)
-	    ||  !inrange(point->y, y_axis->min, y_axis->max)) {
-		point->type = OUTRANGE;
-		continue;
-	    }
-	    if (!this_plot->noautoscale) {
-		autoscale_one_point(z_axis, point->z);
-	    }
-	    if (!inrange(point->z, z_axis->min, z_axis->max)) {
-		point->type = OUTRANGE;
-		continue;
-	    }
-	}	/* End of this curve */
-	}
+		if (point->type == UNDEFINED)
+		    continue;
+		else
+		    point->type = INRANGE;
 
-    }	/* End of this plot */
+		/* If the state has been set to autoscale since the last plot,
+		 * mark everything INRANGE and re-evaluate the axis limits now.
+		 * Otherwise test INRANGE/OUTRANGE against previous axis limits.
+		 */
+
+		/* This autoscaling logic is parallel to that in
+		 * refresh_bounds() in plot2d.c
+		 */
+		if (!this_plot->noautoscale) {
+		    autoscale_one_point(x_axis, point->x);
+		    autoscale_one_point(y_axis, point->y);
+		}
+		if (!inrange(point->x, x_axis->min, x_axis->max)
+		||  !inrange(point->y, y_axis->min, y_axis->max)) {
+		    point->type = OUTRANGE;
+		    continue;
+		}
+		if (!this_plot->noautoscale) {
+		    autoscale_one_point(z_axis, point->z);
+		}
+		if (!inrange(point->z, z_axis->min, z_axis->max)) {
+		    point->type = OUTRANGE;
+		    continue;
+		}
+
+	    }	/* End of points in this curve */
+	}   /* End of curves in this plot */
+
+    }	/* End of plots in this splot command */
 
     /* handle 'reverse' ranges */
     axis_revert_range(FIRST_X_AXIS);
@@ -1119,8 +1136,11 @@ get_3ddata(struct surface_points *this_plot)
 
 	    /* At this point we have stored the point coordinates. Now we need to copy */
 	    /* x,y,z into the text_label structure and add the actual text string.     */
-	    if (this_plot->plot_style == LABELPOINTS)
-		store_label(this_plot->labels, cp, xdatum, df_tokens[3], color);
+	    if (this_plot->plot_style == LABELPOINTS) {
+		/* Aug 2018: only store INRANGE labels. This is a CHANGE. */
+		if (cp->type == INRANGE)
+		    store_label(this_plot->labels, cp, xdatum, df_tokens[3], color);
+	    }
 
 	    if (this_plot->plot_style == RGBIMAGE || this_plot->plot_style == RGBA_IMAGE) {
 		/* We will autoscale the RGB components to  a total range [0:255]
@@ -1501,6 +1521,20 @@ eval_3dplots()
 
 		/*}}} */
 
+	    } else if (equals(c_token, "keyentry")) {
+		c_token++;
+		plot_num++;
+		if (*tp_3d_ptr)
+		    this_plot = *tp_3d_ptr;
+		else {		/* no memory malloc()'d there yet */
+		    /* Allocate enough isosamples and samples */
+		    this_plot = sp_alloc(0, 0, 0, 0);
+		    *tp_3d_ptr = this_plot;
+		}
+		this_plot->plot_type = KEYENTRY;
+		this_plot->plot_style = LABELPOINTS;
+		this_plot->token = end_token = c_token - 1;
+
 	    } else {		/* function to plot */
 
 		/*{{{  function */
@@ -1559,6 +1593,9 @@ eval_3dplots()
 	    else
 		load_linetype(&this_plot->lp_properties, line_num+1);
 
+	    /* FIXME:  We may have cleared these previously? Anyhow it doesn't hurt. */
+	    this_plot->opt_out_of_hidden3d = FALSE;
+
 	    /* pm 25.11.2001 allow any order of options */
 	    while (!END_OF_COMMAND || !checked_once) {
 		int save_token = c_token;
@@ -1578,6 +1615,7 @@ eval_3dplots()
 		    if ((this_plot->plot_type == FUNC3D) &&
 			((this_plot->plot_style & PLOT_STYLE_HAS_ERRORBAR)
 			|| (this_plot->plot_style == LABELPOINTS && !draw_contour)
+			|| (this_plot->plot_style == VECTOR)
 			)) {
 			int_warn(c_token-1, "This style cannot be used to plot a surface defined by a function");
 			this_plot->plot_style = POINTSTYLE;
@@ -1725,6 +1763,11 @@ eval_3dplots()
 			    set_labelstyle = TRUE;
 			    continue;
 			}
+		    } else if (this_plot->lp_properties.p_type == PT_CHARACTER) {
+			if  (equals(c_token, ","))
+			    break;
+			else
+			    continue;
 		    }
 		}
 
@@ -1820,9 +1863,6 @@ eval_3dplots()
 		if ((this_plot->plot_style & PLOT_STYLE_HAS_POINT)
 		&&  (this_plot->lp_properties.p_size == PTSZ_VARIABLE))
 		    this_plot->lp_properties.p_size = 1;
-	    }
-	    if (this_plot->plot_style == LINES) {
-		this_plot->opt_out_of_hidden3d = FALSE;
 	    }
 
 	    if (crnt_param == 0
@@ -2133,7 +2173,9 @@ eval_3dplots()
 		dummy_func = &plot_func;
 		name_str = string_or_express(&at_ptr);
 
-		if (!name_str) {                /* func to plot */
+		if (equals(c_token, "keyentry")) {
+
+		} else if (!name_str) {                /* func to plot */
 		    /*{{{  evaluate function */
 		    struct iso_curve *this_iso = this_plot->iso_crvs;
 		    int num_sam_to_use, num_iso_to_use;
@@ -2218,6 +2260,7 @@ eval_3dplots()
     if (nonlinear(&axis_array[FIRST_X_AXIS])) {
 	/* Transfer observed data or function ranges back to primary axes */
 	update_primary_axis_range(&axis_array[FIRST_X_AXIS]);
+	extend_primary_ticrange(&axis_array[FIRST_X_AXIS]);
 	axis_check_empty_nonlinear(&axis_array[FIRST_X_AXIS]);
     } else {
 	axis_checked_extend_empty_range(FIRST_X_AXIS, "All points x value undefined");
@@ -2226,6 +2269,7 @@ eval_3dplots()
     if (nonlinear(&axis_array[FIRST_Y_AXIS])) {
 	/* Transfer observed data or function ranges back to primary axes */
 	update_primary_axis_range(&axis_array[FIRST_Y_AXIS]);
+	extend_primary_ticrange(&axis_array[FIRST_Y_AXIS]);
 	axis_check_empty_nonlinear(&axis_array[FIRST_Y_AXIS]);
     } else {
 	axis_checked_extend_empty_range(FIRST_Y_AXIS, "All points y value undefined");
@@ -2235,7 +2279,7 @@ eval_3dplots()
 	update_primary_axis_range(&axis_array[FIRST_Z_AXIS]);
 	extend_primary_ticrange(&axis_array[FIRST_Z_AXIS]);
     } else {
-	axis_checked_extend_empty_range(FIRST_Z_AXIS, splot_map ? NULL : "All points y value undefined");
+	axis_checked_extend_empty_range(FIRST_Z_AXIS, splot_map ? NULL : "All points z value undefined");
 	axis_revert_and_unlog_range(FIRST_Z_AXIS);
     }
 
@@ -2282,6 +2326,8 @@ eval_3dplots()
 	    ||  this_plot->plot_style == IMAGE
 	    ||  this_plot->plot_style == RGBIMAGE
 	    ||  this_plot->plot_style == RGBA_IMAGE)
+		continue;
+	    if (this_plot->plot_type == NODATA)
 		continue;
 
 	    /* Allow individual surfaces to opt out of contouring */

@@ -1,5 +1,5 @@
 /*
- * $Id: graphics.h,v 1.70.2.3 2017/10/10 03:55:43 sfeam Exp $
+ * $Id: graphics.h,v 1.70.2.2 2017/09/06 18:37:56 sfeam Exp $
  */
 
 /* GNUPLOT - graphics.h */

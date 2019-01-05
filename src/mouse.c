@@ -1,5 +1,5 @@
 #ifndef lint
-static char *RCSid() { return RCSid("$Id: mouse.c,v 1.199.2.1 2017/09/06 18:43:26 sfeam Exp $"); }
+static char *RCSid() { return RCSid("$Id: mouse.c,v 1.199 2017/05/16 03:22:26 sfeam Exp $"); }
 #endif
 
 /* GNUPLOT - mouse.c */

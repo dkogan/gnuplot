@@ -1,6 +1,6 @@
 /* Hello, Emacs! This is -*-C-*- !*/
 /*
- * $Id: eepic.trm,v 1.32 2014/01/30 05:50:53 sfeam Exp $
+ * $Id: eepic.trm,v 1.31 2011/05/09 20:13:20 sfeam Exp $
  *
  */
 
@@ -374,6 +374,9 @@ TERM_PUBLIC void
 EEPIC_put_text(unsigned int x, unsigned int y, const char str[])
 {
     int i, l;
+
+    if (*str == '\0')
+	return;
 
     EEPIC_endline();
 

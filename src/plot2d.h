@@ -1,5 +1,5 @@
 /*
- * $Id: plot2d.h,v 1.21 2017/02/19 19:11:07 sfeam Exp $
+ * $Id: plot2d.h,v 1.20 2017/01/14 06:23:22 sfeam Exp $
  */
 
 /* GNUPLOT - plot2d.h */

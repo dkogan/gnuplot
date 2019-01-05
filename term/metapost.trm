@@ -1,5 +1,5 @@
 /* Hello, Emacs, this is -*-C-*-
- * $Id: metapost.trm,v 1.47.2.2 2017/08/29 12:30:05 markisch Exp $
+ * $Id: metapost.trm,v 1.47.2.1 2017/08/08 04:07:13 sfeam Exp $
  */
 
 /* GNUPLOT - metapost.trm */
@@ -320,7 +320,7 @@ MP_options()
 	    char *s;
 	    if ((s = try_to_get_string())) {
 		int sep = strcspn(s,",");
-		if (sep > 0) {
+		if (0 < sep && sep < sizeof(MP_fontname)) {
 		    strncpy(MP_fontname, s, sizeof(MP_fontname));
 		    MP_fontname[sep] = '\0';
 		}
