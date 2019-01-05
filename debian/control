@@ -104,6 +104,7 @@ Suggests: gnuplot-doc
 Conflicts: gnuplot-x11,
            gnuplot-nox
 Provides: gnuplot-nox,
+          gnuplot-x11,
           gnuplot
 Replaces: gnuplot-x11,
           gnuplot-nox
