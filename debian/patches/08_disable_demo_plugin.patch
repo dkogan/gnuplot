@@ -5,10 +5,10 @@ Description: temporarily disable demo plugin
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-5.2.5/demo/Makefile.in
+Index: gnuplot-5.2.6/demo/Makefile.in
 ===================================================================
---- gnuplot-5.2.5.orig/demo/Makefile.in
-+++ gnuplot-5.2.5/demo/Makefile.in
+--- gnuplot-5.2.6.orig/demo/Makefile.in
++++ gnuplot-5.2.6/demo/Makefile.in
 @@ -327,7 +327,6 @@ epslatex.ps epslatex.tex random.tmp stri
  
  BINARY_FILES = binary1 binary2 binary3
@@ -25,10 +25,10 @@ Index: gnuplot-5.2.5/demo/Makefile.in
  all: all-recursive
  
  .SUFFIXES:
-Index: gnuplot-5.2.5/demo/Makefile.am
+Index: gnuplot-5.2.6/demo/Makefile.am
 ===================================================================
---- gnuplot-5.2.5.orig/demo/Makefile.am
-+++ gnuplot-5.2.5/demo/Makefile.am
+--- gnuplot-5.2.6.orig/demo/Makefile.am
++++ gnuplot-5.2.6/demo/Makefile.am
 @@ -9,7 +9,6 @@ epslatex.ps epslatex.tex random.tmp stri
  BINARY_FILES = binary1 binary2 binary3
  
@@ -44,10 +44,10 @@ Index: gnuplot-5.2.5/demo/Makefile.am
 -if BUILD_PLUGIN
 -PLUGIN_DIR = plugin
 -endif
-Index: gnuplot-5.2.5/demo/Makefile.am.in
+Index: gnuplot-5.2.6/demo/Makefile.am.in
 ===================================================================
---- gnuplot-5.2.5.orig/demo/Makefile.am.in
-+++ gnuplot-5.2.5/demo/Makefile.am.in
+--- gnuplot-5.2.6.orig/demo/Makefile.am.in
++++ gnuplot-5.2.6/demo/Makefile.am.in
 @@ -9,7 +9,6 @@ epslatex.ps epslatex.tex random.tmp stri
  BINARY_FILES = binary1 binary2 binary3
  
