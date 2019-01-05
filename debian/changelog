@@ -1,3 +1,12 @@
+gnuplot (5.2.6+dfsg1-1) unstable; urgency=medium
+
+  * [132187c] New upstream version 5.2.6+dfsg1
+  * [01b6393] Refresh patches
+  * [1701a4a] README.Debian.security
+  * [805c9e4] gnuplot-qt provides gnuplot-x11. (Closes: #917256)
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 05 Jan 2019 23:07:07 +0100
+
 gnuplot (5.2.5+dfsg1-1) unstable; urgency=medium
 
   * [137a0e5] New upstream version 5.2.5+dfsg1
