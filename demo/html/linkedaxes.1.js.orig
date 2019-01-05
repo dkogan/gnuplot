@@ -22,7 +22,7 @@ if ((typeof(gnuplot.active_plot) == "undefined" || gnuplot.active_plot != linked
   gnuplot.polar_sense = 1;
   ctx.clearRect(0,0,600,400);
 }
-// Gnuplot version 5.2.4
+// Gnuplot version 5.2.5
 // short forms of commands provided by gnuplot_common.js
 function DT  (dt)  {gnuplot.dashtype(dt);};
 function DS  (x,y) {gnuplot.dashstart(x,y);};

@@ -2607,7 +2607,7 @@ enh_err_check(const char *str)
  * developed later they can be slotted into this one call site.
  */
 int
-estimate_strlen(char *text)
+estimate_strlen(const char *text)
 {
 int len;
 
@@ -2956,7 +2956,7 @@ strlen_tex(const char *str)
 	switch (*s) {
 	case '[':
 		while (*s && *s != ']') s++;
-		s++;
+		if (*s) s++;
 		break;
 	case '\\':
 		s++;

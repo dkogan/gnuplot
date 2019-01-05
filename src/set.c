@@ -109,9 +109,7 @@ static void set_missing __PROTO((void));
 static void set_separator __PROTO((char **));
 static void set_datafile_commentschars __PROTO((void));
 static void set_monochrome __PROTO((void));
-#ifdef USE_MOUSE
 static void set_mouse __PROTO((void));
-#endif
 static void set_offsets __PROTO((void));
 static void set_origin __PROTO((void));
 static void set_output __PROTO((void));
@@ -392,11 +390,9 @@ set_command()
 	    } else
 		int_error(c_token,"expecting datafile modifier");
 	    break;
-#ifdef USE_MOUSE
 	case S_MOUSE:
 	    set_mouse();
 	    break;
-#endif
 	case S_MONOCHROME:
 	    set_monochrome();
 	    break;
@@ -1115,6 +1111,10 @@ set_boxplot()
 		int_error(c_token-1,"expecting 'x', 'x2', 'auto' or 'off'");
 	    c_token++;
 	}
+	else if (almost_equals(c_token, "median$linewidth")) {
+	    c_token++;
+	    boxplot_opts.median_linewidth = real_expression();
+	}
 	else if (almost_equals(c_token, "so$rted")) {
 	    boxplot_opts.sort_factors = TRUE;
 	    c_token++;
@@ -1163,7 +1163,7 @@ set_clabel()
     c_token++;
     clabel_onecolor = FALSE;
     if ((new_format = try_to_get_string())) {
-	strncpy(contour_format, new_format, sizeof(contour_format));
+	safe_strncpy(contour_format, new_format, sizeof(contour_format));
 	free(new_format);
     }
 }
@@ -1319,7 +1319,7 @@ set_cntrlabel()
 	    char *new;
 	    c_token++;
 	    if ((new = try_to_get_string()))
-		strncpy(contour_format,new,sizeof(contour_format));
+		safe_strncpy(contour_format,new,sizeof(contour_format));
 	    free(new);
 	} else if (equals(c_token, "font")) {
 	    char *ctmp;
@@ -2994,10 +2994,10 @@ set_monochrome()
 	int_error(c_token, "unrecognized option");
 }
 
-#ifdef USE_MOUSE
 static void
 set_mouse()
 {
+#ifdef USE_MOUSE
     char *ctmp;
 
     c_token++;
@@ -3128,8 +3128,11 @@ set_mouse()
 #ifdef OS2
     PM_update_menu_items();
 #endif
+#else /* USE_MOUSE */
+    c_token++;
+    int_warn(NO_CARET, "this copy of gnuplot has no mouse support");
+#endif /* USE_MOUSE */
 }
-#endif
 
 /* process 'set offsets' command */
 static void
@@ -3767,13 +3770,14 @@ set_palette()
 	    }
 	    case S_PALETTE_MODEL: { /* "mo$del" */
 		int model;
-
 		++c_token;
 		if (END_OF_COMMAND)
 		    int_error( c_token, "expected color model" );
 		model = lookup_table(&color_model_tbl[0],c_token);
 		if (model == -1)
 		    int_error(c_token,"unknown color model");
+		if (model == C_MODEL_XYZ)
+		    int_warn(c_token,"CIE/XYZ not supported");
 		sm_palette.cmodel = model;
 		continue;
 	    }

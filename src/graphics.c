@@ -2736,8 +2736,10 @@ plot_c_bars(struct curve_points *plot)
 	    closepath();
 	}
 
-	/* BOXPLOT wants a median line also, which is stored in xhigh */
-	if (plot->plot_style == BOXPLOT) {
+	/* BOXPLOT wants a median line also, which is stored in xhigh. */
+	/* If no special style has been assigned for the median line   */
+	/* draw it now, otherwise wait until later.                    */
+	if (plot->plot_style == BOXPLOT && boxplot_opts.median_linewidth < 0) {
 	    int ymedianM = map_y(ymed);
 	    draw_clip_line(xlowM,  ymedianM, xhighM, ymedianM);
 	}
@@ -2779,6 +2781,15 @@ plot_c_bars(struct curve_points *plot)
 
 	    draw_clip_line(xlowM+d, yhighM, xhighM-d, yhighM);
 	    draw_clip_line(xlowM+d, ylowM, xhighM-d, ylowM);
+	}
+
+	/* BOXPLOT wants a median line also, which is stored in xhigh. */
+	/* If a special linewidth has been assigned draw it now.       */
+	if (plot->plot_style == BOXPLOT && boxplot_opts.median_linewidth > 0) {
+	    int ymedianM = map_y(ymed);
+	    (*t->linewidth) (boxplot_opts.median_linewidth);
+	    draw_clip_line(xlowM,  ymedianM, xhighM, ymedianM);
+	    (*t->linewidth) (plot->lp_properties.l_width);
 	}
 
 	prev = plot->points[i].type;
@@ -2879,6 +2890,9 @@ plot_boxplot(struct curve_points *plot)
     int levels = plot->boxplot_factors;
     if (levels == 0)
 	levels = 1;
+
+    if (!save_points || saved_p_count == 0)
+	return;
 
     /* The entire collection of points was already sorted in filter_boxplot()
      * called from boxplot_range_fiddling().  That sort used the category
@@ -3741,7 +3755,7 @@ attach_title_to_plot(struct curve_points *this_plot, legend_key *key)
     int index, x, y;
     TBOOLEAN is_3D;
 
-    if (this_plot->plot_type == NODATA)
+    if (this_plot->plot_type == NODATA || this_plot->plot_type == KEYENTRY)
 	return;
 
     /* This routine handles both 2D and 3D plots */
@@ -4705,7 +4719,8 @@ process_image(void *plot, t_procimg_action action)
 				    }
 			    }
 			    /* Clip rectangle if necessary */
-			    if (rectangular_image && term->fillbox && corners_in_view < 4) {
+			    if (rectangular_image && term->fillbox
+			    &&  (corners_in_view < 4) && clip_area) {
 				if (corners[i_corners].x < clip_area->xleft)
 				    corners[i_corners].x = clip_area->xleft;
 				if (corners[i_corners].x > clip_area->xright)
