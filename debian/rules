@@ -34,6 +34,7 @@ conf_opts += \
 	--with-gd \
 	--without-lisp-files \
 	--without-linux-vga \
+	--with-bitmap-terminals \
 	--with-readline=bsd
 
 ifneq (,$(filter $(DEB_HOST_ARCH), mips mips64el powerpc mipsel))
