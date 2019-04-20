@@ -363,7 +363,7 @@ gnuplot (4.6.6-3) unstable; urgency=medium
 
 gnuplot (4.6.6-2) unstable; urgency=medium
 
-  * [e141e1d] Move update-alternatives for gnuplot.gih from 
+  * [e141e1d] Move update-alternatives for gnuplot.gih from
               gnuplot to gnuplot4. (Closes: #776434)
 
  -- Anton Gladky <gladk@debian.org>  Wed, 28 Jan 2015 20:48:39 +0100
@@ -397,7 +397,7 @@ gnuplot (4.6.5-8) unstable; urgency=medium
 
   * [27a6ce3] Add gnuplot-data and move there all arch-independent files.
               Prevemts circular dependencies. (Closes: #754598)
-  * [5db8c84] Provide by -x11 and -qt the binary gnuplot-nox. 
+  * [5db8c84] Provide by -x11 and -qt the binary gnuplot-nox.
               (Closes: #754603)
 
  -- Anton Gladky <gladk@debian.org>  Sun, 13 Jul 2014 14:53:47 +0200
@@ -466,7 +466,7 @@ gnuplot (4.6.4-2) unstable; urgency=medium
 
 gnuplot (4.6.4-1) unstable; urgency=low
 
-  * [9fbd2a7] Add python-gnuplot, feedgnuplot, libgnuplot-iostream-dev 
+  * [9fbd2a7] Add python-gnuplot, feedgnuplot, libgnuplot-iostream-dev
               to suggests-section.
   * [2500301] Imported Upstream version 4.6.4
   * [f2d5e30] Refresh patches.
@@ -478,8 +478,8 @@ gnuplot (4.6.4-1) unstable; urgency=low
 gnuplot (4.6.3-2) unstable; urgency=low
 
   * [912245b] Change BD to libgd2-dev.
-  * [39692d7] Force makeinfo not to fail on warnings. 
-              Remove mkinstalldirs. 
+  * [39692d7] Force makeinfo not to fail on warnings.
+              Remove mkinstalldirs.
               (Closes: #711067)
   * [5731602] Use canonical VCS-field.
   * [8e396f4] Use packaged version of aglfn. (Closes: #709583)
@@ -500,7 +500,7 @@ gnuplot (4.6.3-1) unstable; urgency=low
 
 gnuplot (4.6.1-1~exp1) experimental; urgency=low
 
-  * [b6d2e38] Remove Bradley Smith <bradsmith@debian.org> from uploaders. 
+  * [b6d2e38] Remove Bradley Smith <bradsmith@debian.org> from uploaders.
               (Closes: #674889)
   * [2d56f4c] Imported Upstream version 4.6.1. (Closes: #689453)
   * [6d9c716] Remove patches, applied by upstream. Refresh patches.
@@ -512,7 +512,7 @@ gnuplot (4.6.1-1~exp1) experimental; urgency=low
 gnuplot (4.6.0-8) unstable; urgency=low
 
   * [cfaa0f9] Fix stop in batch mode. (Closes: #598547)
-  * [514f243] Add "Provides: gnuplot-nox" to gnuplot-x11 and gnuplot-qt. 
+  * [514f243] Add "Provides: gnuplot-nox" to gnuplot-x11 and gnuplot-qt.
               (Closes: #671876)
   * [86f5340] Add "Provides: gnuplot-x11" to gnuplot-qt.
   * [dd6645e] Fix cairolatex driver with monochrome keyword. (Closes: #668339)
@@ -522,24 +522,24 @@ gnuplot (4.6.0-8) unstable; urgency=low
 gnuplot (4.6.0-7) unstable; urgency=low
 
   [ Agustin Martin Domingo ]
-  * [e0d4447] gnuplot-{nox,x11,qt}.info: Remove. 
+  * [e0d4447] gnuplot-{nox,x11,qt}.info: Remove.
               gnuplot.info is installed only in gnuplot-doc.
-  * [b8957fa] gnuplot-x11.{postinst,prerm}. Remove redundant verbosity 
+  * [b8957fa] gnuplot-x11.{postinst,prerm}. Remove redundant verbosity
               when removing diversions.
   * [f400978] Fine tune installation of some docs.
   * [3eb80f0] Install TeX files for lua terminal.
-  * [738917f] gnuplot.preinst: Remove /usr/share/doc/gnuplot only if is 
+  * [738917f] gnuplot.preinst: Remove /usr/share/doc/gnuplot only if is
               an obsolete symlink. (Closes: #671459)
 
  -- Anton Gladky <gladky.anton@gmail.com>  Sat, 05 May 2012 21:29:13 +0200
 
 gnuplot (4.6.0-6) unstable; urgency=low
   [ Anton Gladky ]
-  * [3deb1bf] Decrease the priority of qt-terminal to be set as "default". 
+  * [3deb1bf] Decrease the priority of qt-terminal to be set as "default".
               (Closes: #668955)
   * [71fd7e3] Add gnuplot-qt binary. (Closes: #670229)
   * [1ef10f2] Fix typo in qt-terminal debug output. (Closes: #670173)
-  * [d572c4e] Replace ttf-liberation by fonts-liberation. 
+  * [d572c4e] Replace ttf-liberation by fonts-liberation.
               Thanks to Fabian Greffrath. (Closes: #670423)
   * [3a12b41] Remove *.postrm and *.preinst files.
 
@@ -547,7 +547,7 @@ gnuplot (4.6.0-6) unstable; urgency=low
   * [2c1a288] Change Replaces by Conflicts between different gnuplot-* flavors.
   * [c9e3fac] gnuplot-x11.{prerm,postinst}: try to remove old diversions.
   * [2745ff0] make gnuplot-{nox,x11,qt} depend on at least gnuplot 4.6.0-6.
-  * [f1a4f5a] gnuplot-qt, gnuplot-x11, gnuplot-nox: Make them standalone 
+  * [f1a4f5a] gnuplot-qt, gnuplot-x11, gnuplot-nox: Make them standalone
               packages.
 
  -- Anton Gladky <gladky.anton@gmail.com>  Thu, 26 Apr 2012 19:29:08 +0200
@@ -560,10 +560,10 @@ gnuplot (4.6.0-5) unstable; urgency=low
 
 gnuplot (4.6.0-4) unstable; urgency=low
 
-  * [bf2b985] Bumped debhelper version >= 8.9.10. Thanks to Agustin Martin. 
+  * [bf2b985] Bumped debhelper version >= 8.9.10. Thanks to Agustin Martin.
               (Closes: #667004)
   * [0598904] Enable qt-terminal. (Closes: #667760)
-  * [031fca2] Consider gz-ipped data-files in examples-directory. 
+  * [031fca2] Consider gz-ipped data-files in examples-directory.
               (Closes: #283966)
 
  -- Anton Gladky <gladky.anton@gmail.com>  Tue, 10 Apr 2012 21:25:17 +0200
@@ -577,14 +577,14 @@ gnuplot (4.6.0-3) unstable; urgency=low
 gnuplot (4.6.0-2) unstable; urgency=low
 
   * [033f52f] Bumped Standards-Version: 3.9.3. No changes.
-  * [ec5a5cc] Enable CPPFLAGS/CXXFLAGS flags hardening. 
+  * [ec5a5cc] Enable CPPFLAGS/CXXFLAGS flags hardening.
               Thanks to Simon Ruderich. (Closes: #665311)
   * [803ad73] Compile demo-folder to get some binary-data. (Closes: #665349)
   * [4abcc8c] Simplify debian/rules. Use dh rules.
   * [2a96f2e] Do not use symbolic links between binaries.
   * [e5b0eb2] Use compat 8.
   * [1bec2ae] Remove dublicating code from debian/rules.
-  * [817a4ec] Fix "Segmentation fault" after entering any command. 
+  * [817a4ec] Fix "Segmentation fault" after entering any command.
               (Closes: #665832)
   * [c51581b] Enable auto-tests.
 
@@ -601,10 +601,10 @@ gnuplot (4.6.0-1) unstable; urgency=low
   * [17e3fff] Fix FTBFS "format not a string literal and no format arg".
 
   [ Agustin Martin ]
-  * [663e404] Add liblua5.1-dev dependency and set include path to 
+  * [663e404] Add liblua5.1-dev dependency and set include path to
               enable lua. (Closes: #503269)
   * [0dc855f] Pass --as-needed to linker. Avoids linking unneeded libs.
-              
+
  -- Anton Gladky <gladky.anton@gmail.com>  Mon, 19 Mar 2012 21:54:02 +0100
 
 gnuplot (4.4.0-1.1) unstable; urgency=low
