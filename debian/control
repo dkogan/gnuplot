@@ -32,7 +32,7 @@ Build-Depends: autoconf,
                libwxgtk3.0-dev,
                zlib1g-dev,
                emacs25-nox | emacs25 | emacs24
-Standards-Version: 4.2.1
+Standards-Version: 4.3.0
 Vcs-Browser: https://salsa.debian.org/science-team/gnuplot
 Vcs-Git: https://salsa.debian.org/science-team/gnuplot.git
 Homepage: http://gnuplot.sourceforge.net/
@@ -148,8 +148,8 @@ Description: Command-line driven interactive plotting program. X-package
  images interactively under X11.
 
 Package: gnuplot-data
-Multi-Arch: foreign
 Architecture: all
+Multi-Arch: foreign
 Section: doc
 Depends: aglfn,
          ${misc:Depends}
