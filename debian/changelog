@@ -1,3 +1,12 @@
+gnuplot (5.2.6+dfsg1-2~exp1) experimental; urgency=medium
+
+  * [6ddeb7e] Fix incomplete/unsafe initialization of ARGV array. (Closes: #926658)
+  * [03d5702] Compile --with-bitmap-terminals
+  * [a11e2ae] Set Standards-Version: 4.3.0
+  * [c501186] Trim trailing whitespace.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 20 Apr 2019 13:53:32 +0200
+
 gnuplot (5.2.6+dfsg1-1) unstable; urgency=medium
 
   * [132187c] New upstream version 5.2.6+dfsg1
