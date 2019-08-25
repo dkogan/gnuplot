@@ -1,3 +1,9 @@
+gnuplot (5.2.6+dfsg1-3) unstable; urgency=medium
+
+  * [cd71a48] Depend on emacs. (Closes: #934994)
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 25 Aug 2019 09:43:08 +0200
+
 gnuplot (5.2.6+dfsg1-2) unstable; urgency=medium
 
   * Merge from experimental
