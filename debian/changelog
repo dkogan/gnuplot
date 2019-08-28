@@ -1,3 +1,10 @@
+gnuplot (5.2.7+dfsg1-1) unstable; urgency=medium
+
+  * [ef82105] New upstream version 5.2.7+dfsg1
+  * [50ce3f0] Refresh patches
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 28 Aug 2019 22:47:43 +0200
+
 gnuplot (5.2.6+dfsg1-3) unstable; urgency=medium
 
   * [cd71a48] Depend on emacs. (Closes: #934994)
