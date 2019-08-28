@@ -1707,7 +1707,7 @@ plot_bars(struct curve_points *plot)
 		/* incremented if 'plot new histogram' is encountered.        */
 		int clustersize = plot->histogram->clustersize + histogram_opts.gap;
 		x  += (i-1) * (clustersize - 1) + plot->histogram_sequence;
-		x  += histogram_opts.gap/2;
+		x  += (histogram_opts.gap - 1) / 2.;
 		x  /= clustersize;
 		x  += plot->histogram->start + 0.5;
 		/* Calculate width also */
@@ -1983,8 +1983,8 @@ plot_boxes(struct curve_points *plot, int xaxis_y)
 			int clustersize = plot->histogram->clustersize + histogram_opts.gap;
 			dxl  += (ix-1) * (clustersize - 1) + plot->histogram_sequence;
 			dxr  += (ix-1) * (clustersize - 1) + plot->histogram_sequence;
-			dxl  += histogram_opts.gap/2;
-			dxr  += histogram_opts.gap/2;
+			dxl  += (histogram_opts.gap - 1)/2.;
+			dxr  += (histogram_opts.gap - 1)/2.;
 			dxl  /= clustersize;
 			dxr  /= clustersize;
 			dxl  += plot->histogram->start + 0.5;
@@ -2219,6 +2219,8 @@ plot_points(struct curve_points *plot)
 		if ((plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS)
 		&&  plot->lp_properties.p_type == PT_VARIABLE) {
 		    pointtype = plot->points[i].CRD_PTTYPE - 1;
+		    if (pointtype < -1)
+			pointtype = -1;
 		} else {
 		    pointtype = plot->lp_properties.p_type;
 		}
@@ -4054,7 +4056,8 @@ do_polygon( int dimensions, t_polygon *p, int style, t_clip_object clip )
 	int out_length;
 	clip_polygon(corners, clpcorn, nv, &out_length);
 	clpcorn[0].style = style;
-	term->filled_polygon(out_length, clpcorn);
+	if (out_length > 1)
+	    term->filled_polygon(out_length, clpcorn);
 
     } else { /* Just draw the outline? */
  	newpath();

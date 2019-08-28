@@ -149,7 +149,7 @@ static void boundary3d __PROTO((struct surface_points * plots, int count));
 
 /* put entries in the key */
 static void key_sample_line __PROTO((int xl, int yl));
-static void key_sample_point __PROTO((int xl, int yl, int pointtype));
+static void key_sample_point __PROTO((struct surface_points *this_plot, int xl, int yl, int pointtype));
 static void key_sample_line_pm3d __PROTO((struct surface_points *plot, int xl, int yl));
 static void key_sample_point_pm3d __PROTO((struct surface_points *plot, int xl, int yl, int pointtype));
 static void key_sample_fill __PROTO((int xl, int yl, struct surface_points *this_plot));
@@ -912,7 +912,7 @@ do_3dplot(
 
     /* This tells the canvas, qt, and svg terminals to restart the plot   */
     /* count so that key titles are in sync with the plots they describe. */
-    (*t->layer)(TERM_LAYER_RESET_PLOTNO);
+    (term->layer)(TERM_LAYER_RESET_PLOTNO);
 
     /* Key box */
     if (key->visible) {
@@ -1013,6 +1013,8 @@ do_3dplot(
 	    lkey = (key->visible && this_plot->title && this_plot->title[0]
 				 && !this_plot->title_is_suppressed);
 	    draw_this_surface = (draw_surface && !this_plot->opt_out_of_surface);
+	    if (this_plot->plot_type == KEYENTRY)
+		draw_this_surface = TRUE;
 
 	    /* User-specified key locations can use the 2D code */
 	    if (this_plot->title_position) {
@@ -1118,8 +1120,11 @@ do_3dplot(
 
 	    case LABELPOINTS:
 		if (draw_this_surface) {
-		    if (!hidden3d || this_plot->opt_out_of_hidden3d)
-			place_labels3d(this_plot->labels->next, LAYER_PLOTLABELS);
+		    if (hidden3d && !(this_plot->opt_out_of_hidden3d))
+			break;
+		    if (draw_contour && !(this_plot->opt_out_of_contours))
+			break;
+		    place_labels3d(this_plot->labels->next, LAYER_PLOTLABELS);
 		}
 		break;
 
@@ -1200,7 +1205,7 @@ do_3dplot(
 	    case LABELPOINTS:
 		if ((this_plot->labels->lp_properties.flags & LP_SHOW_POINTS)) {
 		    term_apply_lp_properties(&this_plot->labels->lp_properties);
-		    key_sample_point(xl, yl, this_plot->labels->lp_properties.p_type);
+		    key_sample_point(this_plot, xl, yl, this_plot->labels->lp_properties.p_type);
 		}
 		break;
 
@@ -1308,10 +1313,10 @@ do_3dplot(
 				key_sample_line(xl, yl);
 				break;
 			    case POINTSTYLE:
-				key_sample_point(xl, yl, this_plot->lp_properties.p_type);
+				key_sample_point(this_plot, xl, yl, this_plot->lp_properties.p_type);
 				break;
 			    case DOTS:
-				key_sample_point(xl, yl, -1);
+				key_sample_point(this_plot, xl, yl, -1);
 				break;
 			    default:
 				break;
@@ -1360,7 +1365,6 @@ do_3dplot(
 			    free(thiscontour_label);
 			    thiscontour_label = gp_strdup(c);
 			}
-			/* cntr3d_lines(cntrs, &thiscontour_lp_properties); */
 			cntr3d_labels(cntrs, thiscontour_label, this_plot->labels);
 			break;
 
@@ -1900,7 +1904,7 @@ plot3d_points(struct surface_points *plot)
 		    }
 
 		    /* The normal case */
-		    else if (plot->lp_properties.p_type >= 0)
+		    else if (plot->lp_properties.p_type >= -1)
 			(*t->point) (x, y, plot->lp_properties.p_type);
 
 		}
@@ -2056,6 +2060,7 @@ cntr3d_labels(struct gnuplot_contours *cntr, char *level_text, struct text_label
 		continue;
 	    map3d_xy(cntr->coords[i].x, cntr->coords[i].y, base_z, &x, &y);
 	    label->text = level_text;
+	    label->font = clabel_font;
 	    if (hidden3d) {
 		map3d_xyz(cntr->coords[i].x, cntr->coords[i].y, base_z, &v);
 		v.real_z = cntr->coords[i].z;
@@ -2065,6 +2070,7 @@ cntr3d_labels(struct gnuplot_contours *cntr, char *level_text, struct text_label
 		write_label(x, y, label);
 	    }
 	    label->text = NULL;		/* Otherwise someone will try to free it */
+	    label->font = NULL;
 	}
     }
 }
@@ -3247,7 +3253,7 @@ key_sample_line(int xl, int yl)
 }
 
 static void
-key_sample_point(int xl, int yl, int pointtype)
+key_sample_point(struct surface_points *this_plot, int xl, int yl, int pointtype)
 {
     BoundingBox *clip_save = clip_area;
 
@@ -3258,8 +3264,16 @@ key_sample_point(int xl, int yl, int pointtype)
 	clip_area = &canvas;
 
     (term->layer)(TERM_LAYER_BEGIN_KEYSAMPLE);
-    if (!clip_point(xl + key_point_offset, yl))
-	(*term->point) (xl + key_point_offset, yl, pointtype);
+    if (!clip_point(xl + key_point_offset, yl)) {
+	if (pointtype == PT_CHARACTER && this_plot) {
+	    apply_pm3dcolor(&(this_plot->labels->textcolor));
+	    (*term->put_text) (xl + key_point_offset, yl,
+			       this_plot->lp_properties.p_char);
+	    apply_pm3dcolor(&(this_plot->lp_properties.pm3d_color));
+	} else {
+	    (*term->point) (xl + key_point_offset, yl, pointtype);
+	}
+    }
     (term->layer)(TERM_LAYER_END_KEYSAMPLE);
 
     clip_area = clip_save;
@@ -3400,7 +3414,7 @@ key_sample_point_pm3d(
 	if (plot->lp_properties.l_type == LT_COLORFROMCOLUMN)
 		lp_use_properties(&lptmp, (int)(plot->iso_crvs->points[0].CRD_COLOR));
 	apply_pm3dcolor(&lptmp.pm3d_color);
-	key_sample_point(xl,yl,pointtype);
+	key_sample_point(plot, xl, yl, pointtype);
 	return;
     }
 
