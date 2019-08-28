@@ -1738,7 +1738,7 @@ static const char *
 encoding_micro()
 {
     static const char micro_utf8[4] = {0xC2, 0xB5, 0x0, 0x0};
-    static const char micro_437[2] = {0x96, 0x0};
+    static const char micro_437[2] = {0xE6, 0x0};
     static const char micro_latin1[2] = {0xB5, 0x0};
     static const char micro_default[2] = {'u', 0x0};
     switch (encoding) {
@@ -3986,6 +3986,12 @@ set_pm3d()
 		continue;
 	    case S_PM3D_CLIP_4IN: /* "clip4$in" */
 		pm3d.clip = PM3D_CLIP_4IN;
+		continue;
+	    case S_PM3D_CLIPCB:
+		pm3d.no_clipcb = FALSE;
+		continue;
+	    case S_PM3D_NOCLIPCB:
+		pm3d.no_clipcb = TRUE;
 		continue;
 	    /* setup everything for plotting a map */
 	    case S_PM3D_MAP: /* "map" */

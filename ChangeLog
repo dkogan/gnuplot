@@ -1,3 +1,133 @@
+2019-04-25  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/boundary.c: Revise space allocated for ylabel
+	Version 5.2 attempted to use estimated character length of the ylabel
+	to decide the amount of space reserved to the left of the plot.
+	This caused multiple problems, exacerbated by the lack of options to
+	change the text justification.  The worst case was a non-rotated label
+	with TeX markup that was misinterpreted as printable text (Bug #2165).
+	These problems also applied to space on the right allocated for y2label.
+	Fixes:
+	 - use a fixed estimate of 3 character widths for nonrotated ylabel.
+	   The user can adjust the for longer labels using a combination of
+	   'set lmargin' and 'set ylabel offset delta_x'
+	 - parse and apply test justification left/right/center for ylabel
+	   The default remains center.
+	This returns the overall behavior to close to that of gnuplot 5.0
+	except that honoring left/right justification of ylabel text is new.
+	Bug #2165
+
+2019-04-01  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot2d.c: reset base_linetype only once per plot
+	Bug #2153
+
+2019-03-21  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/plot3d.c src/graph3d.c:
+	The command 'splot FOO with labels' is potentially ambiguous.
+	It could be a request for auto-generated contour labels or it could
+	be a request to take individual labels from a file.  But it cannot be
+	both at the same time.  Now we insure that the correct choice is made.
+	Bug #2154
+
+2019-02-22  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/mouse.c (event_reset):
+	When a plot window is closed the main program may receive a GE_reset
+	event.  Under some conditions this causes one character to be dropped
+	from the command input stream.  I do not understand exactly what these
+	conditions are.  Bug #2134 shows that driving gnuplot through a pipe	
+	from tclsh is one such case.  The effect of a dropped character can be
+	mitigated by having the event handler invoke ungetc('\n',stdin), at the
+	risk of an extra blank line of output.  We were doing this already in
+	the specific case of "pause mouse".  Now we extend this to call
+	ungetc() whenever gnuplot thinks it is not being run from a direct
+	terminal session (!isatty(fileno(stdin))).
+	Bug #2134
+
+2019-02-16  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/datafile.c: Under some circumstances the data input loop for
+	matrix data could issue an extra read at the end of the data stream.
+	For input from a file this was harmless, as once the end of file is hit
+	EOF is returned for all subseqent operations.  However for input from a
+	datablock this extra read caused an illegal access to memory
+	immediately following the last datablock line.
+	Add check for previously having hit end-of-file (last datablock record).
+	Bug #2129
+
+2019-02-16  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/tabulate.c: Do not output field separator after last field of
+	lines from "plot with table".  I.e. each line of a tab-separated table
+	containing two values will be "<value1> <tab> <value2> " with no
+	trailing <tab>.
+
+2019-02-16  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/stats.c: handle NaN values in input stream to "stats FOO matrix"
+	Bug #2129
+
+2019-02-09  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/term.c (enhanced_recursion): Font names passed to enhanced text
+	processing may be in quotes.
+    
+	This allows one to specify fonts whose name contains space characters
+	when constructing a text string with enhanced text markup.
+	E.g.  set title "{/'Times New Roman'=15:Italic A_i}"
+	Bug #2121
+
+2019-02-07  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/unset.c: "unset title" or "reset" resets _all_ title properties
+	Bug #2120
+
+2019-02-06  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/internal.c src/util.c:  preserve LC_NUMERIC locale inside 'using'
+	
+	To read input data in the user's preferred locale, the plot, splot, and
+	stats commands set the numeric locale prior to data input and reset it
+	afterwards.  Similarly in order to produce output in the preferred
+	locale, the sprintf and gprintf functions set/reset the numeric locale
+	on entry/exit.  Unfortunately these two policies collide head-on if
+	sprintf or gprintf appears in a 'using' spec.  The set done by sprintf
+	on entry is redundant and the subsequent reset on exit cancels the
+	numeric locale currently in effect for data input.  As a consequence
+	the next data input operation uses the wrong numeric locale.
+	
+	To resolve this we now wrap the set/reset_numeric_locale in sprintf and
+	gprintf with " if (!evaluate_inside_using) ".
+	Bug #2125
+
+2019-02-05  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/hidden3d.c src/hidden3d.h src/util3d.c:
+
+	Repair and complete implementation of arrowstyle settings "backhead"
+	and "heads" in hidden3d mode.
+
+2019-02-05  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* term/luz.trm term/lua/gnuplot-tikz.lua:
+
+	Make the default tikz arrow routine interpret arrowstyle head angle = 0
+	as "nohead", head angle = 90 as LaTeX arrowhead style '|'.
+	This allows correct handling of hidden3d arrows with style "nohead".
+	tikz options "gparrow" and "tikzarrow" are not affected.
+	Bug #2124.
+
+2019-02-05  Ethan A Merritt  <merritt@u.washington.edu>
+
+	* src/tabulate.c:  'plot with table' assumed that the maximum size of an
+	output column is the maximum width produced by format "%g", but that limit
+	is irrelevant for string output.  Change it to dynamically allocate space
+	for whatever string is returned by strcol(i).
+
+2019-01-01  Release 5.2.6
+
 2018-12-24  Ethan A Merritt  <merritt@u.washington.edu>
 
 	* docs/titlepag.tex src/version.c configure.ac RELEASE_NOTES:

@@ -242,7 +242,7 @@ SVG_Pen_RealID (int inPenCode)
 	inPenCode %= 13;	/* normalize pen code*/
     inPenCode += 3;
     if (inPenCode < 0)
-	inPenCode = 0;		/* LT_NODRAW or LT_BACKGROUND should use background color */
+	inPenCode = 0;		/* LT_BACKGROUND should use background color */
 
     return (inPenCode);
 }
@@ -304,7 +304,9 @@ SVG_PathOpen ()
 	fputs ("\t<path ", gpoutfile);
 
 	/* Line color */
-	if (SVG_color_mode == TC_RGB)
+	if (SVG_LineType == LT_NODRAW)
+	    fprintf(gpoutfile, "stroke='none' ");
+	else if (SVG_color_mode == TC_RGB)
 	    fprintf(gpoutfile, "stroke='rgb(%3d, %3d, %3d)' ",
 		    SVG_red, SVG_green, SVG_blue);
 	else if (SVG_color_mode == TC_LT)
@@ -1211,9 +1213,10 @@ SVG_text ()
 
     /* If there were any grid lines in this plot, add a button to toggle them */
     if (SVG_mouseable && SVG_hasgrid) {
-	fprintf(gpoutfile,"\n  <image x='10' y='%d' width='16' height='16' xlink:href='grid.png'\n",
-	(int)(term->ymax/SVG_SCALE)-26);
-	fprintf(gpoutfile,"    onclick='gnuplot_svg.toggleGrid();'/>\n");
+	fprintf(gpoutfile,"\n  <image x='10' y='%d' width='16' height='16' ",
+		(int)(term->ymax/SVG_SCALE)-26);
+	fprintf(gpoutfile, "\n    xlink:href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAABmJLR0QA/wD/AP+gvaeTAAAAM0lEQVQokWP8//8/AymACc5iZGQkyEDRQCwgyUn///9nhGtgZISy8TBGnTSCnMRIavIGAGPTWfVV7DcfAAAAAElFTkSuQmCC'");
+	fprintf(gpoutfile, "\n    onclick='gnuplot_svg.toggleGrid();'/>\n");
     }
 
     fputs("</svg>\n\n", gpoutfile);

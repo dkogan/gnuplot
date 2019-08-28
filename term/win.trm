@@ -1,7 +1,3 @@
-/* Hello, Emacs, this is -*-C-*-
- * $Id: win.trm,v 1.143 2017/05/21 08:43:44 markisch Exp $
- */
-
 /* GNUPLOT - win.trm */
 
 /*[
@@ -225,7 +221,10 @@ WIN_options()
 	TBOOLEAN set_linewidth = FALSE, set_size = FALSE;
 	TBOOLEAN set_position = FALSE, set_number = FALSE;
 	TBOOLEAN set_wsize = FALSE, set_rounded = FALSE;
-	TBOOLEAN set_docked = FALSE, set_layout = FALSE;
+	TBOOLEAN set_docked = FALSE;
+#ifndef WGP_CONSOLE
+	TBOOLEAN set_layout = FALSE;
+#endif
 	TBOOLEAN set_pointscale = FALSE;
 	TBOOLEAN color, dashed, rounded;
 	COLORREF background;
@@ -331,16 +330,21 @@ WIN_options()
 			set_rounded = TRUE;
 			break;
 		case WIN_SIZE: {
+		        double insize; /* shige 2019-02-27 for size 0 */
 			c_token++;
 			if (set_wsize)
 				int_error(c_token, "conflicting size options");
 			if (END_OF_COMMAND)
 				int_error(c_token,"size requires 'width,heigth'");
-			win_width = real_expression();
+			if ((insize = real_expression()) >= 1)
+				win_width = insize;
+			else
+				int_error(c_token, "size is out of range");
 			if (!equals(c_token++,","))
 				int_error(c_token,"size requires 'width,heigth'");
-			win_height = real_expression();
-			if (win_width < 1 || win_height < 1)
+			if ((insize = real_expression()) >= 1)
+				win_height = insize;
+			else
 				int_error(c_token, "size is out of range");
 			set_size = TRUE;
 			break;
@@ -449,7 +453,9 @@ WIN_options()
 				dock_cols = 1;
 				fprintf(stderr, "Warning: layout requires at least one column.\n");
 			}
+#ifndef WGP_CONSOLE
 			set_layout = TRUE;
+#endif
 			break;
 		case WIN_OTHER:
 		default:
@@ -508,10 +514,8 @@ WIN_options()
 		graphwin->Size.y = win_height;
 	}
 #ifdef WGP_CONSOLE
-	if (set_docked && WIN_docked) {
-		fputs("Warning: option `docked` ignored for console mode gnuplot.\n", stderr);
-		WIN_docked = FALSE;
-	}
+	if (set_docked && WIN_docked)
+		WIN_docked = FALSE; /* silently ignore docked option for console mode gnuplot */
 #endif
 	if (!WIN_docked) {
 		if (set_docked)

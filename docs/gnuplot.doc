@@ -805,13 +805,17 @@ C  need @ in table, so end and restart the table !
  The markup control characers act on the following single character or
  bracketed clause. The bracketed clause may contain a string of characters with
  no additional markup, e.g. 2^{10}, or it may contain additional markup that
- changes font properties. This example illustrates nesting one bracketed clause
- inside another to produce a boldface A with an italic subscript i, all in the
- current font. If the clause introduced by :Normal were omitted the subscript
- would be both italic and boldface.
+ changes font properties.  Font specifiers MUST be preceeded by a '/' character
+ that immediately follows the opening '{'.  If a font name contains spaces it
+ must be enclosed in single or double quotes.
+
+ Examples: The first example illustrates nesting one bracketed clause inside
+ another to produce a boldface A with an italic subscript i, all in the current
+ font.  If the clause introduced by :Normal were omitted the subscript would be
+ both italic and boldface.  The second example illustrates the same markup
+ applied to font "Times New Roman" at 20 point size.
       {/:Bold A_{/:Normal{/:Italic i}}}
- Font specifiers MUST be preceeded by a '/' character that immediately follows
- the opening '{'.
+      {/"Times New Roman":Bold=20 A_{/:Normal{/:Italic i}}}
 
  The phantom box is useful for a@^b_c to align superscripts and subscripts
  but does not work well for overwriting an accent on a letter.  For the latter,
@@ -1052,7 +1056,7 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>log(x)</td>    <td>any</td>    <td>ln <i>x</i>, natural logarithm (base <i>e</i>) of <i>x</i></td></tr>
 ^<tr>    <td>log10(x)</td>    <td>any</td>    <td>log<sub>10</sub> <i>x</i>, logarithm (base 10) of <i>x</i></td></tr>
 ^<tr>    <td>norm(x)</td>    <td>any</td>    <td>norm(<i>x</i>), normal distribution function of real(<i>x</i>)</td></tr>
-^<tr>    <td>rand(x)</td>    <td>int</td>    <td>pseudo random number in the interval [0:1]</td></tr>
+^<tr>    <td>rand(x)</td>    <td>int</td>    <td>pseudo random number in the interval (0:1)</td></tr>
 ^<tr>    <td>real(x)</td>    <td>any</td>    <td>Re(<i>x</i>), real part of <i>x</i></td></tr>
 ^<tr>    <td>sgn(x)</td>    <td>any</td>    <td>1 if <i>x</i> &gt; 0,  -1 if <i>x</i> &lt; 0,  0 if <i>x</i> = 0. &image;(<i>x</i>) ignored</td></tr>
 ^<tr>    <td>sin(x)</td>    <td>any</td>    <td>sin <i>x</i>, sine of <i>x</i></td></tr>
@@ -1451,9 +1455,9 @@ C marker below is used to signal this to doc2html:
 4 rand
 ?expressions functions rand
 ?rand
-#rand(x) & int & pseudo random number in the interval [0:1] \\
-%rand(x)@int@pseudo random number in the interval [0:1]
- The `rand(x)` function returns a pseudo random number in the interval [0:1].
+#rand(x) & int & pseudo random number in the open interval (0:1) \\
+%rand(x)@int@pseudo random number in the open interval (0:1)
+ The `rand(x)` function returns a pseudo random number in the interval (0:1).
  See `random` for more details.
 4 real
 ?expressions functions real
@@ -1840,7 +1844,7 @@ C marker below is used to signal this to doc2html:
  random number package with splitting facilities", ACM Transactions on
  Mathematical Software, 17:98-111 (1991).
 
-       rand(0)     returns a pseudo random number in the interval [0:1]
+       rand(0)     returns a pseudo random number in the open interval (0:1)
                    generated from the current value of two internal
                    32-bit seeds.
        rand(-1)    resets both seeds to a standard value.
@@ -2333,17 +2337,19 @@ C ... and restart the table:
 
  The name of an array can be used in a `plot`, `splot`, `fit`, or `stats`
  command.  This is equivalent to providing a file in which column 1 holds the
- array index (from 1 to size) and column 2 holds the value of A[i].
+ array index (from 1 to size), column 2 holds the value of real(A[i]) and
+ column 3 holds the value of imag(A[i]).
 
  Example:
       array A[200]
       do for [i=1:200] { A[i] = sin(i * pi/100.) }
       plot A title "sin(x) in centiradians"
 
- To preserve the imaginary component of complex array values when plotting,
- the value must be referenced as A[$1] rather than $2.  For example
+ When plotting the imaginary component of complex array values, it may be
+ referenced either as imag(A[$1]) or as $3.  These two commands are equivalent
 
-      plot A using (F1(real(A[$1])) : (F2(imag(A[$1]))
+      plot A using (real(A[$1])) : (imag(A[$1]))
+      plot A using 2:3
 
 2 Fonts
 ?fonts
@@ -3502,7 +3508,7 @@ Ffigure_boxplot
  end of the whiskers may be controlled using `set bars` or `set errorbars`.
 
  These default properties may be changed using the `set style boxplot` command.
- See `set style boxplot`, `bars`, `boxwidth`, `fillstyle`, `candlesticks`.
+ See `set style boxplot`, `boxwidth`, `errorbars`, `fillstyle`, `candlesticks`.
 
 2 boxxyerror
 ?plotting styles boxxyerror
@@ -7136,7 +7142,8 @@ Ffigure_fenceplot
 
 3 sampling
 ?sampling
-?commands plot sampling
+?commands plot sample
+?plot sample
 ?plot sampling
 =sample
 4 1D sampling (x or t axis)
@@ -7913,20 +7920,6 @@ Ffigure_fenceplot
  autoscale just the minimum or maximum of that axis.  If no keyword is given,
  all axes are autoscaled.
 
-?noextend
- By default autoscaling sets the axis range limits to the nearest tic label
- position that includes all the plot data. Keywords `fixmin`, `fixmax`, `fix`
- or `noextend` tell gnuplot to disable extension of the axis range to the next
- tic mark position. In this case the axis range limit exactly matches the
- coordinate of the most extreme data point.  `set autoscale noextend` is a
- synonym for `set autoscale fix`.  Range extension for a single axis can be 
- disabled by appending the `noextend` keyword to the corresponding range
- command, e.g.
-      set yrange [0:*] noextend
-
- `set autoscale keepfix` autoscales all axes while leaving the fix settings
- unchanged.
-
  When autoscaling, the axis range is automatically computed and the dependent
  axis (y for a `plot` and z for `splot`) is scaled to include the range of the
  function or data being plotted.
@@ -7955,7 +7948,30 @@ Ffigure_fenceplot
  number of tics, which can cause unexpected results.  To prevent this you can
  explicitly link the secondary axis range to the primary axis range.
  See `set link`.
+4 noextend
+?set autoscale noextend
+?set autoscale keepfix
+?set autoscale fix
+?noextend
+?keepfix
+?fix
+      set autoscale noextend
 
+ By default autoscaling sets the axis range limits to the nearest tic label
+ position that includes all the plot data. Keywords `fixmin`, `fixmax`, `fix`
+ or `noextend` tell gnuplot to disable extension of the axis range to the next
+ tic mark position. In this case the axis range limit exactly matches the
+ coordinate of the most extreme data point.  `set autoscale noextend` is a
+ synonym for `set autoscale fix`.  Range extension for a single axis can be
+ disabled by appending the `noextend` keyword to the corresponding range
+ command, e.g.
+      set yrange [0:*] noextend
+
+ `set autoscale keepfix` autoscales all axes while leaving the fix settings
+ unchanged.
+4 examples
+?autoscale examples
+?set autoscale examples
  Examples:
 
  This sets autoscaling of the y axis (other axes are not affected):
@@ -8589,6 +8605,14 @@ Ffigure_fenceplot
  points for the next y-isoline, and so on.  A single blank line (a line
  containing no characters other than blank spaces and a carriage return and/or
  a line feed) separates one y-isoline from the next.
+
+ While `set contour` is in effect, `splot with <style>` will place the 
+ style elements (points, lines, impulses, labels, etc) along the contour lines.
+ `with pm3d` will produce a pm3d surface and also contour lines.
+ If you want to mix other plot elements, say labels read from a file, with
+ the contours generated while `set contour` is active you must append the
+ keyword `nocontours` after that clause in the splot command.
+
  See also `splot datafile`.
 
  See also
@@ -9051,7 +9075,7 @@ Ffigure_missing
 ?show bars
 ?bars
  The `set errorbars` command controls the tics at the ends of error bars,
- and also at the end of the whiskers belonging to a boxplot.
+ and also at the end of the whiskers belonging to a boxplot. See `boxplot`.
 
  Syntax:
        set errorbars {small | large | fullwidth | <size>} {front | back}
@@ -11331,7 +11355,7 @@ Ffigure_multiple_keys
 ?show object circle
  Syntax:
      set object <index> circle {at|center} <position> size <radius>
-         {arc [<begin>:<end>]}
+         {arc [<begin>:<end>]} {no{wedge}}
          {<other-object-properties>}
 
  The position of the circle is specified by giving the position of the center
@@ -11349,7 +11373,7 @@ Ffigure_multiple_keys
  a starting angle and ending angle, in degrees, for one arc of the circle.
  The arc is always drawn counterclockwise.
 
- See also `set object ellipse`.
+ See also `set style circle`, `set object ellipse`.
 
 4 polygon
 ?polygon
@@ -11545,6 +11569,7 @@ Ffigure_multiple_keys
                   { flush { begin | center | end } }
                   { ftriangles | noftriangles }
                   { clip1in | clip4in }
+                  { {no}clipcb }
                   { corners2color
                     { mean|geomean|harmean|rms|median|min|max|c1|c2|c3|c4 }
                   }
@@ -11704,10 +11729,17 @@ Ffigure_multiple_keys
 4 clipping
 ?pm3d clipping
 ?set pm3d clipping
- Clipping with respect to x, y coordinates of quadrangles can be done in two
+?clipcb
+?pm3d clipcb
+?pm3d noclipcb
+?noclipcb
+ pm3d clipping with respect to x, y coordinates of quadrangles can be done two
  ways.  `clip1in`: all 4 points of each quadrangle must be defined and at least
  1 point of the quadrangle must lie in the x and y ranges.  `clip4in`: all 4
  points of each quadrangle must lie in the x and y ranges.
+
+ `clipcb` (default): palette color values < cmbin are clipped to cbmin.
+ `noclipcb`: quadrangles with palette color value < cbmin are not drawn at all.
 
 4 color_assignment
 ?pm3d color_assignment
@@ -13806,6 +13838,8 @@ Ffigure_multiple_keys
 
  ylabel:  The y-axis label is centered to the left of the plot, defaulting to
  either horizontal or vertical orientation depending on the terminal type.
+ The program may not reserve enough space to the left of the plot to hold long
+ non-rotated ylabel text.  You can adjust this with `set lmargin`.
 
  zlabel: The z-axis label is centered along the z axis and placed in the space
  above the grid level.
