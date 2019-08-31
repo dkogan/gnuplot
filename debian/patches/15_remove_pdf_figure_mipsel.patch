@@ -1,0 +1,34 @@
+Description: Remove two files from docs, because it causes crash on mipsel
+  Will be reported to upstream
+Author: Anton Gladky <gladk@debian.org>
+Last-Update: 2019-08-29
+
+--- gnuplot-5.2.7+dfsg1.orig/docs/Makefile.am
++++ gnuplot-5.2.7+dfsg1/docs/Makefile.am
+@@ -159,7 +159,7 @@ doc2ms_CPPFLAGS = -DALL_TERM_DOC $(AM_CP
+ 
+ ### html
+ html: htmldocs/gnuplot.html
+-htmldocs/gnuplot.html: figures.tex wxhelp_figures pdf_figures
++htmldocs/gnuplot.html: figures.tex
+ 	$(AM_V_GEN)if test $(LATEX2HTML) != no ; then \
+ 	  mkdir -p htmldocs ; \
+ 	  $(LATEX2HTML) -dir htmldocs -local_icons $< ; \
+@@ -181,7 +181,7 @@ nofigures.tex: allterm.h doc2tex$(EXEEXT
+ pdf: gnuplot.pdf
+ pdf_nofig: nofigures.pdf
+ 
+-gnuplot.pdf: figures.tex pdf_figures $(srcdir)/titlepag.tex $(srcdir)/toc_entr.sty
++gnuplot.pdf: figures.tex $(srcdir)/titlepag.tex $(srcdir)/toc_entr.sty
+ 	$(AM_V_GEN)if test $(PDFLATEX) != no ; then \
+ 	  rm -f figures.idx ; \
+ 	  touch figures.idx ; \
+@@ -278,7 +278,7 @@ alldoc2gih_CPPFLAGS = -DALL_TERM_DOC $(A
+ ### wxhelp format
+ htb: gnuplot.htb
+ 
+-gnuplot.htb: wxhelp/wgnuplot.html wxhelp_figures	\
++gnuplot.htb: wxhelp/wgnuplot.html \
+ $(srcdir)/windows/wgnuplot.hhp wxhelp/wgnuplot.hhc	\
+ $(srcdir)/windows/wgnuplot.hhk
+ 	$(AM_V_GEN) zip -j9 gnuplot.htb windows/wgnuplot.hhp		\
