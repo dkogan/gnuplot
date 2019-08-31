@@ -1,3 +1,9 @@
+gnuplot (5.2.7+dfsg1-2) unstable; urgency=medium
+
+  * [2779aee] Remove two files from docs, causing crash on mipsel
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 31 Aug 2019 22:24:06 +0200
+
 gnuplot (5.2.7+dfsg1-1) unstable; urgency=medium
 
   * [ef82105] New upstream version 5.2.7+dfsg1
