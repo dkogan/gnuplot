@@ -1,3 +1,9 @@
+gnuplot (5.2.7+dfsg1-3) unstable; urgency=medium
+
+  * [36f2847] Better fix for the mipsel-FTBFS
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 01 Sep 2019 17:41:03 +0200
+
 gnuplot (5.2.7+dfsg1-2) unstable; urgency=medium
 
   * [2779aee] Remove two files from docs, causing crash on mipsel
