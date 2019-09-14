@@ -1,3 +1,15 @@
+gnuplot (5.2.7+dfsg1-4) unstable; urgency=medium
+
+  * [2dabcd8] Workaround GCC-9 bug on mips
+  * [b3a6aab] Set Standards-Version: 4.4.0
+  * [9abc6b1] Use secure URI in debian/watch.
+  * [67d34e8] Bump debhelper from old 11 to 12.
+  * [1032fe3] Add missing colon in closes line.
+  * [d5ff6ea] Set fields Upstream-Name in debian/copyright.
+  * [dfb89c7] Set upstream metadata fields: Archive.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 14 Sep 2019 22:11:37 +0200
+
 gnuplot (5.2.7+dfsg1-3) unstable; urgency=medium
 
   * [36f2847] Better fix for the mipsel-FTBFS
