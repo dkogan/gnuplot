@@ -10,6 +10,7 @@ Files-Excluded:
   src/os2
   src/beos
   demo/lena*
+Upstream-Name: gnuplot
 
 Files: *
 Copyright: Copyright 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
