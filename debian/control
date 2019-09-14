@@ -5,7 +5,7 @@ Section: math
 Priority: optional
 Build-Depends: autoconf,
                automake,
-               debhelper-compat (= 11),
+               debhelper-compat (= 12),
                dh-lua,
                libcairo2-dev,
                libedit-dev,
