@@ -1158,9 +1158,9 @@ gnuplot (3.7.1p1-6) unstable; urgency=low
 
 gnuplot (3.7.1p1-5) unstable; urgency=low
 
-  * added menu hint, closes #80245
+  * added menu hint, closes: #80245
   * explicitly added PNG-support in debian/rules
-  * removed cyclic build-depend on gnuplot, closes #69903
+  * removed cyclic build-depend on gnuplot, closes: #69903
 
  -- Thimo Neubauer <thimo@debian.org>  Mon,  8 Jan 2001 15:20:39 +0100
 
