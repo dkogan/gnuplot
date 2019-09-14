@@ -1,0 +1,36 @@
+Description: Workaround for the GCC-9 on mips
+Author: Aurelien Jarno <aurelien@aurel32.net>
+Acked-By: Anton Gladky <gladk@debian.org>
+Origin: https://lists.debian.org/debian-mips/2019/09/msg00005.html
+Last-Update: 2019-09-14
+
+diff --git a/debian/rules b/debian/rules
+index 56712c5..031c2c8 100755
+--- a/debian/rules
++++ b/debian/rules
+@@ -46,11 +46,6 @@ override_dh_auto_configure:
+ 	cd $(BUILDDIR_NOX); CONFIG_SHELL=/bin/sh ./../../configure $(conf_opts) --with-qt=no --without-x --disable-wxwidgets
+ 	mkdir -p $(BUILDDIR_X11)
+ 	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no --with-tutorial
+-ifneq (,$(filter $(DEB_HOST_ARCH), mipsel))
+-# https://sourceforge.net/p/gnuplot/bugs/2195/
+-	sed -i 's/wxhelp_figures//g' $(BUILDDIR_X11)/docs/Makefile
+-	sed -i 's/pdf_figures//g' $(BUILDDIR_X11)/docs/Makefile
+-endif
+ 	mkdir -p $(BUILDDIR_QT)
+ 	cd $(BUILDDIR_QT); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts)  --enable-qt
+ 
+diff --git a/src/axis.c b/src/axis.c
+index d81c00e..5f31b7b 100644
+--- a/src/axis.c
++++ b/src/axis.c
+@@ -2698,6 +2698,9 @@ map_y(double value)
+  * If update is TRUE then check and update rrange autoscaling
+  */
+ coord_type
++#ifdef __mips
++__attribute__((optimize("-O1")))
++#endif
+ polar_to_xy( double theta, double r, double *x, double *y, TBOOLEAN update)
+ {
+     coord_type status = INRANGE;

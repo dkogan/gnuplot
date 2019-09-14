@@ -46,11 +46,6 @@ override_dh_auto_configure:
 	cd $(BUILDDIR_NOX); CONFIG_SHELL=/bin/sh ./../../configure $(conf_opts) --with-qt=no --without-x --disable-wxwidgets
 	mkdir -p $(BUILDDIR_X11)
 	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no --with-tutorial
-ifneq (,$(filter $(DEB_HOST_ARCH), mipsel))
-# https://sourceforge.net/p/gnuplot/bugs/2195/
-	sed -i 's/wxhelp_figures//g' $(BUILDDIR_X11)/docs/Makefile
-	sed -i 's/pdf_figures//g' $(BUILDDIR_X11)/docs/Makefile
-endif
 	mkdir -p $(BUILDDIR_QT)
 	cd $(BUILDDIR_QT); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts)  --enable-qt
 
