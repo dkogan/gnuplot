@@ -5,7 +5,7 @@ Section: math
 Priority: optional
 Build-Depends: autoconf,
                automake,
-               debhelper (>= 11),
+               debhelper-compat (= 11),
                dh-lua,
                libcairo2-dev,
                libedit-dev,
@@ -32,7 +32,7 @@ Build-Depends: autoconf,
                libwxgtk3.0-dev,
                zlib1g-dev,
                emacs
-Standards-Version: 4.3.0
+Standards-Version: 4.4.0
 Vcs-Browser: https://salsa.debian.org/science-team/gnuplot
 Vcs-Git: https://salsa.debian.org/science-team/gnuplot.git
 Homepage: http://gnuplot.sourceforge.net/
