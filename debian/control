@@ -29,7 +29,7 @@ Build-Depends: autoconf,
                texlive-latex-base,
                texlive-latex-extra,
                texlive-latex-recommended,
-               libwxgtk3.0-dev,
+               libwxgtk3.0-gtk3-dev,
                zlib1g-dev,
                emacs
 Standards-Version: 4.4.0
