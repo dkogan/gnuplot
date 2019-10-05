@@ -1,3 +1,16 @@
+gnuplot (5.2.7+dfsg1-5) unstable; urgency=medium
+
+  [ Anton Gladky ]
+  * [a7eaf9f] Use wxWidgets GTK 3. (Closes: #933431)
+  * [4fea340] Set standards-version to 4.4.1
+  * [451c60f] Move some more build-depends into indep section
+  * [ee2124c] Replace liblua5.1-dev by liblua5.1-0-dev
+
+  [ Helmut Grohne ]
+  * [68aa709] Demote latex2html to Build-Depends-Indep. (Closes: #930282)
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 05 Oct 2019 14:22:08 +0200
+
 gnuplot (5.2.7+dfsg1-4) unstable; urgency=medium
 
   * [2dabcd8] Workaround GCC-9 bug on mips
