@@ -1,3 +1,9 @@
+gnuplot (5.2.7+dfsg1-6) unstable; urgency=medium
+
+  * [6504469] Remove mips-workaround. Fixed in GCC.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 17 Oct 2019 20:31:27 +0200
+
 gnuplot (5.2.7+dfsg1-5) unstable; urgency=medium
 
   [ Anton Gladky ]
