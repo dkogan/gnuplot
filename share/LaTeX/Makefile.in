@@ -509,7 +509,7 @@ uninstall-am: uninstall-texDATA
 	uninstall-am uninstall-hook uninstall-texDATA
 
 
-${lua_files}:
+${lua_files}: $(top_srcdir)/term/lua/gnuplot-tikz.lua
 	test -z "$(build_lua)" || lua $(top_srcdir)/term/lua/gnuplot-tikz.lua style
 
 install-data-hook:

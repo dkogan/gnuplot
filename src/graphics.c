@@ -1038,7 +1038,7 @@ static void
 plot_lines(struct curve_points *plot)
 {
     int i;			/* point index */
-    int x, y;			/* current point in terminal coordinates */
+    int x=0, y=0;		/* current point in terminal coordinates */
     struct termentry *t = term;
     enum coord_type prev = UNDEFINED;	/* type of previous point */
 
@@ -1322,7 +1322,7 @@ static void
 plot_betweencurves(struct curve_points *plot)
 {
     double x1, x2, yl1, yu1, yl2, yu2, dy;
-    double xmid, ymid;
+    double xmid=0, ymid=0;
     double xu1, xu2;	/* For polar plots */
     int i, j, istart=0, finish=0, points=0, max_corners_needed;
     static gpiPoint *corners = 0;
@@ -2242,7 +2242,8 @@ plot_points(struct curve_points *plot)
 
 		/* Print special character rather than drawn symbol */
 		if (pointtype == PT_CHARACTER) {
-		    apply_pm3dcolor(&(plot->labels->textcolor));
+		    if (plot->labels && (plot->labels->textcolor.type != TC_DEFAULT))
+			apply_pm3dcolor(&(plot->labels->textcolor));
 		    (*t->put_text)(x, y, plot->lp_properties.p_char);
 		}
 
@@ -2979,17 +2980,20 @@ plot_boxplot(struct curve_points *plot)
 	    int top = N-1;
 	    int bot = 0;
 	    while ((double)(top-bot+1)/(double)(N) >= boxplot_opts.limit_value) {
+		/* This point is outside of the fractional limit. Remember where it is,
+		 * step over all points with the same value, then trim back one point.
+		 */
 		whisker_top = subset_points[top].y;
 		whisker_bot = subset_points[bot].y;
 		if (whisker_top - median >= median - whisker_bot) {
-		    top--;
 		    while ((top > 0) && (subset_points[top].y == subset_points[top-1].y))
 			top--;
+		    top--;
 		}
 		if (whisker_top - median <= median - whisker_bot) {
-		    bot++;
 		    while ((bot < top) && (subset_points[bot].y == subset_points[bot+1].y))
 			bot++;
+		    bot++;
 		}
 	    }
 	}

@@ -2480,6 +2480,11 @@ eval_plots()
 			this_plot->labels->pos = CENTRE;
 			this_plot->labels->layer = LAYER_PLOTLABELS;
 		    }
+		    if ((this_plot->plot_style & PLOT_STYLE_HAS_POINT)
+                    &&  (this_plot->lp_properties.p_type == PT_CHARACTER)) {
+			if (!set_labelstyle)
+			    this_plot->labels->textcolor.type = TC_DEFAULT;
+		    }
 		    parse_label_options(this_plot->labels, 2);
 		    if (stored_token != c_token) {
 			if (set_labelstyle) {
@@ -2942,13 +2947,15 @@ eval_plots()
 	/* Iterate-over-plot mechanism */
 	if (empty_iteration(plot_iterator) && this_plot)
 	    this_plot->plot_type = NODATA;
-	if (forever_iteration(plot_iterator) && (this_plot->plot_type == NODATA)) {
+	if (forever_iteration(plot_iterator) && !this_plot)
+	    int_error(NO_CARET,"unbounded iteration in something other than a data plot");
+	else if (forever_iteration(plot_iterator) && (this_plot->plot_type == NODATA)) {
 	    FPRINTF((stderr,"Ending * iteration at %d\n",plot_iterator->iteration));
 	    /* Clearing the plot title ensures that it will not appear in the key */
 	    free (this_plot->title);
 	    this_plot->title = NULL;
-	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type == FUNC)) {
-	    int_error(NO_CARET,"unbounded iteration in function plot");
+	} else if (forever_iteration(plot_iterator) && (this_plot->plot_type != DATA)) {
+	    int_error(NO_CARET,"unbounded iteration in something other than a data plot");
 	} else if (next_iteration(plot_iterator)) {
 	    c_token = start_token;
 	    continue;
@@ -3293,6 +3300,11 @@ eval_plots()
 	    }
 
 	    /* Iterate-over-plot mechanism */
+	    if (forever_iteration(plot_iterator) && this_plot->plot_type == NODATA) {
+		plot_iterator = cleanup_iteration(plot_iterator);
+		c_token = start_token;
+		continue;
+	    }
 	    if (next_iteration(plot_iterator)) {
 		c_token = start_token;
 		continue;
@@ -3405,14 +3417,6 @@ eval_plots()
 	 * the (already logarithmized) yrange */
 	if (! axis_array[SECOND_Y_AXIS].autoscale)
 	    axis_revert_and_unlog_range(SECOND_Y_AXIS);
-    }
-    if (! uses_axis[FIRST_Y_AXIS]) {
-	/* FIXME:  probably unneeded our wrong since adding reconcile_linked_axes */
-	assert(uses_axis[SECOND_Y_AXIS]);
-	if (axis_array[FIRST_Y_AXIS].autoscale & AUTOSCALE_MIN)
-	    axis_array[FIRST_Y_AXIS].min = axis_array[SECOND_Y_AXIS].min;
-	if (axis_array[FIRST_Y_AXIS].autoscale & AUTOSCALE_MAX)
-	    axis_array[FIRST_Y_AXIS].max = axis_array[SECOND_Y_AXIS].max;
     }
 
     /* This call was in boundary(), called from do_plot(), but it caused

@@ -637,7 +637,7 @@ void wxtFrame::OnExport( wxCommandEvent& WXUNUSED( event ) )
 		rect.bottom = MulDiv(panel->plot.device_ymax, dpi, 10);
 		HDC hmf = CreateEnhMetaFileW(NULL, fullpathFilename.wc_str(), &rect, NULL);
 		// The win32_printing surface makes an effort to use the GDI API wherever possible,
-		// which should reduce the file size in many cases. 
+		// which should reduce the file size in many cases.
 		surface = cairo_win32_printing_surface_create(hmf);
 		if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
 			fprintf(stderr, "Cairo error: could not create surface for metafile.\n");
@@ -1362,6 +1362,25 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 #define WXK_GPKEYCODE(wxkey,kcode) case wxkey : gp_keycode=kcode; break;
 
 	if (keycode<256) {
+		// event.GetKeyCode() already applied <control> and <shift>
+		// we need to undo that for normal alphabetic characters
+		// before sending the character to event_keypress()
+		if (event.ControlDown() && (1 <= keycode && keycode <= 26))
+
+#ifdef wxHAS_RAW_KEY_CODES
+		    // <ctrl><tab> is distinguishable from <ctrl>i only via
+		    // the raw key code.  There are other weird ones as well,
+		    // but TAB is the one most likely to cause problems.
+		    if (!(keycode == WXK_TAB && ((0xff00 & event.GetRawKeyCode()) != 0)))
+#endif
+		{
+			if (event.ShiftDown())
+				keycode += 'A' - 1;
+			else
+				keycode += 'a' - 1;
+		}
+
+
 		switch (keycode) {
 
 #ifndef DISABLE_SPACE_RAISES_CONSOLE
@@ -1378,7 +1397,6 @@ void wxtPanel::OnKeyDownChar( wxKeyEvent &event )
 
 		case 'q' :
 		/* ctrl+q does not send 113 but 17 */
-		/* WARNING : may be the same for other combinations */
 		case 17 :
 			if ((wxt_ctrl==yes && event.ControlDown())
 				|| wxt_ctrl!=yes) {
@@ -1574,8 +1592,8 @@ static void wxt_check_for_anchors(unsigned int x, unsigned int y)
 	int i;
 	TBOOLEAN refresh = FALSE;
 	for (i=0; i<wxt_n_anchors; i++) {
-		if ((abs((int)x - (int)wxt_anchors[i].x) < wxt_anchors[i].size)
-		&&  (abs((int)y - (int)wxt_anchors[i].y) < wxt_anchors[i].size)) {
+		if ((abs((int)x - (int)wxt_anchors[i].x) < (int)wxt_anchors[i].size)
+		&&  (abs((int)y - (int)wxt_anchors[i].y) < (int)wxt_anchors[i].size)) {
 			refresh = TRUE;
 		}
 	}
@@ -2141,12 +2159,16 @@ void wxt_graphics()
 
 	/* set or refresh terminal size according to the window size */
 	/* oversampling_scale is updated in gp_cairo_initialize_context */
-	term->xmax = (unsigned int) wxt_current_plot->device_xmax*wxt_current_plot->oversampling_scale;
-	term->ymax = (unsigned int) wxt_current_plot->device_ymax*wxt_current_plot->oversampling_scale;
-	wxt_current_plot->xmax = term->xmax;
-	wxt_current_plot->ymax = term->ymax;
+	wxt_current_plot->xmax = wxt_current_plot->device_xmax*wxt_current_plot->oversampling_scale;
+	wxt_current_plot->ymax = wxt_current_plot->device_ymax*wxt_current_plot->oversampling_scale;
 	/* initialize encoding */
 	wxt_current_plot->encoding = encoding;
+
+	/* Adjust for the mismatch of floating point coordinate range 0->max	*/
+	/* and integer terminal pixel coordinates [0:max-1].			*/
+	term->xmax = (wxt_current_plot->device_xmax - 1) * wxt_current_plot->oversampling_scale;
+	term->ymax = (wxt_current_plot->device_ymax - 1) * wxt_current_plot->oversampling_scale;
+	term->tscale = wxt_current_plot->oversampling_scale;
 
 	wxt_MutexGuiLeave();
 
@@ -2924,7 +2946,7 @@ void wxt_modify_plots(unsigned int ops, int plotno)
 	}
 	wxt_MutexGuiEnter();
 	wxt_current_panel->wxt_cairo_refresh();
-	// Empirically, without this Update() the plots are toggled correctly but the 
+	// Empirically, without this Update() the plots are toggled correctly but the
 	// change may not show on the screen until a mouse or other event next arrives
 	wxt_current_panel->Update();
 	wxt_MutexGuiLeave();
@@ -2954,7 +2976,7 @@ void wxtPanel::wxt_cairo_refresh()
 	  Call stack:
 	  [00] wxOnAssert(char const*, int, char const*, char const*, wchar_t const*)
 	  [01] wxClientDCImpl::DoGetSize(int*, int*) const
-	  [02] wxBufferedDC::UnMask()                  
+	  [02] wxBufferedDC::UnMask()
 	  wxwidgets documentation to the contrary, panel->IsShownOnScreen() is unreliable
 	 */
 	if (!wxt_current_window) {
@@ -3321,8 +3343,14 @@ void wxt_raise_window(wxt_window_t* window, bool force)
 		gdk_window_raise(gtk_widget_get_window(window->frame->GetHandle()));
 #else
 #ifdef __WXMSW__
-		// Only restore the window if it is not maximized.
-		if (!(window->frame->IsMaximized()))
+		// If gnuplot is invoked "hidden", the very first Show() is ignored.
+		// FIXME: Revert to the Windows API, since I could not manage to get
+		// it right using wxWidget class methods only.
+		if (!IsWindowVisible(window->frame->GetHandle()))
+			ShowWindow(window->frame->GetHandle(), SW_SHOWNORMAL);
+		// Only restore the window if it is iconized.  In particular
+		// leave it alone if it is maximized or "snapped".
+		if (window->frame->IsIconized())
 #endif
 		window->frame->Restore();
 		window->frame->Raise();
@@ -3695,7 +3723,7 @@ int wxtPanel::wxt_cairo_create_platform_context()
 	/* GetHDC is a wxMSW specific wxDC method that returns
 	 * the HDC on which painting should be done */
 	surface = cairo_win32_surface_create_with_ddb(
-		(HDC) dc.GetHDC(), CAIRO_FORMAT_RGB24, 
+		(HDC) dc.GetHDC(), CAIRO_FORMAT_RGB24,
 		plot.device_xmax, plot.device_ymax);
 	plot.cr = cairo_create(surface);
 	cairo_surface_destroy(surface);
@@ -4189,6 +4217,7 @@ void wxt_atexit()
 			wxt_iter->frame->toolbar->EnableTool(Toolbar_ZoomPrevious, false);
 			wxt_iter->frame->toolbar->EnableTool(Toolbar_ZoomNext, false);
 			wxt_iter->frame->toolbar->EnableTool(Toolbar_Autoscale, false);
+			wxt_iter->frame->toolbar->EnableTool(Toolbar_ExportToFile, false);
 		} else {
 			wxt_iter->frame->Destroy();
 		}
