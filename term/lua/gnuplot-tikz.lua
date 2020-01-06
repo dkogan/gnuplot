@@ -74,8 +74,8 @@ pgf.DEFAULT_FONT_V_CHAR = 308
 
 pgf.STYLE_FILE_BASENAME = "gnuplot-lua-tikz"  -- \usepackage{gnuplot-lua-tikz}
 
-pgf.REVISION = "107"
-pgf.REVISION_DATE = "2018/06/29 00:58:15"
+pgf.REVISION = "108"
+pgf.REVISION_DATE = "2019/06/10 03:12:00"
 
 pgf.styles = {}
 
@@ -493,7 +493,8 @@ pgf.draw_raw_rgb_image = function(t, m, n, ll, ur, xfile)
   local ys = sf("%.3f", pgf.transform_ycoord(ur[2]) - pgf.transform_ycoord(ll[2]))
   gw("\\def\\gprawrgbimagedata{%\n  ")
   for cnt = 1,#t do
-    gw(sf("%02x%02x%02x", 255*t[cnt][1]+0.5, 255*t[cnt][2]+0.5, 255*t[cnt][3]+0.5))
+    gw(sf("%02x%02x%02x", math.floor(255*t[cnt][1]+0.5),
+          math.floor(255*t[cnt][2]+0.5), math.floor(255*t[cnt][3]+0.5)))
     if (cnt % 16) == 0 then
       gw("%\n  ")
     end
@@ -561,7 +562,7 @@ pgf.write_variables = function(t)
   end
 end
 
--- write style to seperate file, or whatever...
+-- write style to separate file, or whatever...
 pgf.create_style = function()
   local name_common  = pgf.STYLE_FILE_BASENAME.."-common.tex"
   local name_latex   = pgf.STYLE_FILE_BASENAME..".sty"
@@ -666,38 +667,25 @@ f:write([[
 
 % FIXME: is there a more elegant way to determine the output format?
 
-\def\pgfsysdriver@a{pgfsys-dvi.def}       % ps
-\def\pgfsysdriver@b{pgfsys-dvipdfm.def}   % pdf
-\def\pgfsysdriver@c{pgfsys-dvipdfmx.def}  % pdf
-\def\pgfsysdriver@d{pgfsys-dvips.def}     % ps
-\def\pgfsysdriver@e{pgfsys-pdftex.def}    % pdf
-\def\pgfsysdriver@f{pgfsys-tex4ht.def}    % html
-\def\pgfsysdriver@g{pgfsys-textures.def}  % ps
-\def\pgfsysdriver@h{pgfsys-vtex.def}      % ps
-\def\pgfsysdriver@i{pgfsys-xetex.def}     % pdf
-
 \newif\ifgppdfout\gppdfoutfalse
 \newif\ifgppsout\gppsoutfalse
 
-\ifx\pgfsysdriver\pgfsysdriver@a
-  \gppsouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@b
-  \gppdfouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@c
-  \gppdfouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@d
-  \gppsouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@e
-  \gppdfouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@f
-  % tex4ht
-\else\ifx\pgfsysdriver\pgfsysdriver@g
-  \gppsouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@h
-  \gppsouttrue
-\else\ifx\pgfsysdriver\pgfsysdriver@i
-  \gppdfouttrue
-\fi\fi\fi\fi\fi\fi\fi\fi\fi
+\expandafter\def\csname gnuplot@select@driver@pgfsys-dvi.def\endcsname     {\gppsouttrue}  % ps
+\expandafter\def\csname gnuplot@select@driver@pgfsys-dvipdfm.def\endcsname {\gppdfouttrue} % pdf
+\expandafter\def\csname gnuplot@select@driver@pgfsys-dvipdfmx.def\endcsname{\gppdfouttrue} % pdf
+\expandafter\def\csname gnuplot@select@driver@pgfsys-dvips.def\endcsname   {\gppsouttrue}  % ps
+\expandafter\def\csname gnuplot@select@driver@pgfsys-pdftex.def\endcsname  {\gppdfouttrue} % pdf
+\expandafter\def\csname gnuplot@select@driver@pgfsys-tex4ht.def\endcsname  {}              % html
+\expandafter\def\csname gnuplot@select@driver@pgfsys-textures.def\endcsname{\gppsouttrue}  % ps
+\expandafter\def\csname gnuplot@select@driver@pgfsys-vtex.def\endcsname    {\gppsouttrue}  % ps
+\expandafter\def\csname gnuplot@select@driver@pgfsys-xetex.def\endcsname   {\gppdfouttrue} % pdf
+\expandafter\def\csname gnuplot@select@driver@pgfsys-luatex.def\endcsname  {\gppdfouttrue} % pdf
+
+\ifcsname gnuplot@select@driver@\pgfsysdriver\endcsname
+  \csname gnuplot@select@driver@\pgfsysdriver\endcsname
+\else
+  \errmessage{The driver \pgfsysdriver\space is not supported by gnuplot-lua-tikz}%
+\fi
 
 % uncomment the following lines to make font values "appendable"
 % and if you are really sure about that ;-)
@@ -1171,7 +1159,7 @@ pgf.print_help = function(fwrite)
  By using the 'externalimages' option all bitmap images will be written
  as external PNG images and included at compile time of the document.
  Generating DVI and later postscript files requires to convert the PNGs
- into EPS files in a seperate step e.g. by using ImageMagick's `convert`.
+ into EPS files in a separate step e.g. by using ImageMagick's `convert`.
  Transparent bitmap images are always generated as an external PNGs.
 
  The 'nobitmap' option let images be rendered as filled rectangles instead
@@ -1632,7 +1620,7 @@ gfx.format_color = function(ctype, val)
   elseif ctype == 'RGBA' then
     c = string.format("rgb color={%.3f,%.3f,%.3f}", val[1], val[2], val[3])
   elseif ctype == 'GRAY' then
-    c = string.format("color=black!%i", 100*val[1]+0.5)
+    c = string.format("color=black!%i", math.floor(100*val[1]+0.5))
   end
   return c
 end
@@ -1857,7 +1845,7 @@ term.options = function(opt_str, initial, t_count)
       get_next_token()
       gfx.opt.plotsize_x, gfx.opt.plotsize_y = get_two_sizes(o_next)
       if not gfx.opt.plotsize_x then
-        gp.int_error(t_count, string.format("error: two comma seperated lengths expected, got `%s'.", o_next))
+        gp.int_error(t_count, string.format("error: two comma separated lengths expected, got `%s'.", o_next))
       end
       gfx.opt.set_plotsize = true
       term_opt_size = string.format("plotsize %s,%s ", gfx.opt.plotsize_x, gfx.opt.plotsize_y)
@@ -1869,7 +1857,7 @@ term.options = function(opt_str, initial, t_count)
       get_next_token()
       local plotsize_x, plotsize_y = get_two_sizes(o_next)
       if not plotsize_x then
-        gp.int_error(t_count, string.format("error: two comma seperated lengths expected, got `%s'.", o_next))
+        gp.int_error(t_count, string.format("error: two comma separated lengths expected, got `%s'.", o_next))
       end
       gfx.opt.set_plotsize = false
       term_opt_size = string.format("size %s,%s ", plotsize_x, plotsize_y)
@@ -1879,13 +1867,13 @@ term.options = function(opt_str, initial, t_count)
       get_next_token()
       charsize_h, charsize_v = get_two_sizes(o_next)
       if not charsize_h then
-        gp.int_error(t_count, string.format("error: two comma seperated lengths expected, got `%s'.", o_next))
+        gp.int_error(t_count, string.format("error: two comma separated lengths expected, got `%s'.", o_next))
       end
     elseif almost_equals(o_next, "sc$ale") then
       get_next_token()
       local xscale, yscale = get_two_sizes(o_next)
       if not xscale then
-        gp.int_error(t_count, string.format("error: two comma seperated numbers expected, got `%s'.", o_next))
+        gp.int_error(t_count, string.format("error: two comma separated numbers expected, got `%s'.", o_next))
       end
       term_opt_scale = string.format("scale %s,%s ",xscale, yscale)
       term.xmax = term.xmax * xscale
@@ -1897,7 +1885,7 @@ term.options = function(opt_str, initial, t_count)
       for i = 1,#args do
         args[i] = tonumber(args[i])
         if args[i] == nil then
-          gp.int_error(t_count, string.format("error: list of comma seperated numbers expected, got `%s'.", o_next))
+          gp.int_error(t_count, string.format("error: list of comma separated numbers expected, got `%s'.", o_next))
         end
         args[i] = args[i] - 1
       end
