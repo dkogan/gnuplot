@@ -1,3 +1,12 @@
+gnuplot (5.2.8+dfsg1-2) unstable; urgency=medium
+
+  * [cd85ca9] Set texdir explicitly. (Closes: #951970)
+  * [bc20a5d] Set Standards-Version to 4.5.0
+  * [dfa649b] Wrap long lines in changelog entries: 5.2.6+dfsg1-2~exp1, 4.2.2-1, 4.2~rc4-1, 4.2~rc2-1.
+  * [7161164] Set upstream metadata fields: Repository.
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 28 Feb 2020 19:32:30 +0100
+
 gnuplot (5.2.8+dfsg1-1) unstable; urgency=medium
 
   * [74dca1c] New upstream version 5.2.8+dfsg1
