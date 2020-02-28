@@ -69,7 +69,8 @@ gnuplot (5.2.6+dfsg1-2) unstable; urgency=medium
 
 gnuplot (5.2.6+dfsg1-2~exp1) experimental; urgency=medium
 
-  * [6ddeb7e] Fix incomplete/unsafe initialization of ARGV array. (Closes: #926658)
+  * [6ddeb7e] Fix incomplete/unsafe initialization of ARGV array.
+    (Closes: #926658)
   * [03d5702] Compile --with-bitmap-terminals
   * [a11e2ae] Set Standards-Version: 4.3.0
   * [c501186] Trim trailing whitespace.
@@ -853,9 +854,11 @@ gnuplot (4.2.2-1.1) unstable; urgency=low
 gnuplot (4.2.2-1) unstable; urgency=low
 
   * New upstream release. (Closes: #444855)
-  * gnuplot-doc: don't generate ps_symbols.ps to prevent FTBFS on ia64. (Closes: #434954)
+  * gnuplot-doc: don't generate ps_symbols.ps to prevent FTBFS on ia64.
+    (Closes: #434954)
   * gnuplot segfault with simple plot script. (Closes: #419268)
-  * Changed section in debian/gnuplot-nox.menu to 'Applications/Science/Mathematics'.
+  * Changed section in debian/gnuplot-nox.menu to
+    'Applications/Science/Mathematics'.
 
  -- Thierry Randrianiriana <randrianiriana@gmail.com>  Wed, 26 Sep 2007 14:49:21 +0300
 
@@ -901,7 +904,8 @@ gnuplot (4.2.0-1) experimental; urgency=low
 gnuplot (4.2~rc4-1) experimental; urgency=low
 
   * New upstream release:
-    + Fixed X11 connection fails with more than 1048570 data points (Closes: #264793)
+    + Fixed X11 connection fails with more than 1048570 data points
+      (Closes: #264793)
     + Fixed segmentation fault with recursive function (Closes: #281529)
   * Renamed gnuplot.html directory to html
 
@@ -917,7 +921,8 @@ gnuplot (4.2~rc2-1) experimental; urgency=low
     + Fixed svg file produced (Closes: #390688, #274247)
     + Added more colors for epslatex terminal (Closes: #265076)
     + Fixed postscript file produced (Closes: #242302)
-    + Fixed missing gnuplot.info file (Closes: #389698, #394872, #398927, #401975, #403918)
+    + Fixed missing gnuplot.info file (Closes: #389698, #394872, #398927,
+      #401975, #403918)
     + Added gnuplot.menu file (Closes: #406653, #406957)
   * debian/control:
     + Added Homepage
