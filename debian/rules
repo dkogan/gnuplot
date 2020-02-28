@@ -35,7 +35,8 @@ conf_opts += \
 	--without-lisp-files \
 	--without-linux-vga \
 	--with-bitmap-terminals \
-	--with-readline=bsd
+	--with-readline=bsd \
+	--with-texdir=./usr/local/share/texmf/tex
 
 ifneq (,$(filter $(DEB_HOST_ARCH), mips mips64el powerpc mipsel))
 	conf_opts += --without-lua
