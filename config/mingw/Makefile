@@ -1,10 +1,11 @@
 # Hello, emacs: this is a -*- Makefile -*-
-# $Id: Makefile,v 1.72.2.3 2017/07/30 08:24:24 markisch Exp $
 #
 # GNUPLOT Makefile for MinGW/MSYS or MinGW-w64/MSYS2 on Windows 
 #
 # Note: Currently MinGW cannot be used to compile gnuplot unless
 #       libraries / headers are updated.
+# Note that Mingw-w64 needs to be configured with --enable-secure-api, and
+#       MINGW_HAS_SECURE_API must be defined in _mingw.h.
 #
 # See http://www.mingw.org or http://msys2.github.io/ for more details.
 
@@ -25,6 +26,19 @@
 # ************** Begin of Configuration section ************************
 #
 
+# Choose target to compile:
+# 1. PLAIN: wgnuplot.exe: The usual Windows GUI for input commands.
+# 2. PIPES: wgnuplot_pipes.exe: Like wgnuplot, but with an additional console
+#    window, so you can see the output of commands like
+#      plot '<awk -f preprocess.awk my.dat')  or  x=system('ls -1')
+# 3. CONSOLE: gnuplot.exe: Console mode instead of GUI for the text input.
+#
+
+# Enable exactly one of these:
+VARIANT = PLAIN
+#VARIANT = PIPES
+#VARIANT = CONSOLE
+
 # Comment out the definition lines to disable the according features:
 
 # Define this only if doing a release build
@@ -33,18 +47,18 @@ RELEASE=1
 # Set-up your compiler environment
 #
 # Define if you are using MSYS2/MinGW64 instead of MSYS/MinGW
-#MINGW64=1
+MINGW64=1
 # Define if you want a 32bit version (even using a 64bit compiler)
 #M32=1
 # Define if you use clang instead of gcc, requires MINGW64
 #CLANG=1
-# Use the colorgcc frontend explicitely
+# Use the colorgcc frontend explicitly
 #COLORGCC=1
 # Specify the path to the compiler unless it is already in PATH
 #CCPATH = g:/mingw32/bin/
 #CCPATH = c:/apps/mingw/bin/
 
-# Path to 32bit programms
+# Path to 32bit programs
 # On 32bit machines:
 #PROGRAMFILES32="$(PROGRAMFILES)"
 #PROGRAMFILES32=/c/Program\ Files
@@ -142,6 +156,17 @@ CERF=1
 # (not recommended)
 #GNUREADLINE=1
 
+# Uncomment if you want to use Direct2D 1.1 (Windows 8 and Windows 7 Platform Update)
+DIRECT2D11=1
+
+# GRX graphics library, for debugging the DJGPP svga terminal
+#GRX=1
+GRXPATH=c:/Source/grx249
+# or, the MGRX fork of GRX
+#MGRX=1
+MGRXPATH=c:/Source/mgrx110
+
+
 # Below you can adapt paths according to your software setup:
 
 # Where to install the PostScript prologue files, relatively to the
@@ -201,9 +226,8 @@ GNUSORT = /bin/sort
 
 # Inno Setup Compiler
 # get it from: http://www.jrsoftware.org/isdl.php
-# Use unicode version of Inno Setup Compiler but not Standard version
-# because the setup file of gnuplot installer is now encoded utf-8 with BOM.
-ISCC = $(PROGRAMFILES32)/Inno\ Setup\ 5/iscc
+# Use the Unicode version of Inno Setup Compiler
+ISCC = $(PROGRAMFILES32)/Inno\ Setup\ 6/iscc
 
 # Directory that might contain extra files to be shipped with the installer.
 # This should include dependencies like DLLs, but also fontconfig configuration files.
@@ -226,41 +250,9 @@ endif
 # **********************************************************************
 #
 
-# Choose target to compile:
-# 1. wgnuplot.exe: The usual Windows GUI for input commands.
-# 2. wgnuplot_pipes.exe: Like wgnuplot, but with an additional console
-#    window, so you can see the output of commands like
-#      plot '<awk -f preprocess.awk my.dat')  or  x=system('ls -1')
-# 3. gnuplot.exe: Console mode instead of GUI for the text input.
-#
-
-ifndef TARGET
-TARGET=wgnuplot.exe
-#TARGET=wgnuplot_pipes.exe
-#TARGET=gnuplot.exe
-endif
-
-# Set PIPES and CONSOLE according to the target
-ifeq ($(TARGET),wgnuplot.exe)
-	MENUFILE=wgnuplot.mnu
-	O=o
-ifndef MINGW64
-	CFLAGSEXTRA=-DUSE_FAKEPIPES
-else
-	CFLAGSEXTRA=-DPIPES
-endif
-endif
-ifeq ($(TARGET),wgnuplot_pipes.exe)
-	MENUFILE=wgnuplot.mnu
-	PIPES=1
-	O=po
-endif
-ifeq ($(TARGET),gnuplot.exe)
-	PIPES=1
-	CONSOLE=1
-	O=co
-endif
-
+# We enforce to use console mode gnuplot to run gnuplot scripts in order
+# to see their output during make.
+TARGET=gnuplot.exe
 
 ifdef MINGW64
 ifdef M32
@@ -312,22 +304,10 @@ endif
 
 CFLAGS += $(CWFLAGS)
 
-LDFLAGS2 = -mwindows -Wl,--enable-auto-import
-ifdef PIPES
-  OPTS += -DPIPES
-  LDFLAGS2 = -mconsole
-endif
-
-ifdef CONSOLE
-  OPTS += -DWGP_CONSOLE
-  LDFLAGS2 = -mconsole
-endif
-
 TOP = ../..
 
 # macros for makefile.all
-#O has been defined above already
-#O=o
+O=o
 S=$(TOP)/src
 W=$(S)/win
 T=$(TOP)/term/
@@ -336,12 +316,13 @@ M=$(TOP)/demo/
 
 VPATH = $(S):$(S)/wxterminal
 
-TERMFLAGS = -DGNUPLOT_PS_DIR=\"$(GNUPLOT_PS_DIR)\" -DGNUPLOT_JS_DIR=\"$(GNUPLOT_JS_DIR)\"
+CFLAGS += -DGNUPLOT_PS_DIR=\"$(GNUPLOT_PS_DIR)\" 
+TERMFLAGS = -DGNUPLOT_JS_DIR=\"$(GNUPLOT_JS_DIR)\"
 TERMFLAGS += -I$(TOP)/term
 
 TERMLIBS =
 
-CFLAGS += -I. -I$(S) -I$(T) -D_Windows -DHAVE_CONFIG_H $(OPTS)
+CFLAGS += -I. -I$(S) -I$(T) -DHAVE_CONFIG_H
 CFLAGS += -D__USE_MINGW_ANSI_STDIO=1
 CFLAGS += -DGNUPLOT_SHARE_DIR=\"$(GNUPLOT_SHARE_DIR)\"
 
@@ -465,7 +446,7 @@ ifdef QT
 	QT_CXXFLAGS += -I$(QT_DIR)/include/QtWidgets -I$(QT_DIR)/include/QtNetwork
 	QT_CXXFLAGS += -I$(QT_DIR)/include/QtSvg -DQTGNUPLOT_DATA_DIR=\"$(GNUPLOT_QT_DIR)\"
 	QT_LDFLAGS = -L$(QT_DIR)/lib
-#
+
 	CFLAGS += -DQTTERM -DQT_NO_OPENGL
 	TERMLIBS += $(QT_LIBS)
 	CXXFLAGS += $(QT_CXXFLAGS)
@@ -478,7 +459,7 @@ ifdef QT
 		moc_QtGnuplotWindow.o moc_QtGnuplotApplication.o \
 		moc_QtGnuplotWidget.o moc_QtGnuplotScene.o \
 		moc_QtGnuplotEvent.o qrc_QtGnuplotResource.o
-#
+
 	MOC = $(QT_DIR)/bin/moc
 	UIC = $(QT_DIR)/bin/uic
 	RCC = $(QT_DIR)/bin/rcc
@@ -502,6 +483,22 @@ ifdef CACA
 	TERMLIBS += -lcaca
 endif
 
+ifdef MGRX
+	CFLAGS += -I$(MGRXPATH)/include -DHAVE_GRX -DHAVE_MGRX
+ifdef M32
+	TERMLIBS += -L$(MGRXPATH)/lib/win32/ -lmgrx -lgdi32 -lfreetype
+else
+	TERMLIBS += -L$(MGRXPATH)/lib/win64/ -lmgrx -lgdi32 -lfreetype
+endif
+else
+ifdef GRX
+ifdef M32
+	CFLAGS += -I$(GRXPATH)/include -DHAVE_GRX
+	TERMLIBS += -L$(GRXPATH)/lib/win32/ -lgrx20 -lgdi32
+endif
+endif
+endif
+
 ifdef ICONV
 	CFLAGS += -DHAVE_ICONV
 	TERMLIBS += -liconv
@@ -513,14 +510,19 @@ ifdef CERF
 endif
 
 ifdef GNUREADLINE
-ifeq ($(TARGET),gnuplot.exe)
-	CFLAGS += -DHAVE_LIBREADLINE -D HAVE_READLINE_READLINE_H -DHAVE_READLINE_HISTORY_H -DHAVE_READLINE_RESET
-	TERMLIBS += -lreadline -lncurses
+#	readline only usable for console mode gnuplot
+	EXTRA_CPPFLAGS_PLAIN = -DREADLINE
+	EXTRA_CPPFLAGS_PIPES = -DREADLINE
+	EXTRA_CPPFLAGS_CONSOLE = -DHAVE_LIBREADLINE -D HAVE_READLINE_READLINE_H -DHAVE_READLINE_HISTORY_H -DHAVE_READLINE_RESET
+	TERMLIBS_CONSOLE += -lreadline -lncurses
 else
 	CFLAGS += -DREADLINE
 endif
-else
-	CFLAGS += -DREADLINE
+
+ifdef DIRECT2D11
+	CFLAGS += -DHAVE_D2D11
+	TERMLIBS += -ld3d11 -ldxguid -lwindowscodecs -lprntvpt
+	EXTRALIBS += prntvpt.lib
 endif
 
 ifdef GNU_RC
@@ -529,13 +531,13 @@ ifdef GNU_RC
   RCFLAGS = --include-dir=$(W) \
 	--define __WIN32__ --define __WIN95__ \
 	--define __GNUWIN32__ --use-temp-file
-  RCOUT = wgplt_res.$(O)
-  RES2COFF = echo wgplt_res.$(O)
+  RCOUT = wgplt_res.o
+  RES2COFF = echo wgplt_res.o
 else
   RC = $(MSSDK)/bin/rc
   RCFLAGS = -v -i$(MSSDK)/include -i$(W) -dWIN32
   RCOUT = -fowgnuplot.res
-  RES2COFF = res2coff -i wgnuplot.res -o wgplt_res.$(O)
+  RES2COFF = res2coff -i wgnuplot.res -o wgplt_res.o
 endif
 
 ifdef RELEASE
@@ -545,8 +547,8 @@ VERSIONING = timestamp.h
 endif
 
 PATCHLEVEL := $(shell cat $(TOP)/PATCHLEVEL)
-MAINVERSION := $(shell cat $(TOP)/VERSION)
-SHORTVERSION := $(shell cut -b 2 --complement $(TOP)/VERSION)$(PATCHLEVEL)
+MAINVERSION := 5.4
+SHORTVERSION := 54$(PATCHLEVEL)
 NUMBERS := 0 1 2 3 4 5 6 7 8 9
 ifeq ($(strip $(filter-out $(NUMBERS),$(PATCHLEVEL))),)
 LONGVERSION := $(MAINVERSION).$(PATCHLEVEL)
@@ -555,123 +557,179 @@ LONGVERSION := $(MAINVERSION).0
 endif
 FULLVERSION := $(MAINVERSION) patchlevel $(PATCHLEVEL)
 
+TARGETS_PLAIN = $(VERSIONING) config.h wgnuplot.exe wgnuplot.mnu $(QT_TARGET)
+ifndef MINGW64
+	EXTRA_CPPFLAGS_PLAIN += -DUSE_FAKEPIPES
+else
+	EXTRA_CPPFLAGS_PLAIN += -DPIPES
+endif
 
-default: $(TARGET) $(MENUFILE) support
+TARGETS_PIPES = $(VERSIONING) config.h wgnuplot_pipes.exe wgnuplot.mnu $(QT_TARGET)
+EXTRA_CPPFLAGS_PIPES += -DPIPES
 
-console: 
-	$(MAKE) TARGET=gnuplot.exe default
+TARGETS_CONSOLE = $(VERSIONING) config.h gnuplot.exe $(QT_TARGET)
+EXTRA_CPPFLAGS_CONSOLE += -DWGP_CONSOLE -DPIPES
 
-windows:
-	$(MAKE) TARGET=wgnuplot.exe default
+DEFAULT_TARGETS = $(VERSIONING) config.h $(TARGETS_$(VARIANT)) $(QT_TARGET)
 
-pipes:
-	$(MAKE) TARGET=wgnuplot_pipes.exe default
+default: $(DEFAULT_TARGETS)
 
-docs:
-	$(MAKE) TARGET=gnuplot.exe gnuplot.pdf \
-		ps_symbols.pdf ps_fontfile_doc.pdf ps_guide.pdf
+windows: $(TARGETS_PLAIN)
 
-support: $(HELPFILE) $(M)bf_test.exe $(QT_TARGET) $(QT_TRANSLATION) demo_plugin.dll $(LUATARGETS) $(HELPFILEJA)
+plain: $(TARGETS_PLAIN)
+
+pipes: $(TARGETS_PIPES)
+
+console: $(TARGETS_CONSOLE)
+
+docs: gnuplot.pdf ps_symbols.pdf ps_fontfile_doc.pdf ps_guide.pdf faq.pdf
+
+faq: faq.pdf
+
+helpfile: $(HELPFILE)
 
 ja: $(HELPFILEJA)
 
-all: console windows pipes support docs
+support: $(M)bf_test.exe $(QT_TRANSLATION) demo_plugin.dll $(LUATARGETS)
+
+all: $(DEFAULT_TARGETS) $(TARGETS_PLAIN) $(TARGETS_PIPES) $(TARGETS_CONSOLE) $(HELPFILE) $(HELPFILEJA) support docs
 
 
 # include the 'core makefile template'
 include $(S)/makefile.all
 
 OBJS = $(COREOBJS) version.$(O) gpexecute.$(O) $(WX_OBJS) $(CAIRO_OBJS) $(QT_OBJS)
-
 WINOBJS = winmain.$(O) wgnuplib.$(O) wgraph.$(O) wprinter.$(O) \
-	  wpause.$(O) wgdiplus.$(O) wd2d.$(O)
-ifneq ($(TARGET),gnuplot.exe)
-WINOBJS += wtext.$(O) screenbuf.$(O) wmenu.$(O) wredirect.$(O)
-endif
+	  wpause.$(O) wgdiplus.$(O) wd2d.$(O) 
+WINOBJS_WGNUPLOT = wtext.$(O) screenbuf.$(O) wmenu.$(O) wredirect.$(O)
 
 # default rules
-.SUFFIXES: .exe .$(O) .c
-.c.$(O):
-	$(CC) -c $(CFLAGS) $(CFLAGSEXTRA) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+.SUFFIXES: .exe .o .co .po .c .lib .def
+.c.o:
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+%.o: $W/%.c
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+%.o: $W/%.cpp
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) $(CXXFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
 
-%.$(O): $W/%.c
-	$(CC) -c $(CFLAGS) $(CFLAGSEXTRA) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+.c.po:
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) -MMD -MT '$*.po' -MF $*.pd -o $@ $<
+%.po: $W/%.c
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) -MMD -MT '$*.po' -MF $*.pd -o $@ $<
+%.po: $W/%.cpp
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) $(CXXFLAGS) -MMD -MT '$*.po' -MF $*.d -o $@ $<
+
+.c.co:
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) -MMD -MT '$*.co' -MF $*.cd -o $@ $<
+%.co: $W/%.c
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) -MMD -MT '$*.co' -MF $*.cd -o $@ $<
+%.co: $W/%.cpp
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) $(CXXFLAGS) -MMD -MT '$*.co' -MF $*.d -o $@ $<
+
+%.lib: %.def
+ifndef M32
+	dlltool -d $^ -l $@
+else
+	dlltool -k -d $^ -l $@
+endif
 
 LDLIBS = -lkernel32 -lgdi32 -lwinspool -lcomdlg32 -lcomctl32 -ladvapi32 -lshell32 -lmsimg32 -lgdiplus -lshlwapi -ld2d1 -ldwrite -lole32
 LDLIBS += -lhtmlhelp
-LDFLAGS2 += -L$(HHWPATH)lib
+LDFLAGS2 += -Wl,--enable-auto-import -L$(HHWPATH)lib
 ifdef MINGW64
 LDFLAGS2 += -L.
 endif
-
 ifndef M32
-$(TARGET): $(VERSIONING) $(OBJS) $(WINOBJS) wgplt_res.$(O) Makefile htmlhelp.lib
-else
-$(TARGET): $(VERSIONING) $(OBJS) $(WINOBJS) wgplt_res.$(O) Makefile
+	EXTRALIBS += htmlhelp.lib
 endif
-	$(LDX) $(LDFLAGS) $(LDFLAGS2) -o $@ $(OBJS) $(WINOBJS) wgplt_res.$(O) $(LDLIBS)\
-	$(TERMLIBS) $(WX_LIBS) $(PANGOCAIRO_LIBS)
-
-pgnuplot.exe: $(W)/pgnuplot.c version.$(O)
-	$(CC) -O2 -DWINDOWS_NO_GUI -DHAVE_STDBOOL_H -s -o $@ $^ -I$(W) -I$(S) -luser32
 
 # pull in dependency info for existing object files
 ifndef NODEPS
 -include $(OBJS:.$(O)=.d)
 -include $(WINOBJS:.$(O)=.d)
+-include $(WINOBJS_WGNUPLOT:.$(O)=.d)
+-include $(OBJS:.$(O)=.pd)
+-include $(WINOBJS:.$(O)=.pd)
+-include $(WINOBJS_WGNUPLOT:.$(O)=.pd)
+-include $(OBJS:.$(O)=.cd)
+-include $(WINOBJS:.$(O)=.cd)
 endif
+
 
 # explicit rules
 
-wgplt_res.$(O): $(W)/wgnuplot.rc $(W)/wgnuplib.rc $(W)/wresourc.h $(W)/texticon.ico $(W)/grpicon.ico $(W)/wgnuplot.exe.manifest $(W)/wgnuplot.exe.manifest64
-	$(RC) $(RCFLAGS) $< $(RCOUT)
-	$(RES2COFF)
+OBJS_PLAIN = $(OBJS) $(WINOBJS) $(WINOBJS_WGNUPLOT)
+OBJS_PIPES =  $(subst .o,.po,$(OBJS) $(WINOBJS) $(WINOBJS_WGNUPLOT))
+OBJS_CONSOLE =  $(subst .o,.co,$(OBJS) $(WINOBJS))
 
-show.$(O): show.c plot.h setshow.h
-	$(CC) -c $(CFLAGS) $(CFLAGSEXTRA) -DBINDIR=\"$(bindir)\" -DGNUPLOT_PS_DIR=\"$(GNUPLOT_PS_DIR)\" -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+wgnuplot.exe: $(VERSIONING) $(OBJS_PLAIN) wgplt_res.o $(EXTRALIBS)
+	$(LDX) $(LDFLAGS) -mwindows $(LDFLAGS2) -o $@ $(OBJS_PLAIN) wgplt_res.o $(LDLIBS) \
+	$(TERMLIBS) $(TERMLIBS_PLAIN) $(WX_LIBS) $(PANGOCAIRO_LIBS)
 
-term.$(O): term.c term.h plot.h setshow.h bitmap.h $(CORETERM)
-	$(CC) -c $(CFLAGS) $(CFLAGSEXTRA) $(TERMFLAGS) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+wgnuplot_pipes.exe: $(VERSIONING) $(OBJS_PIPES) wgplt_res.o $(EXTRALIBS)
+	$(LDX) $(LDFLAGS) -mconsole $(LDFLAGS2) -o $@  $(OBJS_PIPES) wgplt_res.o $(LDLIBS) \
+	$(TERMLIBS) $(TERMLIBS_PIPES) $(WX_LIBS) $(PANGOCAIRO_LIBS)
 
-ifndef RELEASE
-timestamp.h: $(TOP)/ChangeLog
-	@echo Creating $@
-	@echo "#ifndef GNUPLOT_TIMEBASE_H_INCLUDED" >$@t
-	@echo "#define GNUPLOT_TIMEBASE_H_INCLUDED" >>$@t
-	@head -1 $< | sed -e 's,\(^[0-9-]* \).*$$,const char gnuplot_date[] = "\1";,' >>$@t
-	@echo "#endif /* GNUPLOT_TIMEBASE_H_INCLUDED */" >> $@t
-	@if cmp -s $@ $@t; then rm -f $@t; else mv $@t $@; fi
-else
-$(S)/version.c: $(TOP)/VERSION $(TOP)/PATCHLEVEL $(TOP)/ChangeLog $(S)/Makefile.maint
-	$(MAKE) -C $(S) srcdir=. top_srcdir=.. -f Makefile.maint version.c
-endif
-
-WINDEPS = $(W)/wgnuplib.h $(W)/wcommon.h $(W)/wresourc.h $(W)/screenbuf.h $(W)/wgdiplus.h $(W)/wd2d.h
-
-winmain.$(O): $(W)/winmain.c $(W)/wgnuplib.h $(W)/wtext.h plot.h
-	$(CC) -c $(CFLAGS) $(CFLAGSEXTRA) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
-
-wgdiplus.$(O): $(W)/wgdiplus.cpp $(WINDEPS)
-	$(CXX) -c $(CFLAGS) $(CXXFLAGS) $(CFLAGSEXTRA) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
-
-wd2d.$(O): $(W)/wd2d.cpp $(WINDEPS)
-	$(CXX) -c $(CFLAGS) $(CXXFLAGS) $(CFLAGSEXTRA) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
-
-wredirect.$(O): $(W)/wredirect.cpp $(WINDEPS)
-	$(CXX) -c $(CFLAGS) $(CXXFLAGS) $(CFLAGSEXTRA) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+gnuplot.exe: $(VERSIONING) $(OBJS_CONSOLE) wgplt_res.o $(EXTRALIBS)
+	$(LDX) $(LDFLAGS) -mconsole $(LDFLAGS2) -o $@ $(OBJS_CONSOLE) wgplt_res.o $(LDLIBS) \
+	$(TERMLIBS) $(TERMLIBS_CONSOLE) $(WX_LIBS) $(PANGOCAIRO_LIBS)
 
 wgnuplot.mnu: $(W)/wgnuplot.mnu
 	$(CP) $^ $@
 
-wxt_gui.$(O): $(S)/wxterminal/wxt_gui.cpp $(S)/wxterminal/wxt_gui.h
-	$(CXX) -c $(CFLAGS) $(CFLAGSEXTRA) $(CXXFLAGS) $(CAIRO_CFLAGS) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+pgnuplot.exe: $(W)/pgnuplot.c version.o
+	$(CC) -O2 -DWINDOWS_NO_GUI -DHAVE_STDBOOL_H -s -o $@ $^ -I$(W) -I$(S) -luser32
 
-gp_cairo.$(O): $(S)/wxterminal/gp_cairo.c $(S)/wxterminal/gp_cairo.h
-	$(CC) -c $(CFLAGS) $(CFLAGSEXTRA) $(PANGOCAIRO_CFLAGS) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+wgplt_res.o: $(W)/wgnuplot.rc $(W)/wgnuplib.rc $(W)/wresourc.h $(W)/texticon.ico $(W)/grpicon.ico $(W)/wgnuplot.exe.manifest $(W)/wgnuplot.exe.manifest64
+	$(RC) $(RCFLAGS) $< $(RCOUT)
+	$(RES2COFF)
 
-qt_term.$(O): $(S)/qtterminal/qt_term.cpp $(S)/qtterminal/qt_term.h
-	$(CXX) -c $(CFLAGS) $(CFLAGSEXTRA) $(CXXFLAGS) -MMD -MT '$*.$$(O)' -MF $*.d -o $@ $<
+term.o: term.c term.h plot.h setshow.h bitmap.h $(CORETERM)
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) $(TERMFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+term.po: term.c term.h plot.h setshow.h bitmap.h $(CORETERM)
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) $(TERMFLAGS) -MMD -MT '$*.po' -MF $*.pd -o $@ $<
+term.co: term.c term.h plot.h setshow.h bitmap.h $(CORETERM)
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) $(TERMFLAGS) -MMD -MT '$*.co' -MF $*.cd -o $@ $<
 
+ifndef RELEASE
+git_current := $(shell cut -c6- $(TOP)/.git/HEAD)
+timestamp.h: $(TOP)/.git/${git_current} Makefile
+	@echo Creating $@
+	@echo "#ifndef GNUPLOT_TIMEBASE_H_INCLUDED" >$@t
+	@echo "#define GNUPLOT_TIMEBASE_H_INCLUDED" >>$@t
+	@echo "const char gnuplot_date[] = \"`git log -1 --format=%ci | cut -b-11`\";" >>$@t
+	@echo "#endif /* GNUPLOT_TIMEBASE_H_INCLUDED */" >> $@t
+	@if cmp -s $@ $@t; then rm -f $@t; else mv $@t $@; fi
+else
+$(S)/version.c: $(TOP)/PATCHLEVEL $(S)/Makefile.maint
+	$(MAKE) -C $(S) srcdir=. top_srcdir=.. -f Makefile.maint version.c
+endif
+
+# build timestamp.h first
+$(OBJS_PLAIN):  config.h $(VERSIONING)
+$(OBJS_PIPES):  config.h $(VERSIONING)
+$(OBJS_CONSOLE): config.h $(VERSIONING)
+
+wxt_gui.o: $(S)/wxterminal/wxt_gui.cpp $(S)/wxterminal/wxt_gui.h
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) $(CXXFLAGS) $(CAIRO_CFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+wxt_gui.po: $(S)/wxterminal/wxt_gui.cpp $(S)/wxterminal/wxt_gui.h
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) $(CXXFLAGS) $(CAIRO_CFLAGS) -MMD -MT '$*.po' -MF $*.pd -o $@ $<
+wxt_gui.co: $(S)/wxterminal/wxt_gui.cpp $(S)/wxterminal/wxt_gui.h
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) $(CXXFLAGS) $(CAIRO_CFLAGS) -MMD -MT '$*.co' -MF $*.cd -o $@ $<
+
+gp_cairo.o: $(S)/wxterminal/gp_cairo.c $(S)/wxterminal/gp_cairo.h
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) $(PANGOCAIRO_CFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+gp_cairo.po: $(S)/wxterminal/gp_cairo.c $(S)/wxterminal/gp_cairo.h
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) $(PANGOCAIRO_CFLAGS) -MMD -MT '$*.po' -MF $*.pd -o $@ $<
+gp_cairo.co: $(S)/wxterminal/gp_cairo.c $(S)/wxterminal/gp_cairo.h
+	$(CC) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) $(PANGOCAIRO_CFLAGS) -MMD -MT '$*.co' -MF $*.cd -o $@ $<
+
+qt_term.o: $(S)/qtterminal/qt_term.cpp $(S)/qtterminal/qt_term.h
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PLAIN) $(CXXFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+qt_term.po: $(S)/qtterminal/qt_term.cpp $(S)/qtterminal/qt_term.h
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_PIPES) $(CXXFLAGS) -MMD -MT '$*.po' -MF $*.pd -o $@ $<
+qt_term.co: $(S)/qtterminal/qt_term.cpp $(S)/qtterminal/qt_term.h
+	$(CXX) -c $(CFLAGS) $(EXTRA_CPPFLAGS_CONSOLE) $(CXXFLAGS) -MMD -MT '$*.co' -MF $*.cd -o $@ $<
 
 # Call the Qt resource compiler
 qrc_QtGnuplotResource.cpp: $(S)/qtterminal/QtGnuplotResource.qrc
@@ -706,9 +764,9 @@ qtgnuplot_ja.qm: $(S)/qtterminal/po/qtgnuplot_ja.ts
 	$(LRELEASE) -qm $@ $<
 
 %.o: $(S)/qtterminal/%.cpp
-	$(CXX) -c $(CFLAGS) $(CFLAGSEXTRA) $(CXXFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+	$(CXX) -c $(CFLAGS) $(CXXFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
 %.o: %.cpp
-	$(CXX) -c $(CFLAGS) $(CFLAGSEXTRA) $(CXXFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
+	$(CXX) -c $(CFLAGS) $(CXXFLAGS) -MMD -MT '$*.o' -MF $*.d -o $@ $<
 
 gnuplot_qt.exe: $(QT_FILES_TARGETS) $(GNUPLOTQTOBJS)
 	$(LDX) -Wl,--subsystem,windows $(LDFLAGS) -Wl,-Map=gnuplot_qt.map -o $@ $(GNUPLOTQTOBJS) $(QT_LIBS) -lshell32
@@ -718,22 +776,26 @@ demo_plugin.dll: $(M)plugin/demo_plugin.c
 
 # convert gnuplot.doc to windows/wgnuplot.html
 $(BUILDHELPFILE): doc2html.exe $(D)gnuplot.doc $(D)windows/wgnuplot.hhp $(D)windows/wgnuplot.hhk \
-                  $(D)windows/wgnuplot.stp $(D)plotstyles.gnu $(CORETERM)
+                  $(D)windows/wgnuplot.stp $(D)plotstyles.gnu $(CORETERM) $(TARGET)
 	./doc2html $(D)gnuplot.doc $(D)windows/
-	-./$(TARGET) -d -e "winhelp=1; cd '$(D)'" plotstyles.gnu
+	-GNUPLOT_LIB=../demo ./$(TARGET) -d -e "winhelp=1; cd '$(D)'" plotstyles.gnu
 	-$(HHC) $(D)windows/wgnuplot.hhp
 
 $(HELPFILE): $(BUILDHELPFILE)
 	$(CP) $^ $@
 
-htmlhelp.lib: htmlhelp.def
-	dlltool -d htmlhelp.def -l htmlhelp.lib
-
-htmlhelp.def:
+htmlhelp.def: /c/Windows/System32/hhctrl.ocx
 ifndef MINGW64
-	pexports c/Windows/System32/hhctrl.ocx > htmlhelp.def
+	pexports $^ > $@
 else
-	gendef - /c/Windows/System32/hhctrl.ocx > htmlhelp.def
+	gendef - $^ > $@
+endif
+
+prntvpt.def: /c/Windows/System32/prntvpt.dll
+ifndef MINGW64
+	pexports $^ > $@
+else
+	gendef - $^ > $@
 endif
 
 # Working directory for patched Japanese sources 
@@ -758,7 +820,8 @@ $(JASRC): $(D)gnuplot-ja.doc $(D)term-ja.diff $(CORETERM)
 
 wgnuplot-ja.chm: $(JASRC) doc2html-ja.exe \
                   $(D)windows/wgnuplot.hhp $(D)windows/wgnuplot.hhk \
-                  $(D)windows/wgnuplot.stp $(D)plotstyles.gnu
+                  $(D)windows/wgnuplot.stp $(D)plotstyles.gnu \
+                  $(TARGET)
 	# FIXME: some files always end up read-only...
 	chmod +w $(JADW)*
 	# Create Japanese html source in EUC-JP encoding
@@ -773,35 +836,32 @@ wgnuplot-ja.chm: $(JASRC) doc2html-ja.exe \
 	sed -i -e "s/charset=utf-8/charset=shift-jis/" $(JADW)wgnuplot.hhc
 	sed -i -e "s/Language=0x409 Englisch (USA)/Language=0x411 Japanisch (Japan)/" $(JADW)/wgnuplot.hhp
 	# Build help file
-	-./$(TARGET) -d -e "winhelp=1; cd '$(JAD)'" plotstyles.gnu
+	-GNUPLOT_LIB=../demo ./$(TARGET) -d -e "winhelp=1; cd '$(JAD)'" plotstyles.gnu
 	-$(HHC) $(JADW)wgnuplot.hhp
 	cp $(JADW)wgnuplot.chm $(HELPFILEJA)
 
-doc2html.exe: $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c version.$(O) $(LUA_HELP)
+doc2html.exe: $(CORETERM) $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c version.o $(LUA_HELP)
 	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI \
 	    -DVERSION_MAJOR='"$(MAINVERSION)"' -DPATCHLEVEL='"$(PATCHLEVEL)"' \
 	    $(CFLAGS) -I. -I$(D:/=) -I$(T:/=) \
 	    $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c
 
-doc2html-ja.exe: $(JASRC) $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c version.$(O) $(LUA_HELP)
+doc2html-ja.exe: $(JASRC) $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c version.o $(LUA_HELP)
 	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI \
 	    -DVERSION_MAJOR='"$(MAINVERSION)"' -DPATCHLEVEL='"$(PATCHLEVEL)"' \
 	    -DJAPANESE_DOC $(CFLAGS) -I. -I$(JAD) -I$(JA)/term \
 	    $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c
 
-doc2ms.exe: $(D)doc2ms.c $(D)termdoc.c $(D)xref.c version.$(O) $(LUA_HELP)
-	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI $(CFLAGS) -I. -I$(D:/=) -I$(T:/=) $(D)doc2ms.c $(D)termdoc.c $(D)xref.c version.$(O)
+doc2ms.exe: $(D)doc2ms.c $(D)termdoc.c $(D)xref.c version.o $(LUA_HELP)
+	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI $(CFLAGS) -I. -I$(D:/=) -I$(T:/=) $(D)doc2ms.c $(D)termdoc.c $(D)xref.c version.o
 
 #make binary demo files
 # WINDOWS_NO_GUI makes sure that wtext.h does not redefine fread() etc.
-$(M)bf_test.exe : bf_test.c 
+$(M)bf_test.exe: bf_test.c 
 	$(LD) $(LDFLAGS) $(CFLAGS) -DWINDOWS_NO_GUI -o $@ $^
 	(cd $(M) ; ./bf_test.exe )
 
-#
 # Create config.h
-#
-$(OBJS) $(WINOBJS): config.h
 config.h: $(TOP)/config/config.mgw
 	cp -p $< $@
 
@@ -853,13 +913,12 @@ endif
 gnuplot.tex: $(D)gnuplot.doc doc2tex.exe
 	./doc2tex $(D)gnuplot.doc gnuplot.tex
 
-gnuplot-figures.tex: $(D)gnuplot.doc doc2tex.exe
+gnuplot-figures.tex: $(D)gnuplot.doc doc2tex.exe $(TARGET)
 	GNUPLOT_LIB=$(M) ./$(TARGET) -d $(D)plotstyles.gnu
 	./doc2tex -figures $(D)gnuplot.doc gnuplot-figures.tex
 
-gnuplot.dvi: gnuplot.tex $(TOP)/VERSION $(D)toc_entr.sty $(D)titlepag.tex
+gnuplot.dvi: gnuplot.tex $(D)toc_entr.sty $(D)titlepag.tex
 	cp gnuplot.tex gp_tex2.tex
-	cp $(TOP)/VERSION .
 	cp -p $(D)toc_entr.sty .
 	cp -p $(D)titlepag.tex .
 	echo "" > pdffigures.tex
@@ -870,7 +929,7 @@ gnuplot.dvi: gnuplot.tex $(TOP)/VERSION $(D)toc_entr.sty $(D)titlepag.tex
 gnuplot.ps: gnuplot.dvi
 	dvips -o gnuplot.ps gnuplot.dvi
 
-gnuplot.pdf: gnuplot-figures.tex $(TOP)/VERSION $(D)toc_entr.sty $(D)titlepag.tex
+gnuplot.pdf: gnuplot-figures.tex $(D)toc_entr.sty $(D)titlepag.tex
 	cp gnuplot-figures.tex gp_tex2.tex
 	echo "\usepackage{graphicx}" > pdffigures.tex
 	echo "\usepackage{picins}" >> pdffigures.tex
@@ -933,16 +992,27 @@ ps_fontfile_doc.pdf: $(D)psdoc/ps_fontfile_doc.tex
 ps_guide.pdf: $(D)psdoc/ps_guide.ps
 	ps2pdf $(D)psdoc/ps_guide.ps ps_guide.pdf
 
+ifdef RELEASE
+faq.pdf: $(TOP)/FAQ.pdf
+	cp $< .
+else
+faq.pdf: $(TOP)/faq/faq.tex
+	pdflatex $<
+	pdflatex $<
+	pdflatex $<
+endif
+
 # clean up temporary files
 clean:
 	$(RM) config.h wgnuplot.map wgnuplot.res
-	$(RM) *.$(O) *.po *.o *.co *.d *.map
+	$(RM) *.o *.po *.co *.d *.cd *.pd *.map
 	$(RM) moc_*.cpp ui_*.h qrc_*.cpp
+	-$(RM) prntvpt.lib prntvpt.def
 	$(RM) doc2*.exe $(W)/wgnuplib.res wgnuplib.map wgnuplot.lib
 	$(RM) $(M)bf_test.exe demo_plugin.dll allterm.h allterm.c
 	$(RM) *.aux *.log *.dvi *.toc
 	$(RM) gnuplot.tex gnuplot-figures.tex pdffigures.tex figure_*.pdf
-	$(RM) titlepag.tex toc_entr.sty VERSION
+	$(RM) titlepag.tex toc_entr.sty
 	$(RM) eg?.tex eg?.eps linepoin.tex test.tex test_tikz.tex
 	$(RM) $(D)windows/wgnuplot.log $(D)windows/wgnuplot.hhc
 	$(RM) $(D)windows/*.png $(D)windows/wgnuplot.html
@@ -956,7 +1026,7 @@ veryclean: clean
 	$(RM) gnuplot_qt.exe qtgnuplot_*.qm
 	$(RM) $(HELPFILE) $(HELPFILEJA) wgnuplot.chw wgnuplot.gid wgnuplot.mnu
 	$(RM) gnuplot.ps gnuplot.pdf
-	-$(RM) tutorial.pdf
+	-$(RM) tutorial.pdf faq.pdf
 	$(RM) ps_fontfile_doc.pdf ps_fontfile_doc.ps ps_guide.pdf
 	$(RM) ps_symbols.ps ps_symbols.pdf
 	$(RM) $(M)binary[123] $(M)fit.log $(M)soundfit.par
@@ -1015,26 +1085,23 @@ endif
 	cp -p $(TOP)/win/Copyright-ja.txt $(DESTDIR)/
 	cp -p $(TOP)/README $(DESTDIR)/
 	cp -p $(TOP)/NEWS $(DESTDIR)/
-	cp -p $(TOP)/ChangeLog $(DESTDIR)/
 	cp -p $(TOP)/BUGS $(DESTDIR)/
 	cp -p $(TOP)/RELEASE_NOTES $(DESTDIR)/
 	cp -p $(TOP)/win/README-Windows.txt $(DESTDIR)/
 	cp -p $(TOP)/win/README-Windows-ja.txt $(DESTDIR)/
 	-cp -p $(TOP)/win/README-testing.txt $(DESTDIR)/
 	-cp -p $(TOP)/win/README-testing-ja.txt $(DESTDIR)/
-	-unix2dos $(DESTDIR)/*.txt $(DESTDIR)/README $(DESTDIR)/ChangeLog
+	-unix2dos $(DESTDIR)/*.txt $(DESTDIR)/README
 	-unix2dos $(DESTDIR)/Copyright $(DESTDIR)/NEWS $(DESTDIR)/BUGS $(DESTDIR)/RELEASE_NOTES
 # demo and contrib
 	mkdir -p $(DESTDIR)/demo
 	-cp -p $(M)* $(DESTDIR)/demo/
 	mkdir -p $(DESTDIR)/demo/games
 	-cp -p $(M)/games/* $(DESTDIR)/demo/games/
-#	mkdir -p $(DESTDIR)/contrib/pm3d/
-#	-cp -p $(TOP)/pm3d/contrib/* $(DESTDIR)/contrib/pm3d/
 # docs
 	mkdir -p $(DESTDIR)/docs
 	-cp -p gnuplot.pdf $(DESTDIR)/docs/
-	cp -p $(TOP)/FAQ.pdf $(DESTDIR)/docs/
+	cp -p FAQ.pdf $(DESTDIR)/docs/FAQ.pdf
 	#-cp -p tutorial.pdf $(DESTDIR)/docs/
 	mkdir -p $(DESTDIR)/docs/psdoc
 	cp -p $(D)psdoc/ps_file.doc $(DESTDIR)/docs/psdoc/ps_file_doc.txt

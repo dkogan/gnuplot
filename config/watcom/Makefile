@@ -1,5 +1,4 @@
 # Hello, emacs: this is a -*- Makefile -*-
-# $Id: Makefile,v 1.17.2.2 2017/08/29 13:18:34 markisch Exp $
 #
 # GNUPLOT Makefile OpenWatcom 1.3 on Win32
 
@@ -77,8 +76,8 @@ BINARYFILES=$(M)binary1 $(M)binary2 $(M)binary3
 #
 # Defines
 
-CPPFLAGS =  -DHAVE_CONFIG_H -D_Windows -DHAVE_CONFIG_H -DUSE_MOUSE -DEAM_OBJECTS
-CPPFLAGS += -DVERSION_MAJOR="5.2" -DPATCHLEVEL="0"
+CPPFLAGS =  -DHAVE_CONFIG_H -DHAVE_CONFIG_H -DUSE_MOUSE -DPIPES
+CPPFLAGS += -DVERSION_MAJOR="5.4" -DPATCHLEVEL="0"
 CPPFLAGS += -DUNICODE -D_UNICODE
 # library-dependent ones may have to be added, like:
 # -DHAVE_LIBPNG -DHAVE_LIBPDF
@@ -87,6 +86,12 @@ CPPFLAGS += -DHAVE_GDIPLUS
 !endif
 !ifdef DIRECT2D
 CPPFLAGS += -DHAVE_D2D
+!endif
+!ifndef GDIPLUS 
+!ifndef DIRECT2D
+# fall back to GDI if everything else fails
+CPPFLAGS += -DUSE_WINGDI
+!endif
 !endif
 
 HELPFILE = wgnuplot.chm
@@ -134,7 +139,7 @@ LDLIBS += LIBRARY d2d1.lib LIBRARY dwrite.lib
 # -aa : allow non-const initializers for locals
 # -d2 : debug information
 WCFLAGS = -zlf -ei -zq -I$(S);$(W) -zm -bm -5r -sg -orilt -aa -d2 $(CPPFLAGS) $(OPTS)
-WPPFLAGS = -zlf -ei -zq -I$(S);$(W) -zm -bm -5r -sg -orilt -d2 $(CPPFLAGS) $(OPTS)
+WPPFLAGS = -zlf -ei -zq -I$(S);$(W) -zm -bm -5r -sg -orilt -xs -d2 $(CPPFLAGS) $(OPTS)
 # removed: -za99
 
 # ...and here.

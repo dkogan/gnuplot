@@ -2,17 +2,17 @@
 <html>
 <head>
 <meta charset="UTF-8"> 
-<title>Gnuplot 5.2 demos (HTML canvas terminal)</title>
+<title>Gnuplot 5.4 demos (HTML canvas terminal)</title>
 <link type="text/css" href="gnuplot_demo.css" rel="stylesheet">
 <link type="text/css" href="gnuplot_mouse.css" rel="stylesheet">
 </head>
 
 <body oncontextmenu="return false;">
 
-<h2 align=center>Gnuplot 5.2 demos (HTML canvas terminal)<br>
+<h2 align=center>Gnuplot 5.4 demos (HTML canvas terminal)<br>
     See also the demo output for the
-    <a href="http://gnuplot.sourceforge.net/demo_5.2/">PNG</a> and
-    <a href="http://gnuplot.sourceforge.net/demo_svg_5.2/">SVG</a> terminals.
+    <a href="http://gnuplot.sourceforge.net/demo_5.4/">PNG</a> and
+    <a href="http://gnuplot.sourceforge.net/demo_svg_5.4/">SVG</a> terminals.
 </h2>
 <canvas id="warning" width=1 height=1>
     <div class='box'><h2>Your browser may not support the HTML 5 canvas element</h2></div>
@@ -43,6 +43,7 @@
     <li><a href="boxplot.html">boxplots</a></li>
     <li><a href="rugplot.html">rug plot</a></li>
     <li><a href="jitter.html">jitter (bee&nbsp;swarm)</a></li>
+    <li><a href="spiderplot.html">spider plot</a></li>
     </ul>
 
     <h4>Math functions</h4>
@@ -64,6 +65,14 @@
     <li><a href="airfoil.html">explicit Bezier splines</a></li>
     </ul>
 
+    <h4>Colors</h4>
+    <ul>
+    <li><a href="varcolor.html">data-dependent coloring</a></li>
+    <li><a href="rgb_variable.html">RGB coloring</a></li>
+    <li><a href="rgba_lines.html">RGB + alpha channel</a></li>
+    <li><a href="pm3dcolors.html">pm3d colors</a></li>
+    </ul>
+
 </td>
 
 <td rowspan=2>
@@ -72,24 +81,38 @@
     <li><a href="surface1.html">surfaces 1</a></li>
     <li><a href="surface2.html">surfaces 2</a></li>
     <li><a href="contours.html">contours</a></li>
+    <li><a href="custom_contours.html">custom contour lines</a></li>
     <li><a href="singulr.html">singularities</a></li>
     <li><a href="hidden.html">hidden surfaces</a></li>
     <li><a href="pm3d.html">pm3d coloring</a></li>
     <li><a href="hidden2.html">pm3d hidden surfaces</a></li>
+    <li><a href="pm3d_clip.html">pm3d clipping</a></li>
     <li><a href="world2.html">3D mapping</a></li>
+    <li><a href="projection.html">2D projection of 3D surface</a></li>
     <li><a href="zerror.html">shaded error region</a></li>
     <li><a href="azimuth.html">azimuth</a></li>
+    <li><a href="boxes3d.html">boxes</a></li>
+    <li><a href="armillary.html">circle and polygon 3D objects</a></li>
+    <li><a href="polygons.html">pm3d polygons</a></li>
     <li><a href="pm3d_lighting.html">lighting model</a></li>
+    </ul>
+
+    <h4>Volumn plots (new!)</h4>
+    <ul>
+    <li><a href="voxel.html">voxel-dependent coloring</a></li>
+    <li><a href="isosurface.html">3D isosurface</a></li>
     </ul>
 
     <h4>Coordinate and<br> axis transforms</h4>
     <ul>
     <li><a href="linkedaxes.html">linked axes</a></li>
+    <li><a href="nonlinear2.html">logscale axes</a></li>
     <li><a href="nonlinear3.html">nonlinear axes</a></li>
     <li><a href="nonlinear1.html">broken axes</a></li>
     <li><a href="ttics.html">polar coords</a></li>
     <li><a href="polar.html">polar functions</a></li>
     <li><a href="poldat.html">polar data</a></li>
+    <li><a href="polar_quadrants.html">polar quadrants</a></li>
     <li><a href="world.html">cylindrical/spherical</a></li>
     <li><a href="timedat.html">time/date coords</a></li>
     <li><a href="sampling.html">coord sampling ranges</a></li>
@@ -100,14 +123,8 @@
     <li><a href="binary.html">binary data</a></li>
     <li><a href="rgbalpha.html">RGB + alpha channel</a></li>
     <li><a href="barchart_art.html">rescaled images</a></li>
-    </ul>
-
-    <h4>Colors</h4>
-    <ul>
-    <li><a href="varcolor.html">data-dependent coloring</a></li>
-    <li><a href="rgb_variable.html">RGB coloring</a></li>
-    <li><a href="rgba_lines.html">RGB + alpha channel</a></li>
-    <li><a href="pm3dcolors.html">pm3d colors</a></li>
+    <li><a href="imageNaN.html">missing/NaN values</a></li>
+    <li><a href="pixmap.html">pixmap gradients and icons</a></li>
     </ul>
 </td>
 
@@ -125,8 +142,11 @@
     <li><a href="array.html">arrays</a></li>
     <li><a href="fenceplot.html">fence plots</a></li>
     <li><a href="gantt.html">Gantt chart</a></li>
+    <li><a href="columnhead.html">points labeled by origin</a></li>
+    <li><a href="label_stacked_histograms.html">label stacked histogram</a></li>
     <li><a href="heatmaps.html">2D and 3D heat maps</a></li>
     <li><a href="solar_path.html">solar path diagram</a></li>
+    <li><a href="map_projection.html">map projections</a></li>
     <li><a href="violinplot.html">violin plot</a></li>
     </ul>
 
@@ -146,6 +166,7 @@
     <li><a href="multiplt.html">multiple plots</a></li>
     <li><a href="margins.html">aligned plots</a></li>
     <li><a href="ellipse.html">axis location</a></li>
+    <li><a href="walls.html">walls</a></li>
     <li><a href="rectangle.html">rectangles</a></li>
     <li><a href="custom_key.html">customized key</a></li>
     </ul>
@@ -221,7 +242,7 @@
 <tbody><tr valign="top">
 
     <td>
-    <i>This page generated June 2017</i>
+    <i>This page generated January 2020</i>
     </td>
 
     <td>

@@ -1,7 +1,7 @@
 /* Config.h for watcom/Makefile
  *
  * Prepared according to config.h from ./configure and by means of
- * config_strip.sh as of gnuplot 5.2 in August 2017.
+ * config_strip.sh as of gnuplot 5.3 in August 2017.
  */
 
 /* Define to allow use of certain deprecated syntax. */
@@ -10,12 +10,9 @@
 /* Define if you want online help and subtopic tables sorted by column. */
 /* #undef COLUMN_HELP */
 
-/* Provide contact info for gnuplot develoment */
+/* Provide contact info for gnuplot development */
 /* #undef DEVELOPMENT_VERSION */
 /* Don't change it here -- this define is set in config/watcom/Makefile. */
-
-/* Define if you want to disable support for nonlinear axes */
-/* #undef DISABLE_NONLINEAR_AXES */
 
 /* Define to treat spacebar like any other keystroke. */
 /* #undef DISABLE_SPACE_RAISES_CONSOLE */
@@ -28,15 +25,6 @@
 
 /* Define if this system uses a 32-bit DOS extender (djgpp/emx). */
 /* #undef DOS32 */
-
-/* Define to support boxed labels */
-#define EAM_BOXED_TEXT 1
-
-/* Define to allow placement of rectangles and other objects */
-#define EAM_OBJECTS 1
-
-/* Define if color information should be passed for each vertex. */
-/* #undef EXTENDED_COLOR_SPECS */
 
 /* Define if you want to supply pre-existing X11 windows. */
 /* #undef EXTERNAL_X11_WINDOW */
@@ -282,9 +270,6 @@
 /* Define to 1 if you have the `sleep' function. */
 #define HAVE_SLEEP 1
 
-/* Define to 1 if you have the `snprintf' function. */
-#define HAVE_SNPRINTF 1
-
 /* Define to 1 if stdbool.h conforms to C99. */
 #define HAVE_STDBOOL_H 1
 
@@ -341,9 +326,6 @@
 
 /* Define to 1 if you have the `strstr' function. */
 #define HAVE_STRSTR 1
-
-/* Define if math.h declares struct exception for matherr(). */
-#define HAVE_STRUCT_EXCEPTION_IN_MATH_H 1
 
 /* Define to 1 if you have the `sysinfo' function. */
 /* #undef HAVE_SYSINFO */
@@ -432,12 +414,6 @@
 /* Define to 1 if the system has the type `_Bool'. */
 #define HAVE__BOOL 1
 
-/* Define to enable gridbox optimization in hidden3d code. */
-/* #undef HIDDEN3D_GRIDBOX */
-
-/* Define to enable quadtree optimization in hidden3d code. */
-#define HIDDEN3D_QUADTREE 1
-
 /* Define to enable handling point size in hidden3d code. */
 #define HIDDEN3D_VAR_PTSIZE 1
 
@@ -493,9 +469,6 @@
 /* Unix-type of Interprocess Communication is required for mouse support. */
 /* #undef PIPE_IPC */
 
-/* Automake 1.12 dropped support for building without prototypes */
-#define PROTOTYPES 1
-
 /* Define if you want the Qt terminal. */
 /* #undef QTTERM */
 
@@ -520,7 +493,7 @@
 /* Define to 1 if you have the ANSI C header files. */
 #define STDC_HEADERS 1
 
-/* Define if the 3dkit libray is present. */
+/* Define if the 3dkit library is present. */
 /* #undef THREEDKIT */
 
 /* Define if your libcaca does not have caca_export_canvas_to_memory but the
@@ -533,9 +506,6 @@
 
 /* Define if you want to use the experimental ggi driver. */
 /* #undef USE_GGI_DRIVER */
-
-/* Define if gnuplot_x11 can use KDE3 DCOP to raise konsole */
-/* #undef USE_KDE3_DCOP */
 
 /* Define if you have interactive terminals that use mouse support. */
 /* #undef USE_MOUSE */
@@ -553,15 +523,12 @@
 /* The main version number */
 /* #undef VERSION_MAJOR */
 
-/* Define if the vgagl libray is present. */
+/* Define if the vgagl library is present. */
 /* #undef VGAGL */
 
 /* Define if you want the wxwidgets terminal. */
 /* #undef WXWIDGETS */
 /* Don't change it here -- this define is set in config/watcom/Makefile. */
-
-/* wxWidgets >= 2.9 wants calling program to invoke XInit() */
-/* #undef WX_NEEDS_XINITTHREADS */
 
 /* Define if you are using the X11 window system. */
 /* #undef X11 */
@@ -603,10 +570,6 @@
  */
 
 
-#ifndef WIN32
-# define WIN32
-#endif
-
 /* Windows Interprocess Communication is required for mouse support. */
 #ifdef USE_MOUSE
 # define WIN_IPC 1
@@ -632,6 +595,10 @@
 #if __WATCOMC__ <= 1290
 # define trunc(a) (int)(a)
 #endif
+
+/* Warning: _wsystem is broken and hence we do not have Unicode support
+            for fake pipe commands nor system commands */
+#define HAVE_BROKEN_WSYSTEM
 
 /* gnuplot.gih is not used by wgnuplot */
 #define NO_GIH 1

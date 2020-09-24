@@ -93,11 +93,11 @@ plot demo . 'silver.dat' u 1:($2-10.) with boxes title 'with boxes' fs solid 0.5
 #
 set output out . 'figure_boxerrorbars' . ext
 set boxwidth 0.8 relative
-plot demo . 'silver.dat' u 1:($2-10.):(3*rand(0)) with boxerrorbars title 'with boxerrorbars' fs empty
+plot demo . 'silver.dat' u 1:($2-10.):(3*rand(0)) with boxerrorbars title 'with boxerrorbars' fs solid 0.5 fc "blue"
 #
 set output out . 'figure_impulses' . ext
 set bmargin at screen .2
-plot demo . 'silver.dat' u 1:($2-10.) with impulses title 'with impulses'
+plot demo . 'silver.dat' u 1:($2-10.) with impulses lw 2 title 'with impulses'
 set bmargin at screen .05
 
 #
@@ -112,7 +112,7 @@ unset xzeroaxis
 unset offset
 #
 set output out . 'figure_candlesticks' . ext
-plot demo . 'candlesticks.dat' using 1:3:2:6:5 title 'with candlesticks' with candlesticks whiskerbar fs empty
+plot demo . 'candlesticks.dat' using 1:3:2:6:5 title 'with candlesticks' with candlesticks whiskerbar fs solid 0.5 fc "cyan"
 #
 set output out . 'figure_financebars' . ext
 set bars 4
@@ -213,6 +213,12 @@ plot demo . 'ellipses.dat' u 1:2:3:4:5 with ellipses units xy title "with ellips
      '' u 1:2:3:4:5 with ellipses units yy notitle
 
 #
+# Following example plots will be set in colour mode for pdf output
+#
+if (GPVAL_TERM eq "pdfcairo") \
+    set term pdfcairo color font fontspec size 3.5,2.0 dashlength 0.2
+
+#
 # 2D heat map from an array of in-line data
 # =========================================
 #
@@ -243,8 +249,8 @@ plot $HEATMAP matrix with image
 # ==============
 #
 reset
-set view 75, 33, 1.0, 0.82
 set view 69, 200, 1.18, 0.82
+set view 69, 200, 1.18, 1.00
 set bmargin at screen 0.3
 unset key
 set samples 20, 20
@@ -357,12 +363,6 @@ set datafile separator "\t"
 plot demo . 'cities.dat' using 5:4:($3 < 5000 ? "-" : CityName(1,3)) with labels
 
 #
-# Following example plots will be set in colour mode for pdf output
-#
-if (GPVAL_TERM eq "pdfcairo") \
-    set term pdfcairo color font fontspec size 3.5,2.0 dashlength 0.2
-
-#
 # Use of `keyentry` to construct a key
 # ====================================
 #
@@ -442,7 +442,7 @@ plot '++' using 1:2:($2*0.4):(-$1*0.4) with vectors as 1
 # Missing Datapoints
 # ==================
 # (This is not an actual demonstration of the effect, just produces a lookalike)
-# The pdf version of this is supplied seperately to better fit with the LaTeX document.
+# The pdf version of this is supplied separately to better fit with the LaTeX document.
 #
 reset
 
@@ -600,15 +600,16 @@ reset
 set output out . 'figure_parallel' . ext
 unset border
 unset key
-set xrange [] noextend
+set xrange [.5:4.5]
 unset ytics
-set xtics 1 format "axis %g" scale 0,0
+set xtics 1,1,4 format "axis %g" scale 0,0
 set for [axis=1:4] paxis axis tics
 set paxis 2 range [0:30]
 set paxis 4 range [-1:15]
 set paxis 4 tics  auto 1 left offset 5
 
-plot 'silver.dat' using 2:3:1:($3/2):(int($0/25)) with parallel lt 1 lc variable
+set style data parallelaxes
+plot 'silver.dat' using 2:(int($0/25)) lt 1 lc variable, '' using 3, '' using 1, '' using ($3/2)
 
 #
 # Filled curves
@@ -659,9 +660,66 @@ set xtics font ",6"  offset 0,1
 set label 1 font ",10"
 set key font ",9" spacing 0.5
 load demo . 'custom_key.dem'
+reset
+
+# zerrorfill demo
+set output out . 'figure_zerror' . ext
+set view 60, 30, 1., 1.5
+set yrange [0.5:5.5]
+set zrange [1:*]
+set log z
+set border 127
+set pm3d depth base
+set xyplane at 1
+set key opaque box
+
+splot for [k=5:1:-1] 'silver.dat' using 1:(k):2:3 with zerror lt black fc lt k title "k = ".k
+
+reset
+
+# pm3d plot with solid fill
+set output out . 'figure_pm3dsolid' . ext
+set border 4095 lw 2
+unset key
+unset colorbox
+set view 65, 34, 1.10, 1.1
+set samples 40, 40
+set isosamples 40, 40
+set xyplane 0
+set pm3d depthorder border linewidth 0.100
+set pm3d clip z 
+set pm3d lighting primary 0.5 specular 0.2 spec2 0.4
+
+set style line 101 lc "gold"
+set style line 102 lc "cyan"
+
+set xrange [-1 : 5]
+set yrange [-3 : 3]
+set zrange [-10 : 10]
+set xtics 2 offset 0,-0.5
+set ytics 2 offset 0,-0.5
+set ztics 5
+
+f(x,y) = x**2 + y**2 * (1 - x)**3
+
+set title "splot with pm3d, solid fillcolor" offset 0,1
+splot f(x,y) with pm3d fc ls 101
+
+# add walls to give added depth
+set output out . 'figure_walls' . ext
+
+set wall x0
+set wall y1
+set wall z0
+set xyplane 0
+#set border 31 front
+unset title
+set pm3d interp 2,2 noborder
+set style fill solid 1.0
+splot f(x,y) with pm3d
+reset
 
 # Fence plot
-reset
 set output out . 'figure_fenceplot' . ext
 set title "fence plot constructed with zerrorfill" 
 unset key
@@ -677,6 +735,59 @@ set zlabel "Z value" rotate offset 5
 sinc(u,v) = sin(sqrt(u**2+v**2)) / sqrt(u**2+v**2)
 set style fill  solid 0.5 noborder
 splot for [x=-2:2][y=-50:50:3] '+' using (x):($1/100.):(-1):(-1):(sinc($1/10., 1.+2*x)) with zerrorfill
+reset
+
+# Voxel data
+set output out. 'figure_isosurface' . ext
+set title "isosurface generated from voxel data" offset 0,1
+set vgrid $helix size 20
+set vxrange [-2:2]; set vyrange [-2:2]; set vzrange [0:11]
+set xrange [-2:2]; set yrange [-2:2]; set zrange [0:11]
+set xyplane at 0
+set style fill solid 0.3
+set pm3d depthorder border lc "blue" lw 0.2
+set border 0
+unset tics
+set xzeroaxis; set yzeroaxis; set zzeroaxis
+set view 60, 30, 1.6, 1.1
+
+vfill sample [t=0:20] '+'  using (cos($1)):(sin($1)):($1):(0.9):(10.0)
+splot $helix with isosurface level 1.0 lt 3 notitle
+
+unset vgrid $helix
+reset
+
+# Spider plot
+$DATA << EOD
+	A       B       C       D       E       F
+George	15      75      20      43      90      50
+Harriet	40	40	40	60	30	50
+EOD
+set datafile columnheaders
+
+set output out. 'figure_spiderplot' . ext
+set spiderplot
+set style spiderplot fs transparent solid 0.2 border
+set grid spiderplot
+set for [i=1:5] paxis i range [0:100]
+set             paxis 1 tics font ',9'
+set for [i=2:5] paxis i tics format ""
+set for [i=1:5] paxis i label sprintf("Score %d",i) offset 1
+set key reverse at screen .9, .9
+plot for [i=2:6] $DATA using i:key(1)
+reset
+
+# Polygons
+set output out. 'figure_polygons' . ext
+set xyplane at 0
+set view equal xyz
+unset border
+unset tics
+unset key
+set view 60,33,1.5
+set pm3d depth
+set pm3d border lc "black" lw 1.5
+splot "icosahedron.dat" with polygons fs transparent solid 0.8 fc bgnd
 reset
 
 # close last file

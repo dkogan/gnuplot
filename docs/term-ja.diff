@@ -234,9 +234,9 @@ diff -ru docs/tex2ja.awk.ORG docs/tex2ja.awk
 +}
 +
 diff -ru term/ai.trm.ORG term/ai.trm
---- term/ai.trm.ORG	2019-11-26 12:53:05.952630000 +0900
-+++ term/ai.trm	2019-11-26 12:54:03.385623000 +0900
-@@ -529,6 +529,7 @@
+--- term/ai.trm.ORG	2020-06-08 18:02:46.730098000 +0900
++++ term/ai.trm	2020-06-08 18:03:43.574408000 +0900
+@@ -526,6 +526,7 @@
  
  #ifdef TERM_HELP
  START_HELP(aifm)
@@ -244,7 +244,7 @@ diff -ru term/ai.trm.ORG term/ai.trm
  "1 aifm",
  "?commands set terminal aifm",
  "?set terminal aifm",
-@@ -544,5 +545,22 @@
+@@ -541,5 +542,22 @@
  " Syntax:",
  "       set terminal aifm {color|monochrome} {\"<fontname>\"} {<fontsize>}",
  ""
@@ -268,9 +268,9 @@ diff -ru term/ai.trm.ORG term/ai.trm
  END_HELP(ai)
  #endif /* TERM_HELP */
 diff -ru term/aquaterm.trm.ORG term/aquaterm.trm
---- term/aquaterm.trm.ORG	2019-11-26 12:53:05.957132000 +0900
-+++ term/aquaterm.trm	2019-11-26 12:54:03.386355000 +0900
-@@ -1051,6 +1051,7 @@
+--- term/aquaterm.trm.ORG	2020-06-08 18:02:46.877623000 +0900
++++ term/aquaterm.trm	2020-06-08 18:03:43.575232000 +0900
+@@ -1048,6 +1048,7 @@
  
  #ifdef TERM_HELP
  START_HELP(aqua)
@@ -278,7 +278,7 @@ diff -ru term/aquaterm.trm.ORG term/aquaterm.trm
  "1 aqua",
  "?commands set terminal aqua",
  "?set terminal aqua",
-@@ -1082,6 +1083,40 @@
+@@ -1079,6 +1080,40 @@
  " Lines can be drawn either solid or dashed, (default is solid) and the dash",
  " spacing can be modified by <dashlength> which is a multiplier > 0.",
  ""
@@ -320,9 +320,9 @@ diff -ru term/aquaterm.trm.ORG term/aquaterm.trm
  #endif /* TERM_HELP */
  
 diff -ru term/be.trm.ORG term/be.trm
---- term/be.trm.ORG	2019-11-26 12:53:05.958062000 +0900
-+++ term/be.trm	2019-11-26 12:54:03.387100000 +0900
-@@ -390,6 +390,7 @@
+--- term/be.trm.ORG	2020-06-08 18:02:46.886893000 +0900
++++ term/be.trm	2020-06-08 18:03:43.576072000 +0900
+@@ -387,6 +387,7 @@
  
  #ifdef TERM_HELP
  START_HELP(be)
@@ -330,7 +330,7 @@ diff -ru term/be.trm.ORG term/be.trm
  "1 be",
  "?commands set terminal be",
  "?set terminal be",
-@@ -689,5 +690,301 @@
+@@ -686,5 +687,301 @@
  "%@gnuplot*line7Dashes: 42",
  "%@gnuplot*line8Dashes: 13",
  "@end table"
@@ -633,9 +633,9 @@ diff -ru term/be.trm.ORG term/be.trm
  END_HELP(be)
  #endif /* TERM_HELP */
 diff -ru term/caca.trm.ORG term/caca.trm
---- term/caca.trm.ORG	2019-11-26 12:53:05.957763000 +0900
-+++ term/caca.trm	2019-11-26 12:54:03.388838000 +0900
-@@ -1259,7 +1259,7 @@
+--- term/caca.trm.ORG	2020-06-08 18:02:46.885758000 +0900
++++ term/caca.trm	2020-06-08 18:03:43.577794000 +0900
+@@ -1263,7 +1263,7 @@
  	if (CACA_charset == CACA_ASCII)
  		symbol = (point <= -1) ? L'.' : point % 26 + 'A';
  	else
@@ -644,7 +644,7 @@ diff -ru term/caca.trm.ORG term/caca.trm
  	caca_put_char(CACA_cv, x, CACA_ymax - y, symbol);
  
  	/* update last hypertext label */
-@@ -1699,16 +1699,16 @@
+@@ -1700,16 +1700,16 @@
  			default : {
  				const wchar_t block_arrows[] = {
  					0x2192, 0x2192, 0x2191, 0x2191, 0x2190, 0x2190, 0x2193, 0x2193
@@ -653,7 +653,7 @@ diff -ru term/caca.trm.ORG term/caca.trm
  				heads = block_arrows;
  				break;
  			}
- #ifndef WIN32
+ #ifndef _WIN32
  			case CACA_UNICODE: {
 -				/* Windows: 45属 arrows are not available in Lucida Console nor Consolas. */
 +				/* Windows: 45° arrows are not available in Lucida Console nor Consolas. */
@@ -673,7 +673,7 @@ diff -ru term/caca.trm.ORG term/caca.trm
          0x2500, 0x2502, 0x250c, 0x2514, 0x2510, 0x2518
      };
  
-@@ -3433,6 +3433,7 @@
+@@ -3399,6 +3399,7 @@
  
  #ifdef TERM_HELP
  START_HELP(caca)
@@ -681,7 +681,7 @@ diff -ru term/caca.trm.ORG term/caca.trm
  "1 caca",
  "?commands set terminal caca",
  "?set terminal caca",
-@@ -3544,6 +3545,125 @@
+@@ -3510,6 +3511,125 @@
  " libcaca.",
  " Closing the terminal window by clicking the \"X\" on the title line",
  " will terminate wgnuplot. Press \"q\" to close the window."
@@ -808,9 +808,9 @@ diff -ru term/caca.trm.ORG term/caca.trm
  #endif /* TERM_HELP */
  
 diff -ru term/cairo.trm.ORG term/cairo.trm
---- term/cairo.trm.ORG	2019-11-26 12:53:05.958275000 +0900
-+++ term/cairo.trm	2019-11-26 12:54:03.390228000 +0900
-@@ -1426,6 +1426,7 @@
+--- term/cairo.trm.ORG	2020-06-08 18:02:46.894916000 +0900
++++ term/cairo.trm	2020-06-08 18:03:43.579161000 +0900
+@@ -1477,6 +1477,7 @@
  
  #ifdef TERM_HELP
  START_HELP(epscairo)
@@ -818,7 +818,7 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
  "1 epscairo",
  "?set terminal epscairo",
  "?terminal epscairo",
-@@ -1437,11 +1438,26 @@
+@@ -1488,11 +1489,26 @@
  "",
  " Please read the help for the `pdfcairo` terminal."
  ""
@@ -845,7 +845,7 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
  "1 cairolatex",
  "?set terminal cairolatex",
  "?terminal cairolatex",
-@@ -1599,11 +1615,173 @@
+@@ -1655,11 +1671,178 @@
  " by the `header` command.  Thus, you can use `header` to overwrite some of",
  " settings performed using \"gnuplot.cfg\"",
  ""
@@ -857,12 +857,12 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
 +"?term cairolatex",
 +"?cairolatex",
 +" 出力形式 `cairolatex` は、cairo と pango の補助ライブラリを使って、EPS",
-+" (Encapsulated PostScript) か PDF 出力を生成しますが、文字列出力には、出",
-+" 力形式 `epslatex` と同じやり方で LaTeX を使用します。",
++" (Encapsulated PostScript), PDF, PNG 出力を生成しますが、文字列出力には",
++" 出力形式 `epslatex` と同じやり方で LaTeX を使用します。",
 +"",
 +" 書式:",
 +"       set terminal cairolatex",
-+"                      {eps | pdf}",
++"                      {eps | pdf | png}",
 +"                      {standalone | input}",
 +"                      {blacktext | colortext | colourtext}",
 +"                      {header <header> | noheader}",
@@ -871,14 +871,19 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
 +"                      {font <font>} {fontscale <scale>}",
 +"                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
 +"                      {size <XX>{unit},<YY>{unit}}",
++"                      {resolution <dpi>}",
 +"",
 +" cairolatex 出力形式は、epscairo 出力形式 (`termnal epscairo`) や",
 +" pdfcairo 出力形式 (`terminal pdfcairo`) と同等のグラフを出力しますが、",
 +" テキスト文字列はグラフの中に入れるのではなく、LaTeX に渡します。以下で",
 +" 触れないオプションについては、以下参照: `pdfcairo`。",
 +"",
-+" `eps` と `pdf` は、グラフ出力の形式を選択します。latex/dvips 用には",
-+" `eps` を、pdflatex 用には `pdf` を使用してください。",
++" `eps`, `pdf`, `png` は、グラフ出力の形式を選択します。latex/dvips 用に",
++" は `eps` を、pdflatex 用には `pdf` を使用してください。もしあなたのグラ",
++" フが大量の点数を持つ場合は、ファイルサイズを減らすために `png` を使用し",
++" てください。オプション `png` を使用した場合、追加オプション `resolution`",
++" も受け付け、結果の PNG のピクセル密度を制御できます。`resolution` の引",
++" 数は整数で、DPI の暗黙の単位で与えます。",
 +"",
 +" `blacktext` は、カラーモードでもすべての文字列を黒で書くようにします。",
 +"",
@@ -896,19 +901,19 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
 +" 方法で処理します。`back` を使用したラベルは、他のすべての描画要素の後ろ",
 +" に印字し、`front` を使用したラベルは、他のすべての上に印字します。",
 +"",
-+" このドライバは 2 つの異なるファイルを作成します。一つは図の eps かまた",
-+" は pdf 部分で、もう一つは LaTeX 部分です。その LaTeX ファイルの名前は、",
-+" コマンド `set output` のものを使用し、eps/pdf ファイルの名前は、その拡",
-+" 張子 (通常は '.tex') を '.eps' か '.pdf' に置き換えたものを使用します。",
-+" 出力ファイルを指定しなかった場合は、LaTeX 出力はしません。`multiplot`",
-+" モード以外では、次の plot を行う前に出力ファイルを閉じるのを忘れないで",
-+" ください。",
++" このドライバは 2 つの異なるファイルを作成します。一つは図の eps か pdf",
++" か png 部分で、もう一つは LaTeX 部分です。その LaTeX ファイルの名前は、",
++" コマンド `set output` のものを使用し、eps/pdf/png ファイルの名前は、そ",
++" の拡張子 (通常は '.tex') を '.eps'/'.pdf'/'.png' に置き換えたものを使用",
++" します。出力ファイルを指定しなかった場合は、LaTeX 出力はしません。",
++" `multiplot` モード以外では、次の plot を行う前に出力ファイルを閉じるの",
++" を忘れないでください。",
 +"",
 +" この画像をあなたの LaTeX 文書に取り込むには、'\\input{filename}' を使用",
-+" してください。'.eps' や '.pdf' ファイルは、\\includegraphics{...} コマ",
-+" ンドで取り込むので、LaTeX 文書のプリアンブルに \\usepackage{graphicx}",
-+" を入れる必要があります。色付きの文字 (オプション `colourtext`) を使用",
-+" する場合は、プリアンブルに \\usepackage{color} も入れる必要があります。",
++" してください。'.eps'/'.pdf'/'.png' ファイルは、\\includegraphics{...}",
++" で取り込むので、LaTeX 文書のプリアンブルに \\usepackage{graphicx} を入",
++" れる必要があります。色付きの文字 (オプション `colourtext`) を使用する場",
++" 合は、プリアンブルに \\usepackage{color} も入れる必要があります。",
 +"",
 +" フォント選択に関する挙動は、ヘッダーモードに依存します。いずれの場合で",
 +" も、与えられたフォントサイズは適切な大きさを計算するのに使われます。",
@@ -1019,7 +1024,7 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
  "1 pdfcairo",
  "?set terminal pdfcairo",
  "?terminal pdfcairo",
-@@ -1687,11 +1865,99 @@
+@@ -1743,11 +1926,99 @@
  " so that gnuplot can draw a line from non-integer coordinates. This avoids",
  " wobbling effects on diagonal lines ('plot x' for example).",
  ""
@@ -1119,7 +1124,7 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
  "1 pngcairo",
  "?set terminal pngcairo",
  "?terminal pngcairo",
-@@ -1764,6 +2030,85 @@
+@@ -1820,6 +2091,85 @@
  " Rendering uses oversampling, antialiasing, and font hinting to the extent",
  " supported by the cairo and pango libraries.",
  ""
@@ -1206,9 +1211,9 @@ diff -ru term/cairo.trm.ORG term/cairo.trm
  #endif /* TERM_HELP */
  
 diff -ru term/canvas.trm.ORG term/canvas.trm
---- term/canvas.trm.ORG	2019-11-26 12:53:05.941544000 +0900
-+++ term/canvas.trm	2019-11-26 12:54:03.391207000 +0900
-@@ -1637,6 +1637,7 @@
+--- term/canvas.trm.ORG	2020-06-08 18:02:46.692539000 +0900
++++ term/canvas.trm	2020-06-08 18:03:43.580155000 +0900
+@@ -1670,6 +1670,7 @@
  
  #ifdef TERM_HELP
  START_HELP(canvas)
@@ -1216,7 +1221,7 @@ diff -ru term/canvas.trm.ORG term/canvas.trm
  "1 canvas",
  "?commands set terminal canvas",
  "?set terminal canvas",
-@@ -1710,5 +1711,84 @@
+@@ -1743,5 +1744,84 @@
  " fishplot_plot_2, and so on. These can be referenced by external javascript",
  " routines, for example gnuplot.toggle_visibility(\"fishplot_plot_2\").",
  ""
@@ -1302,9 +1307,9 @@ diff -ru term/canvas.trm.ORG term/canvas.trm
  END_HELP(canvas)
  #endif /* TERM_HELP */
 diff -ru term/cgm.trm.ORG term/cgm.trm
---- term/cgm.trm.ORG	2019-11-26 12:53:05.942670000 +0900
-+++ term/cgm.trm	2019-11-26 12:54:03.392388000 +0900
-@@ -1734,6 +1734,7 @@
+--- term/cgm.trm.ORG	2020-06-08 18:02:46.702335000 +0900
++++ term/cgm.trm	2020-06-08 18:03:43.581307000 +0900
+@@ -1727,6 +1727,7 @@
  
  #ifdef TERM_HELP
  START_HELP(cgm)
@@ -1312,7 +1317,7 @@ diff -ru term/cgm.trm.ORG term/cgm.trm
  "1 cgm",
  "?commands set terminal cgm",
  "?set terminal cgm",
-@@ -2003,6 +2004,282 @@
+@@ -2026,6 +2027,312 @@
  " which should get you the first entry in your application's default font",
  " table. 'Helvetica Bold' will give you its second entry, etc.",
  ""
@@ -1373,6 +1378,7 @@ diff -ru term/cgm.trm.ORG term/cgm.trm
 +" で置き換えたもの、およびその逆による 6 つの追加のフォントが含まれます",
 +" (Microsoft Office と Corel Draw CGM の import フィルタは `italic` と",
 +" `oblique` を同じものとして扱うからです)。",
++"",
 +"@start table - 最初は対話型テキスト形式",
 +"       Helvetica",
 +"       Helvetica Bold",
@@ -1468,7 +1474,36 @@ diff -ru term/cgm.trm.ORG term/cgm.trm
 +"%@@Script",
 +"%@@15",
 +"@end table",
-+
++"^<table align=\"center\" border=\"1\" rules=\"groups\" frame=\"hsides\" cellpadding=\"3\">",
++"^<colgroup>",
++"^  <col align=\"left\">",
++"^  <col align=\"left\">",
++"^</colgroup>",
++"^<thead>",
++"^<tr><th colspan=2 align=\"center\">CGM fonts</th></tr>",
++"^</thead>",
++"^<tbody>",
++"^<tr><td>Helvetica</td><td>Hershey/Cartographic_Roman</td></tr>",
++"^<tr><td>Helvetica Bold</td><td>Hershey/Cartographic_Greek</td></tr>",
++"^<tr><td>Helvetica Oblique</td><td>Hershey/Simplex_Roman</td></tr>",
++"^<tr><td>Helvetica Bold Oblique</td><td>Hershey/Simplex_Greek</td></tr>",
++"^<tr><td>Times Roman</td><td>Hershey/Simplex_Script</td></tr>",
++"^<tr><td>Times Bold</td><td>Hershey/Complex_Roman</td></tr>",
++"^<tr><td>Times Italic</td><td>Hershey/Complex_Greek</td></tr>",
++"^<tr><td>Times Bold Italic</td><td>Hershey/Complex_Italic</td></tr>",
++"^<tr><td>Courier</td><td>Hershey/Complex_Cyrillic</td></tr>",
++"^<tr><td>Courier Bold</td><td>Hershey/Duplex_Roman</td></tr>",
++"^<tr><td>Courier Oblique</td><td>Hershey/Triplex_Roman</td></tr>",
++"^<tr><td>Courier Bold Oblique</td><td>Hershey/Triplex_Italic</td></tr>",
++"^<tr><td>Symbol</td><td>Hershey/Gothic_German</td></tr>",
++"^<tr><td>ZapfDingbats</td><td>Hershey/Gothic_English</td></tr>",
++"^<tr><td>Script</td><td>Hershey/Gothic_Italian</td></tr>",
++"^<tr><td>15</td><td>Hershey/Symbol_Set_1</td></tr>",
++"^<tr><td></td><td>Hershey/Symbol_Set_2</td></tr>",
++"^<tr><td></td><td>Hershey/Symbol_Math</td></tr>",
++"^</tbody>",
++"^</table>",
++"",
 +" これらのフォントの最初の 13 個は WebCGM で要求されているものです。",
 +" Microsoft Office の CGM import フィルタはその 13 個の標準フォントと",
 +" 'ZapfDingbats' と 'Script' をサポートしています。しかし、そのスクリプ",
@@ -1596,8 +1631,8 @@ diff -ru term/cgm.trm.ORG term/cgm.trm
  END_HELP(cgm)
  #endif /* TERM_HELP */
 diff -ru term/context.trm.ORG term/context.trm
---- term/context.trm.ORG	2019-11-26 12:53:05.953968000 +0900
-+++ term/context.trm	2019-11-26 12:54:03.393605000 +0900
+--- term/context.trm.ORG	2020-06-08 18:02:46.792693000 +0900
++++ term/context.trm	2020-06-08 18:03:43.582599000 +0900
 @@ -1977,6 +1977,7 @@
  
  #ifdef TERM_HELP
@@ -1766,9 +1801,9 @@ diff -ru term/context.trm.ORG term/context.trm
  #endif /* TERM_HELP */
  
 diff -ru term/corel.trm.ORG term/corel.trm
---- term/corel.trm.ORG	2019-11-26 12:53:05.952936000 +0900
-+++ term/corel.trm	2019-11-26 12:54:03.394078000 +0900
-@@ -434,6 +434,7 @@
+--- term/corel.trm.ORG	2020-06-08 18:02:46.736614000 +0900
++++ term/corel.trm	2020-06-08 18:03:43.583125000 +0900
+@@ -431,6 +431,7 @@
  
  #ifdef TERM_HELP
  START_HELP(corel)
@@ -1776,7 +1811,7 @@ diff -ru term/corel.trm.ORG term/corel.trm
  "1 corel",
  "?commands set terminal corel",
  "?set terminal corel",
-@@ -449,5 +450,23 @@
+@@ -446,5 +447,23 @@
  "",
  " where the fontsize and linewidth are specified in points and the sizes in",
  " inches.  The defaults are monochrome, \"SwitzerlandLight\", 22, 8.2, 10 and 1.2."
@@ -1801,9 +1836,9 @@ diff -ru term/corel.trm.ORG term/corel.trm
  END_HELP(corel)
  #endif /* TERM_HELP */
 diff -ru term/debug.trm.ORG term/debug.trm
---- term/debug.trm.ORG	2019-11-26 12:53:05.941094000 +0900
-+++ term/debug.trm	2019-11-26 12:54:03.394543000 +0900
-@@ -375,6 +375,7 @@
+--- term/debug.trm.ORG	2020-06-08 18:02:46.690831000 +0900
++++ term/debug.trm	2020-06-08 18:03:43.583578000 +0900
+@@ -372,6 +372,7 @@
  
  #ifdef TERM_HELP
  START_HELP(debug)
@@ -1811,7 +1846,7 @@ diff -ru term/debug.trm.ORG term/debug.trm
  "1 debug",
  "?commands set terminal debug",
  "?set terminal debug",
-@@ -384,5 +385,16 @@
+@@ -381,5 +382,16 @@
  "?debug",
  " This terminal is provided to allow for the debugging of `gnuplot`.  It is",
  " likely to be of use only for users who are modifying the source code."
@@ -1829,9 +1864,9 @@ diff -ru term/debug.trm.ORG term/debug.trm
  END_HELP(debug)
  #endif
 diff -ru term/djsvga.trm.ORG term/djsvga.trm
---- term/djsvga.trm.ORG	2019-11-26 12:53:05.942422000 +0900
-+++ term/djsvga.trm	2019-11-26 12:54:03.395043000 +0900
-@@ -473,6 +473,7 @@
+--- term/djsvga.trm.ORG	2020-06-08 18:02:46.701376000 +0900
++++ term/djsvga.trm	2020-06-08 18:03:43.584710000 +0900
+@@ -2242,6 +2242,7 @@
  */
  #ifdef TERM_HELP
  START_HELP(svga)
@@ -1839,10 +1874,10 @@ diff -ru term/djsvga.trm.ORG term/djsvga.trm
  "1 svga",
  "?commands set terminal svga",
  "?set terminal svga",
-@@ -485,5 +486,20 @@
- "",
- " Syntax:",
- "       set terminal svga {\"<fontname>\"}"
+@@ -2271,5 +2272,38 @@
+ " parameter sets the scale factor for point symbols. You can use `fontscale`",
+ " to scale the bitmap font. This might be useful if you have a hi-res display.",
+ " Note that integer factors give best results."
 +#else /* JAPANESE_DOC */
 +"1 svga",
 +"?commands set terminal svga",
@@ -1852,18 +1887,36 @@ diff -ru term/djsvga.trm.ORG term/djsvga.trm
 +"?term svga",
 +"?svga",
 +" 古い (legacy) 出力形式です。`svga` ドライバは SVGA グラフィックの PC を",
-+" サポートします。これは DJGPP でコンパイルされた場合のみ使うことができま",
-+" す。",
++" サポートします。これは、通常は DJGPP のみでコンパイルされ、GRX グラフィ",
++" ックライブラリを使用しますが、Windows 32bit 用の変種もあり、それは主に",
++" デバッグ用です。ベースになるライブラリは、X11 や Linux コンソール、SDL",
++" もサポートしていますが、現在それらのターゲットはサポートしていません。",
 +"",
 +" 書式:",
-+"       set terminal svga {\"<fontname>\"}"
++"       set terminal svga {font \"<fontname>\"}",
++"                         {{no}enhanced}",
++"                         {background <rgb color>}",
++"                         {linewidth|lw <lw>}",
++"                         {pointscale|ps <scale>}",
++"                         {fontscale|fs <scale>}",
++"",
++" `enhanced` オプションにより、拡張文字列処理のサポートが有効になります。",
++" 以下参照: `enhanced text`。拡張文字列内でのフォントサイズの変更は現在は",
++" サポートしていないことに注意してください。よって、上付き、下付き文字も",
++" 同じサイズになります。",
++"",
++" パラメータ `linewidth` は線の幅を拡大します。パラメータ `pointscale` は",
++" point 記号の拡大率を設定します。ビットマップフォントを拡大するには、",
++" `fontscale` を使うことができます。それは高解像度ディスプレイを使ってい",
++" る場合は有用でしょう。",
++" 整数倍の拡大率が最も良い結果を生むことに注意してください。"
 +#endif /* JAPANESE_DOC */
  END_HELP(svga)
  #endif /* TERM_HELP */
 diff -ru term/dumb.trm.ORG term/dumb.trm
---- term/dumb.trm.ORG	2019-11-26 12:53:05.954704000 +0900
-+++ term/dumb.trm	2019-11-26 12:54:03.395755000 +0900
-@@ -982,6 +982,7 @@
+--- term/dumb.trm.ORG	2020-06-08 18:02:46.797844000 +0900
++++ term/dumb.trm	2020-06-08 18:03:43.585520000 +0900
+@@ -995,6 +995,7 @@
  
  #ifdef TERM_HELP
  START_HELP(dumb)
@@ -1871,7 +1924,7 @@ diff -ru term/dumb.trm.ORG term/dumb.trm
  "1 dumb",
  "?commands set terminal dumb",
  "?set terminal dumb",
-@@ -1056,5 +1057,80 @@
+@@ -1069,5 +1070,80 @@
  "        -0.8 +           ++||||+                    ++||||+    |",
  "          -1 +---+--------+--------+-------+--------+--------+-+",
  "                -4       -2        0       2        4        6  "
@@ -1953,9 +2006,9 @@ diff -ru term/dumb.trm.ORG term/dumb.trm
  END_HELP(dumb)
  #endif /* TERM_HELP */
 diff -ru term/dxf.trm.ORG term/dxf.trm
---- term/dxf.trm.ORG	2019-11-26 12:53:05.951009000 +0900
-+++ term/dxf.trm	2019-11-26 12:54:03.396212000 +0900
-@@ -404,6 +404,7 @@
+--- term/dxf.trm.ORG	2020-06-08 18:02:46.702985000 +0900
++++ term/dxf.trm	2020-06-08 18:03:43.586059000 +0900
+@@ -400,6 +400,7 @@
  
  #ifdef TERM_HELP
  START_HELP(dxf)
@@ -1963,10 +2016,10 @@ diff -ru term/dxf.trm.ORG term/dxf.trm
  "1 dxf",
  "?commands set terminal dxf",
  "?set terminal dxf",
-@@ -417,5 +418,21 @@
+@@ -413,5 +414,21 @@
  " that can be changed only by modifying the source file.  If a black-and-white",
  " plotting device is used the colors are mapped to differing line thicknesses.",
- " Note: someone please update to use the 2012 DXF standard!"
+ " Note: someone please update this terminal to the 2012 DXF standard!"
 +#else /* JAPANESE_DOC */
 +"1 dxf",
 +"?commands set terminal dxf",
@@ -1981,14 +2034,14 @@ diff -ru term/dxf.trm.ORG term/dxf.trm
 +" `dxf` は 7 色 (白、赤、黄、緑、水色、青、赤紫) を使いますが、これを変更",
 +" するにはドライバソースファイルを修正する必要があります。白黒の出力装置",
 +" を使う場合、それらの色は線の太さの違いで表現されます。",
-+" 注意: どなたか、DXF 規格 2012 を使うように更新してください !"
++" 注意: どなたか、この出力ドライバを DXF 規格 2012 に更新してください !"
 +#endif /* JAPANESE_DOC */
  END_HELP(dxf)
  #endif /* TERM_HELP */
 diff -ru term/dxy.trm.ORG term/dxy.trm
---- term/dxy.trm.ORG	2019-11-26 12:53:05.941312000 +0900
-+++ term/dxy.trm	2019-11-26 12:54:03.396612000 +0900
-@@ -191,6 +191,7 @@
+--- term/dxy.trm.ORG	2020-06-08 18:02:46.691658000 +0900
++++ term/dxy.trm	2020-06-08 18:03:43.586435000 +0900
+@@ -188,6 +188,7 @@
  
  #ifdef TERM_HELP
  START_HELP(dxy800a)
@@ -1996,7 +2049,7 @@ diff -ru term/dxy.trm.ORG term/dxy.trm
  "1 dxy800a",
  "?commands set terminal dxy800a",
  "?set terminal dxy800a",
-@@ -200,5 +201,17 @@
+@@ -197,5 +198,17 @@
  "?dxy800a",
  " Note: legacy terminal. ",
  " This terminal driver supports the Roland DXY800A plotter.  It has no options."
@@ -2015,9 +2068,9 @@ diff -ru term/dxy.trm.ORG term/dxy.trm
  END_HELP(dxy800a)
  #endif
 diff -ru term/eepic.trm.ORG term/eepic.trm
---- term/eepic.trm.ORG	2019-11-26 12:53:05.942187000 +0900
-+++ term/eepic.trm	2019-11-26 12:54:03.397220000 +0900
-@@ -575,6 +575,7 @@
+--- term/eepic.trm.ORG	2020-06-08 18:02:46.700193000 +0900
++++ term/eepic.trm	2020-06-08 18:03:43.587026000 +0900
+@@ -578,6 +578,7 @@
  
  #ifdef TERM_HELP
  START_HELP(eepic)
@@ -2025,7 +2078,7 @@ diff -ru term/eepic.trm.ORG term/eepic.trm
  "1 eepic",
  "?commands set terminal eepic",
  "?set terminal eepic",
-@@ -656,5 +657,93 @@
+@@ -671,5 +672,106 @@
  "        set xlabel '[t]{\\LaTeX\\ -- $ \\gamma $}'",
  " The other label -- account for long ticlabels:",
  "        set ylabel '[r]{\\LaTeX\\ -- $ \\gamma $\\rule{7mm}{0pt}}'"
@@ -2037,59 +2090,72 @@ diff -ru term/eepic.trm.ORG term/eepic.trm
 +"?terminal eepic",
 +"?term eepic",
 +"?eepic",
-+" `eepic` ドライバは LaTeX picture 環境を拡張するものをサポートします。",
-+" これは `latex` ドライバに代わる別な選択肢です。",
++" 注意: 古い (legacy) 出力形式 (デフォルトではビルドされない)。",
++" latex, emtex, eepic, tpic 出力形式は、古い版の gnuplot で、単純な線と点",
++" よりはましなグラフィックスタイルを最小限サポートするものとして提供して",
++" いました。これらは、`pict2e` 出力形式で直ちに置き換えられます。より有能",
++" な TeX/LaTeX 用の出力形式については、以下参照: `cairolatex`, `context`,",
++" `epslatex`, `mp`, `pstricks`, `tikz`。",
 +"",
-+" このドライバによる出力は、LaTeX 用の \"eepic.sty\" マクロパッケージと共",
-+" に使われることを仮定しています。それを使うには、\"eepic.sty\" と",
-+" \"epic.sty\"、および \"tpic\" \\special 命令群をサポートするプリンタドライ",
-+" バが必要です。もし、あなたの使うプリンタドライバがそれらの \"tpic\"",
-+" \\special 命令をサポートしていない場合でも、\"eepicemu.sty\" を使うことで",
-+" それらのうちのいくつかを使えるようになります。",
-+" dvips と dvipdfm は \"tpic\" \\special をサポートしています。",
++" このドライバによる出力は、LaTeX 用の \"eepic.sty\" マクロパッケージと共に",
++" 使うことを仮定しています。それを使うには、\"eepic.sty\" と \"epic.sty\"、",
++" および \"tpic\" \\special 命令群をサポートする DVI ドライバが必要です。も",
++" し、あなたの使うドライバがそれらの \"tpic\" \\special 命令をサポートしてい",
++" ない場合でも、\"eepicemu.sty\" を使うことでそれらのうちのいくつかを使える",
++" ようになります。",
++" dvips と dvipdfm は \"tpic\" \\special をサポートしていますが、pdflatex は",
++" そうではありません。",
 +"",
 +" 書式:",
-+"    set terminal eepic {default} {color|dashed} {rotate} {size XX,YY}",
++"    set terminal eepic {default} {color|monochrome|dashed}",
++"                       {rotate} {size XX,YY}",
 +"                       {small|tiny|<fontsize>}",
 +"",
-+" オプション:",
-+" オプションは任意の順番で与えることができます。",
-+" 'color' は gnuplot に \\color{...} コマンドを生成させ、それによりグラフ",
++" `color` は gnuplot に \\color{...} コマンドを生成させ、それによりグラフ",
 +" をカラーにします。このオプションを使用する場合は、latex 文書のプリアン",
 +" ブルに \\usepackage{color} を入れる必要があります。",
-+" 'dashed' は線種に点線を使用することを許可します。このオプションを指定",
++"",
++" `dashed` は線種に点線を使用することを許可します。このオプションを指定",
 +" しないと、色々な太さの実線のみが使われます。",
-+" 'dashed' と 'color' は一方のみが意味を持ち、'color' が指定された場合、",
-+" 'dashed' は無視されます。",
-+" 'rotate' は本当に回転 (90 度) された文字列を使用するようになります。指",
++" `dashed` と `color` は一方のみが意味を持ち、`color` が指定された場合、",
++" `dashed` は無視されます。",
++"",
++" `rotate` は本当に回転 (90 度) された文字列を使用するようになります。指",
 +" 定しない場合は、1 文字 1 文字、上に積み上げていく方法で回転された文字",
 +" 列を作ります。このオプションを使う場合は、\\usepackage{graphicx} をプリ",
 +" アンブルに入れる必要があります。",
-+" 'small' は point スタイルでのグラフ描画の印として \\scriptsize の記号を",
-+" 使用します (多分これは TeX ではだめで、LaTeX2e でしか使えないでしょう)。",
-+" デフォルトでは標準の数式のサイズを使用します。",
-+" 'tiny' は、それに \\scriptscriptstyle の記号を使用します。",
-+" 'default' は全てのオプションをデフォルトの値にリセットします。デフォル",
-+" トは、color はなし、dashed line はなし、疑似回転 (積み上げ) 文字列の使",
-+" 用、大きなサイズの記号の使用、です。",
++"",
++" `small` は point スタイルでのグラフ描画の印として \\scriptsize の記号を",
++" 使用します。デフォルトでは標準の数式のサイズを使用します。`tiny` は、そ",
++" れに \\scriptscriptstyle の記号を使用します。",
++"",
++" デフォルトの eepic グラフの大きさは 5x3 インチで、これは teminal オプシ",
++" ョンの `size` で変更可能です。",
++"",
 +" <fontsize> は picture 環境内でのフォントサイズを指定する数字です。単位",
 +" は pt (ポイント) で、10 pt はほぼ 3.5 mm です。フォントサイズを指定し",
 +" ない場合、全てのグラフ内の文字は \\footnotesize に設定されます。",
 +"",
++" `default` は全てのオプションをデフォルトの値にリセットします。デフォル",
++" トは、color はなし、dashed line はなし、疑似回転 (積み上げ) 文字列の使",
++" 用、大きなサイズの記号の使用、です。",
++"",
 +" 注意:",
++"",
 +" 文字 # (およびその他 (La)TeX で特別な意味を持つその他の文字) を \\\\ (バ",
 +" ックスラッシュ 2 つ) でエスケープすることを忘れないでください。",
++"",
 +" グラフの角が近すぎると点線は実線のようになります。(これが tpic specials",
 +" の一般的な問題なのか、eepic.sty や dvips/dvipdfm のバグが原因なのかは私",
 +" にはわかりません。)",
-+" デフォルトの eepic グラフの大きさは 5x3 インチで、これは teminal オプシ",
-+" ョンの `size` で変更可能です。",
++"",
 +" 数ある中で、点 (point) は、LaTeX のコマンド \"\\Diamond\", \"\\Box\" などを",
 +" 使って描かれます。これらのコマンドは現在は LaTeX2e のコアには存在せず",
 +" latexsym パッケージに含まれていますが、このパッケージ基本配布の一部で",
 +" あり、よって多くの LaTeX のシステムの一部になっています。このパッケー",
 +" ジを使うことを忘れないでください。latexsym の代わりに amssymb パッケー",
 +" ジを使うことも可能です。",
++"",
 +" LaTeX に関する全てのドライバは文字列の配置の制御に特別な方法を提供しま",
 +" す: '{' で始まる文字列は、'}' で閉じる必要がありますが、その文字列全体",
 +" が水平方向にも垂直方向にもセンタリングされます。'[' で始まる文字列の場",
@@ -2099,13 +2165,13 @@ diff -ru term/eepic.trm.ORG term/eepic.trm
 +" う。",
 +"",
 +" 例:",
-+" set term eepic",
-+"   は、グラフを picture 環境に含まれた eepic マクロとして出力します。",
-+"   そのファイルを LaTeX 文書に \\input で取り込んでください。",
-+" set term eepic color tiny rotate 8",
-+"   eepic マクロを \\color マクロ、point 印は \\scripscriptsize の大きさ、",
-+"   本当に回転された文字の使用、および全ての文字を 8pt にセットして出力",
-+"   します。",
++"        set term eepic",
++" は、グラフを picture 環境に含まれた eepic マクロとして出力します。",
++" そのファイルを LaTeX 文書に \\input で取り込んでください。",
++"        set term eepic color tiny rotate 8",
++" eepic マクロを \\color マクロ、point 印は \\scripscriptsize の大きさ、",
++" 本当に回転された文字の使用、および全ての文字を 8pt にセットして出力しま",
++" す。",
 +"",
 +" 見出しの位置合わせに関して:",
 +" gnuplot のデフォルト (大抵それなりになるが、そうでないこともある):",
@@ -2120,9 +2186,9 @@ diff -ru term/eepic.trm.ORG term/eepic.trm
  END_HELP(eepic)
  #endif /* TERM_HELP */
 diff -ru term/emf.trm.ORG term/emf.trm
---- term/emf.trm.ORG	2019-11-26 12:53:05.956942000 +0900
-+++ term/emf.trm	2019-11-26 12:54:03.398263000 +0900
-@@ -1971,6 +1971,7 @@
+--- term/emf.trm.ORG	2020-06-08 18:02:46.877065000 +0900
++++ term/emf.trm	2020-06-08 18:03:43.588055000 +0900
+@@ -1978,6 +1978,7 @@
  
  #ifdef TERM_HELP
  START_HELP(emf)
@@ -2130,7 +2196,7 @@ diff -ru term/emf.trm.ORG term/emf.trm
  "1 emf",
  "?commands set terminal emf",
  "?set terminal emf",
-@@ -2008,5 +2009,46 @@
+@@ -2015,5 +2016,46 @@
  "",
  " Examples:",
  "       set terminal emf 'Times Roman Italic, 12'"
@@ -2178,9 +2244,9 @@ diff -ru term/emf.trm.ORG term/emf.trm
  END_HELP(emf)
  #endif /* TERM_HELP */
 diff -ru term/emxvga.trm.ORG term/emxvga.trm
---- term/emxvga.trm.ORG	2019-11-26 12:53:05.942493000 +0900
-+++ term/emxvga.trm	2019-11-26 12:54:03.398766000 +0900
-@@ -475,6 +475,7 @@
+--- term/emxvga.trm.ORG	2020-06-08 18:02:46.701618000 +0900
++++ term/emxvga.trm	2020-06-08 18:03:43.588591000 +0900
+@@ -473,6 +473,7 @@
  #endif /* TERM_PROTO_ONLY */
  #ifdef TERM_HELP
  START_HELP(emxvga)
@@ -2188,7 +2254,7 @@ diff -ru term/emxvga.trm.ORG term/emxvga.trm
  "1 emxvga",
  "?commands set terminal emxvga",
  "?set terminal emxvga",
-@@ -500,5 +501,34 @@
+@@ -498,5 +499,33 @@
  "       set terminal emxvesa {vesa-mode}",
  "",
  " The only option is the vesa mode for `emxvesa`, which defaults to G640x480x256."
@@ -2207,12 +2273,11 @@ diff -ru term/emxvga.trm.ORG term/emxvga.trm
 +"?term emxvesa",
 +"?emxvesa",
 +" 注意: 古い (legacy) 出力形式です。",
-+" `emxvga`, `emxvesa` の各ドライバはそれぞれ SVGA, VESA SVGA,",
-+" VGA グラッフィックボードの PC をサポートします。これらは DOS、または",
-+" OS/2 上で、\"emx-gcc\" でコンパイルされたることを意図しています。これ",
-+" らにはさらに VESA パッケージと SVGAKIT が必要です。これらは Johannes",
-+" Martin (JMARTIN@GOOFY.ZDV.UNI-MAINZ.DE) が保守し David J. Liu",
-+" (liu@phri.nyu.edu) が拡張しているライブラリです。",
++" `emxvga`, `emxvesa` の各ドライバはそれぞれ VGA, VESA SVGA の PC をサポ",
++" ートします。これらは DOS、または OS/2 上で、\"emx-gcc\" でコンパイルさ",
++" れたことを意図しています。これらにはさらに VESA パッケージと SVGAKIT が",
++" 必要です。これらは Johannes Martin (JMARTIN@GOOFY.ZDV.UNI-MAINZ.DE) が",
++" 保守し David J. Liu (liu@phri.nyu.edu) が拡張しているライブラリです。",
 +"",
 +" 書式:",
 +"       set terminal emxvga",
@@ -2224,9 +2289,9 @@ diff -ru term/emxvga.trm.ORG term/emxvga.trm
  END_HELP(emxvga)
  #endif /* TERM_HELP */
 diff -ru term/epson.trm.ORG term/epson.trm
---- term/epson.trm.ORG	2019-11-26 12:53:05.953341000 +0900
-+++ term/epson.trm	2019-11-26 12:54:03.399465000 +0900
-@@ -1088,6 +1088,7 @@
+--- term/epson.trm.ORG	2020-06-08 18:02:46.753284000 +0900
++++ term/epson.trm	2020-06-08 18:03:43.589292000 +0900
+@@ -1081,6 +1081,7 @@
  
  #ifdef TERM_HELP
  START_HELP(epson_180dpi)
@@ -2234,7 +2299,7 @@ diff -ru term/epson.trm.ORG term/epson.trm
  "1 epson_180dpi",
  "?commands set terminal epson_180dpi",
  "?set terminal epson_180dpi",
-@@ -1178,5 +1179,99 @@
+@@ -1171,5 +1172,99 @@
  " Do not use `print`---use instead `copy file /b lpt1:`.",
  #endif
  ""
@@ -2335,9 +2400,9 @@ diff -ru term/epson.trm.ORG term/epson.trm
  END_HELP(epson_180dpi)
  #endif /* TERM_HELP */
 diff -ru term/excl.trm.ORG term/excl.trm
---- term/excl.trm.ORG	2019-11-26 12:53:05.952464000 +0900
-+++ term/excl.trm	2019-11-26 12:54:03.399878000 +0900
-@@ -273,6 +273,7 @@
+--- term/excl.trm.ORG	2020-06-08 18:02:46.728692000 +0900
++++ term/excl.trm	2020-06-08 18:03:43.589713000 +0900
+@@ -270,6 +270,7 @@
  
  #ifdef TERM_HELP
  START_HELP(excl)
@@ -2345,7 +2410,7 @@ diff -ru term/excl.trm.ORG term/excl.trm
  "1 excl",
  "?commands set terminal excl",
  "?set terminal excl",
-@@ -283,5 +284,17 @@
+@@ -280,5 +281,17 @@
  " Note: legacy terminal. ",
  " The `excl` terminal driver supports Talaris printers such as the EXCL Laser",
  " printer and the 1590.  It has no options."
@@ -2364,9 +2429,9 @@ diff -ru term/excl.trm.ORG term/excl.trm
  END_HELP(excl)
  #endif
 diff -ru term/fig.trm.ORG term/fig.trm
---- term/fig.trm.ORG	2019-11-26 12:53:05.940937000 +0900
-+++ term/fig.trm	2019-11-26 12:54:03.400915000 +0900
-@@ -1279,6 +1279,7 @@
+--- term/fig.trm.ORG	2020-06-08 18:02:46.690111000 +0900
++++ term/fig.trm	2020-06-08 18:03:43.590724000 +0900
+@@ -1287,6 +1287,7 @@
  
  #ifdef TERM_HELP
  START_HELP(fig)
@@ -2374,7 +2439,7 @@ diff -ru term/fig.trm.ORG term/fig.trm
  "1 fig",
  "?commands set terminal fig",
  "?set terminal fig",
-@@ -1336,6 +1337,68 @@
+@@ -1344,6 +1345,68 @@
  "       set linetype 999 lc rgb '#aabbcc'",
  "       plot $data with fillecurve fillcolor rgb '#aabbcc'",
  ""
@@ -2390,7 +2455,7 @@ diff -ru term/fig.trm.ORG term/fig.trm
 +" `fig` ドライバは、対話型描画ツール xfig に取り込める Fig グラフィック言",
 +" 語での出力を生成します。",
 +" 注意:",
-+"        fig 出力形式は、gnuplot 5.2.7 で大きく改訂されました。",
++"        fig 出力形式は、gnuplot バージョン 5.3 で大きく改訂されました。",
 +"        現在は fig ファイル形式バージョン 3.2 のみサポートしています。",
 +"        点線/破線パターンを利用するには Xfig 3.2.6 以降が必要です。",
 +"",
@@ -2444,9 +2509,9 @@ diff -ru term/fig.trm.ORG term/fig.trm
  #endif /* TERM_HELP */
  
 diff -ru term/gd.trm.ORG term/gd.trm
---- term/gd.trm.ORG	2019-11-26 12:53:05.954529000 +0900
-+++ term/gd.trm	2019-11-26 12:54:03.402763000 +0900
-@@ -2517,6 +2517,7 @@
+--- term/gd.trm.ORG	2020-06-08 18:02:46.794819000 +0900
++++ term/gd.trm	2020-06-08 18:03:43.592560000 +0900
+@@ -2503,6 +2503,7 @@
  #ifndef JPEG_HELP_ONLY
  #ifdef TERM_HELP
  START_HELP(png)
@@ -2454,7 +2519,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
  "1 png",
  "?commands set terminal png",
  "?set terminal png",
-@@ -2593,6 +2594,88 @@
+@@ -2579,6 +2580,88 @@
  " Use 24 bits of color information per pixel, with a transparent background.",
  " Use the `enhanced text` mode to control the layout of strings to be printed.",
  ""
@@ -2543,7 +2608,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
  END_HELP(png)
  #endif /* TERM_HELP */
  #endif /* JPEG_HELP_ONLY */
-@@ -2675,6 +2758,7 @@
+@@ -2659,6 +2742,7 @@
  
  #ifdef TERM_HELP
  START_HELP(jpeg)
@@ -2551,7 +2616,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
  "1 jpeg",
  "?commands set terminal jpeg",
  "?set terminal jpeg",
-@@ -2722,6 +2806,55 @@
+@@ -2706,6 +2790,55 @@
  " Blank space at the edges of the finished plot may be trimmed using the `crop`",
  " option, resulting in a smaller final image size. Default is `nocrop`.",
  ""
@@ -2607,7 +2672,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
  END_HELP(jpeg)
  #endif /* TERM_HELP */
  #endif /* HAVE_GD_JPEG */
-@@ -2831,6 +2964,7 @@
+@@ -2813,6 +2946,7 @@
  
  #ifdef TERM_HELP
  START_HELP(gif)
@@ -2615,7 +2680,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
  "1 gif",
  "?commands set terminal gif",
  "?set terminal gif",
-@@ -2927,6 +3061,111 @@
+@@ -2909,6 +3043,111 @@
  " frames of the animation sequence are created by the script file animate2.dem",
  " from the standard collection of demos.",
  ""
@@ -2727,7 +2792,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
  END_HELP(gif)
  #endif /* TERM_HELP */
  #endif /* HAVE_GD_GIF */
-@@ -3019,6 +3258,7 @@
+@@ -2999,6 +3238,7 @@
  
  #ifdef TERM_HELP
  START_HELP(sixelgd)
@@ -2735,10 +2800,10 @@ diff -ru term/gd.trm.ORG term/gd.trm
  "1 sixelgd",
  "?commands set terminal sixelgd",
  "?set terminal sixelgd",
-@@ -3077,6 +3317,69 @@
+@@ -3057,6 +3297,69 @@
  " terminals.  The later two support the `truecolor` mode using 256 sixel",
  " colors out of box. Distributed copies of xterm may or may not have been",
- " configured to support sixel graphics and 256 colors."
+ " configured to support sixel graphics and may be limited to 16 colors."
 +#else /* JAPANESE_DOC */
 +"1 sixelgd",
 +"?commands set terminal sixelgd",
@@ -2749,7 +2814,7 @@ diff -ru term/gd.trm.ORG term/gd.trm
 +"?sixelgd",
 +" 書式:",
 +"       set terminal sixelgd",
-+"              {{no}enhanced}",
++"              {{no}enhanced} {{no}truecolor}",
 +"              {{no}transparent} {rounded|butt}",
 +"              {linewidth <lw>} {dashlength <dl>}",
 +"              {tiny | small | medium | large | giant}",
@@ -2799,16 +2864,16 @@ diff -ru term/gd.trm.ORG term/gd.trm
 +" この出力形式は、xterm, mlterm, mintty ターミナルではテストされ、動作確",
 +" 認されています。最後の 2 つでは、256 色の sixel カラーを丸々使用する",
 +" `truecolor` モードもサポートしますが、配布されている xterm は、sixel",
-+" グラフィックスと 256 色をサポートするものであるかもしれませんし、そう",
-+" でないかもしれません。"
++" グラフィックスをサポートする/しないように作られたものかもしれませんし、",
++" 16 色に制限されているかもしれません。"
 +#endif /* JAPANESE_DOC */
  END_HELP(sixelgd)
  #endif /* TERM_HELP */
  #endif /* WITH_GD_SIXEL */
 diff -ru term/ggi.trm.ORG term/ggi.trm
---- term/ggi.trm.ORG	2019-11-26 12:53:05.941639000 +0900
-+++ term/ggi.trm	2019-11-26 12:54:03.403558000 +0900
-@@ -1510,6 +1510,7 @@
+--- term/ggi.trm.ORG	2020-06-08 18:02:46.692957000 +0900
++++ term/ggi.trm	2020-06-08 18:03:43.593391000 +0900
+@@ -1508,6 +1508,7 @@
  
  #ifdef TERM_HELP
  START_HELP(ggi)
@@ -2816,7 +2881,7 @@ diff -ru term/ggi.trm.ORG term/ggi.trm
  "1 ggi",
  "?commands set terminal ggi",
  "?set terminal ggi",
-@@ -1543,5 +1544,42 @@
+@@ -1541,5 +1542,42 @@
  "    set term ggi acc 10",
  "    set term ggi acc 1 mode V1024x768",
  "    set term ggi V1024x768"
@@ -2860,9 +2925,9 @@ diff -ru term/ggi.trm.ORG term/ggi.trm
  END_HELP(ggi)
  #endif
 diff -ru term/gpic.trm.ORG term/gpic.trm
---- term/gpic.trm.ORG	2019-11-26 12:53:05.941432000 +0900
-+++ term/gpic.trm	2019-11-26 12:54:03.404011000 +0900
-@@ -294,6 +294,7 @@
+--- term/gpic.trm.ORG	2020-06-08 18:02:46.692034000 +0900
++++ term/gpic.trm	2020-06-08 18:03:43.593995000 +0900
+@@ -291,6 +291,7 @@
  
  #ifdef TERM_HELP
  START_HELP(gpic)
@@ -2870,7 +2935,7 @@ diff -ru term/gpic.trm.ORG term/gpic.trm
  "1 gpic",
  "?commands set terminal gpic",
  "?set terminal gpic",
-@@ -350,5 +351,65 @@
+@@ -347,5 +348,65 @@
  "",
  "       set terminal gpic x y",
  ""
@@ -2937,9 +3002,9 @@ diff -ru term/gpic.trm.ORG term/gpic.trm
  END_HELP(gpic)
  #endif /* TERM_HELP */
 diff -ru term/grass.trm.ORG term/grass.trm
---- term/grass.trm.ORG	2019-11-26 12:53:05.953476000 +0900
-+++ term/grass.trm	2019-11-26 12:54:03.404524000 +0900
-@@ -624,6 +624,7 @@
+--- term/grass.trm.ORG	2020-06-08 18:02:46.774438000 +0900
++++ term/grass.trm	2020-06-08 18:03:43.594502000 +0900
+@@ -601,6 +601,7 @@
  
  #ifdef TERM_HELP
  START_HELP(grass)
@@ -2947,7 +3012,7 @@ diff -ru term/grass.trm.ORG term/grass.trm
  "1 grass",
  "?commands set terminal grass",
  "?set terminal grass",
-@@ -636,5 +637,19 @@
+@@ -613,5 +614,19 @@
  " GRASS geographic information system.  Contact grassp-list@moon.cecer.army.mil",
  " for more information.  Pages are written to the current frame of the GRASS",
  " Graphics Window.  There are no options."
@@ -2968,9 +3033,9 @@ diff -ru term/grass.trm.ORG term/grass.trm
  END_HELP(grass)
  #endif
 diff -ru term/hp26.trm.ORG term/hp26.trm
---- term/hp26.trm.ORG	2019-11-26 12:53:05.953012000 +0900
-+++ term/hp26.trm	2019-11-26 12:54:03.405063000 +0900
-@@ -691,6 +691,7 @@
+--- term/hp26.trm.ORG	2020-06-08 18:02:46.736888000 +0900
++++ term/hp26.trm	2020-06-08 18:03:43.595032000 +0900
+@@ -689,6 +689,7 @@
  
  #ifdef TERM_HELP
  START_HELP(hp2623a)
@@ -2978,7 +3043,7 @@ diff -ru term/hp26.trm.ORG term/hp26.trm
  "1 hp2623a",
  "?commands set terminal hp2623a",
  "?set terminal hp2623a",
-@@ -700,5 +701,16 @@
+@@ -698,5 +699,16 @@
  "?hp2623a",
  " The `hp2623a` terminal driver supports the Hewlett Packard HP2623A.  It has",
  " no options."
@@ -2996,9 +3061,9 @@ diff -ru term/hp26.trm.ORG term/hp26.trm
  END_HELP(hp2623a)
  #endif
 diff -ru term/hp2648.trm.ORG term/hp2648.trm
---- term/hp2648.trm.ORG	2019-11-26 12:53:05.953402000 +0900
-+++ term/hp2648.trm	2019-11-26 12:54:03.405460000 +0900
-@@ -188,6 +188,7 @@
+--- term/hp2648.trm.ORG	2020-06-08 18:02:46.763874000 +0900
++++ term/hp2648.trm	2020-06-08 18:03:43.595406000 +0900
+@@ -185,6 +185,7 @@
  
  #ifdef TERM_HELP
  START_HELP(hp2648)
@@ -3006,7 +3071,7 @@ diff -ru term/hp2648.trm.ORG term/hp2648.trm
  "1 hp2648",
  "?commands set terminal hp2648",
  "?set terminal hp2648",
-@@ -197,5 +198,16 @@
+@@ -194,5 +195,16 @@
  "?hp2648",
  " The `hp2648` terminal driver supports the Hewlett Packard HP2647 and HP2648.",
  " It has no options."
@@ -3024,9 +3089,9 @@ diff -ru term/hp2648.trm.ORG term/hp2648.trm
  END_HELP(hp2648)
  #endif
 diff -ru term/hp500c.trm.ORG term/hp500c.trm
---- term/hp500c.trm.ORG	2019-11-26 12:53:05.957500000 +0900
-+++ term/hp500c.trm	2019-11-26 12:54:03.405943000 +0900
-@@ -527,6 +527,7 @@
+--- term/hp500c.trm.ORG	2020-06-08 18:02:46.884192000 +0900
++++ term/hp500c.trm	2020-06-08 18:03:43.595872000 +0900
+@@ -516,6 +516,7 @@
  
  #ifdef TERM_HELP
  START_HELP(hp500c)
@@ -3034,7 +3099,7 @@ diff -ru term/hp500c.trm.ORG term/hp500c.trm
  "1 hp500c",
  "?commands set terminal hp500c",
  "?set terminal hp500c",
-@@ -545,5 +546,26 @@
+@@ -534,5 +535,26 @@
  " or \"tiff\".  Any other inputs are replaced by the defaults, which are 75 dpi",
  " and no compression.  Rasterization at the higher resolutions may require a",
  " large amount of memory."
@@ -3062,18 +3127,18 @@ diff -ru term/hp500c.trm.ORG term/hp500c.trm
  END_HELP(hp500c)
  #endif /* TERM_HELP */
 diff -ru term/hpgl.trm.ORG term/hpgl.trm
---- term/hpgl.trm.ORG	2019-11-26 12:53:05.952770000 +0900
-+++ term/hpgl.trm	2019-11-26 12:54:03.407255000 +0900
-@@ -2611,6 +2611,7 @@
- #endif /* TERM_PROTO_ONLY */
+--- term/hpgl.trm.ORG	2020-06-08 18:02:46.735760000 +0900
++++ term/hpgl.trm	2020-06-08 18:03:43.597371000 +0900
+@@ -3280,6 +3280,7 @@
+ 
  #ifdef TERM_HELP
  START_HELP(hpgl)
 +#ifndef JAPANESE_DOC
  "1 hpgl",
  "?commands set terminal hpgl",
  "?set terminal hpgl",
-@@ -2688,5 +2689,86 @@
- " to bother with `set encoding`.",
+@@ -3310,9 +3311,42 @@
+ " is equivalent to the previous `hp7580b` terminal."
  "",
  " HPGL graphics can be imported by many software packages."
 +#else /* JAPANESE_DOC */
@@ -3084,12 +3149,6 @@ diff -ru term/hpgl.trm.ORG term/hpgl.trm
 +"?terminal hpgl",
 +"?term hpgl",
 +"?hpgl",
-+"?commands set terminal pcl5",
-+"?set terminal pcl5",
-+"?set term pcl5",
-+"?terminal pcl5",
-+"?term pcl5",
-+"?pcl5",
 +" `hpgl` ドライバは HP7475A プロッタのような装置用の HPGL 出力を行ないま",
 +" す。これは 2 つの設定可能なオプションを持ちます: それはペンの数と `eject`",
 +" オプションで、\"eject\" は描画後にプロッタにページを排出させるよう指示し",
@@ -3110,59 +3169,106 @@ diff -ru term/hpgl.trm.ORG term/hpgl.trm
 +"",
 +"       set terminal hpgl 4",
 +"",
-+" は、以前の `hp7580b` ドライバと同等です。",
++" は、以前の `hp7580b` ドライバと同等です。"
 +"",
-+" `pcl5` ドライバは、Hewlett-Packard Designjet 750C、Hewlett-Packard",
-+" Laserjet III, Hewlett-Packard Laserjet IV のようなプロッタをサポートし",
-+" ます。これは実際には HPGL-2 を使用しているのですが、装置間で名前の衝突",
-+" があります。このドライバにはいくつかのオプションがありますが、それらは",
-+" 以下に示した順序で指定しなければいけません:",
++" HPGL グラフィックデータは、多くのソフトウェアで取り込むことができます。"
++#endif /* JAPANESE_DOC */
+ END_HELP(hpgl)
+ 
+ START_HELP(pcl5)
++#ifndef JAPANESE_DOC
+ "1 pcl5",
+ "?commands set terminal pcl5",
+ "?set terminal pcl5",
+@@ -3385,5 +3419,84 @@
+ " Some enhanced text features (phantom box, overprinting) require using PCL",
+ " features in addition to HP-GL/2. This conforms to the specs but may not",
+ " work with your printer or software."
++#else /* JAPANESE_DOC */
++"1 pcl5",
++"?commands set terminal pcl5",
++"?set terminal pcl5",
++"?set term pcl5",
++"?terminal pcl5",
++"?term pcl5",
++"?pcl5",
++" `|pcl5` ドライバは、PCL5e/PCL5c プリンタをサポートします。これは、ほぼ",
++" HP-GL/2 ベクタ形式を使用しています。",
 +"",
 +" 書式:",
-+"       set terminal pcl5 {mode <mode>} {<plotsize>}",
-+"           {{color {<number_of_pens>}} | monochrome} {solid | dashed}",
-+"           {font <font>} {size <fontsize>} {pspoints | nopspoints}",
++"       set terminal pcl5 {<mode>} {{no}enhanced}",
++"           {size <plotsize> | size <width>{unit},<height>{unit}}",
++"           {font \"<fontname>,<size>\"} {pspoints | nopspoints}",
++"           {fontscale <scale>} {pointsize <scale>} {linewidth <scale}",
++"           {rounded|butt} {color <number_of_pens>}",
 +"",
 +" <mode> は `landscape` か `portrait` です。<plotsize> はグラフの物理的",
 +" な描画サイズで、それは以下のうちのいずれかです: `letter` は標準の",
 +" (8 1/2\" X 11\") 出力、`legal` は (8 1/2\" X 14\") 出力、`noextended` は",
 +" (36\" X 48\") 出力 (letter サイズ比)、`extended` は (36\" X 55\") 出力",
-+" (ほぼ legal サイズ比)。`color` は複数のペン (すなわちカラー) 描画用で",
-+" <number_of_pens> はカラー出力で使用されるペンの本数 (すなわち色数) で",
-+" す。`monochrome` は 1 本のペン (例えば黒) の描画です。`solid` は全ての",
-+" 線を実線で描き、`dashed` は異なる点線や鎖線パターンで線を描き分けます。",
-+" <font> は `stick`, `univers`, `cg_times`, `zapf_dingbats`, `antique_olive`,",
-+" `arial`, `courier`, `garamond_antigua`, `letter_gothic`, `cg_omega`,",
-+" `albertus`, `times_new_roman`, `clarendon`, `coronet`, `marigold`,",
-+" `truetype_symbols`, `wingdings` のいずれかです。<fontsize> はポイント",
-+" 単位でのフォントの大きさです。点の種類 (point type) は、`nopspoints` を",
-+" 指定することで標準的なデフォルトの設定から選択できるようになりますが、",
-+" `pspoints` を指定すると postscript terminal と同じ点の種類の設定から",
-+" 選択できるようになります。",
++" (ほぼ legal サイズ比)、`a4` は (296mm x 210mm) 出力です。さらに、明示的",
++" にキャンバスサイズを `width`, `height` オプションで指定することもできま",
++" す。単位のデフォルトは `in` です。サイズのデフォルトは `letter` です。",
++"",
++" <fontname> は stick, univers (デフォルト), albertus, antique_olive,",
++" arial, avant_garde_gothic, bookman, zapf_chancery, clarendon, coronet,",
++" courier, courier_ps, cg_times, garamond_antigua, helvetica,",
++" helvetica_narrow, letter_gothic, marigold, new_century_schlbk,",
++" cg_omega, palatino, times_new_roman, times_roman, zapf_dingbats,",
++" truetype_symbols, wingdings のいずれかです。フォント名では大文字小文字",
++" は区別されず、下線はスペースかダッシュに置き換えられるかまたは取り除か",
++" れます。<fontsize> はポイント単位でのフォントの大きさです。",
++"",
++" 点の種類 (point type) は、`nopspoints` を指定することで制限されたデフォ",
++" ルトの組を使用できますが、`pspoints` を指定すると postscript 出力形式と",
++" 同じ点種の組を使用することができるようになります。",
++"",
++" オプション `butt` (デフォルト) は尖った端と角張った接合部を持つ線を使用",
++" し、`rounded` は線の端や接合部を丸くします。",
++"",
++" 線幅や点、フォントのサイズは、それぞれオプション `linewidth`,",
++" `pointscale`, `fontscale` で変更できます。",
++"",
++" `color` は、グラフ内で使用するペンの数 <number_of_pens> を指定します。",
++" デフォルトは 8 で、最小は 2 です。",
 +"",
 +" これらのオプションのいくつかの組み込まれたサポートは、プリンタに依存す",
 +" ることに注意してください。例えば全てのフォントは恐らく HP Laserjet IV",
 +" ではサポートされているでしょうが、HP Laserjet III と Designjet 750C で",
 +" は 2,3 (例えば univers, stick) がサポートされているのみでしょう。",
-+" また、laserjet は白黒の出力装置なので、それらではカラーも明らかに使え",
++" また、白黒の出力装置ではもちろんカラーも使えませんが、新しい物ならそれ",
++" をグレイスケールでやってくれるでしょう。",
++"",
++" デフォルト: landscape, a4, 8 色, univers, 12 point, pspoints, butt,",
++"             スケーリングなし",
++"",
++" `pcl5` 出力形式は、`encoding` の設定に合うフォントを要求しようとします。",
++" これは最高の優先度を持つので、結果的に違うフォントの見た目になってしま",
++" かもしれないことに注意してください。この出力ドライバのデフォルトの",
++"  `encoding` は、`HP Roman-8` です。",
++"",
++" 制限:",
++"",
++" この出力ドライバは、透過性のアルファ値はサポートしていません。透過型の",
++" 塗り潰しは陰影パターンによる疑似的なものです。箱付き文字列は実装してい",
 +" ません。",
 +"",
-+" デフォルト: landscape, noextended, color (6 pens), solid, univers, 12",
-+"             point, nopspoints",
++" UTF-8 のサポートも制限があります。HP-GL/2 で UTF-8 出力に対するラベルモ",
++" ードが欠けているため、このドライバは 8bit 文字が含まれている文字列に対",
++" しては PCL に戻ります。UTF-8 文字列の回転は、0, 90, 180, 270 度の角のみ",
++" に制限されます。垂直方向の位置合わせも、フォントによっては効かなくなり",
++" えます。",
 +"",
-+" `pcl5` では国際的文字セットはプリンタで扱われますので、テキスト文字列",
-+" に適切な 8-bit 文字コードを入れるだけで、わざわざ `set encoding` で邪",
-+" 魔をする必要はありません。",
-+"",
-+" HPGL グラフィックは多くのソフトウェアパッケージで取り込むことが可能で",
-+" す。"
++" 拡張文字列のいくつかの機能 (空ボックスや重ね書き) は、HP-GL/2 に加えて",
++"  PCL の機能を使うことが必要になります。それは、その能力を持つものには合",
++" いますが、あなたのプリンタやソフトウェアでは機能しないかもしれません。"
 +#endif /* JAPANESE_DOC */
- END_HELP(hpgl)
+ END_HELP(pcl5)
  #endif /* TERM_HELP */
 diff -ru term/hpljii.trm.ORG term/hpljii.trm
---- term/hpljii.trm.ORG	2019-11-26 12:53:05.954188000 +0900
-+++ term/hpljii.trm	2019-11-26 12:54:03.407753000 +0900
-@@ -401,6 +401,7 @@
+--- term/hpljii.trm.ORG	2020-06-08 18:02:46.793329000 +0900
++++ term/hpljii.trm	2020-06-08 18:03:43.597851000 +0900
+@@ -391,6 +391,7 @@
  
  #ifdef TERM_HELP
  START_HELP(hpljii)
@@ -3170,7 +3276,7 @@ diff -ru term/hpljii.trm.ORG term/hpljii.trm
  "1 hpljii",
  "?commands set terminal hpljii",
  "?set terminal hpljii",
-@@ -427,5 +428,34 @@
+@@ -417,5 +418,34 @@
  "",
  " The `hp500c` terminal is similar to `hpdj`; `hp500c` additionally supports",
  " color and compression."
@@ -3206,9 +3312,9 @@ diff -ru term/hpljii.trm.ORG term/hpljii.trm
  END_HELP(hpljii)
  #endif /* TERM_HELP */
 diff -ru term/hppj.trm.ORG term/hppj.trm
---- term/hppj.trm.ORG	2019-11-26 12:53:05.957196000 +0900
-+++ term/hppj.trm	2019-11-26 12:54:03.408161000 +0900
-@@ -273,6 +273,7 @@
+--- term/hppj.trm.ORG	2020-06-08 18:02:46.877830000 +0900
++++ term/hppj.trm	2020-06-08 18:03:43.598256000 +0900
+@@ -268,6 +268,7 @@
  
  #ifdef TERM_HELP
  START_HELP(hppj)
@@ -3216,7 +3322,7 @@ diff -ru term/hppj.trm.ORG term/hppj.trm
  "1 hppj",
  "?commands set terminal hppj",
  "?set terminal hppj",
-@@ -288,5 +289,22 @@
+@@ -283,5 +284,22 @@
  "       set terminal hppj {FNT5X9 | FNT9X17 | FNT13X25}",
  "",
  " with the middle-sized font (FNT9X17) being the default."
@@ -3240,9 +3346,9 @@ diff -ru term/hppj.trm.ORG term/hppj.trm
  END_HELP(hppj)
  #endif
 diff -ru term/imagen.trm.ORG term/imagen.trm
---- term/imagen.trm.ORG	2019-11-26 12:53:05.941712000 +0900
-+++ term/imagen.trm	2019-11-26 12:54:03.408761000 +0900
-@@ -886,6 +886,7 @@
+--- term/imagen.trm.ORG	2020-06-08 18:02:46.693245000 +0900
++++ term/imagen.trm	2020-06-08 18:03:43.598849000 +0900
+@@ -884,6 +884,7 @@
  
  #ifdef TERM_HELP
  START_HELP(imagen)
@@ -3250,7 +3356,7 @@ diff -ru term/imagen.trm.ORG term/imagen.trm
  "1 imagen",
  "?commands set terminal imagen",
  "?set terminal imagen",
-@@ -908,5 +909,30 @@
+@@ -906,5 +907,30 @@
  "       set terminal imagen portrait [2,3]",
  "",
  " puts six graphs on the page in three rows of two in portrait orientation."
@@ -3282,9 +3388,9 @@ diff -ru term/imagen.trm.ORG term/imagen.trm
  END_HELP(imagen)
  #endif
 diff -ru term/kyo.trm.ORG term/kyo.trm
---- term/kyo.trm.ORG	2019-11-26 12:53:05.942249000 +0900
-+++ term/kyo.trm	2019-11-26 12:54:03.409150000 +0900
-@@ -204,6 +204,7 @@
+--- term/kyo.trm.ORG	2020-06-08 18:02:46.700851000 +0900
++++ term/kyo.trm	2020-06-08 18:03:43.599238000 +0900
+@@ -201,6 +201,7 @@
  
  #ifdef TERM_HELP
  START_HELP(kyo)
@@ -3292,7 +3398,7 @@ diff -ru term/kyo.trm.ORG term/kyo.trm
  "1 kyo",
  "?commands set terminal kyo",
  "?set terminal kyo",
-@@ -220,5 +221,24 @@
+@@ -217,5 +218,24 @@
  " The `kyo` and `prescribe` terminal drivers support the Kyocera laser printer.",
  " The only difference between the two is that `kyo` uses \"Helvetica\" whereas",
  " `prescribe` uses \"Courier\".  There are no options."
@@ -3318,9 +3424,9 @@ diff -ru term/kyo.trm.ORG term/kyo.trm
  END_HELP(kyo)
  #endif
 diff -ru term/latex.trm.ORG term/latex.trm
---- term/latex.trm.ORG	2019-11-26 12:53:05.941253000 +0900
-+++ term/latex.trm	2019-11-26 12:54:03.409849000 +0900
-@@ -955,6 +955,7 @@
+--- term/latex.trm.ORG	2020-06-08 18:02:46.691470000 +0900
++++ term/latex.trm	2020-06-08 18:03:43.600293000 +0900
+@@ -1164,6 +1164,7 @@
  
  #ifdef TERM_HELP
  START_HELP(latex)
@@ -3328,7 +3434,7 @@ diff -ru term/latex.trm.ORG term/latex.trm
  "1 latex",
  "?commands set terminal emtex",
  "?set terminal emtex",
-@@ -1012,5 +1013,67 @@
+@@ -1234,5 +1235,80 @@
  "        set xlabel '[t]{\\LaTeX\\ -- $ \\gamma $}'",
  " The other label -- account for long ticlabels:",
  "        set ylabel '[r]{\\LaTeX\\ -- $ \\gamma $\\rule{7mm}{0pt}}'"
@@ -3346,9 +3452,17 @@ diff -ru term/latex.trm.ORG term/latex.trm
 +"?terminal latex",
 +"?term latex",
 +"?latex",
++" 注意: 古い (legacy) 出力形式 (デフォルトではビルドされない)。",
++" latex, emtex, eepic, tpic 出力形式は、古い版の gnuplot で、単純な線と点",
++" よりはましなグラフィックスタイルを最小限サポートするものとして提供して",
++" いました。これらは、`pict2e` 出力形式で直ちに置き換えられます。より有能",
++" な TeX/LaTeX 用の出力形式については、以下参照: `cairolatex`, `context`,",
++" `epslatex`, `mp`, `pstricks`, `tikz`。",
++"",
 +" 書式:",
 +"       set terminal {latex | emtex} {default | {courier|roman} {<fontsize>}}",
 +"                    {size <XX>{unit}, <YY>{unit}} {rotate | norotate}",
++"                    {color | monochrome}",
 +"",
 +" デフォルトでは、それを埋め込む文書のフォントの設定を引き継ぎますが、代",
 +" わりに Courier (cmtt) か Roman (cmr) フォントのいずれかにするオプショ",
@@ -3379,9 +3493,14 @@ diff -ru term/latex.trm.ORG term/latex.trm
 +" のサイズの単位は inch ですが、他の単位を使うことも可能です (現在は cm",
 +" のみ)。",
 +"",
-+" 'rotate' を指定すると、文字列の回転、特に y 軸のラベルの回転が可能にな",
++" `rotate` を指定すると、文字列の回転、特に y 軸のラベルの回転が可能にな",
 +" ります (graphics か graphicx パッケージが必要)。その場合、y 軸ラベルを",
-+" '積み上げ型' にする仕組みは停止されます。",
++" '積み上げ型' にする仕組みは停止されます。これは、行出力の品質に関する重",
++" 要な改良でもあり、バージョン 5.3 からはデフォルトになっています。",
++"",
++" オプション `monochrome` は黒と白の描画要素のみを使用しますが、`color`",
++" はカラー化します。その際、あなたの LaTeX 文書のプリアンブルで、color、",
++" または xcolor パッケージを読み込ませる必要があります。",
 +"",
 +" 例:",
 +" 見出しの位置合わせに関して:",
@@ -3396,40 +3515,92 @@ diff -ru term/latex.trm.ORG term/latex.trm
 +#endif /* JAPANESE_DOC */
  END_HELP(latex)
  #endif /* TERM_TABLE */
-diff -ru term/linux.trm.ORG term/linux.trm
---- term/linux.trm.ORG	2019-11-26 12:53:05.954608000 +0900
-+++ term/linux.trm	2019-11-26 12:54:03.410330000 +0900
-@@ -451,6 +451,7 @@
- 
+diff -ru term/latex_old.h.ORG term/latex_old.h
+--- term/latex_old.h.ORG	2020-06-08 18:02:46.736411000 +0900
++++ term/latex_old.h	2020-06-08 18:03:43.600651000 +0900
+@@ -5,6 +5,7 @@
+  */
+ #ifdef TERM_HELP
+ START_HELP(latex)
++#ifndef JAPANESE_DOC
+ "1 latex",
+ "?set terminal latex",
+ "?set term latex",
+@@ -29,5 +30,31 @@
+ "",
+ " (5) Others, see `context`, `mf` (metafont).",
+ ""
++#else /* JAPANESE_DOC */
++"1 latex",
++"?set terminal latex",
++"?set term latex",
++"?terminal latex",
++"?term latex",
++"?latex",
++" gnuplot は、TeX/LaTeX での利用のための様々な出力形式を提供しています。",
++"",
++" (1) PostScript の使用に基づく TeX/LaTeX 互換の出力形式",
++" 以下参照: `epslatex`, `pslatex`, `mp` (metapost), `pstricks`。",
++"",
++" (2) cairo グラフィックに基づく TeX/LaTeX 互換の出力形式",
++" 以下参照: `cairolatex`。",
++"",
++" (3) `tikz` 出力形式は、外部 lua スクリプト (以下参照: `lua`) を用いて",
++" PGF と TikZ パッケージ用のファイルを生成します。",
++" 出力形式オプションを見るには、`set term tikz help` としてください。",
++"",
++" (4) `pict2e` 出力形式 (バージョン 5.4 での新機能) は昔の gnuplot の古い",
++" 出力形式 `latex`, `emtex`, `eepic`, `tpic` に置き換わるものです。以下参",
++" 照: `pict2e`。",
++"",
++" (5) その他は、以下参照: `context`, `mf` (metafont)。",
++""
++#endif /* JAPANESE_DOC */
+ END_HELP(latex)
+ #endif
+diff -ru term/linux-vgagl.trm.ORG term/linux-vgagl.trm
+--- term/linux-vgagl.trm.ORG	2020-06-08 18:02:46.700354000 +0900
++++ term/linux-vgagl.trm	2020-06-08 18:03:43.600993000 +0900
+@@ -1,5 +1,6 @@
  #ifdef TERM_HELP
  START_HELP(linux)
 +#ifndef JAPANESE_DOC
- "1 linux",
- "?commands set terminal linux",
+ "1 linux console",
  "?set terminal linux",
-@@ -463,5 +464,19 @@
- " environment variable GSVGAMODE for the default mode; if not set, it uses",
- " 1024x768x256 as default mode or, if that is not possible, 640x480x16",
- " (standard VGA)."
+ "?set terminal vgagl",
+@@ -20,5 +21,29 @@
+ " run gnuplot and select a terminal with sixel output. See `sixelgd`.",
+ " As a fall-back option you could use `set term dumb`, but sixel graphics",
+ " are much nicer."
 +#else /* JAPANESE_DOC */
-+"1 linux",
-+"?commands set terminal linux",
++"1 linux cosole",
 +"?set terminal linux",
-+"?set term linux",
-+"?terminal linux",
-+"?term linux",
-+"?linux",
-+" 非推奨 (gnuplot の次のリリースでは削除予定)。",
-+" `linux` ドライバには指定するオプションは何もありません。それはデフォル",
-+" トのモード用に環境変数 GSVGAMODE を参照します。もしそれが設定されてい",
-+" なければ 1024x768x256 をデフォルトとして使用しますが、それができなけれ",
-+" ば 640x480x16 (標準の VGA) とします。"
++"?set terminal vgagl",
++"?linux console",
++"?console",
++"=linux console",
++"=console",
++"=sixel",
++"=vgagl",
++"=yaft",
++" 古いバージョンの gnuplot では、linux コンソール上、すなわち X11 がない",
++" か、または他のウィンドウ環境でグラフィックスを表示するためには `linux`",
++" か `vgagl` の特別な出力形式が必要でしたが、これらの出力形式は既に廃棄さ",
++" れています。",
++"",
++" 現在、gnuplot を linux コンソールで実行するための推奨する方法は、sixel",
++" グラフィックをサポートする yaft (https://github.com/uobikiemukot/yaft)",
++" のようなコンソールターミナルエミュレータを使うことです。yaft をコンソー",
++" ルターミナルとして使用すれば、gnuplot を実行し、sixel 出力を行う出力形",
++" 式を選択できます。以下参照: `sixelgd`。",
++" 最終的な選択肢として、`set term dumb` を使用することも可能ですが、sixel",
++" グラフィックスの方がはるかにいいでしょう。"
 +#endif /* JAPANESE_DOC */
  END_HELP(linux)
  #endif
 diff -ru term/lua/gnuplot-tikz-ja.help.ORG term/lua/gnuplot-tikz-ja.help
---- term/lua/gnuplot-tikz-ja.help.ORG	2019-11-26 12:54:28.396357000 +0900
-+++ term/lua/gnuplot-tikz-ja.help	2019-11-26 12:54:28.394581000 +0900
+--- term/lua/gnuplot-tikz-ja.help.ORG	2020-06-08 18:08:43.107147000 +0900
++++ term/lua/gnuplot-tikz-ja.help	2020-06-08 18:08:43.086170000 +0900
 @@ -0,0 +1,181 @@
 +/* $Id: gnuplot-tikz-ja.help,v 1.3 2019-08-05 18:06:42+09 shige Exp $ */
 +#ifdef JAPANESE_DOC
@@ -3613,9 +3784,9 @@ diff -ru term/lua/gnuplot-tikz-ja.help.ORG term/lua/gnuplot-tikz-ja.help
 +""
 +#endif /* JAPANESE_DOC */
 diff -ru term/lua.trm.ORG term/lua.trm
---- term/lua.trm.ORG	2019-11-26 12:53:05.952869000 +0900
-+++ term/lua.trm	2019-11-26 12:54:03.411525000 +0900
-@@ -1489,6 +1489,7 @@
+--- term/lua.trm.ORG	2020-06-08 18:02:46.736232000 +0900
++++ term/lua.trm	2020-06-08 18:03:43.602146000 +0900
+@@ -1480,6 +1480,7 @@
  
  #ifdef TERM_HELP
  START_HELP(lua)
@@ -3623,7 +3794,7 @@ diff -ru term/lua.trm.ORG term/lua.trm
  "1 lua",
  "?commands set terminal lua",
  "?set terminal lua",
-@@ -1515,12 +1516,45 @@
+@@ -1506,12 +1507,45 @@
  " All arguments will be provided to the selected script for further",
  " evaluation. E.g. 'set term lua tikz help' will cause the script itself",
  " to print additional help on options and choices for the script.",
@@ -3669,7 +3840,7 @@ diff -ru term/lua.trm.ORG term/lua.trm
  "1 tikz",
  "?commands set terminal tikz",
  "?set terminal tikz",
-@@ -1533,5 +1567,19 @@
+@@ -1524,5 +1558,19 @@
  " `set term tikz` is a short form of the command `set term lua tikz`.",
  " See `term lua` for more information.  Use the command `set term tikz help`",
  " to print terminal options."
@@ -3690,9 +3861,9 @@ diff -ru term/lua.trm.ORG term/lua.trm
  END_HELP(tikz)
  #endif /* TERM_HELP */
 diff -ru term/metafont.trm.ORG term/metafont.trm
---- term/metafont.trm.ORG	2019-11-26 12:53:05.954274000 +0900
-+++ term/metafont.trm	2019-11-26 12:54:03.412145000 +0900
-@@ -540,6 +540,7 @@
+--- term/metafont.trm.ORG	2020-06-08 18:02:46.793597000 +0900
++++ term/metafont.trm	2020-06-08 18:03:43.602721000 +0900
+@@ -538,6 +538,7 @@
  
  #ifdef TERM_HELP
  START_HELP(mf)
@@ -3700,7 +3871,7 @@ diff -ru term/metafont.trm.ORG term/metafont.trm
  "1 mf",
  "?commands set terminal mf",
  "?set terminal mf",
-@@ -636,5 +637,103 @@
+@@ -634,5 +635,103 @@
  " saves a lot of TeX memory.  One last advantage of using the METAFONT driver",
  " is that the DVI file really remains device independent, because no \\special",
  " commands are used as in the eepic and tpic drivers."
@@ -3805,9 +3976,9 @@ diff -ru term/metafont.trm.ORG term/metafont.trm
  END_HELP(mf)
  #endif /* TERM_HELP */
 diff -ru term/metapost.trm.ORG term/metapost.trm
---- term/metapost.trm.ORG	2019-11-26 12:53:05.941029000 +0900
-+++ term/metapost.trm	2019-11-26 12:54:03.412952000 +0900
-@@ -1049,6 +1049,7 @@
+--- term/metapost.trm.ORG	2020-06-08 18:02:46.690601000 +0900
++++ term/metapost.trm	2020-06-08 18:03:43.603536000 +0900
+@@ -1057,6 +1057,7 @@
  
  #ifdef TERM_HELP
  START_HELP(mp)
@@ -3815,7 +3986,7 @@ diff -ru term/metapost.trm.ORG term/metapost.trm
  "1 mp",
  "?commands set terminal mpost",
  "?set terminal mp",
-@@ -1228,5 +1229,200 @@
+@@ -1236,5 +1237,200 @@
  " built-in size changing commands can be used for maximum flexibility. Be sure",
  " to set the appropriate MP configuration variable to force Metapost to run",
  " LaTeX instead of plainTeX."
@@ -4017,9 +4188,9 @@ diff -ru term/metapost.trm.ORG term/metapost.trm
  END_HELP(mp)
  #endif				/* TERM_HELP */
 diff -ru term/mif.trm.ORG term/mif.trm
---- term/mif.trm.ORG	2019-11-26 12:53:05.940409000 +0900
-+++ term/mif.trm	2019-11-26 12:54:03.413631000 +0900
-@@ -965,6 +965,7 @@
+--- term/mif.trm.ORG	2020-06-08 18:02:46.680002000 +0900
++++ term/mif.trm	2020-06-08 18:03:43.604190000 +0900
+@@ -963,6 +963,7 @@
  
  #ifdef TERM_HELP
  START_HELP(mif)
@@ -4027,7 +4198,7 @@ diff -ru term/mif.trm.ORG term/mif.trm
  "1 mif",
  "?commands set terminal mif",
  "?set terminal mif",
-@@ -997,5 +998,40 @@
+@@ -995,5 +996,40 @@
  "       set term mif                     # defaults",
  "       set term mif vectors",
  "       set term mif help"
@@ -4069,9 +4240,9 @@ diff -ru term/mif.trm.ORG term/mif.trm
  END_HELP(mif)
  #endif /* TERM_HELP */
 diff -ru term/pbm.trm.ORG term/pbm.trm
---- term/pbm.trm.ORG	2019-11-26 12:53:05.953251000 +0900
-+++ term/pbm.trm	2019-11-26 12:54:03.414114000 +0900
-@@ -483,6 +483,7 @@
+--- term/pbm.trm.ORG	2020-06-08 18:02:46.752827000 +0900
++++ term/pbm.trm	2020-06-08 18:03:43.604667000 +0900
+@@ -478,6 +478,7 @@
  
  #ifdef TERM_HELP
  START_HELP(pbm)
@@ -4079,7 +4250,7 @@ diff -ru term/pbm.trm.ORG term/pbm.trm
  "1 pbm",
  "?commands set terminal pbm",
  "?set terminal pbm",
-@@ -513,5 +514,39 @@
+@@ -508,5 +509,39 @@
  "       set terminal pbm small monochrome                # defaults",
  "       set terminal pbm color medium size 800,600",
  "       set output '| pnmrotate 45 | pnmtopng > tilted.png'  # uses NETPBM"
@@ -4120,9 +4291,9 @@ diff -ru term/pbm.trm.ORG term/pbm.trm
  END_HELP(pbm)
  #endif /* TERM_HELP */
 diff -ru term/pc.trm.ORG term/pc.trm
---- term/pc.trm.ORG	2019-11-26 12:53:05.957916000 +0900
-+++ term/pc.trm	2019-11-26 12:54:03.414585000 +0900
-@@ -546,6 +546,7 @@
+--- term/pc.trm.ORG	2020-06-08 18:02:46.886432000 +0900
++++ term/pc.trm	2020-06-08 18:03:43.605497000 +0900
+@@ -1587,6 +1587,7 @@
  
  #ifdef TERM_HELP
  START_HELP(dospc)
@@ -4130,10 +4301,10 @@ diff -ru term/pc.trm.ORG term/pc.trm
  "1 dospc",
  "?commands set terminal dospc",
  "?set terminal dospc",
-@@ -557,5 +558,18 @@
- " The `dospc` terminal driver supports PCs with arbitrary graphics boards,",
- " which will be automatically detected.  It should be used only if you are",
- " not using the gcc or Zortec C/C++ compilers."
+@@ -1623,5 +1624,43 @@
+ " This terminal supports a maximum of 256 colors. Transparency is not",
+ " available. Thick lines are approximated very crudely, so expect ugly",
+ " output for non-vertical or non-horizontal lines."
 +#else /* JAPANESE_DOC */
 +"1 dospc",
 +"?commands set terminal dospc",
@@ -4143,16 +4314,41 @@ diff -ru term/pc.trm.ORG term/pc.trm
 +"?term dospc",
 +"?dospc",
 +" 注意: 古い (legacy) 出力形式です。",
-+" `dospc` ドライバは  PC の任意のグラフィックボードをサポートし、それら",
-+" を自動検出します。これは、gcc, または Zortec C/C++ コンパイラを使って",
-+" いないときのみ利用可能です。"
++" `dospc` 対話型ドライバは  PC の任意のグラフィックボードをサポートし、そ",
++" れらを自動検出します。これは、OpenWatcom グラフィックライブラリを使用し",
++" ます。",
++"",
++" 書式:",
++"       set terminal dospc",
++"           {{no}{enhanced}}",
++"           {fontscale <scale>} {pointsize <scale>} {linewidth <scale}",
++"           {background <rgbcolor>}",
++"",
++" 線幅や点 (point) やフォントのサイズは、それぞれ `linewidth`,",
++" `pointscale`, `fontscale` オプションを使用することで伸縮できます。",
++"",
++" `background` は、背景色 (デフォルト: black) を指定します。これは、16 色",
++" 以上の色を持つアダプタでのみサポートされています。",
++"",
++" {`no`}`enhanced` は、上付き文字や下付き文字などの拡張文字処理モード機能",
++" のトグルスイッチです。詳細は以下参照: `enhanced text`。",
++"",
++" 特定の VGA グラフィックモードを選択したい場合は、環境変数 PCTRM を",
++" S640, S800, S1024, S1280, S1600 のいずれかに設定してください。",
++" 現時点では、256 色のみの SVGA モードがサポートされていて、他のアダプタ",
++" に対しては解像度は自動的に決定されます。",
++"",
++" 制限:",
++" この出力形式は、最大 256 色をサポートしています。透過は利用できません。",
++" 太い線は、とても粗っぽい近似なので、水平線、鉛直線以外は汚い出力になる",
++" でしょう。"
 +#endif /* JAPANESE_DOC */
  END_HELP(dospc)
  #endif /* TERM_HELP */
 diff -ru term/pdf.trm.ORG term/pdf.trm
---- term/pdf.trm.ORG	2019-11-26 12:53:05.954817000 +0900
-+++ term/pdf.trm	2019-11-26 12:54:03.415515000 +0900
-@@ -1718,6 +1718,7 @@
+--- term/pdf.trm.ORG	2020-06-08 18:02:46.805939000 +0900
++++ term/pdf.trm	2020-06-08 18:06:59.849309000 +0900
+@@ -1716,6 +1716,7 @@
  
  #ifdef TERM_HELP
  START_HELP(pdf)
@@ -4160,7 +4356,7 @@ diff -ru term/pdf.trm.ORG term/pdf.trm
  "1 pdf",
  "?commands set terminal pdf",
  "?set terminal pdf",
-@@ -1763,5 +1764,56 @@
+@@ -1761,5 +1762,56 @@
  " changes this to whatever the user requests. By default the X and Y sizes",
  " are taken to be in inches, but other units are possible (currently only cm).",
  ""
@@ -4177,7 +4373,7 @@ diff -ru term/pdf.trm.ORG term/pdf.trm
 +" [非推奨] この出力形式は、Portable Document Format 形式のファイルを生成",
 +" するのに、フリーではないライブラリ PDFlib (GmbH Munchen)を使用します。",
 +" あなたが、PDFlib の商用ライセンスを持っているのでなければ、そしてそれが",
-+" 提供する特別な機能を必要とするのでなければ、これの代わりに cairopdf 出",
++" 提供する特別な機能を必要とするのでなければ、これの代わりに cairo pdf 出",
 +" 力形式を使用する方がいいでしょう。gnuplot では、wxt や qt のような対話",
 +" 型出力形式での作業中に PDF ファイルを生成させることもできます。",
 +"",
@@ -4217,10 +4413,98 @@ diff -ru term/pdf.trm.ORG term/pdf.trm
 +#endif /* JAPANESE_DOC */
  END_HELP(pdf)
  #endif
+diff -ru term/pict2e.trm.ORG term/pict2e.trm
+--- term/pict2e.trm.ORG	2020-06-08 18:02:46.700667000 +0900
++++ term/pict2e.trm	2020-06-08 18:03:43.607117000 +0900
+@@ -1089,6 +1089,7 @@
+ 
+ #ifdef TERM_HELP
+ START_HELP(pict2e)
++#ifndef JAPANESE_DOC
+ "1 pict2e",
+ "?commands set terminal pict2e",
+ "?set terminal pict2e",
+@@ -1157,5 +1158,76 @@
+ " not offer all options. `gparrows` selects drawing arrows using gnuplot's own",
+ " routine for full functionality instead.",
+ ""
++#else /* JAPANESE_DOC */
++"1 pict2e",
++"?commands set terminal pict2e",
++"?set terminal pict2e",
++"?set term pict2e",
++"?terminal pict2e",
++"?term pict2e",
++"?pict2e",
++" 出力形式 `pict2e` は、picture 環境の LaTeX2e 用の変種を使用します。これ",
++" は、元々の LaTeX picture 環境に基づく出力形式である `latex`, `emtex`,",
++" `tpic`, `eepic` に置き換わるものです。(試験段階)",
++"",
++" この出力形式に代わり、より完全に gnuplot の機能をサポートするものとして",
++" `tikz`, `pstricks`, `cairolatex`, `pslatex`, `epslatex`, `mp` がありま",
++" す。",
++"",
++" 書式:",
++"       set terminal pict2e",
++"                    {font \"{<fontname>}{,<fontsize>}\"}",
++"                    {size <XX>{unit}, <YY>{unit}}",
++"                    {color | monochrome}",
++"                    {linewidth <lw>} {rounded | butt}",
++"                    {texarrows | gparrows} {texpoints | gppoints}",
++"                    {smallpoints | tinypoints | normalpoints}",
++"",
++" この出力形式は、以下の LaTeX 標準パッケージを仮定します: `pict2e`,",
++" `xcolor`, `graphics`/`graphicx`, `amssymb`。pdflatex の場合は、透過のサ",
++" ポートに `transparent` パッケージを使用します。",
++"",
++" デフォルトでは、グラフはこれが埋め込まれる文書のフォント設定を継承しま",
++" すが、オプション `font` でフォントを強制的に、例えば cmtt (Courier) や",
++" cmr (Roman) などの指定したフォントに変更することもできます。その場合、",
++" 特定のフォントサイズにも変更できますが、そうでなければ、fontsize 引数は",
++" その文字列用に必要なスペースを計算するのに使います。",
++" あなたのドライバが、例えば dvips のようには任意のサイズのフォントを利用",
++" できない場合は、標準の 10, 11, 12 ポイントサイズに限定してください。",
++"",
++" グラフのデフォルトサイズは 5inch x 3inch ですが、オプション `size` でこ",
++" れをユーザが希望する任意のサイズに変更できます。デフォルトでは、X と Y",
++" の単位は inch ですが、他の単位も利用できます (現在は cm のみ)。",
++"",
++" `texpoints` は、\"\\Diamond\" や \"\\Box\" のような LaTeX コマンドを使",
++" って点 (point) の記号を書きます。これらは latexsym パッケージで提供され、",
++" これは LaTeX の基本配布物ですので、任意の LaTeX の実装に含まれます。",
++" 他の点記号は、amssymb パッケージの記号を使用します。",
++" `gppoints` では、この出力形式は、代わりに gnuplot の内部ルーチンを使っ",
++" て点記号を描画します。",
++"",
++" オプション `texpoints` では、3 つの異なる点サイズ指定: `normalpoints`,",
++" `smallpoints`, `tinipoints` を選択できます。",
++"",
++" `color` は、gnuplot に \\color{...} コマンドを生成させ、それによりグラ",
++" フの色付けを行います。このオプションを使用するには、あなたの LaTeX 文書",
++" のプリアンブルに \\usepackage{xcolor} を入れる必要があります。",
++" `monochrome` は、色に関するコマンドを一切出力しません。",
++" 透過色の塗り潰しは、pdflatex を使用すれば利用できます。",
++"",
++" `linewidth` は、線幅の拡大倍率を設定します。",
++" `rounded` は、線の端や接合部を丸くします。`butt` は尖った端と角張った接",
++" 合部を使用し、こちらがデフォルトです。",
++"",
++" `pict2e` は、点線のみサポートし、破線はサポートしていません。",
++" デフォルトの線種はすべて実線です。変更するには、`dashtype` 属性をつけて",
++" `set linetype` を使用してください。",
++"",
++" `texarrows` は、LaTeX コマンドを使用して矢 (`arrow`) を描きますが、これ",
++" はやや短かく、オプションをすべてはサポートしていません。`gparrows` は、",
++" gnuplot 自身のルーチンを用いて矢を描くことを選択しますが、こちらはすべ",
++" ての機能を備えています。",
++""
++#endif /* JAPANESE_DOC */
+ END_HELP(pict2e)
+ #endif /* TERM_HELP */
 diff -ru term/pm.trm.ORG term/pm.trm
---- term/pm.trm.ORG	2019-11-26 12:53:05.940758000 +0900
-+++ term/pm.trm	2019-11-26 12:54:03.416304000 +0900
-@@ -1303,6 +1303,7 @@
+--- term/pm.trm.ORG	2020-06-08 18:02:46.688104000 +0900
++++ term/pm.trm	2020-06-08 18:03:43.607900000 +0900
+@@ -1422,6 +1422,7 @@
  
  #ifdef TERM_HELP
  START_HELP(pm)
@@ -4228,10 +4512,10 @@ diff -ru term/pm.trm.ORG term/pm.trm
  "1 pm",
  "?commands set terminal pm",
  "?set terminal pm",
-@@ -1334,5 +1335,38 @@
- " If `title` is specified, it will be used as the title of the plot window.",
- " It will also be used as the name of the server instance, and will override",
- " the optional numerical argument."
+@@ -1463,5 +1464,48 @@
+ " as gnuplot itself.  You can override that by defining one of the environment",
+ " variables GNUPLOT_DRIVER_DIR or GNUPLOT.  As a last resort the current",
+ " directory and the PATH are tried to locate gnupmdrv.exe."
 +#else /* JAPANESE_DOC */
 +"1 pm",
 +"?commands set terminal pm",
@@ -4246,7 +4530,12 @@ diff -ru term/pm.trm.ORG term/pm.trm
 +" 自身のオンラインヘルプを持っています。",
 +"",
 +" 書式:",
-+"       set terminal pm {server {n}} {persist} {widelines} {enhanced} {\"title\"}",
++"       set terminal pm      {{server} {n} | noserver}",
++"                            {nopersist | persist}",
++"                            {enhanced | noenhanced}",
++"                            {font <fontspec>}",
++"                            {nowidelines | widelines}",
++"                            {{title} \"title\"}",
 +"",
 +" `persist` を指定すると、各グラフはそれぞれ自身のウィンドウを持ち、その",
 +" すべてのウィンドウは `gnuplot` が終了した後も開いたままになります。",
@@ -4263,14 +4552,19 @@ diff -ru term/pm.trm.ORG term/pm.trm
 +"",
 +" `title` を指定すると、それは描画ウィンドウのタイトルとして使われます。",
 +" それはサーバインスタンス名としても使われ、それは追加の数引数を上書きし",
-+" ます。"
++" ます。",
++"",
++" gnuplot とは別のドライバである gnupmdrv.exe の場所は、gnuplot 自身が置",
++" かれているディレクトリを探しますが、それは環境変数 GNUPLOT_DRIVER_DIR",
++" か GNUPLOT を定義することで変更できます。最終的には、gnupmdrv.exe を見",
++" つけるのにはカレントディレクトリと PATH を使用します。"
 +#endif /* JAPANESE_DOC */
  END_HELP(pm)
  #endif /* TERM_HELP */
 diff -ru term/post.trm.ORG term/post.trm
---- term/post.trm.ORG	2019-11-26 12:53:05.953747000 +0900
-+++ term/post.trm	2019-11-26 12:54:03.418978000 +0900
-@@ -4457,6 +4457,7 @@
+--- term/post.trm.ORG	2020-06-08 18:02:46.782819000 +0900
++++ term/post.trm	2020-06-08 18:03:43.610599000 +0900
+@@ -4458,6 +4458,7 @@
   * of "text" that is necessary to avoid errors.
   */
  START_HELP(00psglobal)
@@ -4278,7 +4572,7 @@ diff -ru term/post.trm.ORG term/post.trm
  #define PS_COMMON_OPTS1 \
  "                               {level1 | leveldefault | level3}",\
  "                               {color | colour | monochrome}",\
-@@ -4528,9 +4529,85 @@
+@@ -4529,9 +4530,85 @@
  " actual limits of the plot.",\
  "",
  ""
@@ -4364,7 +4658,7 @@ diff -ru term/post.trm.ORG term/post.trm
  "1 epslatex",
  "?commands set terminal epslatex",
  "?set terminal epslatex",
-@@ -4698,9 +4775,184 @@
+@@ -4699,9 +4776,184 @@
  " by the `header` command.  Thus, you can use `header` to overwrite some of",
  " settings performed using \"gnuplot.cfg\"",
  ""
@@ -4549,7 +4843,7 @@ diff -ru term/post.trm.ORG term/post.trm
  "1 pslatex and pstex",
  "?commands set terminal pslatex",
  "?set terminal pslatex",
-@@ -4780,9 +5032,89 @@
+@@ -4781,9 +5033,89 @@
  "",
  " Linewidths and pointsizes may be changed with `set style line`."
  ""
@@ -4639,7 +4933,7 @@ diff -ru term/post.trm.ORG term/post.trm
  "1 postscript",
  "?commands set terminal postscript",
  "?set terminal postscript",
-@@ -5045,5 +5377,267 @@
+@@ -5048,5 +5380,269 @@
  " other fonts you may have to try both settings.  See also `fontfile`.",
  "",
  ""
@@ -4658,7 +4952,7 @@ diff -ru term/post.trm.ORG term/post.trm
 +"       set terminal postscript {landscape | portrait | eps}",
 +"                               {enhanced | noenhanced}",
 +"                               {defaultplex | simplex | duplex}",
-+"                               {fontfile [add | delete] \"<filename>\"",
++"                               {fontfile {add | delete} \"<filename>\"",
 +"                                | nofontfiles} {{no}adobeglyphnames}",
 +PS_COMMON_OPTS1
 +PS_COMMON_OPTS2
@@ -4760,6 +5054,7 @@ diff -ru term/post.trm.ORG term/post.trm
 +"?term postscript fontfile",
 +"?postscript fontfile",
 +"?fontfile",
++"       set term postscript ... fontfile {add|delete} <filename>",
 +" オプション `fontfile` または `fontfile add` は 1 つのファイル名を引数",
 +" として持ち、そのファイルを postscript 出力内にカプセル化して埋め込み、",
 +" それによって様々な文字列要素 (ラベル、目盛り見出し、タイトル等) をその",
@@ -4777,11 +5072,12 @@ diff -ru term/post.trm.ORG term/post.trm
 +" 対応しますので、複数のフォントファイルを埋め込むためにはこのオプション",
 +" を複数回使って下さい。",
 +"",
-+" フォントファイルは、作業ディレクトリ、そして `set fontpath` で与えられ",
-+" るフォントパス一覧の全てのディレクトリが検索されます。さらに、環境変数",
-+" GNUPLOT_FONTPATH でフォントパスを設定することもできます。それが設定さ",
-+" れていない場合はデフォルトの検索リストが使われますが、これはシステムに",
-+" 依存します。詳細は、以下参照: `set fontpath`。",
++" フォントファイルを見つけるための検索順は以下の通りです。",
++" (1) 絶対パス名、または現在の作業ディレクトリ (カレントディレクトリ)",
++" (2) `set loadpath` で指定したディレクトリのすべて",
++" (3) `set fontpath` で指定したディレクトリ",
++" (4) 環境変数 GNUPLOT_FONTPATH に指定されているディレクトリ",
++" 注意: これは、従来の版の gnuplot からの仕様の「変更」です。",
 +"",
 +" 埋め込まれたフォントファイルを使うには、フォント名 (通常ファイル名と同",
 +" じではありません) を指定する必要があります。対話モードで `fontfile` オ",
@@ -4908,9 +5204,9 @@ diff -ru term/post.trm.ORG term/post.trm
  END_HELP(post)
  #endif /* TERM_HELP */
 diff -ru term/pstricks.trm.ORG term/pstricks.trm
---- term/pstricks.trm.ORG	2019-11-26 12:53:05.954356000 +0900
-+++ term/pstricks.trm	2019-11-26 12:54:03.419578000 +0900
-@@ -685,6 +685,7 @@
+--- term/pstricks.trm.ORG	2020-06-08 18:02:46.794009000 +0900
++++ term/pstricks.trm	2020-06-08 18:03:43.611493000 +0900
+@@ -1283,6 +1283,7 @@
  
  #ifdef TERM_HELP
  START_HELP(pstricks)
@@ -4918,10 +5214,10 @@ diff -ru term/pstricks.trm.ORG term/pstricks.trm
  "1 pstricks",
  "?commands set terminal pstricks",
  "?set terminal pstricks",
-@@ -706,5 +707,29 @@
+@@ -1336,5 +1337,62 @@
+ " see `format specifiers`.",
  "",
- " The first option invokes an ugly hack that gives nicer numbers; the second",
- " has to do with plot scaling.  The defaults are `hacktext` and `nounit`."
+ " Transparency requires support by Ghostscript or conversion to PDF."
 +#else /* JAPANESE_DOC */
 +"1 pstricks",
 +"?commands set terminal pstricks",
@@ -4935,23 +5231,56 @@ diff -ru term/pstricks.trm.ORG term/pstricks.trm
 +" 選択肢の一つです。\"pstricks.sty\" は必要ですが、もちろん PostScript を",
 +" 解釈するプリンタ、または Ghostscript のような変換ソフトも必要です。",
 +"",
-+" PSTricks は anonymous ftp で Princeton.EDU の /pub ディレクトリから取",
-+" 得できます。このドライバは、PSTricks パッケージの全ての能力を使おうと",
-+" などとは全く考えてはいません。",
++" PSTricks は以下にあります。",
++"^ <a href=\"http://tug.org/PSTricks/\">",
++"           http://tug.org/PSTricks/。",
++"^ </a>",
++" このドライバは、PSTricks パッケージの全ての能力を使おうとなどとは全く考",
++" えていません。",
 +"",
 +" 書式:",
-+"       set terminal pstricks {hacktext | nohacktext} {unit | nounit}",
++"       set terminal pstricks",
++"                      {unit | size <XX>{unit},<YY>{unit}}",
++"                      {standalone | input}",
++"                      {blacktext | colortext | colourtext}",
++"                      {linewidth <lw>} {rounded | butt}",
++"                      {pointscale <ps>}",
++"                      {psarrows | gparrows}",
++"                      {background <rgbcolor>}",
 +"",
-+" 最初のオプションは、あまり綺麗ではない方法で数字のより良い出力を生成す",
-+" るもので、2 つ目のオプションはグラフを伸縮する際には必要です。デフォル",
-+" トでは `hacktext` と `nounit` です。"
++" オプション `unit` は、内部サイズ 1x1 のグラフを生成します。デフォルトの",
++" グラフは、`size 5in,3in` です。",
++"",
++" `standalone` は、そのままコンパイルできる、複数のグラフも可能な LaTeX",
++" ファイルを生成します。デフォルトは `input` で、これは他の LaTeX ファイ",
++" から include できるものを生成します。",
++"",
++" `blacktext` は、すべての文字列を強制的に黒で書き出し、`colortext` は色",
++" 付きの文字を可能にします。デフォルトは `blacktext` です。",
++"",
++" `rounded` は、線の端や接合部を丸くし、デフォルトの `butt` は尖った端と",
++" 角張った接合部を使用します。",
++"",
++" `linewidth` と `pointscale` は、それぞれ線幅と点 (point) 記号のサイズを",
++" 伸縮します。",
++"",
++" `psarrows` は、`arrow` (矢) を PSTricks コマンドで描きますが、これは少",
++" し短かく、そしてすべてのオプションを無視します。`gparrows` は、それに代",
++" わり、gnuplot 自身のサブルーチンによる、すべての gnuplot 用の機能に対応",
++" する arrow を描きます。",
++"",
++" 古いオプション `hacktext` は、新しいデフォルトの書式 (%h) で置き換えら",
++" れています。以下参照: `format specifiers`。",
++"",
++" 透過色の使用は、Ghostscript、または PDF に変換する他のものがそれをサポ",
++" ートしている必要があります。"
 +#endif /* JAPANESE_DOC */
  END_HELP(pstricks)
  #endif /* TERM_HELP */
 diff -ru term/qms.trm.ORG term/qms.trm
---- term/qms.trm.ORG	2019-11-26 12:53:05.940819000 +0900
-+++ term/qms.trm	2019-11-26 12:54:03.419971000 +0900
-@@ -225,6 +225,7 @@
+--- term/qms.trm.ORG	2020-06-08 18:02:46.688346000 +0900
++++ term/qms.trm	2020-06-08 18:03:43.611898000 +0900
+@@ -223,6 +223,7 @@
  
  #ifdef TERM_HELP
  START_HELP(qms)
@@ -4959,7 +5288,7 @@ diff -ru term/qms.trm.ORG term/qms.trm
  "1 qms",
  "?commands set terminal qms",
  "?set terminal qms",
-@@ -234,5 +235,16 @@
+@@ -232,5 +233,16 @@
  "?qms",
  " The `qms` terminal driver supports the QMS/QUIC Laser printer, the Talaris",
  " 1200 and others.  It has no options."
@@ -4977,9 +5306,9 @@ diff -ru term/qms.trm.ORG term/qms.trm
  END_HELP(qms)
  #endif
 diff -ru term/qt.trm.ORG term/qt.trm
---- term/qt.trm.ORG	2019-11-26 12:53:05.954034000 +0900
-+++ term/qt.trm	2019-11-26 12:54:03.420406000 +0900
-@@ -80,6 +80,7 @@
+--- term/qt.trm.ORG	2020-06-08 18:02:46.792959000 +0900
++++ term/qt.trm	2020-06-08 18:03:43.612325000 +0900
+@@ -76,6 +76,7 @@
  
  #ifdef TERM_HELP
  START_HELP(qt)
@@ -4987,7 +5316,7 @@ diff -ru term/qt.trm.ORG term/qt.trm
  "1 qt",
  "?set terminal qt",
  "?terminal qt",
-@@ -176,5 +177,107 @@
+@@ -172,5 +173,107 @@
  " The gnuplot outboard driver, gnuplot_qt, is searched in a default place",
  " chosen when the program is compiled.  You can override that by defining",
  " the environment variable GNUPLOT_DRIVER_DIR."
@@ -5096,9 +5425,9 @@ diff -ru term/qt.trm.ORG term/qt.trm
  END_HELP(qt)
  #endif /* TERM_HELP */
 diff -ru term/regis.trm.ORG term/regis.trm
---- term/regis.trm.ORG	2019-11-26 12:53:05.942798000 +0900
-+++ term/regis.trm	2019-11-26 12:54:03.420795000 +0900
-@@ -258,6 +258,7 @@
+--- term/regis.trm.ORG	2020-06-08 18:02:46.702741000 +0900
++++ term/regis.trm	2020-06-08 18:03:43.612714000 +0900
+@@ -255,6 +255,7 @@
  
  #ifdef TERM_HELP
  START_HELP(regis)
@@ -5106,7 +5435,7 @@ diff -ru term/regis.trm.ORG term/regis.trm
  "1 regis",
  "?commands set terminal regis",
  "?set terminal regis",
-@@ -271,5 +272,21 @@
+@@ -268,5 +269,21 @@
  "",
  " Syntax:",
  "       set terminal regis {4 | 16}"
@@ -5129,9 +5458,9 @@ diff -ru term/regis.trm.ORG term/regis.trm
  END_HELP(regis)
  #endif
 diff -ru term/svg.trm.ORG term/svg.trm
---- term/svg.trm.ORG	2019-11-26 12:53:05.956617000 +0900
-+++ term/svg.trm	2019-11-26 12:54:03.422038000 +0900
-@@ -2196,6 +2196,7 @@
+--- term/svg.trm.ORG	2020-06-08 18:02:46.875666000 +0900
++++ term/svg.trm	2020-06-08 18:03:43.613909000 +0900
+@@ -2298,6 +2298,7 @@
  
  #ifdef TERM_HELP
  START_HELP(svg)
@@ -5139,7 +5468,7 @@ diff -ru term/svg.trm.ORG term/svg.trm
  "1 svg",
  "?commands set terminal svg",
  "?set terminal svg",
-@@ -2243,9 +2244,62 @@
+@@ -2345,9 +2346,62 @@
  " then a unique name is required to avoid potential conflicting references",
  " to other SVG plots.  Use the `name` option to ensure uniqueness.",
  ""
@@ -5202,7 +5531,7 @@ diff -ru term/svg.trm.ORG term/svg.trm
  "1 domterm",
  "?set terminal domterm",
  "?terminal domterm",
-@@ -2259,5 +2313,20 @@
+@@ -2361,5 +2415,20 @@
  "",
  " Please read the help for the `svg` terminal.",
  ""
@@ -5224,9 +5553,9 @@ diff -ru term/svg.trm.ORG term/svg.trm
  END_HELP(domterm)
  #endif /* TERM_HELP */
 diff -ru term/t410x.trm.ORG term/t410x.trm
---- term/t410x.trm.ORG	2019-11-26 12:53:05.957830000 +0900
-+++ term/t410x.trm	2019-11-26 12:54:03.422447000 +0900
-@@ -315,6 +315,7 @@
+--- term/t410x.trm.ORG	2020-06-08 18:02:46.886014000 +0900
++++ term/t410x.trm	2020-06-08 18:03:43.614355000 +0900
+@@ -312,6 +312,7 @@
  
  #ifdef TERM_HELP
  START_HELP(tek410x)
@@ -5234,7 +5563,7 @@ diff -ru term/t410x.trm.ORG term/t410x.trm
  "1 tek410x",
  "?commands set terminal tek410x",
  "?set terminal tek410x",
-@@ -324,5 +325,16 @@
+@@ -321,5 +322,16 @@
  "?tek410x",
  " The `tek410x` terminal driver supports the 410x and 420x family of Tektronix",
  " terminals.  It has no options."
@@ -5252,9 +5581,9 @@ diff -ru term/t410x.trm.ORG term/t410x.trm
  END_HELP(tek410x)
  #endif
 diff -ru term/tek.trm.ORG term/tek.trm
---- term/tek.trm.ORG	2019-11-26 12:53:05.952561000 +0900
-+++ term/tek.trm	2019-11-26 12:54:03.423266000 +0900
-@@ -1539,6 +1539,7 @@
+--- term/tek.trm.ORG	2020-06-08 18:02:46.729834000 +0900
++++ term/tek.trm	2020-06-08 18:03:43.615150000 +0900
+@@ -1534,6 +1534,7 @@
  
  #ifdef TERM_HELP
  START_HELP(tek40)
@@ -5262,7 +5591,7 @@ diff -ru term/tek.trm.ORG term/tek.trm
  "1 tek40",
  "?commands set terminal tek40xx",
  "?set terminal tek40xx",
-@@ -1612,5 +1613,83 @@
+@@ -1610,5 +1611,86 @@
  " `km-tek40xx` supports them in monochrome. `selanar` supports Selanar graphics.",
  " `bitgraph` supports BBN Bitgraph terminals.",
  " None have any options."
@@ -5309,14 +5638,14 @@ diff -ru term/tek.trm.ORG term/tek.trm
 +"?selanar",
 +#endif
 +#ifdef SIXEL
-+"?commands set terminal sixel",
-+"?set terminal sixel",
-+"?set term sixel",
-+"?terminal sixel",
-+"?term sixel",
-+"?sixel",
++"?commands set terminal sixeltek",
++"?set terminal sixeltek",
++"?set term sixeltek",
++"?terminal sixeltek",
++"?term sixeltek",
++"?sixeltek",
 +" 書式:",
-+"    set terminal sixel {<fontsize>} {color|mono} {size <x>,<y>}",
++"    set terminal sixeltek {<fontsize>} {color|mono} {size <x>,<y>}",
 +"",
 +" `sixel` 出力形式は、元は DEC ターミナル、プリンタで使われていました。",
 +" xterm エミュレーションで利用する場合、\"--enable-sixel-graphics\" 付き",
@@ -5325,6 +5654,9 @@ diff -ru term/tek.trm.ORG term/tek.trm
 +" メニューオプション \"sixelScrolling\" を選択するといいでしょう。xterm/",
 +" vt340 エミュレーションでは同時に 16 色しか描画できませんが、他のエミュ",
 +" レータではより多くの色が使えるかもしれません。",
++"",
++" gnuplot は他の sixel 出力形式 sixelgd もサポートしていることに注意して",
++" ください。それはさらなるオプションや機能を提供しています。"
 +#endif
 +#ifdef BITGRAPH
 +"?commands set terminal bitgraph",
@@ -5347,9 +5679,9 @@ diff -ru term/tek.trm.ORG term/tek.trm
  END_HELP(tek40)
  #endif /* TERM_HELP */
 diff -ru term/texdraw.trm.ORG term/texdraw.trm
---- term/texdraw.trm.ORG	2019-11-26 12:53:05.958137000 +0900
-+++ term/texdraw.trm	2019-11-26 12:54:03.423715000 +0900
-@@ -368,6 +368,7 @@
+--- term/texdraw.trm.ORG	2020-06-08 18:02:46.887192000 +0900
++++ term/texdraw.trm	2020-06-08 18:03:43.615799000 +0900
+@@ -882,6 +882,7 @@
  
  #ifdef TERM_HELP
  START_HELP(texdraw)
@@ -5357,10 +5689,10 @@ diff -ru term/texdraw.trm.ORG term/texdraw.trm
  "1 texdraw",
  "?commands set terminal texdraw",
  "?set terminal texdraw",
-@@ -384,5 +385,25 @@
- " of any LaTeX implementation.  Please do not forget to use this package.",
- "",
- " It has no options."
+@@ -930,5 +931,58 @@
+ " offer all options. `gparrows` selects drawing drawing arrows using gnuplot's",
+ " own routine for full functionality instead.  Similarly, `texpoints`, and ",
+ " `gppoints` select LaTeX symbols or gnuplot's point drawing routines."
 +#else /* JAPANESE_DOC */
 +"1 texdraw",
 +"?commands set terminal texdraw",
@@ -5369,24 +5701,57 @@ diff -ru term/texdraw.trm.ORG term/texdraw.trm
 +"?terminal texdraw",
 +"?term texdraw",
 +"?texdraw",
-+" `texdraw` ドライバは LaTeX texdraw 環境をサポートします。それは texdraw",
-+" パッケージの \"texdraw.sty\" と \"texdraw.tex\" と共に使用されることを仮定",
-+" しています。",
++" `texdraw` ドライバは (La)TeX texdraw 環境をサポートします。それは",
++" texdraw パッケージと共に利用されることを想定しています。以下を参照して",
++" ください: https://www.ctan.org/tex-archive/graphics/texdraw/ 。",
++"",
++"       set terminal texdraw",
++"                      {size <XX>{unit},<YY>{unit}}",
++"                      {standalone | input}",
++"                      {blacktext | colortext | colourtext}",
++"                      {linewidth <lw>} {rounded | butt}",
++"                      {pointscale <ps>}",
++"                      {psarrows | gparrows} {texpoints | gppoints}",
++"                      {background <rgbcolor>}",
++"",
++" 注意: グラフィックは、灰色階調のみです。文字列は常に黒です。箱 (box) と",
++" 多角形の塗り潰しは、ベタ塗り (solid) の灰色階調のみで、パターン塗りは使",
++" えません。",
 +"",
 +" 数ある中で、点 (point) は、LaTeX のコマンド \"\\Diamond\", \"\\Box\" などを",
 +" 使って描かれます。これらのコマンドは現在は LaTeX2e のコアには存在せず",
 +" latexsym パッケージに含まれていますが、このパッケージ基本配布の一部で",
 +" あり、よって多くの LaTeX のシステムの一部になっています。このパッケー",
 +" ジを使うことを忘れないでください。",
++" 他の点種は、amssymb パッケージの記号を使用します。plain TeX との互換性",
++" のためには、オプション `gppoints` を指定する必要があります。",
 +"",
-+" オプションはありません。"
++" `standalone` は、コンパイルの用意ができた、複数のグラフを持つ可能性のあ",
++" る LaTeX ファイルを生成します。デフォルトは `input` で、他のファイルか",
++" ら include できる TeX ファイルを生成します。",
++"",
++" `blacktext` は、強制的にすべの文字列を黒で書きますが、`colortext` は、",
++" 「色付き」の文字列を可能にします。デフォルトは `blacktext` で、ここでの",
++" 「色」は、実際には灰色階調を意味します。",
++"",
++" `rounded` は線の端や接合部を丸くし、`butt` は尖った端と角張った接合部を",
++" 使用し、これがデフォルトです。",
++"",
++" `linewidth` と `pointscale` は、線幅と点記号のサイズをそれぞれ伸縮しま",
++" す。`pointscale` は、`gppoints` にのみ適用します。",
++"",
++" `psarrows` は、TeXdraw コマンドを用いて `arrow` (矢) を書きます。これは",
++" は簡単ですが、どんなオプションも提供しません。`gparrows` は、代わりに、",
++" gnuplot 自身の、すべての機能を備えたサブルーチンによる arrow の描画を選",
++" 択します。同様に、`texpoints` と `gppoints` は LaTeX の記号と gnuplot",
++" の点描画ルーチンの選択です。"
 +#endif /* JAPANESE_DOC */
  END_HELP(texdraw)
  #endif /* TERM_HELP */
 diff -ru term/tgif.trm.ORG term/tgif.trm
---- term/tgif.trm.ORG	2019-11-26 12:53:05.956821000 +0900
-+++ term/tgif.trm	2019-11-26 12:54:03.424661000 +0900
-@@ -1678,6 +1678,7 @@
+--- term/tgif.trm.ORG	2020-06-08 18:02:46.876504000 +0900
++++ term/tgif.trm	2020-06-08 18:03:43.616736000 +0900
+@@ -1677,6 +1677,7 @@
  
  #ifdef TERM_HELP
  START_HELP(tgif)
@@ -5394,7 +5759,7 @@ diff -ru term/tgif.trm.ORG term/tgif.trm
  "1 tgif",
  "?commands set terminal tgif",
  "?set terminal tgif",
-@@ -1746,6 +1747,77 @@
+@@ -1747,6 +1748,79 @@
  "                                         # and 2 in the y-direction",
  "       set terminal tgif landscape [3,3] # landscape; 3 plots in both",
  "                                         # directions"
@@ -5406,8 +5771,10 @@ diff -ru term/tgif.trm.ORG term/tgif.trm
 +"?terminal tgif",
 +"?term tgif",
 +"?tgif",
-+" Tgif は X11 ベースのドローツールです --- ただし、これは GIF に関して何",
-+" かするわけではありません。",
++" 古い (legacy) 出力形式です (gnuplot の configure 時に --with-tgif をつ",
++" けたときのみ使用可能)。",
++" tgif は、Xlib ベースの対話型、2 次元ベクトル形式のドローイングツールで",
++" ビットマップ画像を取り込んだり、結果をビットマップ化したりできます。",
 +"",
 +" `tgif` ドライバは、フォント指定、フォントサイズ指定、1 ページ内の複数の",
 +" グラフ描画をサポートしています。軸の比率は変更されません。",
@@ -5473,9 +5840,9 @@ diff -ru term/tgif.trm.ORG term/tgif.trm
  #endif
  /*{{{}}}*/
 diff -ru term/tkcanvas.trm.ORG term/tkcanvas.trm
---- term/tkcanvas.trm.ORG	2019-11-26 12:53:05.957340000 +0900
-+++ term/tkcanvas.trm	2019-11-26 12:54:03.425777000 +0900
-@@ -2143,6 +2143,7 @@
+--- term/tkcanvas.trm.ORG	2020-06-08 18:02:46.883582000 +0900
++++ term/tkcanvas.trm	2020-06-08 18:03:43.617863000 +0900
+@@ -2116,6 +2116,7 @@
  
  #ifdef TERM_HELP
  START_HELP(tkcanvas)
@@ -5483,7 +5850,7 @@ diff -ru term/tkcanvas.trm.ORG term/tkcanvas.trm
  "1 tkcanvas",
  "?commands set terminal tkcanvas",
  "?set terminal tkcanvas",
-@@ -2285,6 +2286,152 @@
+@@ -2258,6 +2259,152 @@
  "",
  " Interactive mode is not yet implemented for Python/Tk and Rexx/Tk.",
  " Interactive mode for Ruby/Tk does not yet support user_gnuplot_coordinates."
@@ -5637,9 +6004,9 @@ diff -ru term/tkcanvas.trm.ORG term/tkcanvas.trm
  #endif
  
 diff -ru term/tpic.trm.ORG term/tpic.trm
---- term/tpic.trm.ORG	2019-11-26 12:53:05.957427000 +0900
-+++ term/tpic.trm	2019-11-26 12:54:03.426638000 +0900
-@@ -928,6 +928,7 @@
+--- term/tpic.trm.ORG	2020-06-08 18:02:46.883954000 +0900
++++ term/tpic.trm	2020-06-08 18:03:43.618519000 +0900
+@@ -926,6 +926,7 @@
  
  #ifdef TERM_HELP
  START_HELP(tpic)
@@ -5647,7 +6014,7 @@ diff -ru term/tpic.trm.ORG term/tpic.trm
  "1 tpic",
  "?commands set terminal tpic",
  "?set terminal tpic",
-@@ -964,5 +965,44 @@
+@@ -968,5 +969,50 @@
  "        set xlabel '[t]{\\LaTeX\\ -- $ \\gamma $}'",
  " The other label -- account for long ticlabels:",
  "        set ylabel '[r]{\\LaTeX\\ -- $ \\gamma $\\rule{7mm}{0pt}}'"
@@ -5659,10 +6026,16 @@ diff -ru term/tpic.trm.ORG term/tpic.trm
 +"?terminal tpic",
 +"?term tpic",
 +"?tpic",
++" 注意: 古い (legacy) 出力形式 (デフォルトではビルドされない)。",
++" latex, emtex, eepic, tpic 出力形式は、古い版の gnuplot で、単純な線と点",
++" よりはましなグラフィックスタイルを最小限サポートするものとして提供して",
++" いました。これらは、`pict2e` 出力形式で直ちに置き換えられます。より有能",
++" な TeX/LaTeX 用の出力形式については、以下参照: `cairolatex`, `context`,",
++" `epslatex`, `mp`, `pstricks`, `tikz`。",
++"",
 +" `tpic` ドライバは tpic \\special での LaTeX picture 環境の描画をサポー",
-+" トします。 これは `latex` や `eepic` ドライバに代わる別な選択肢です。",
-+" 点の大きさ (pointsize)、線の幅 (linewidth)、点線の点の間隔 (interval)",
-+" に関するオプションがあります。",
++" トします。 点の大きさ (pointsize)、線の幅 (linewidth)、点線の点の間隔",
++" (interval) に関するオプションがあります。",
 +"",
 +" 書式:",
 +"       set terminal tpic <pointsize> <linewidth> <interval>",
@@ -5692,87 +6065,10 @@ diff -ru term/tpic.trm.ORG term/tpic.trm
 +#endif /* JAPANESE_DOC */
  END_HELP(tpic)
  #endif /* TERM_TABLE */
-diff -ru term/vgagl.trm.ORG term/vgagl.trm
---- term/vgagl.trm.ORG	2019-11-26 12:53:05.942354000 +0900
-+++ term/vgagl.trm	2019-11-26 12:54:03.427510000 +0900
-@@ -1543,6 +1543,7 @@
- 
- #ifdef TERM_HELP
- START_HELP(vgagl)
-+#ifndef JAPANESE_DOC
- "1 vgagl",
- "?commands set terminal vgagl",
- "?set terminal vgagl",
-@@ -1600,6 +1601,65 @@
- "  - G1360x768x256",
- "  - G1600x1200x256",
- ""
-+#else /* JAPANESE_DOC */
-+"1 vgagl",
-+"?commands set terminal vgagl",
-+"?set terminal vgagl",
-+"?set term vgagl",
-+"?terminal vgagl",
-+"?term vgagl",
-+"?vgagl",
-+" 非推奨 (gnuplot の次のリリースでは削除予定)。",
-+" ドライバ `vgagl` はマウスと pm3d を完全にサポートした、linux の高速な",
-+" コンソールドライバです。デフォルトモードの設定には 環境変数",
-+" SVGALIB_DEFAULT_MODE を参照しますが、設定されていない場合は 256 色モー",
-+" ドで有効な解像度のうち最も高いものを選択します。",
-+"",
-+" 書式:",
-+"    set terminal vgagl \\",
-+"                 background [red] [[green] [blue]] \\",
-+"                 [uniform | interpolate] \\",
-+#if 0
-+"                 [dump \"file\"] \\",
-+#endif
-+"                 [mode]",
-+"",
-+" カラーモードは mode オプションで与えることもできます。G1024x768x256 の",
-+" ような記号的名称や整数で与えることができます。オプション `background`",
-+" は [0, 255] の範囲の整数 1 つ、または 3 つの組を取ります。整数 1 つの",
-+" 場合はそれは背景の灰色の値と見なされ、3 つの組の場合はそれに対応した色",
-+" が背景に取られます。",
-+" 相互に排他的なオプション `interpolate` と `uniform` は、三角形の塗りつ",
-+" ぶしの際に色の補間が行うかどうか (デフォルトでは ON) を制御します。",
-+#if 0
-+"",
-+" `screen dump file` はオプション `dump \"file\"` の指定で行えます。このオ",
-+" プションが指定されると (すなわちダンプファイル名が空でない場合) キー",
-+" KP_Delete を押すことでそのファイルにスクリーンダンプが書き出されます。",
-+" この機能は復帰することも復帰させることもできません。ファイルは raw ppm",
-+" (P6) 形式で出力されます。このオプションは `set term` コマンドが発行さ",
-+" れる度にリセットされます。",
-+#endif
-+"",
-+" 高解像度モードを得るには、多分 libvga の設定ファイル (通常",
-+" /etc/vga/libvga.conf) を修正する必要があるでしょう。VESA fb を使うのは",
-+" 良い選択ですが、それはカーネルのコンパイルが必要です。",
-+"",
-+" vgagl ドライバは、以下のリストのうちの *有効な* vga モードの最初のもの",
-+" を使用します。",
-+"  - vgagl の設定時に与えられるモード、例えば `set term vgagl G1024x768x256`",
-+"    は最初に G1024x768x256 モードが有効かどうかチェックします。",
-+"  - 環境変数 SVGALIB_DEFAULT_MODE",
-+"  - G1024x768x256",
-+"  - G800x600x256",
-+"  - G640x480x256",
-+"  - G320x200x256",
-+"  - G1280x1024x256",
-+"  - G1152x864x256",
-+"  - G1360x768x256",
-+"  - G1600x1200x256",
-+""
-+#endif /* JAPANESE_DOC */
- END_HELP(vgagl)
- #endif
- #endif /* defined(USE_MOUSE) */
 diff -ru term/vws.trm.ORG term/vws.trm
---- term/vws.trm.ORG	2019-11-26 12:53:05.956689000 +0900
-+++ term/vws.trm	2019-11-26 12:54:03.427996000 +0900
-@@ -477,6 +477,7 @@
+--- term/vws.trm.ORG	2020-06-08 18:02:46.875964000 +0900
++++ term/vws.trm	2020-06-08 18:03:43.619006000 +0900
+@@ -474,6 +474,7 @@
  
  #ifdef TERM_HELP
  START_HELP(VWS)
@@ -5780,7 +6076,7 @@ diff -ru term/vws.trm.ORG term/vws.trm
  "1 VWS",
  "?commands set terminal VWS",
  "?set terminal VWS",
-@@ -488,5 +489,18 @@
+@@ -485,5 +486,18 @@
  " The `VWS` terminal driver supports the VAX Windowing System.  It has",
  " no options.  It will sense the display type (monochrome, gray scale,",
  " or color.)  All line styles are plotted as solid lines."
@@ -5800,9 +6096,9 @@ diff -ru term/vws.trm.ORG term/vws.trm
  END_HELP(VWS)
  #endif /* TERM_HELP */
 diff -ru term/win.trm.ORG term/win.trm
---- term/win.trm.ORG	2019-11-26 12:53:05.951184000 +0900
-+++ term/win.trm	2019-11-26 12:54:03.428924000 +0900
-@@ -1187,6 +1187,7 @@
+--- term/win.trm.ORG	2020-06-08 18:02:46.703442000 +0900
++++ term/win.trm	2020-06-08 18:07:41.972510000 +0900
+@@ -1188,6 +1188,7 @@
  
  #ifdef TERM_HELP
  START_HELP(windows)
@@ -5810,7 +6106,7 @@ diff -ru term/win.trm.ORG term/win.trm
  "1 windows",
  "?commands set terminal windows",
  "?set terminal windows",
-@@ -1507,5 +1508,321 @@
+@@ -1513,5 +1514,327 @@
  #endif
  "",
  " See `graph-menu`."
@@ -5834,7 +6130,7 @@ diff -ru term/win.trm.ORG term/win.trm
 +"                            {enhanced | noenhanced}",
 +"                            {font <fontspec>}",
 +"                            {fontscale <scale>}",
-+"                            {linewdith <scale>}",
++"                            {linewidth <scale>}",
 +"                            {pointscale <scale>}",
 +"                            {background <rgb color>}",
 +"                            {title \"Plot Window Title\"}",
@@ -5924,19 +6220,25 @@ diff -ru term/win.trm.ORG term/win.trm
 +" `Color` チェックを入れるとカラー出力が有効、チェック無しだとすべて灰色",
 +" 階調表示。これは例えば白黒のプリントアウトの見た目の確認に有用です。",
 +"",
++#ifdef USE_WINGDI
 +" `GDI backend` Windows GDI を使うスクリーン描画。これは古典的な windows",
 +" 出力形式の方法で、高速ですが、アンチエイリアス、オーバーサンプリング、",
 +" 完全な透過機能などの多くの機能を持っていません。現在は非推奨です。",
++#else
++" `GDI backend` 古典的な GDI API を使うもので、非推奨であり、このバージョ",
++" ンでは無効になっています。",
++#endif
 +"",
 +" `GDI+ backend` GDI+ Windows API を使うスクリーン描画。これは、アンチエ",
 +" イリアス、オーバーサンプリング、透過、点線/破線パターンのカスタマイズの",
-+" すべてを完全にサポートします。現在はこれが一番望ましいです。",
++" すべてを完全にサポートします。バージョン 5.0, 5.2 ではデフォルトでした。",
 +"",
 +" `Direct2D backend` Direct2D と DirectWrite API を使用する描画。これは、",
-+" グラフィックカード加速機能を使用し、よって通常は最も高速です。印刷や保",
-+" 存、クリップボードへのコピーには GDI+ を使用します。",
-+" これは、そのうちにデフォルトのバックエンドとなるでしょうが、現在はまだ",
-+" 試験段階です。",
++" グラフィックカード加速機能を使用し、よって通常は最も高速です。Direct2D",
++" は EMF データを作れませんので、EMF データのクリップボードへのコピーの際",
++" には、D2d でビットマップデータを生成している間 GDI+ で作業します。",
++" 現在はこれを推奨していて、バージョン 5.3 からはこれがデフォルトのバック",
++" エンドになります",
 +"",
 +" `Oversampling` これにより、対角線は非整数のピクセル位置に描画され、左右",
 +" にふらつくことが避けられます。しかし鉛直線、水平線は、ぼやけた線になら",
@@ -6133,9 +6435,9 @@ diff -ru term/win.trm.ORG term/win.trm
  END_HELP(windows)
  #endif /* TERM_HELP */
 diff -ru term/wxt.trm.ORG term/wxt.trm
---- term/wxt.trm.ORG	2019-11-26 12:53:05.953832000 +0900
-+++ term/wxt.trm	2019-11-26 12:54:03.429529000 +0900
-@@ -505,6 +505,7 @@
+--- term/wxt.trm.ORG	2020-06-08 18:02:46.789544000 +0900
++++ term/wxt.trm	2020-06-08 18:03:43.620544000 +0900
+@@ -493,6 +493,7 @@
  
  #ifdef TERM_HELP
  START_HELP(wxt)
@@ -6143,7 +6445,7 @@ diff -ru term/wxt.trm.ORG term/wxt.trm
  "1 wxt",
  "?set terminal wxt",
  "?terminal wxt",
-@@ -624,5 +625,130 @@
+@@ -612,5 +613,130 @@
  " bindings by <ctrl>+<space> and <ctrl>+'q', respectively.",
  " These three keywords (raise, persist and ctrl) can also be set and remembered",
  " between sessions through the configuration dialog."
@@ -6162,11 +6464,11 @@ diff -ru term/wxt.trm.ORG term/wxt.trm
 +" 書式:",
 +"         set term wxt {<n>}",
 +"                      {size <width>,<height>} {position <x>,<y>}",
-+"                      {background <rgb_color>}",
++"                      {background <rgb_color> | nobackground}",
 +"                      {{no}enhanced}",
 +"                      {font <font>} {fontscale <scale>}",
 +"                      {title \"title\"}",
-+"                      {linewidth <lw>}",
++"                      {linewidth <lw>} {butt|rounded|square}",
 +"                      {dashlength <dl>}",
 +"                      {{no}persist}",
 +"                      {{no}raise}",
@@ -6275,9 +6577,9 @@ diff -ru term/wxt.trm.ORG term/wxt.trm
  END_HELP(wxt)
  #endif /* TERM_HELP */
 diff -ru term/x11.trm.ORG term/x11.trm
---- term/x11.trm.ORG	2019-11-26 12:53:05.940668000 +0900
-+++ term/x11.trm	2019-11-26 12:54:03.431008000 +0900
-@@ -2361,6 +2361,7 @@
+--- term/x11.trm.ORG	2020-06-08 18:02:46.686204000 +0900
++++ term/x11.trm	2020-06-08 18:03:43.622030000 +0900
+@@ -2355,6 +2355,7 @@
  
  #ifdef TERM_HELP
  START_HELP(x11)
@@ -6285,7 +6587,7 @@ diff -ru term/x11.trm.ORG term/x11.trm
  "1 x11",
  "?commands set terminal x11",
  "?set terminal x11",
-@@ -2900,6 +2901,550 @@
+@@ -2894,6 +2895,550 @@
  "%@gnuplot*fastrotate:  on",
  "%@gnuplot*ctrlq:  off",
  "@end table"
@@ -6837,9 +7139,9 @@ diff -ru term/x11.trm.ORG term/x11.trm
  END_HELP(x11)
  #endif				/* TERM_HELP */
 diff -ru term/xlib.trm.ORG term/xlib.trm
---- term/xlib.trm.ORG	2019-11-26 12:53:05.954092000 +0900
-+++ term/xlib.trm	2019-11-26 12:54:03.431287000 +0900
-@@ -100,6 +100,7 @@
+--- term/xlib.trm.ORG	2020-06-08 18:02:46.793121000 +0900
++++ term/xlib.trm	2020-06-08 18:03:43.622337000 +0900
+@@ -96,6 +96,7 @@
  
  #ifdef TERM_HELP
  START_HELP(xlib)
@@ -6847,7 +7149,7 @@ diff -ru term/xlib.trm.ORG term/xlib.trm
  "1 xlib",
  "?commands set terminal xlib",
  "?set terminal xlib",
-@@ -112,5 +113,19 @@
+@@ -108,5 +109,19 @@
  " `set output '<filename>'`. `set term x11` is equivalent to",
  " `set output \"|gnuplot_x11 -noevents\"; set term xlib`.",
  " `xlib` takes the same set of options as `x11`."

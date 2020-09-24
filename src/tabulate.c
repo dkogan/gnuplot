@@ -59,9 +59,10 @@ FILE *table_outfile = NULL;
 udvt_entry *table_var = NULL;
 TBOOLEAN table_mode = FALSE;
 char *table_sep = NULL;
+struct at_type *table_filter_at = NULL;
 
-static char *expand_newline __PROTO((const char *in));
-static TBOOLEAN imploded __PROTO((curve_points *this_plot));
+static char *expand_newline(const char *in);
+static TBOOLEAN imploded(curve_points *this_plot);
 
 static FILE *outfile;
 
@@ -91,11 +92,6 @@ output_number(double coord, int axis, char *buffer) {
 	    gstrftime(buffer+1, BUFFERSIZE-1, axis_array[axis].formatstring, coord);
 	while (strchr(buffer,'\n')) {*(strchr(buffer,'\n')) = ' ';}
 	strcat(buffer,"\"");
-#if !defined(NONLINEAR_AXES) || (NONLINEAR_AXES == 0)
-    } else if (axis_array[axis].log) {
-	double x = pow(axis_array[axis].base, coord);
-	gprintf(buffer, BUFFERSIZE, axis_array[axis].formatstring, 1.0, x);
-#endif
     } else
 	gprintf(buffer, BUFFERSIZE, axis_array[axis].formatstring, 1.0, coord);
     strcat(buffer, " ");
@@ -572,6 +568,15 @@ tabulate_one_line(double v[MAXDATACOLS], struct value str[MAXDATACOLS], int ncol
 {
     int col;
     FILE *outfile = (table_outfile) ? table_outfile : gpoutfile;
+    struct value keep;
+
+    if (table_filter_at) {
+	evaluate_inside_using = TRUE;
+	evaluate_at(table_filter_at, &keep);
+	evaluate_inside_using = FALSE;
+	if (undefined || isnan(real(&keep)) || real(&keep) == 0)
+	    return FALSE;
+    }
 
     if (table_var == NULL) {
 	char sep = (table_sep && *table_sep) ? *table_sep : '\t';

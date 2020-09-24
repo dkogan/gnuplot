@@ -1,8 +1,5 @@
 # Hey, Emacs, this is a -*- Makefile -*-
 #
-# $Id: makefile.cyg,v 1.37 2013/06/24 13:45:12 markisch Exp $
-#
-#
 # GNUPLOT Makefile for Cygwin on WinNT and Win95/98/2000
 #
 # To compile gnuplot for WinXX:
@@ -34,7 +31,7 @@
 # Comment for programs using gnuplot as their plotting engine:
 # Both wgnuplot*.exe compile also pgnuplot.exe. This small helper program was
 # used when gnuplot.exe was not available on Windows. Nowadays, pgnuplot.exe
-# is deprecated -- plese use gnuplot.exe instead.
+# is deprecated -- please use gnuplot.exe instead.
 
 TARGET=wgnuplot.exe
 #TARGET=wgnuplot_pipes.exe
@@ -388,7 +385,6 @@ gnuplot.tex: $(D)gnuplot.doc doc2tex.exe
 # Call LaTeX three times to get the toc right.
 gnuplot.dvi: gnuplot.tex $(D)titlepag.tex
 	cp gnuplot.tex $(D)gp_tex2.tex
-	cp $(D)../VERSION $(D)
 	cd $(D) && latex gp_tex2.tex && latex gp_tex2.tex && latex gp_tex2.tex
 	mv $(D)gp_tex2.dvi gnuplot.dvi
 	rm -f $(D)gp_tex2.*
@@ -396,7 +392,6 @@ gnuplot.ps: gnuplot.dvi
 	dvips -o gnuplot.ps gnuplot.dvi
 gnuplot.pdf: gnuplot.tex $(D)titlepag.tex
 	cp gnuplot.tex $(D)gp_tex2.tex
-	cp $(D)../VERSION $(D)
 	cd $(D) && pdflatex gp_tex2.tex && pdflatex gp_tex2.tex \
 	 	&& pdflatex gp_tex2.tex
 	mv $(D)gp_tex2.pdf gnuplot.pdf

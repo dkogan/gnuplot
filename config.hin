@@ -1,13 +1,7 @@
 /* config.hin.  Generated from configure.ac by autoheader.  */
 
-/* Define to allow use of certain deprecated syntax. */
-#undef BACKWARDS_COMPATIBLE
-
 /* Define if you want online help and subtopic tables sorted by column. */
 #undef COLUMN_HELP
-
-/* Define if you want to disable support for nonlinear axes */
-#undef DISABLE_NONLINEAR_AXES
 
 /* Define to treat spacebar like any other keystroke. */
 #undef DISABLE_SPACE_RAISES_CONSOLE
@@ -20,15 +14,6 @@
 
 /* Define if this system uses a 32-bit DOS extender (djgpp/emx). */
 #undef DOS32
-
-/* Define to support boxed labels */
-#undef EAM_BOXED_TEXT
-
-/* Define to allow placement of rectangles and other objects */
-#undef EAM_OBJECTS
-
-/* Define if color information should be passed for each vertex. */
-#undef EXTENDED_COLOR_SPECS
 
 /* Define if you want to supply pre-existing X11 windows. */
 #undef EXTERNAL_X11_WINDOW
@@ -44,9 +29,6 @@
 
 /* Define if you want to use a newer version of libgrx under MSDOS/djgpp. */
 #undef GRX21
-
-/* Define to 1 if you have the <3dkit.h> header file. */
-#undef HAVE_3DKIT_H
 
 /* Define to 1 if you have the `atexit' function. */
 #undef HAVE_ATEXIT
@@ -250,6 +232,9 @@
 /* Define if your libreadline has _rl_signal_handler */
 #undef HAVE_READLINE_SIGNAL_HANDLER
 
+/* Define to include support for ReGIS terminal */
+#undef HAVE_REGIS
+
 /* Define to 1 if you have the `rindex' function. */
 #undef HAVE_RINDEX
 
@@ -267,9 +252,6 @@
 
 /* Define to 1 if you have the `sleep' function. */
 #undef HAVE_SLEEP
-
-/* Define to 1 if you have the `snprintf' function. */
-#undef HAVE_SNPRINTF
 
 /* Define to 1 if stdbool.h conforms to C99. */
 #undef HAVE_STDBOOL_H
@@ -328,8 +310,11 @@
 /* Define to 1 if you have the `strstr' function. */
 #undef HAVE_STRSTR
 
-/* Define if math.h declares struct exception for matherr(). */
-#undef HAVE_STRUCT_EXCEPTION_IN_MATH_H
+/* Define to 1 if `tm_gmtoff' is a member of `struct tm'. */
+#undef HAVE_STRUCT_TM_TM_GMTOFF
+
+/* Define to 1 if `__tm_gmtoff' is a member of `struct tm'. */
+#undef HAVE_STRUCT_TM___TM_GMTOFF
 
 /* Define to 1 if you have the `sysinfo' function. */
 #undef HAVE_SYSINFO
@@ -376,6 +361,12 @@
 /* Define to 1 if you have the <termios.h> header file. */
 #undef HAVE_TERMIOS_H
 
+/* Define to 1 if you have the `tgamma' function. */
+#undef HAVE_TGAMMA
+
+/* Define to include support for tgif terminal */
+#undef HAVE_TGIF
+
 /* Define to 1 if you have the <time.h> header file. */
 #undef HAVE_TIME_H
 
@@ -403,9 +394,6 @@
 /* Define to 1 if you have the `vfprintf' function. */
 #undef HAVE_VFPRINTF
 
-/* Define to 1 if you have the <vgagl.h> header file. */
-#undef HAVE_VGAGL_H
-
 /* Define to 1 if you have the <wchar.h> header file. */
 #undef HAVE_WCHAR_H
 
@@ -420,18 +408,6 @@
 
 /* Define to 1 if the system has the type `_Bool'. */
 #undef HAVE__BOOL
-
-/* Define to enable gridbox optimization in hidden3d code. */
-#undef HIDDEN3D_GRIDBOX
-
-/* Define to enable quadtree optimization in hidden3d code. */
-#undef HIDDEN3D_QUADTREE
-
-/* Define to enable handling point size in hidden3d code. */
-#undef HIDDEN3D_VAR_PTSIZE
-
-/* Define if this is a Linux system with SuperVGA library. */
-#undef LINUXVGA
 
 /* Define to 1 if malloc(0)==0 */
 #undef MALLOC_ZERO_RETURNS_ZERO
@@ -481,9 +457,6 @@
 /* Unix-type of Interprocess Communication is required for mouse support. */
 #undef PIPE_IPC
 
-/* Automake 1.12 dropped support for building without prototypes */
-#undef PROTOTYPES
-
 /* Define if you want the Qt terminal. */
 #undef QTTERM
 
@@ -508,9 +481,6 @@
 /* Define to 1 if you have the ANSI C header files. */
 #undef STDC_HEADERS
 
-/* Define if the 3dkit libray is present. */
-#undef THREEDKIT
-
 /* Define if your libcaca does not have caca_export_canvas_to_memory but the
    old caca_export_memory */
 #undef USE_CACA_EXPORT_MEMORY
@@ -519,7 +489,7 @@
    RISK!). */
 #undef USE_CWDRC
 
-/* Define if you want to use the experimental ggi driver. */
+/* Define this to build the General Graphics Interface (ggi) driver. */
 #undef USE_GGI_DRIVER
 
 /* Define if gnuplot_x11 can use KDE3 DCOP to raise konsole */
@@ -562,8 +532,8 @@
 /* The main version number */
 #undef VERSION_MAJOR
 
-/* Define if the vgagl libray is present. */
-#undef VGAGL
+/* Define to include support for tektronix terminal emulators */
+#undef WITH_TEKTRONIX
 
 /* Define if you want the wxwidgets terminal. */
 #undef WXWIDGETS

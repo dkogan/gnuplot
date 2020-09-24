@@ -1,8 +1,3 @@
-/*
- * $Id: doc2x.h,v 1.7 1999/11/15 22:23:06 lhecking Exp $
- *
- */
-
 /* GNUPLOT - doc2x.h */
 
 /*[
@@ -85,6 +80,6 @@ extern char termdoc_filename[];
 #ifndef DOCS_TERMDOC_MAIN
 extern
 #endif
-       char *get_line __PROTO((char *, int, FILE *));
+       char *get_line(char *, int, FILE *);
 
 #endif /* DOCS_DOC2X_H */

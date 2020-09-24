@@ -10,7 +10,7 @@
 /* Define if you want online help and subtopic tables sorted by column. */
 /* #undef COLUMN_HELP */
 
-/* Provide contact info for gnuplot develoment */
+/* Provide contact info for gnuplot development */
 /* #undef DEVELOPMENT_VERSION */
 /* Don't change it here -- this define is set in config/mingw/Makefile. */
 
@@ -25,15 +25,6 @@
 
 /* Define if this system uses a 32-bit DOS extender (djgpp/emx). */
 /* #undef DOS32 */
-
-/* Define to support boxed labels */
-#define EAM_BOXED_TEXT 1
-
-/* Define to allow placement of rectangles and other objects */
-#define EAM_OBJECTS 1
-
-/* Define if color information should be passed for each vertex. */
-/* #undef EXTENDED_COLOR_SPECS */
 
 /* Define if you want to supply pre-existing X11 windows. */
 /* #undef EXTERNAL_X11_WINDOW */
@@ -300,9 +291,6 @@
 /* Define to 1 if you have the `sleep' function. */
 /* #undef HAVE_SLEEP */
 
-/* Define to 1 if you have the `snprintf' function. */
-#define HAVE_SNPRINTF 1
-
 /* Define to 1 if stdbool.h conforms to C99. */
 #define HAVE_STDBOOL_H 1
 
@@ -359,9 +347,6 @@
 
 /* Define to 1 if you have the `strstr' function. */
 #define HAVE_STRSTR 1
-
-/* Define if math.h declares struct exception for matherr(). */
-/* #undef HAVE_STRUCT_EXCEPTION_IN_MATH_H */
 
 /* Define to 1 if you have the `sysinfo' function. */
 /* #undef HAVE_SYSINFO */
@@ -450,12 +435,6 @@
 /* Define to 1 if the system has the type `_Bool'. */
 #define HAVE__BOOL 1
 
-/* Define to enable gridbox optimization in hidden3d code. */
-/* #undef HIDDEN3D_GRIDBOX */
-
-/* Define to enable quadtree optimization in hidden3d code. */
-#define HIDDEN3D_QUADTREE 1
-
 /* Define to enable handling point size in hidden3d code. */
 #define HIDDEN3D_VAR_PTSIZE 1
 
@@ -493,13 +472,13 @@
 #define PACKAGE_NAME "gnuplot"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "gnuplot 5.2"
+#define PACKAGE_STRING "gnuplot 5.3"
 
 /* Define to the one symbol short name of this package. */
 #define PACKAGE_TARNAME "gnuplot"
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION "5.2"
+#define PACKAGE_VERSION "5.4"
 
 /* The patch level, a.k.a. micro version number */
 /* #undef PATCHLEVEL */
@@ -510,9 +489,6 @@
 
 /* Unix-type of Interprocess Communication is required for mouse support. */
 /* #undef PIPE_IPC */
-
-/* Automake 1.12 dropped support for building without prototypes */
-#define PROTOTYPES 1
 
 /* Define if you want the Qt terminal. */
 /* #undef QTTERM */
@@ -536,7 +512,7 @@
 /* Define to 1 if you have the ANSI C header files. */
 #define STDC_HEADERS 1
 
-/* Define if the 3dkit libray is present. */
+/* Define if the 3dkit library is present. */
 /* #undef THREEDKIT */
 
 /* Define if your libcaca does not have caca_export_canvas_to_memory but the
@@ -561,12 +537,12 @@
 /* #undef USE_X11_MULTIBYTE */
 
 /* Version number of package */
-#define VERSION "5.2"
+#define VERSION "5.4"
 
 /* The main version number */
 /* #undef VERSION_MAJOR */
 
-/* Define if the vgagl libray is present. */
+/* Define if the vgagl library is present. */
 /* #undef VGAGL */
 
 /* Define if you want the wxwidgets terminal. */
@@ -619,11 +595,6 @@
  * Stuff not provided by config.hin (aka ./configure)
  * ==================================================
  */
-
-
-#ifndef WIN32
-# define WIN32
-#endif
 
 #define HAVE_GDIPLUS
 #define HAVE_DWRITE

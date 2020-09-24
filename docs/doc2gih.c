@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: doc2gih.c,v 1.18 2017/07/02 05:24:35 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - doc2gih.c */
 
 /*[
@@ -56,8 +52,8 @@ static char *RCSid() { return RCSid("$Id: doc2gih.c,v 1.18 2017/07/02 05:24:35 s
 #include "stdfn.h"
 #include "doc2x.h"
 
-void convert __PROTO((FILE *, FILE *));
-void process_line __PROTO((char *, FILE *));
+void convert(FILE *, FILE *);
+void process_line(char *, FILE *);
 
 int
 main (int argc, char **argv)
