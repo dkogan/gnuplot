@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: xref.c,v 1.12 2008/02/25 02:20:35 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - xref.c */
 
 /*[
@@ -70,7 +66,7 @@ struct LIST *head = NULL;
 struct LIST *keylist = NULL;
 struct LIST *keyhead = NULL;
 
-void dump_list __PROTO((void));
+void dump_list(void);
 
 int maxlevel = 0;		/* how deep are the topics nested? */
 int listitems = 0;		/* number of topics */
@@ -281,7 +277,7 @@ list_free()
  * writes a menu of all subtopics of the topic located at l
  * format must contain %s for the title of the subtopic and may contain
  * a %d for the line number of the subtopic (used by doc2html and doc2rtf
- * The whole menu is preceeded by start and gets the trailer end
+ * The whole menu is preceded by start and gets the trailer end
  */
 void
 refs( int l, FILE *f, char *start, char *end, char *format)
@@ -298,7 +294,7 @@ refs( int l, FILE *f, char *start, char *end, char *format)
     list = list->next;		/* look at next element before going on */
 
     if ((start != NULL) && (list != NULL) && (list->level > curlevel)) {
-	/* don't write start if there's no menue at all */
+	/* don't write start if there's no menu at all */
 	inlist = TRUE;
 	fprintf(f, "%s", start);
     }

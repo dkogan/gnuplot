@@ -1,7 +1,6 @@
-C corresponding original gnuplot.doc for 5.2.8 (2019-11-26)
+C corresponding original gnuplot.doc for 5.4.0 (2020-06-01)
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
-C Copyright (C) 2004 - 2019 various authors
 C
 C Japanese translation: Hiroharu Tamaru (2.0, 3.2), MASUTANI Yasuhiro (3.5),
 C Shigeharu Takeno et al (3.7, 4.X, 5.X)
@@ -29,7 +28,7 @@ C で書かれているが、それを HTML 名前参照形式に変更している。
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2019 various authors</p>
+^     Copyright (C) 2004 - 2020 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
 ^      Mailing list for bug reports: <tt>gnuplot-bugs@lists.sourceforge.net</tt><br>
 ^      Web access (preferred): <tt>http://sourceforge.net/projects/gnuplot</tt></p>
@@ -194,7 +193,7 @@ C 行が長いのは、できればなんとかしたい
  は、以下参照: `batch/interactive`。gnuplot 用のオプションについては、
  以下のようにして一覧を見ることができます:
        gnuplot --help
- 詳細は以下参照: `command line options`。
+ 詳細は以下参照: `command-line-options`。
 
  対話型描画ウィンドウでの作業中は、'h' を打つとホットキー (`hotkeys`)
  とマウス機能 (`mousing`) に関するヘルプを見ることができます。
@@ -248,49 +247,195 @@ C 行が長いのは、できればなんとかしたい
  するとなお良いでしょう。
 
 2 新しい機能 (New features)
-3 バージョン 5.2 で導入された機能 (Features introduced in version 5.2)
-?new version_5.2
+3 バージョン 5.4 で導入された機能
+?new version_5.4
+?new features
 ?new
- バージョン 5.2 は gnuplot の現在の安定版系列です。
- 以下の新機能の一覧は、2017 5 月時点で最新のものです。
-4 新しい描画スタイルとオプション (New plot styles and style options)
+4 64 ビット整数演算のサポート
+#start
+#b 環境がサポートしていればすべての式と関数の評価で 64 ビット整数演算を
+## 使用。
+#b ユーザ切り替え可能な整数オーバーフローの検出と処理。
+## 以下参照 `overflow`。
+#end
+
+4 ボクセル格子データ (Voxel grids)
+ gnuplot は、現在ボクセルデータ (空間ピクセルデータ) の 3 次元格子用の
+ 操作をサポートします。
+
+#start
+#b `set vgrid $gridname size N` はボクセルの NxNxN 格子を構成します。
+#b `set vxrange [vxmin:vxmax]` は、`set vyrange` と `set vzrange` と共
+## にその格子が空間のどの領域を占有するかを定義します。これは、グラフの
+## xyz の範囲とは同じでも、同じでなくても構いません。
+#b `voxel(x,y,z)` を個々のボクセルを読む、書くための数式として使えます。
+#b `vfill DATA_SOURCE using x:y:z:radius:(<expression>)` は、それがグラ
+## フを描く代わりに入力データの各点の近くのボクセル値を増加させること以
+## 外は plot コマンドと同様に作用します。
+#b `vclear $gridname` は存在するボクセル格子をすべて 0 にリセットします。
+#b 現在の一つ、またはそれ以上のボクセル格子は、using 指定で `voxel` 関
+## 数を使うことで、`splot` コマンドで色やその他の属性を割り当てるために
+## 参照することができます。
+## デモ `voxel.dem` を参照してください。
+#b ボクセル格子は、`splot` コマンドの描画スタイル `dots`, `points`, ま
+## たは `isosurface` で、その名前を使って描画できます。
+## デモ `vplot.dem` を参照してください。
+#end
+
+4 新しい描画スタイルやスタイルオプション
 ?new plot styles
 #start
-#b 3 次元描画スタイル `with zerrorfill`。以下参照: `zerrorfill`,
-## `fenceplots`,
-^ <a href="http://gnuplot.info/demo_5.2/zerror.html">
-   zerror デモ。
-^ </a>
-#b ビースウォームグラフ。以下参照: `set jitter`, `beeswarm`,
-^ <a href="http://gnuplot.info/demo_5.2/jitter.html">
-   ビースウォームグラフデモ。
-^ </a>
-#b グラフの点 (points) で使われる個々の記号は、データ値で制御できます。
-## (以下参照: `pointtype variable`)
+#b 3 次元描画スタイル `with polygons` は、ファイルから多面体の面データ
+## を読み込みます。これは、曲面を生成したり、中身のつまったオブジェクト
+## を作るのに利用できます。以下参照: `with polygons`。
+#b `splot $voxelgrid with {dots|points}` は、指定した閾値レベルより上の
+## 値のすべてのボクセルに印をつけます。
+#b `splot $voxelgrid with isosurface` は、指定した閾値レベルより上の値
+## のすべてのボクセルを包むモザイク型の 3 次元曲面を生成します。以下参
+## 照: `isosurface`。
+#b ボクセル格子値は、3 次元描画時に `using` 指定で参照できます。
+#b `set spiderplot` は、クモの巣グラフ (レーダーチャートとも) を生成す
+## る新しい描画モードを選択します。これは本質的には、軸を縦に並べる代わ
+## りに放射的に配置した平行座標軸 (parallel axis) 描画です。
+## 以下参照: `spiderplot`, `set style spiderplot`, `set paxis`。
+#b 描画スタイル `with circles` が 3D 描画でも可能に。
+#b 描画スタイル `with boxes` が 3D 描画でも可能に。
+#b 2 次元描画スタイル `with arrows`。各矢印を x:y:xdelta:ydelta でなく
+## x:y:length:angle で指定する以外は `with vectors` と同じ。
+#b splot FOO with pm3d fillcolor <colorspec>
+#b pm3d 曲面が個別の fillstyle、別々の上下の fillcolor を持てるように。
+#b pm3d のオプション `noclipcb` は、cbrange 外のパレットカラー値の四辺
+## 形を、cbmin か cbmax にクリップした色で塗らず、描画しません。
+#b 等高線線種のカスタマイズ。以下参照: `set cntrparam`。
+#end
+
+4 新しいデータ前処理フィルタ
+?new filters
+#start
+#b `smooth zsort` は 3 列目の値で 2 次元の点をソートします。以下参照:
+## `smooth zsort`。
+#end
+
+4 新しいコマンドやコマンドオプション
+#start
+#b ボクセル格子データ用コマンド。以下参照: `set vgrid`, `set vxrange`,
+## `vclear`, `vfill`, `voxel`。
+#b 3D グラフで xy, xz, yz 平面を表示する新しいオプション。
+##以下参照: `set walls`, `set grid vertical`。
+#b `set table separator {tab|comma|"char"}` による CSV ファイルの生成。
+##以下参照: `plot with table`。
+#b 新しいオプション `set view projection {xy|xy|yz}` は、3 次元 splot
+##の 2 次元射影用の視角、軸の目盛りとラベルの配置を調整する
+##`set view projection xy` は `set view map` と同等。
+#b `set rgbmax <value>` による入力 RGB 値の解釈の制御。
+#b 配列初期値を指定すればサイズは暗黙化可能に。例: `Array A = [1,2,3]`。
+#b 極座標モードでの線の同心円型のクリッピング。以下参照: `set clip`。
 #b `plot`, `splot` コマンドのファイル名か関数を `keyentry` で置き換える
 ## ことで凡例のカスタマイズ用の余分な線を追加可能に。
 ##これは、対応するグラフは描かずに凡例中にそれ用の 1 行を作ります。
 ##以下参照: `keyentry`。
+#b マウス座標変換関数をユーザ指定可に (試験段階)
+##map_projection デモを参照。
+#b コマンド `load` は、入力コマンドをファイルから読み込む代わりにデータ
+## ブロックからも読み込むことができます (試験段階)。
+#b `set datafile columnheaders` は、入力の先頭行を、データ値ではなく文
+## 字列として読ませます。これは、凡例行の生成には影響を与えないことを除
+## けば `set key autotitle columnheader` と同等です。このオプションの有
+## 効時には、コマンド `stats` は先頭行の文字列の配列を生成します。
+#b 多様な textbox style を定義できます。以下参照: `set style textbox`
+#end
+
+4 新しい出力形式や出力形式オプション
+#start
+#b `pcl5` 出力形式は PCL5e/PCL5c プリンタと最近の gnuplot のたくさんの
+##機能をサポートするように拡張。
+#b `pstricks` 出力形式は、RGB カラーや透明化、多角形や箱の塗り潰しなど、
+## gnuplot の最新の多くの機能をサポートするように拡張されています。
+#b 新しい出力形式 `pict2e` は、LaTeX2e の pict2e 環境で使用するものです。
+## これは、もはやデフォルトではビルドされない古い出力形式 `latex`,
+## `emtex`, `eepic`, `tpic` に直ちに取って代わるものです。
+#b `texdraw` 出力形式は、任意の方向への文字列、可変な線幅、バージョン 5
+## の破線、箱や多角形の塗り潰しをサポートするように拡張されました。これ
+## は現在は plain TeX でも使用できます。
+#b `windows` 出力形式の、従来の試験的な Direct2D 版は、GDI 版と GDI+ 版
+## を置き換えます。これは、D2D を用いた印刷やカラーフォントなどをサポー
+## トしています。
+#b `dospc` と `svga` の DOS 用出力形式は更新され、現在は対話的にキーボ
+## ードやマウス入力 (svga のみ) もサポートしています。
+#end
+
+4 オブジェクトとしてのピクスマップ画像
+#start
+#b `set pixmap` は、標準的な形式 (png, jpeg, gif) の画像をピクスマップ
+## 画像として取り込み、グラフやページの任意の位置に配置することを可能に
+## します。`with image` による描画とは違い、ピクスマップオブジェクトは
+## 元々のアスペクト比やサイズを軸のスケールや回転とは独立に保持します。
+## 以下参照: `pixmap`。
+#end
+
+4 その他の新しい機能
+#start
+#b 拡張文字列モードで \U+xxxx (xxxx は 16 進値の 4 または 5 文字) で
+##Unicode コードポイントが指定できるように。それは出力時に対応する
+##UTF-8 バイト文字列に変換します。
+#b 日時データ入力時に AM/PM の処理をする %p 書式を認識
+#b 組み込み変形ベッセル関数 (bes10, besi1, besin)
+#b 組み込み第 1 種、2 種 N 次ベッセル関数 (besjn, besyn)
+#end
+
+4 変更点 (Changes)
+#start
+#b `pm3d filled area quadrangles` は、現在の zrange に従って滑らかにク
+## リッピングします。これは、pm3d 曲面、そして 3 次元の boxes, polygons
+## 等にも影響を与えます。
+#b 描画スタイル `with parallelaxes` の書式の改良。以下参照: `parallel`。
+## histgram, parallelaxis, spiderplot スタイルでは、描画要素を繰返し出
+## 力する書式を使用できます:
+##      `plot for [column=1:N] DATA using column`
+#b `set trange` が疑似ファイル '+' が生成する標本点に影響するように。
+#b `set offsets` は自動縮尺軸にのみ適用するように。マニュアルにはそう書
+## いていましたが、実際にはそうなっていませんでした。
+#b 2 次元描画での using 指定によって得られる複素数値 value は、その実数
+##部分 real(value) を評価するのではなく、未定義値 (NaN) として処理しま
+##す。これは、関数の plot と 3 次元描画では常にそうなっていました。例え
+##ば、以下の 2 つの plot は同じになります。
+##plot [-1:1] sqrt(x); plot [-1:1] '+' using 1:(sqrt($1)
+#b コマンド `set fontpath` は非推奨です。postscript 出力形式からの出力
+## の中に埋め込まれるフォントの検索パスは改良されています。
+#end
+3 バージョン 5.2 で導入された機能 (Features introduced in version 5.2)
+?Features introduced in version 5.2
+4 新しい描画スタイルやスタイルオプション
+#start
+#b 3 次元描画スタイル `with zerrorfill`。以下参照: `zerrorfill`,
+## `fenceplots`,
+^ <a href="http://gnuplot.info/demo_5.4/zerror.html">
+   zerror デモ。
+^ </a>
+#b ビースウォームグラフ。以下参照: `set jitter`, `beeswarm`,
+^ <a href="http://gnuplot.info/demo_5.4/jitter.html">
+   ビースウォームグラフデモ。
+^ </a>
+#b グラフの点 (points) で使われる個々の記号は、データ値で制御できます。
+## (以下参照: `pointtype variable`)
 #end
 4 データ用の新しい前処理フィルタ (New data pre-processing filters)
-?new filters
 #start
 #b データ集合内での出現回数の正規化 (以下参照: `smooth fnormal`)
 #b データの階級幅割り当ての自動化 (以下参照: `bins`)
 #end
 4 極座標モードの改良と拡張 (Polar mode improvements and extensions)
-?new polar mode features
 #start
 #b ラベル、矢 (arrow)、オブジェクトの定義に極座標が使えます。
 #b `set [m]ttics` は極座標モードでの外周方位軸のラベルと刻みを配置しま
 ## す。以下参照:
-^ <a href="http://gnuplot.info/demo_5.2/ttics.html">
+^ <a href="http://gnuplot.info/demo_5.4/ttics.html">
    極座標軸と刻みラベルデモ
 ^ </a>
 #b `set rlabel` は動径軸 (r 軸) の上にラベルを配置します。
 #b 逆向きの `rrange` (例: set rrange [90:0]) で天球地平座標 (celestial
 ## horizontal coordinates) が使えるようになります。以下参照:
-^ <a href="http://gnuplot.info/demo_5.2/solar_path.html">
+^ <a href="http://gnuplot.info/demo_5.4/solar_path.html">
    天体軌道デモ
 ^ </a>
 #b `set border polar` は極座標の外周の回りに実線を描きます。
@@ -298,19 +443,18 @@ C 行が長いのは、できればなんとかしたい
 ## 増加方向 (時計回りか反時計回りか) を制御します。
 #end
 4 非線形座標系 (Nonlinear coordinates systems)
-?new nonlinear coordinates
 #start
 #b グラフの任意の軸に、線形の範囲への写像とその逆写像を意味する関数の組
 ## を割り当てることができ、それを非線形にすることも可能です (以下参照:
 ## `set nonlinear`)。
-^ <a href="http://gnuplot.info/demo_5.2/nonlinear3.html">
+^ <a href="http://gnuplot.info/demo_5.4/nonlinear3.html">
    非線形 x,y 軸デモ
 ^ </a>
 #b なじみ深いコマンド `set logscale` は、現在は関数の組 log(x), exp(x)
 ## による非線形軸の例の一つとして再実装されました。
 #end
-4 新しいコマンドやオプション (New commands and command options)
-?new commands
+4 新しいコマンドやコマンドオプション
+?new commands in 5.2
 #start
 #b 繰り返し実行部分の中カッコ内では、`continue` は次の繰り返しにすぐに
 ## 移動し、`break` は繰り返しを中断します。
@@ -330,7 +474,6 @@ C 行が長いのは、できればなんとかしたい
 ## のエンコード設定に依存します。
 #end
 4 新しい配列データ型 "array" (New data type "array")
-?new features
 #start
 #b このバージョンの gnuplot には、新しい配列データ型 `array name[size]`
 ## が導入されています。配列は、使用する前に宣言しなければいけません。各
@@ -339,7 +482,7 @@ C 行が長いのは、できればなんとかしたい
 ## 列のサイズを返します。以下参照: `arrays`。
 #end
 
-4 新しい出力形式とそのオプション (New terminals and terminal options)
+4 新しい出力形式や出力形式オプション
 #start
 #b 新しい `sixelgd` 出力形式は、vt340 と互換の端末エミュレータ上で
 ## gnuplot を実行した場合に、グラフを出力する命令のコマンドラインの合間
@@ -358,6 +501,7 @@ C 行が長いのは、できればなんとかしたい
 #b `tkcanvas` 出力形式は、新しい言語と、最近の gnuplot の多くの機能をサ
 ## ポートするように書き直されています (5.0.3 より)。
 #end
+
 4 その他の新しい機能 (Other new features)
 #start
 #b 3 次元グラフの向きに影響する追加回転角 `azimuth`。これは、コマンドラ
@@ -375,6 +519,8 @@ C 行が長いのは、できればなんとかしたい
 #b 疑似ファイル '++' は、x, y 軸でなく u, v 軸に沿ったサンプリングを行
 ## います。これは、3 次元グラフ中に、別々のデカルト座標領域を占めるよう
 ## な複数の媒介変数曲面を置くのに便利でしょう。
+#b 相対時間 (間隔長) を処理する新しい書式指定子 tH tM tS。
+##以下参照: `time_specifiers`。
 #b ^R で、組み込み readline (Windows でも使われている) の履歴の逆向き検
 ## 索を開始します。以下参照: `command-line-editing`。
 #b Windows での `set output "PRN"` による印刷の改良。以下参照:
@@ -434,7 +580,7 @@ C 行が長いのは、できればなんとかしたい
 ## gnuplot -c scriptfile.gp ARG1 ARG2 ARG3 ...
 #end
 
-2 バージョン 4 との違い (Differences from version 4)
+2 バージョン 4 と 5 との違い (Differences between versions 4 and 5)
 ?changes
 ?differences
  バージョン 5 で導入されたいくつかの変更は、前の版の gnuplot 用のスクリ
@@ -486,25 +632,45 @@ C 行が長いのは、できればなんとかしたい
  gnuplot 4 では非推奨で、バージョン 5 では削除:
        set title "Old" 0,-1
        set data linespoints
+       plot 'file' thru f(x)
        plot 1 2 4               # y=1 での水平線
+       update
  現在の同等の機能:
        TITLE = "New"
        set title TITLE offset char 0, char -1
        set style data linespoints
+       plot 'file' using 1:(f(column(2)))
        plot 1 linetype 2 pointtype 4
- バージョン 5.0 では --enable-backwards-compatibility で構築された場合
- は使えるが非推奨:
+ バージョン 5.0 では非推奨:
        if (defined(VARNAME)) ...
        set style increment user
-       plot 'file' thru f(x)
        call 'script' 1.23 ABC
           (in script:  print $0, "$1", "number of args = $#")
+       set fontpath
+       set clabel
+       fit control variables FIT_*
  現在の同等の機能:
        if (exists("VARNAME")) ...
        set linetype
-       plot 'file' using 1:(f(column(2)))
        call 'script' 1.23 "ABC"
           (in script:  print ARG1, ARG2, "number of args = ", ARGC
+       set cntrlabel
+       set fit <option> <value>
+
+ バージョン 5.4 では非推奨:
+       # 繰り返しを行うために `reread` を含むファイルを使用
+       N = 0;  load "file-containing-reread";
+       file content:
+           N = N+1
+           plot func(N,x)
+           pause -1
+           if (N<5) reread
+ 現在の同等の機能:
+       do for [N=1:5] {
+           plot func(N, x)
+           pause -1
+       }
+
 2 デモ、ネット上のサンプル (Demos and Online Examples)
 ?demos
 ?online examples
@@ -521,24 +687,43 @@ C 行が長いのは、できればなんとかしたい
 
 2 バッチ/対話型操作 (Batch/Interactive)
 ?batch/interactive
-?command line options
  `gnuplot` は多くのシステム上で、バッチ処理形式、あるいは対話型のどちら
  の形式でも実行でき、それらを組み合わせることも可能です。
 
- コマンドライン引数は、プログラムへのオプション (文字 - で始まる) か、
- `gnuplot` コマンドを含むファイルの名前であると解釈されます。
- -e "command" の形式のオプションは、gnuplot コマンドを強制的に実行させ、
- 各ファイルとこのコマンド文字列は、指定された順に実行されます。特別なフ
- ァイル名 "-" は、コマンドを標準入力から読み込むことを意味します。最後
- のファイルを実行した後に `gnuplot` は終了します。読み込ませるファイル、
- およびコマンド文字列を指定しなかった場合は、`gnuplot` は標準入力からの
- 対話型の入力を受け付けます。
+ コマンドライン引数は、プログラムへのオプション (以下参照:
+ `command-line-options`) か、`gnuplot` コマンドを含むファイルの名前であ
+ ると解釈されます。各ファイルとコマンド文字列は、指定した順に実行されま
+ す。特別なファイル名 "-" は、コマンドを標準入力から読み込むことを意味
+ します。最後のファイルを実行した後に `gnuplot` は終了します。読み込ま
+ せるファイル、およびコマンド文字列を指定しなかった場合は、`gnuplot` は
+ 標準入力からの対話型の入力を受け付けます。
+3 コマンドラインオプション (command line options)
+?command-line-options
+?batch/interactive command-line-options
+ gnuplot は、コマンドラインで以下のオプションを受けつけます:
+      -V, --version
+      -h, --help
+      -p, --persist
+      -d, --default-settings
+      -s, --slow
+      -e  "command1; command2; ..."
+      -c  scriptfile ARG1 ARG2 ...
 
- `exit` と `quit` はどちらも現在のコマンドファイルを終了し、まだ全ての
- ファイルが終っていなければ、次のファイルを `load` するのに使われます。
+ -p は、プログラムの終了時に、残っている対話型グラフウィンドウを一切閉
+ じないよう gnuplot に指示します。
 
- 例:
+ -d は、各ユーザ用、およびシステム用の初期化 (以下参照: `initialization`)
+ を一切行わないよう gnuplot に指示します。
 
+ -s は、起動時のフォントの初期化をゆっくり待つように指示します。そうで
+ ないと、エラーを表示し、不正なフォントサイズ情報で動作を継続します。
+
+ -e "command" は、次に進む前に指定した単一のコマンドを実行するよう
+ gnuplot に指示します。
+
+ -c は、-e "call scriptfile ARG1 ARG2 ..." と同等です。以下参照: `call`。
+3 例 (Examples)
+?batch/interactive examples
  対話を開始する:
        gnuplot
 
@@ -551,11 +736,10 @@ C 行が長いのは、できればなんとかしたい
 
  コマンドラインから `gnuplot` コマンドを直接与え、終了後にスクリーン上
  にグラフが残るようにオプション "-persist" を使う:
-        gnuplot -persist -e "set title 'Sine curve'; plot sin(x)"
+       gnuplot -persist -e "set title 'Sine curve'; plot sin(x)"
 
  ファイルのコマンドを実行する前に、ユーザ定義変数 a と s をセットする:
        gnuplot -e "a=2; s='file.png'" input.gpl
-
 2 キャンバスサイズ (Canvas size)
 ?canvas size
 ?canvas
@@ -564,8 +748,8 @@ C 行が長いのは、できればなんとかしたい
  gnuplot の以前の版では、`set size` の値を、出力する描画領域 (キャンバ
  ス) のサイズを制御するのにも使っていた出力形式もありましたが、すべての
  出力形式がそうだったわけではありませんでした。この目的のために
- `set size` を使用することはバージョン 4.2 で非推奨となり、現在はほとん
- どの出力形式が以下のルールに従います:
+ `set size` を使用することはバージョン 4 で非推奨となり、現在はほとんど
+ の出力形式が以下のルールに従います:
 
  `set term <terminal_type> size <XX>, <YY>` は、出力ファイルのサイズ、
  または "キャンバス" のサイズを制御します。デフォルトでは、グラフはその
@@ -576,10 +760,6 @@ C 行が長いのは、できればなんとかしたい
  埋めず、1 より大きい伸縮値を指定すると、グラフの一部分のみがキャンバス
  全体に合うように描画されます。1 より大きい伸縮値を指定すると、問題が起
  こるかもしれないことに注意してください。
-
- このルールに沿わない主な例外は PostScript ドライバで、デフォルトでは以
- 前の版と同じ振舞いをしますが、将来は PostScript ドライバも同様にデフォ
- ルトの振舞いを変更することになるでしょう。
 
  例:
 
@@ -797,9 +977,9 @@ C 行が長いのは、できればなんとかしたい
 
    plot for [i=2:6] 'datafile' using i title "Results for ".columnhead(i)
 
- この列の先頭を使用する方法は、`set key autotitle columnhead` で自動化
- できます。 以下参照: `labels`, `using xticlabels`, `plot title`,
- `using`, `key autotitle`。
+ この列の先頭を使用する方法は、`set datafile columnheaders` か
+ `set key autotitle columnhead` で自動化できます。以下参照: `labels`,
+ `using xticlabels`, `plot title`, `using`, `key autotitle`。
 2 拡張文字列処理モード (Enhanced text mode)
 ?enhanced text
 ?enhanced
@@ -827,6 +1007,7 @@ C 行が長いのは、できればなんとかしたい
    {/Times*2 abc}              Times フォント、今の倍のサイズで abc
    {/Times:Italic abc}         TImes フォント、イタリック体で abc
    {/Arial:Bold=20 abc}        Arial フォント、太字、サイズ 20 で abc
+   \U+         \U+221E         Unicode コードポイント U+221E (無限大)
 #\begin{tabular}{|clll|} \hline
 #\multicolumn{4}{|c|}{拡張文字列制御記号} \\ \hline
 #制御記号 & 例 & 結果 & 説明 \\ \hline
@@ -840,6 +1021,7 @@ C 行が長いのは、できればなんとかしたい
 #\verb| | & \verb|{/Times*2 abc}| & \Large{\rm abc} & Times フォント、今の倍のサイズで abc\\
 #\verb| | & \verb|{/Times:Italic abc}| & {\it abc} & Times フォント、イタリック体で abc\\
 #\verb| | & \verb|{/Arial:Bold=20 abc}| & \Large\textsf{\textbf{abc}} & Arial フォント、太字、サイズ 20 で abc\\
+#\verb|\U+| & \verb|\U+221E| & $\infty$ & Unicode コードポイント U+221E 無限大\\
 %c c l .
 C ugly - doc2ms uses @ for column separator, but here we
 C  need @ in table, so end and restart the table !
@@ -920,13 +1102,8 @@ C  need @ in table, so end and restart the table !
  もできません。もちろん、'~a{\^}' のように特殊な文字をエスケープするこ
  と (下記参照) は可能です。
 
- 特殊記号は、8 進文字コードを与えることで数字で指定できます。例えば、
- {/Symbol \245} は、Adobe Symbol フォントの無限大の記号です。しかし、こ
- れは、 UTF-8 のようなマルチバイトエンコーディングではうまくいきません。
- UTF-8 環境では、タイプ打ち、そうでなければあなたが望む文字を選ぶような
- 方法で、マルチバイト列を間接的に入力できるようにすべきです。
-
  制御文字は、 \\ や \{ などのように \ を使ってエスケープできます。
+ 以下参照: `escape sequences`。
 
  二重引用符内の文字列は単一引用符内の文字列とは異なって解釈されることに
  注意してください。主な違いは、二重引用符内の文字列ではバックスラッシュ
@@ -939,6 +1116,34 @@ C  need @ in table, so end and restart the table !
  `enhanced_utf8.dem`
 ^ </a>
  にもあります。
+
+3 エスケープシーケンス (Escape sequences)
+?escape sequences
+?enhanced text escape sequences
+?unicode
+ バックスラッシュ文字 \ は、1 バイト文字コード、または Unicode コードポ
+ イントをエスケープするのに使います。
+
+ \ooo の形式 (ooo は 8 進値の 3 文字) は、特定のフォントエンコード内の
+ 文字コード番号を指し示すのに使えます。例えば、Adobe Symbol フォントは、
+ 無限大の記号を 8 進 245 番で示すようなカスタムエンコードを使用します。
+ これは、拡張文字列としてフォント名と文字コードを "{/Symbol \245}" のよ
+ うに指定することで埋め込むことができます。これは主に PostScript 出力形
+ 式で有用ですが、これは UTF-8 エンコーディングの処理は容易には行えませ
+ ん。
+
+ \U+hhhh の形式の Unicode のコードポイントで文字を指定することができま
+ す。ここで hhhh は 16 進値の 4 または 5 文字です。例えば、無限大の記号
+ のコードポイントは \U+221E です。これは、必要ならば出力時に UTF-8 のバ
+ イト列に変換されます。UTF-8 環境では、印字可能な特殊文字は他の文字と同
+ 様に文字列内で処理できるので、この仕組みは必要ありません。しかしこれは
+ 結合文字や発音区別符号 (例えばベクトルを意味するための文字の上の矢印な
+ ど) には有用です。以下参照: `set encoding`, `utf8`。または
+^ <a href="http://www.gnuplot.info/demo_5.4/unicode.html">
+ オンラインユニコードデモ
+^ </a>
+ を参照。
+
 2 環境変数 (Environment)
 ?environment
  `gnuplot` は多くのシェル環境変数を認識します。必須のものはありませんが、
@@ -988,9 +1193,7 @@ C  need @ in table, so end and restart the table !
  ォントは環境変数 GNUPLOT_DEFAULT_GDFONT で制御できます。
 
  postscript 出力ドライバは自分で持っているフォント検索パスを使いますが、
- それは環境変数 GNUPLOT_FONTPATH で制御できます。書式は GNUPLOT_LIB と
- 同じです。GNUPLOT_FONTPATH の値は変数 `fontpath` に追加されますが、そ
- れは `save` や `save set` コマンドでは保存されません。
+ それは、環境変数 GNUPLOT_FONTPATH で制御できます。
 
  PostScript ドライバは、外部 (組み込まれていない) 定義ファイルを探すた
  めに環境変数 GNUPLOT_PS_DIR を利用します。インストール時の作業により、
@@ -1117,8 +1320,13 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>EllipticPi(n,k)</td>    <td>実数 n&lt;1, (-1:1) 内の実数 k</td>    <td> &Pi;(<i>n,k</i>) 第 3 種完全楕円積分</td></tr>
 ^<tr>    <td>besj0(x)</td>    <td>整数または実数</td>    <td>ラジアンでの <i>J</i><sub>0</sub> ベッセル関数 (0 次ベッセル関数)</td></tr>
 ^<tr>    <td>besj1(x)</td>    <td>整数または実数</td>    <td>ラジアンでの <i>J</i><sub>1</sub> ベッセル関数 (1 次ベッセル関数)</td></tr>
+^<tr>    <td>besjn(n,x)</td>    <td>整数, 実数</td>    <td>ラジアンでの <i>J</i><sub>n</sub> ベッセル関数 (n 次ベッセル関数)</td></tr>
 ^<tr>    <td>besy0(x)</td>    <td>整数または実数</td>    <td>ラジアンでの <i>Y</i><sub>0</sub> ベッセル関数 (0 次ノイマン関数)</td></tr>
 ^<tr>    <td>besy1(x)</td>    <td>整数または実数</td>    <td>ラジアンでの <i>Y</i><sub>1</sub> ベッセル関数 (1 次ノイマン関数)</td></tr>
+^<tr>    <td>besyn(n,x)</td>   <td>整数, 実数</td>    <td>ラジアンでの <i>Y</i><sub>n</sub> ベッセル関数 (n 次ノイマン関数)</td></tr>
+^<tr>    <td>besi0(x)</td>     <td>実数</td>       <td>ラジアンでの <i>I</i><sub>0</sub> 変形ベッセル関数 (0 次変形ベッセル関数</td></tr>
+^<tr>    <td>besi1(x)</td>     <td>実数</td>       <td>ラジアンでの <i>I</i><sub>1</sub> 変形ベッセル関数 (1 次変形ベッセル関数</td></tr>
+^<tr>    <td>besin(n,x)</td>   <td>整数, 実数</td> <td>ラジアンでの <i>I</i><sub>n</sub> 変形ベッセル関数 (n 次変形ベッセル関数</td></tr>
 ^<tr>    <td>ceil(x)</td>    <td>任意</td>    <td>&lceil;<i>x</i>&rceil;, <i>x</i> (の実部) 以上の最小の整数</td></tr>
 ^<tr>    <td>cos(x)</td>    <td>radians</td>    <td>cos <i>x</i>, <i>x</i> のコサイン</td></tr>
 ^<tr>    <td>cosh(x)</td>    <td>任意</td>    <td>cosh <i>x</i>, ラジアンでの <i>x</i> のハイパボリックコサイン</td></tr>
@@ -1194,6 +1402,7 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>strftime("timeformat",t)</td>    <td>任意</td>    <td>gnuplot による時刻解析結果の文字列</td></tr>
 ^<tr>    <td>strptime("timeformat",s)</td>    <td>文字列</td>    <td>文字列 s を変換した 1970 年からの秒数</td></tr>
 ^<tr>    <td>system("command")</td>    <td>文字列</td>    <td>シェルコマンドの出力を持つ文字列</td></tr>
+^<tr>    <td>trim(" string ")</td>    <td>文字列</td>    <td>前後につく空白を取り除いた文字列</td></tr>
 ^<tr>    <td>word("string",n)</td>    <td>文字列, 整数</td>    <td>文字列 "string" の n 番目の単語</td></tr>
 ^<tr>    <td>words("string")</td>    <td>文字列</td>    <td>文字列 "string" 中の単語数</td></tr>
 ^</tbody>
@@ -1216,6 +1425,7 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>columnhead(x)</td>    <td>整数</td>    <td> データファイルの最初の <i>x</i> 列目中の文字列</td></tr>
 ^<tr>    <td>exists("X")</td>    <td>文字列</td>    <td> 変数名 X が定義されていれば 1, そうでなければ 0</td></tr>
 ^<tr>    <td>hsv2rgb(h,s,v)</td>    <td>[0:1] 内の実数 h,s,v</td>    <td> HSV 色を 24ビットの RGB 色へ変換</td></tr>
+^<tr>    <td>palette(z)</td>    <td>実数</td>    <td> z に割り当てられた RGB パレット色</td></tr>
 ^<tr>    <td>stringcolumn(x)</td>    <td>整数</td>    <td> 文字列としての <i>x</i> 列目の内容</td></tr>
 ^<tr>    <td>timecolumn(N,format)</td>    <td>整数, 文字列</td>    <td> データ入力中の <i>N</i> 列目の日時データ</td></tr>
 ^<tr>    <td>tm_hour(x)</td>    <td>整数</td>    <td>時</td></tr>
@@ -1360,6 +1570,13 @@ C マーカを doc2html へのこのシグナルとして使用します。
 %besj1(x)@整数または実数@$J sub 1$ ベッセル関数 (1 次ベッセル関数)
  関数 `besj1(x)` は引数の J1 ベッセル関数 (1 次の第 1 種円柱関数 J1、1
  次ベッセル関数) の値を返します。`besj1` には引数はラジアンで与えます。
+4 besjn
+?expressions functions besjn
+?besjn
+# besjn(n,x) & 整数, 実数 & $J_{n}$ ベッセル関数 (n 次ベッセル関数)\\
+%besjn(n,x)@整数, 実数@$J sub n$ ベッセル関数 (n 次ベッセル関数)
+ 関数 `besjn(n,x)` は引数の Jn ベッセル関数 (n 次の第 1 種円柱関数 Jn、
+ n 次ベッセル関数) の値を返します。引数 x はラジアンで与えます。
 4 besy0
 ?expressions functions besy0
 ?besy0
@@ -1374,6 +1591,34 @@ C マーカを doc2html へのこのシグナルとして使用します。
 %besy1(x)@整数または実数@$Y sub 1$ ベッセル関数 (1 次ノイマン関数)
  関数 `besy1(x)` は引数の Y1 ベッセル関数 (1 次の第 2 種円柱関数 Y1、1
  次ノイマン関数) の値を返します。`besy1` には引数はラジアンで与えます。
+4 besyn
+?expressions functions besyn
+?besyn
+# besyn(n,x) & 整数, 実数 & $Y_{n}$ ベッセル関数 (n 次ノイマン関数)\\
+%besyn(n,x)@整数, 実数@$Y sub n$ ベッセル関数 (n 次ノイマン関数)
+ 関数 `besyn(n,x)` は引数の Yn ベッセル関数 (n 次の第 2 種円柱関数 Yn、
+ n 次ノイマン関数) の値を返します。引数 x はラジアンで与えます。
+4 besi0
+?expressions functions besi0
+?besi0
+# besi0(x) & 実数 & $I_{0}$ 変形ベッセル関数 (0 次変形ベッセル関数)\\
+%besi0(x)@実数@ $I sub 0$ 変形ベッセル関数 (0 次変形ベッセル関数)
+ 関数 `besi0(x)` は 0 次の変形ベッセル関数です。`besi0` の引数の単位は
+ ラジアンです。
+4 besi1
+?expressions functions besi1
+?besi1
+# besi1(x) & 実数 & $I_{1}$ 変形ベッセル関数 (1 次変形ベッセル関数)\\
+%besi1(x)@実数@ $I sub 1$ 変形ベッセル関数 (1 次変形ベッセル関数)
+ 関数 `besi1(x)` は 1 次の変形ベッセル関数です。`besi1` の引数の単位は
+ ラジアンです。
+4 besin
+?expressions functions besin
+?besin
+# besin(n,x) &整数, 実数& $I_{n}$ 変形ベッセル関数 (n 次変形ベッセル関数)\\
+%besin(x)@整数, 実数l@ $I sub n$ 変形ベッセル関数 (n 次変形ベッセル関数)
+ 関数 `besin(n,x)` は n 次の変形ベッセル関数です。引数 x の単位はラジア
+ ンです。
 4 ceil
 ?expressions functions ceil
 ?ceil
@@ -1415,10 +1660,8 @@ C マーカを doc2html へのこのシグナルとして使用します。
 ?exp
 #exp(x) & 任意 & $e^{x}$, $x$ の指数関数\\
 %exp(x)@任意@$e sup x$, $x$ の指数関数
- 関数 `exp(x)` 引数の指数関数の値 (`e` の引数乗) を返します。環境によっ
- ては (特に sun) 大きい x の値に対する exp(-x) は未定義値を返す場合があ
- ります。このような場合、safe(x) = x<-100 ? 0 : exp(x) のようなユーザ定
- 義関数が役に立つでしょう。
+ 関数 `exp(x)` は、`e` の x 乗の値を返しますが、x は整数でも、実数でも
+ 複素数でも構いません。
 4 expint
 ?expressions functions expint
 ?expint
@@ -1525,7 +1768,7 @@ C マーカを doc2html へのこのシグナルとして使用します。
 ?rand
 #rand(x) & 整数 & 開区間 (0:1) 内の疑似乱数生成器 \\
 %rand(x)@整数@開区間 (0:1) 内の疑似乱数生成器
- 関数 `rand(x)` は、区間 (0:1) 内の疑似乱数を返します。詳しくは以下参
+ 関数 `rand(x)` は、開区間 (0:1) 内の疑似乱数を返します。詳しくは以下参
  照: `random`。
 4 real
 ?expressions functions real
@@ -1688,6 +1931,8 @@ C マーカを doc2html へのこのシグナルとして使用します。
  ます。C ライブラリの strstr 関数に似ていますが、文字列へのポインタを返
  す strstr とは違い、これは整数での位置を返します。例えば、
  strstrt("hayneedlestack","needle") = 4 となります。
+ この関数は、UTF-8 エンコーディング認識しますので、strstr("αβγ","β")
+ は 2 を返します (訳注: UTF-8 エンコーディングで与えた場合)。
 4 substr
 ?expressions functions substr
 ?substr
@@ -1724,6 +1969,14 @@ C マーカを doc2html へのこのシグナルとして使用します。
 
  これは、'f(x) = real(system(sprintf("somecommand %f", x)))' のようにし
  て、外部関数の出力を gnuplot スクリプト内に取り込むのに利用できます。
+4 trim
+=trim
+#trim(" string ") & 文字列 & 前後につく空白を取り除いた文字列 \\
+%trim(" string ")@文字列@前後につく空白を取り除いた文字列
+ `trim("  padded string ")` は、元々の文字列の前後につくホワイトスペー
+ スを取り除いた文字列を返します。これは、入力データ列の、余計な空白を含
+ みうる文字列を比較する際に有用です。例:
+      plot FOO using 1:( trim(strcol(3)) eq "A" ? $2 : NaN )
 4 word
 =word
 #word("string",n) & 文字列, 整数 & 文字列 "string" の n 番目の単語 \\
@@ -1777,6 +2030,13 @@ C マーカを doc2html へのこのシグナルとして使用します。
 %hsv2rgb(h,s,v)@[0:1] 内の h,s,v@24 ビット RGB 色値
  関数 `hsv2rgb(h,s,v)` は、HSV (色相(Hue)/彩度(Saturation)/明度(Value))
  の 3 つ組をそれと同等な RGB 値に変換します。
+4 palette
+?expressions functions palette
+?palette
+#palette(z) & 実数 & z に割り当てられた RGB パレット色 \\
+%palette(z)@実数@z に割り当てられた RGB パレット色
+ `palette(z)` は cbrange の現在の範囲で z に割り当てられるパレット色の
+ RGB 表現を返します。
 4 stringcolumn
 ?expressions functions stringcolumn
 ?stringcolumn
@@ -1800,8 +2060,8 @@ C マーカを doc2html へのこのシグナルとして使用します。
  これは、N 列目から始まる文字列データを日時データ値として読み、これをミ
  リ秒精度の "Unix エポック (1970 年 1 月 1 日) からの秒数" として解釈す
  るために "timeformat" を使用します。
- 注意: バージョン 5 より前は、この関数は一つの引数しか取らず、また純粋
- に軸の座標を含んでいる列にしか機能していませんでした。
+ 書式パラメータの指定がない場合、デフォルトの `set timefmt` による文字
+ 列を使います。
 4 tm_hour
 ?expressions functions tm_hour
 ?tm_hour
@@ -1870,6 +2130,7 @@ C マーカを doc2html へのこのシグナルとして使用します。
  して返し、引数が実数 (または複素数) ならば同様の値を実数として返します。
  引数が文字列ならば、それを書式文字列であるとみなし、書式化された日時文
  字列を提供するようそれを `strftime` に渡します。
+ 以下参照: `time_specifiers`, `timefmt`。
 4 valid
 ?expressions functions valid
 ?valid
@@ -1880,8 +2141,16 @@ C マーカを doc2html へのこのシグナルとして使用します。
 
 #value("name") & 文字列 & 名前 name の変数の現在の値\\
 %value("name")@文字列@名前 name の変数の現在の値
+4 voxel
+?expressions functions voxel
+?voxel
+#voxel(x,y,z) & 実数 & 点 (x,y,z) を含む有効ボクセルの値\\
+%voxel(x,y,z)@実数@点 (x,y,z) を含む有効ボクセルの値
+ 関数 voxel(x,y,z) は、現在有効な格子の、点 (x,y,z) を含むボクセルの値
+ を返します。これは、代入式の左辺に置いて、ボクセルの値を設定するのにも
+ 使えます。例: voxel(x,y,z) = 0.0
+ 以下参照: `splot voxel-grids`, `vgrid`。
 @end table
-
 4 種々の楕円積分 (elliptic integrals)
 ?elliptic integrals
 =elliptic integrals
@@ -1908,7 +2177,7 @@ C マーカを doc2html へのこのシグナルとして使用します。
  Mathematical Software, 17:98-111 (1991).
 
        rand(0)     内部に持つ 2 つの 32bit の種 (seed) の現在の値から生
-                   成する、開区間 (0:1) 内の疑似乱数値を返す
+                   成される開区間 (0:1) 内の疑似乱数値を返す
        rand(-1)    2 つの種の値を標準値に戻す
        rand(x)     0 < x < 2^31-1 の整数なら種の両方を x に設定する
        rand({x,y}) 0 < x,y < 2^31-1 の整数なら seed1 を x に seed2 を y
@@ -1948,6 +2217,13 @@ C マーカを doc2html へのこのシグナルとして使用します。
        print word(s, 4) # "double quotes"
  最後の例では、引用符のエスケープが文字列の定義時のみに必要であることに
  注意してください。
+
+?expressions functions trim
+?trim
+ `trim("  padded string ")` は、元の文字列の前後にある空白部分を取り除
+ いた文字列を返します。これは、余計な空白を持ちうる入力データ列の文字列
+ 同士を比較する際に有用です。例:
+      plot FOO using 1:( trim(strcol(3)) eq "A" ? $2 : NaN )
 
 3 演算子 (Operators)
 ?expressions operators
@@ -2039,7 +2315,12 @@ C ... and restart the table:
  価される順序を変えるためにかっこが使われます。よって -2**2 = -4 で、
  (-2)**2 = 4 です。
 
- 階乗演算子は、大きな値を返せるように実数を返します。
+ 階乗演算子は、N! が十分小さければ (64 ビット整数では N <= 20) 整数を返
+ し、大きな N の値に対しては実数での近似値を返します。
+
+?cardinality
+ |A| は、配列 A に適用した場合は要素数を返します。データブロック $DATA
+ に適用した場合は、|$DATA| はデータ行数を返します。
 4 二項演算子 (Binary)
 ?expressions operators binary
 ?operators binary
@@ -2364,12 +2645,13 @@ C ... and restart the table:
  `macros`, `value`。
 3 配列 (Arrays)
 ?arrays
-?cardinality
+=cardinality
  配列は、ユーザ変数の添字付きリストとして実装されています。一つの配列の
  要素は、一つの変数型には限定されていません。配列は、参照する前に明示的
  に作られていなければいけません。配列を作成した後で、そのサイズを変更す
  ることはできません。すべての要素は、最初は未定義 (undefined) です。ほ
  とんどの場面で、名前付きユーザ変数の代わりに配列要素を利用できます。
+
  配列 A の要素数は、数式 |A| で取得できます。
 
  例:
@@ -2395,8 +2677,9 @@ C ... and restart the table:
 
  配列の名前を `plot`, `splot`, `fit`, `stats` コマンドに与えることもで
  きます。その場合、配列の添字がファイルの 1 列目の値で (1 から size ま
- で)、その値 real(A[i]) がファイルの 2 列目、imag(A[i]) が 3 列目である
- ようなデータファイルを与えたことと同等になります。
+ で)、その値 A[i] の実数部分 real(A[i]) がファイルの 2 列目、虚数部分
+ imag(A[i]) がファイルの 3 列目であるようなデータファイルを与えたことと
+ 同等になります。
 
  例:
       array A[200]
@@ -2420,8 +2703,10 @@ C ... and restart the table:
 
  一時的に、例えば Adobe Symbol フォントのような特別なフォントに切り替え
  ることでアルファベットではない記号を入れることも可能ですが、現在は、
- UTF-8 エンコーディングを使用して、必要な記号を指す Unicode エントリを
- 指定するという方法があります。以下参照: `encoding`, `locale`。
+ UTF-8 エンコーディングを使用して、他の文字と同様にその記号を扱うのがよ
+ り良い方法でしょう。その他に、必要な記号の Unicode コードポイントを、
+ 拡張文字列モード内でエスケープシーケンスとして指定する手もあります。
+ 以下参照: `encoding`, `unicode`, `locale`, `escape sequences`。
 
 3 cairo (pdfcairo, pngcairo, epscairo, wxt 出力形式)
 ?fonts cairo
@@ -2604,13 +2889,13 @@ C ... and restart the table:
 ?iteration
 ?iterate
 Ffigure_newsyntax
- gnuplot バージョン 4.6 には、繰り返し (iteration) コマンドやブロック構
- 造を扱える if/else/while/do が導入されています。以下参照: `if`,
- `while`, `do`。単純な繰り返しは、コマンド `plot`, `set` で利用できま
- す。以下参照: `plot for`。複数のコマンドを包含する一般的な繰り返しは、
- 下で紹介するブロック構造を利用することで行えます。関連する新しい機能で
- ある数式型の以下も参照: `summation`。以下は、これらの新しい構文機能を
- いくつか利用した例です:
+ gnuplot は、繰り返し (iteration) コマンドやブロック構造を扱うための
+ if/else/while/do をサポートしています。以下参照: `if`, `while`, `do`。
+ コマンド `plot`, `set` で単純な繰り返しも可能です。以下参照:
+ `plot for`。複数のコマンドを包含する一般的な繰り返しは、下で紹介するブ
+ ロック構造を利用することで行えます。
+ 関連する新しい機能である数式型の以下も参照: `summation`。
+ 以下は、これらの新しい構文機能をいくつか利用した例です:
        set multiplot layout 2,2
        fourier(k, x) = sin(3./2*k)/k * 2./3*cos(k*x)
        do for [power = 0:3] {
@@ -2708,6 +2993,7 @@ Ffigure_newsyntax
 ?linecolor
 ?tc
 ?textcolor
+=fillcolor
  多くのコマンドで、明示的な色の指定をともなった線種を指定することができ
  ます。
 
@@ -2715,6 +3001,7 @@ Ffigure_newsyntax
 
        ... {linecolor | lc} {"colorname" | <colorspec> | <n>}
        ... {textcolor | tc} {<colorspec> | {linetype | lt} <n>}
+       ... {fillcolor | fc} {<colorspec> | linetype <n> | linestyle <n>}
 
  <colorspec> は以下の形式のいずれかです:
 
@@ -2747,12 +3034,10 @@ Ffigure_newsyntax
  "#AARRGGBB" は、RGB 色の上位ビットにアルファ値 (透過性) がついているこ
  とを意味します。アルファ値 0 は完全に不透明色であることを意味し、よっ
  て "#00RRGGBB" は "#RRGGBB" と同じになります。アルファ値の 255 (FF) は
- 完全に透明であることを意味します。`注意`: この指定法のアルファ値の位置
- は、以前の版の gnuplot の画像描画モード "with rgbalpha" による指定の場
- 合の反対になっています。
+ 完全に透明であることを意味します。
 
- カラーパレットとは、色の線型な勾配で、単一の数値を特定の色に滑らかに対
- 応づけます。常にそのような 2 つの対応付けが効力を持ちます。
+ カラーパレットとは、色の線型なグラデーションで、単一の数値を特定の色に
+ 滑らかに対応づけます。常にそのような 2 つの対応付けが効力を持ちます。
  `palette frac` は 0 から 1 までの小数値を、カラーパレットの全範囲に対
  応付けるもので、`palette cb` は、色軸の範囲を同じカラーパレットへ割り
  当てるものです。以下参照: `set cbrange`, `set colorbox`。これらの対応
@@ -2905,6 +3190,8 @@ Ffigure_newsyntax
       グラフの表題 (`key`)
       front
  各階層内では、要素の描画は以下の順番です:
+      格子線、軸、境界要素 (grid, axis, border elements)
+      番号順のピクスマップ画像 (pixmaps)
       番号順のオブジェクト (rectangle, circle, ellipse, polygon)
       番号順のラベル (label)
       番号順の矢印 (arrow)
@@ -2986,7 +3273,7 @@ Ffigure_newsyntax
      ctrl-alt-a != ctrl-alt-A
 
  修飾キー (alt == meta) の一覧:
-     ctrl, alt, shift (ボタン 1 でのみ有効)
+     ctrl, alt, shift (ボタン 1, ボタン 2, ボタン 3 でのみ有効)
 
  サポートされている特殊キーの一覧:
 
@@ -3004,7 +3291,7 @@ Ffigure_newsyntax
 
  以下は、実際のキーではなく、ウィンドウに関するイベントです:
 
-    "Button1" "Close"
+    "Button1" "Button2" "Button3" "Close"
 
  以下も参照: `mouse`。
 4 bind space
@@ -3062,15 +3349,18 @@ Ffigure_newsyntax
       gnuplot -persist -e 'plot [-5:5] sinh(x)'
 
  gnuplot は、表示ウィンドウを開き、その中にグラフを描き、そして終了し、
- 表示ウィンドウはグラフをその中に持ったままスクリーンに残ります。出力形
- 式によっては、その残ったウィンドウ上でも多少のマウス操作が可能な場合も
- あります。しかし、グラフの再描画を要求するズーム (とその逆) のような操
- 作は、既にプログラムが終了しているので一般的には無理です。
-
- 新しい出力形式を設定するときにも `persist` や `nopersist` を指定できま
- す。例:
-
+ 表示ウィンドウはグラフをその中に持ったままスクリーンに残ります。新しい
+ 出力形式をセットする際に `persist` や `nopersist` を指定することもでき
+ ます。
+ 
       set term qt persist size 700,500
+
+ 出力形式によっては、その残ったウィンドウ上でも多少のマウス操作が可能な
+ 場合もあります。しかし、グラフの再描画を要求するズーム (とその逆) のよ
+ うな操作は、既にプログラムが終了しているので無理です。描画ウィンドウを
+ 開いたまま残し、その後のマウス機能も完全に可能にするには、例えば
+ gnuplot を対話型ではなく、スクリプトファイルから実行させる方法がありま
+ す。以下参照: `pause mouse close`。
 
 2 描画 (Plotting)
 ?plotting
@@ -3131,13 +3421,12 @@ Ffigure_newsyntax
  に個人用の設定ファイルを探します。そのファイルは Unix 系のシステムでは
  `.gnuplot` であり、その他の処理系では `GNUPLOT.INI` となっています。
  (OS/2 では、環境変数 `GNUPLOT` に設定されている名前のディレクトリ内に
- それを探します; Windows では、`APPDATA` を使用します)。注意: インスト
- ール時に `gnuplot` が最初にカレントディレクトリを探すように設定できま
- すが、セキュリティ上危険なのでそれは推奨しません。
-2 文字列定数と文字列変数 (Strings)
+ それを探します; Windows では、`APPDATA` を使用します)。
+ 注意: インストール時に `gnuplot` が最初にカレントディレクトリを探すよ
+ うに設定できますが、セキュリティ上危険なのでそれは推奨しません。
+2 文字列定数、文字列変数、文字列関数 (Strings)
 ?string
 ?strings
-?string variables
  文字列定数に加えて、ほとんどの gnuplot コマンドは文字列変数、文字列式
  または文字列を返す関数も受け付けます。例えば、以下の 4 つの plot のや
  り方は結果として全て同じ描画タイトルを生成します:
@@ -3165,22 +3454,39 @@ Ffigure_newsyntax
        plot = "my_datafile.dat"
        title = "My Title"
        plot plot title title
-
- 次の 3 つの二項演算子は文字列に作用します: 文字列の結合演算子 ".", 文
- 字列の等号演算子 "eq", および文字列の不等号演算子 "ne" です。以下の例
- では TRUE が表示されます。
-
-      if ("A"."B" eq "AB") print "TRUE"
-
- 以下も参照: 2 つの文字列書式関数 `gprintf`, `sprintf`。
-
-=substring
+3 部分文字列 (substrings)
+?string substring
  任意の文字列、文字列変数、文字列値関数に、範囲指定子をつけることにより
  部分文字列を指定できます。範囲指定子は [begin:end] の形で、begin は部
  分文字列の先頭位置、end は最後の位置です。位置指定は、最初の文字を 1
  番目と見ます。先頭の位置、最後の位置は空、あるいは '*' でも構いません。
  その場合、それは元の文字列自体の先頭、あるいは最後を意味します。例えば、
  str[:] や str[*:*] はどちらも str の文字列全体を意味します。
+3 文字列演算子 (string operators)
+?string operators
+ 次の 3 つの二項演算子は文字列に作用します: 文字列の結合演算子 ".", 文
+ 字列の等号演算子 "eq", および文字列の不等号演算子 "ne" です。以下の例
+ では TRUE が表示されます。
+
+      if ("A"."B" eq "AB") print "TRUE"
+3 文字列関数 (string functions)
+?string functions
+ gnuplot は、文字列に作用する組み込み関数をいくつか持っています。
+ 汎用的な書式関数: 以下参照: `gprintf`, `sprintf`。
+ 時刻書式関数: 以下参照: `strftime`, `strptime`。
+ 文字列操作: 以下参照: `substr`, `strstrt`, `trim`, `word`, `words`。
+3 文字列エンコード (string encoding)
+?string encoding
+=utf8
+ gnuplot の組み込み文字列操作関数は、UTF-8 エンコードを認識します (以下
+ 参照: `set encoding`)。例:
+
+  utf8string = "αβγ"
+  strlen(utf8string) は 3 を返す (文字数であって、バイト数ではない)
+  utf8string[2:2] は "β" となる
+  strstrt(utf8string,"β") は 2 となる
+ (訳注: いずれも UTF-8 エンドードで与えた場合)
+
 2 置換とコマンドラインマクロ (Substitution)
 ?substitution
  gnuplot への命令文字列が最初に読み込まれた時点、すなわちまだそれが解釈
@@ -3197,9 +3503,9 @@ Ffigure_newsyntax
  テータスは、変数 GPVAL_SYSTEM_ERRNO と GPVAL_SYSTEM_ERRMSG に返されま
  す。
 
- 置換実行中は、復帰 ('\r') と改行 ('\n') 文字を入力列から削除します。こ
- れは、system() 関数からの戻り値の文字列とは違うところで、そちらはこれ
- らの文字を削除しません。以下参照: `system`。
+ [変更] (version 4 から 5.2 までと異なる挙動): 復帰 ('\r') と改行 ('\n')
+ 文字は、置換時の文字入力から取り除きません。この変更は、インラインの逆
+ 引用符の置換に system() 関数を導入したものです。
 
  コマンド置換は、単一引用符内の文字列以外は、`gnuplot` のコマンドライ
  ン中、どこででも使用可能です。
@@ -3259,8 +3565,9 @@ Ffigure_newsyntax
 
       A = "c=1"; @A   # will not expand to c=1
 
- 中カッコ内でのマクロの展開は、ループの実行前に行われます。すなわち、
- A 自身をループ内で変更しても @A は常に元の A の値として作用します。
+ 繰り返し用の中括弧内でのマクロの展開は、そのループが実行される前に行い
+ ます。すなわち、ループ内では A 自体を再定義しても、@A は常に A の元の
+ 値に展開されます。
 
  コマンドを完成させて実行するには、コマンド `evaluate` も有用でしょう。
 3 文字列変数、マクロ、コマンドライン置換 (mixing_macros_backquotes)
@@ -3334,9 +3641,6 @@ Ffigure_newsyntax
  中カッコ ({}) は、拡張文字列処理モード (enhanced text mode) の記述や、
  if/then/else 文のブロックの区切りとして使われますし、または複素数を記
  述するのにも使われます: {3,2} = 3 + 2i となります。
-
- EEPIC, Imagen, Uniplex, LaTeX, TPIC の各出力形式では、単一引用符内の
- \\ または二重引用符内の \\\\ で改行を示すことが可能です。
 3 引用符 (Quotes)
 ?quotes
 ?syntax quotes
@@ -3476,9 +3780,50 @@ Ffigure_newsyntax
  2 つの列を期待しています。ファイルの何列のデータを描画データと解釈させ
  るうまい方法に関する情報については、以下参照: `using`。
 
+2 arrows
+?plotting styles arrows
+?style arrows
+?with arrows
+?arrows
+ 2 次元のスタイル `arrows` は、各点 (x,y) に長さと方向の角を指定して矢
+ 印を描きます。追加の入力列は、各データ点毎の variable color 情報、ある
+ いは arrow style として使用します。
+ これは、矢先の場所の指定方法以外は 2 次元描画スタイルの `with vectors`
+ と同じで、矢先は delta_x + delta_y でなく length (長さ) + angle (角)
+ で与えます。以下参照: `with vectors`。
+
+      4 列:  x  y  length  angle
+
+ キーワード `with arrows` の後ろには、インラインの arrow style 属性や、
+ 定義済みの arrow style の参照、また `arrowstyle variable` による各矢印
+ 毎に適用したい arrow style 番号を他の列から読み込ませること、などを
+ 追加指定できます。
+
+ 正の `length` 値は、x 軸の座標で解釈します。
+ -1 < `length` < 0 の値は、水平グラフ座標、すなわち |length| を全体のグ
+ ラフ幅に対する割合として解釈します。
+ gnuplot は x と y の拡大率の差、または描画アスペクト比に関して調整して、
+ 見た目の長さが方向角とは独立であるようにしようとします。
+
+ `angle` は常に度単位で指定します。
+2 ビースウォーム描画 (Bee swarm plots)
+?beeswarm
+?bee swarm
+=jitter
+Ffigure_jitter
+ ビースウォーム (bee swarm) グラフは、揺らぎ (jitter) を適用して重複点
+ を分離することにより得られる結果です。その典型的な例は、各点に x 座標
+ を決定する 2 つ以上のカテゴリによって表わされる y の値の分布の比較です。
+ 重なりの判定基準や、jitter で使用する移動パターンを制御する方法に関し
+ ては、以下参照: `set jitter`。この図のグラフは、異なる jitter の設定に
+ 対する同じ plot コマンドによって作られたものです。
+
+      set jitter
+      plot $data using 1:2:1 with points lc variable
 2 boxerrorbars
 ?plotting styles boxerrorbars
 ?style boxerrorbars
+?with boxerrorbars
 ?boxerrorbars
  描画スタイル `boxerrorbars` は 2 次元のデータ描画でのみ利用可能です。
  これは、3 列、または 4 列、または 5 列のデータが必要です。入力列を追加
@@ -3506,36 +3851,44 @@ Ffigure_boxerrorbars
 2 boxes
 ?plotting styles boxes
 ?style boxes
+?with boxes
 ?boxes
- `boxes` スタイルは 2 次元描画でのみ利用可能です。これは与えられた x 座
- 標を中心とし、x 軸から (グラフの境界から、ではありません) 与えられた y
- 座標までの箱を書きます。これは基本的に、2 列、または 3 列のデータを使
- 用します。余分な入力列は、variable 行や塗り潰し色の情報が提供されたも
- のとして使用されます (以下参照: `rgbcolor variable`)。
+ 2 次元グラフでは、スタイル `boxes` は与えられた x 座標を中心とし、x 軸
+ から (すなわち y=0 からであって、グラフの境界からではない) 与えられた
+ y 座標まで伸ばした長方形の箱を書きます。箱の横幅は入力の追加列で指定す
+ ることもできますし、`set boxwidth` で制御することもできます。そうでな
+ ければ、各箱は、隣接する箱同士がくっつくように引き伸ばされます。
+
+ 3 次元グラフでは、スタイル `boxes` は与えられた x, y 座標を中心とし、
+ xy 平面 (z=0) から与えられた z 座標まで伸ばした直方体の箱を書きます。
+ x 方向の箱の幅は、別の入力列か `set boxwidth` で指定でき、y 方向の箱の
+ 奥行きは、`set boxdepth` で制御できます。箱は、2 次元の場合とは違い、
+ 自動的にはくっつくようには引き伸ばされません。
+3 2 次元の boxes (2D boxes)
+?style boxes 2D
+?boxes 2D
+
+ `plot with boxes` は、基本的に 2 列、または 3 列のデータを使用します。
+ さらに入力列を追加すると、それは variable 行や塗り潰し色の情報として使
+ 用します。以下参照: `rgbcolor variable`。
 
       2 列:  x  y
       3 列:  x  y  x_width
 
 Ffigure_boxes
- 箱の幅は 3 つのうち一つの方法で決定されます。入力データが 3 列目のデー
- タを持っている場合は、それが箱の幅にセットされます。そうでなくて
- `set boxwidth` コマンドで箱の幅がセットされていた場合は、それが使われ
- ます。そのどちらでもない場合、箱の幅は、隣接する箱がくっつくように自動
- 的に計算されます。
+ 箱の幅は 3 つのうち一つの方法で決定されます。入力データに 3 列目のデー
+ タがある場合は、それを箱の幅として使用します。そうでない場合でコマンド
+ `set boxwidth` で箱の幅をセットした場合は、それを使います。そのどちら
+ でもない場合は、隣接する箱がくっつくように箱の幅を自動的に計算します。
 
- 箱の中身は現在の塗りつぶしスタイル (fillstyle) に従って塗りつぶされま
- す。詳細は、以下参照: `set style fill`。新しい塗りつぶしスタイルを
- plot コマンド上で指定することもできます。
- 塗りつぶしスタイルが `empty` の場合は、箱は塗りつぶされません。
- 塗りつぶしスタイルが `solid` の場合は、箱は現在の描画色でベタ塗りされ
- ますが、fillstyle パラメータを追加することで塗りつぶし密度を制御できま
- す。0 は背景色、1 は描画色そのものになります。
- 塗りつぶしスタイルが `pattern` の場合は、箱は現在の描画色で、あるパタ
- ーンで塗りつぶします。
+ 箱の内部は現在の塗りつぶしスタイル (fillstyle) で塗りつぶします。それ
+ 以外に、塗りつぶしスタイルを plot コマンド上で指定することもできます。
+ 以下参照: `set style fill`。
+ 塗り潰し色を plot コマンドで指定しなければ、現在の線色を使用します。
 
  例:
 
- データファイルを塗りつぶした箱で描画し、箱同士を少し垂直方向にスペース
+ データファイルを単色塗りした箱で描画し、箱同士を少し垂直方向にスペース
  を空ける (棒グラフ):
 
        set boxwidth 0.9 relative
@@ -3550,17 +3903,52 @@ Ffigure_boxes
  sin はパターン 0 で、cos はパターン 1 で描画されます。追加される描画は
  出力ドライバがサポートするパターンを循環的に使用します。
 
- それぞれのデータ集合で明示的に塗りつぶしスタイルを指定:
+ それぞれのデータ集合で明示的に塗りスタイル、塗り色を指定:
 
-      plot 'file1' with boxes fs solid 0.25, \
-           'file2' with boxes fs solid 0.50, \
-           'file3' with boxes fs solid 0.75, \
+      plot 'file1' with boxes fs solid 0.25 fc 'cyan', \
+           'file2' with boxes fs solid 0.50 fc 'blue', \
+           'file3' with boxes fs solid 0.75 fc 'magenta', \
            'file4' with boxes fill pattern 1, \
            'file5' with boxes fill empty
+3 3 次元の boxes (3D boxes)
+?style boxes 3D
+?boxes 3D
+
+ `splot with boxes` には、少なくとも 3 列の入力列が必要です。さらに入力
+ 列を追加すると、それは箱の幅や塗り潰し色の情報として使用します。
+
+      3 列:  x  y  z
+      4 列:  x  y  z  [x_width または color]
+      5 列:  x  y  z  x_width  color
+
+ 最後の列は、splot コマンドで明示的に variable カラーモードを指定してい
+ る場合のみ色として使用します。例:
+
+      splot 'blue_boxes.dat' using 1:2:3 fc "blue"
+      splot 'rgb_boxes.dat' using 1:2:3:4 fc rgb variable
+      splot 'category_boxes.dat' using 1:2:3:4:5 lc variable
+
+ 最初の例は、すべての箱を青に塗り、幅はあらかじめ `set boxwidth` で設定
+ した幅を使用します。2 つ目の例は、4 列目を 24-bit RGB 色として認識する
+ ため、箱の幅は相変わらず `set boxwidth` の幅を使います。3 つ目の例は、
+ 4 列目の値を箱の幅として読み、5 列目の整数値を色を提供する線種と解釈し
+ ます。
+
+ デフォルトでは、箱には太さはなく、それらは単に xz 平面に平行な 1 つの
+ 長方形で構成されますが、y 方向の幅として 0 でない値を設定すれば 4 面と
+ 天井をを持つ本当の箱に変更できます。以下参照: `set boxdepth`。
+
+ 3 次元の箱は、曲面ではなく pm3d 長方形として処理しています。よって、表
+ 裏の描画順は、`set hidden3d` の影響を受けません。同様に、各箱の表面に
+ 境界線を書きたい場合は、`set style fill border` ではなく、
+ `set pm3d border` を使う必要があります。以下参照: `set pm3d`。
+ 最良の結果を得るには、`set pm3d depthorder base` と `set pm3d lighting`
+ を組み合わせてください。
 
 2 boxplot
 ?plotting styles boxplot
 ?style boxplot
+?with boxplot
 ?boxplot
 Ffigure_boxplot
  boxplot は、値の統計的な分布を表現する一般的な方法です。四分位境界は、
@@ -3603,12 +3991,14 @@ Ffigure_boxplot
  は `set bars` または `set errorbars` を使って制御できます。
 
  これらのデフォルトの性質は `set style boxplot` コマンドで変更できます。
- 以下参照: `set style boxplot`, `boxwidth`, `errorbars`, `fillstyle`,
+ 以下参照: `set style boxplot`, `bars`, `boxwidth`, `fillstyle`,
  `candlesticks`。
 
+#TeX \newpage
 2 boxxyerror
 ?plotting styles boxxyerror
 ?style boxxyerror
+?with boxxyerror
 ?boxxyerror
 Ffigure_boxxyerror
  `boxxyerror` 描画スタイルは 2 次元のデータ描画でのみ利用可能です。これ
@@ -3635,10 +4025,10 @@ Ffigure_boxxyerror
  箱の内部は現在の塗りつぶしスタイル (fillstyle) に従って塗られます。詳
  細は、以下参照: `set style fill`, `boxes`。plot コマンド上で新しい塗り
  つぶしスタイルを指定することもできます。
-#TeX \newpage
 2 candlesticks
 ?plotting styles candlesticks
 ?style candlesticks
+?with candlesticks
 ?candlesticks
 Ffigure_candlesticks
  `candlesticks` スタイルは、金融データの 2 次元のデータ描画、および統計
@@ -3656,7 +4046,7 @@ Ffigure_candlesticks
 
  長方形の幅はコマンド `set boxwidth` で制御できますが、以前の gnuplot
  への後方互換性として、boxwidth パラメータが設定されていない場合は
- `set errorbars <width>` で制御されるようになっています。
+ `set errorbars <width>` を長方形の幅として取ります。
 
  これの代わりに、箱ひげ (box-and-whisker) のグループ化に関する明示的な
  幅の指定を、追加の 6 番目のデータで指定できます。その幅は、x 座標と同
@@ -3673,11 +4063,11 @@ Ffigure_candlesticks
  かれますが、それは全体の幅に対する割合を指定することで変更できます。
 
  金融データの通常の慣習では、(開始値) < (終値) の場合は長方形は空で、
- (終値) < (開始値) の場合は塗り潰されます。現在の fillstyle に "empty"
+ (終値) < (開始値) の場合は単色塗りします。現在の fillstyle に "empty"
  をセットしている場合は、実際にこうなります。以下参照: `fillstyle`。
- fillstyle に塗り潰し、またはパターンをセットしている場合は、開始値、終
- 値に関係なく、すべての箱にそれが使われます。以下参照: `set errorbars`,
- `financebars`。また、以下も参照してください。
+ fillstyle に solid (単色塗り)、または pattern (パターン) をセットして
+ いる場合は、開始値、終値に関係なく、すべての箱にそれが使われます。以下
+ 参照: `set errorbars`, `financebars`。また、以下も参照してください。
 ^ <a href="http://www.gnuplot.info/demo/candlesticks.html">
  candlestick
 ^ </a>
@@ -3700,24 +4090,41 @@ Ffigure_candlesticks
    plot 'stat.dat' using 1:3:2:6:5 with candlesticks whiskerbars 0.5
 
  以下参照: `set boxwidth`, `set errorbars`, `set style fill`, `boxplot`。
-#TeX \newpage
 2 circles
 ?plotting styles circles
 ?style circles
+?with circles
 ?circles
 Ffigure_circles
- スタイル `circles` は、各データ点に明示された半径の円を描画します。3
- 列のデータを与えた場合は、それを x, y, 半径と解釈します。半径は、常に
- 描画の水平軸 (x または x2) の単位で解釈されます。y 方向の縮尺と描画の
- アスペクト比は、いずれも無視されます。2 列のデータしか与えないと、半径
- は `set style circle` から取ります。この場合、半径は graph か screen
- の座標系で与えることができます。
+ スタイル `circles` は、各データ点に明示された半径の円を描画します。半
+ 径は、常に描画の水平軸 (x または x2) の単位で解釈されます。y 方向の縮
+ 尺と描画のアスペクト比は、いずれも無視されます。半径を各点毎の列として
+ 指定しない場合、それは `set style circle` から取ります。この場合、半径
+ は graph か screen の座標系を使用できます。
 
- デフォルトでは完全な円を描画しますが、4 列目、5 列目に開始角、終了角を
- 指定することで扇形を描画することもできます。4 列目、あるいは 6 列目の
- データを追加して部分円の色を指定することもできます。扇形の開始角、終了
- 角の単位は度で指定する必要があります。以下参照: `set style circle`,
- `set style fill`。
+ 各点毎に、そして事前に、設定する属性の多くの組み合わせ指定が可能です。
+ 2 次元描画では、以下が指定できます。
+
+     using x:y
+     using x:y:radius
+     using x:y:color
+     using x:y:radius:color
+     using x:y:radius:arc_begin:arc_end
+     using x:y:radius:arc_begin:arc_end:color
+
+ デフォルトでは完全な円を描画しますが、4 列目、5 列目に開始角と終了角
+ (単位は度)を指定することで円弧の一部を描画することもできます。
+
+ using 指定の最後の列で、円毎の色も指定できます。この場合、plot コマン
+ ドには `lc variable` か `fillcolor rgb variable` のような変動色指定を
+ 入れる必要があります。
+
+ 3 次元描画では、using 指定には以下のものが必要です。
+
+     splot DATA using x:y:z:radius:color
+
+ 変動色の列はオプション (省略可) です。
+ 以下参照: `set style circle`, `set style fill`。
 
  例:
 
@@ -3746,6 +4153,7 @@ Ffigure_circles
 2 ellipses
 ?plotting styles ellipses
 ?style ellipses
+?with ellipses
 ?ellipses
 Ffigure_ellipses
  スタイル `ellipses` は、各データ点に楕円 (ellipse) を描画します。この
@@ -3766,36 +4174,36 @@ Ffigure_ellipses
  4 列のデータが与えられた場合は、それらは中心の座標、主軸直径 (幅)、副
  軸直径として使わわれます。これらは直径であり、半径でないことに注意して
  ください。
- 5 列のデータが与えられた場合は、5 列目の値は度単位の向きの角度の指定と
- して使われます。
+ 5 列のデータとして、向きの角度 (単位は度) を指定することもできます。
  楕円は、3,4,5 列の値は負の値として指定することで、それらのデフォルトの
  値を利用して楕円を書かせることもできます。
 
  上のすべての場合で、variable color データを最後の列 (3,4,5,6 列目) と
- して追加できます。詳細は以下参照: `colorspec`。
+ して追加できます。以下参照: `colorspec`。
 
  デフォルトでは、主軸直径は水平軸 (x または x2) の単位、副軸直径は垂直
- 軸 (y または y2) の単位であるとみなされます。これは、x 軸と y 軸の縮尺
- が異なる場合、主軸と副軸の比は回転後には正しくはならない、ということを
- 意味しています。しかしこの挙動は、キーワード `units` で変更できます。
+ 軸 (y または y2) の単位であるとみなされます。x 軸と y 軸の縮尺が異なる
+ 場合、主軸と副軸の比は回転後には正しくはなりません。しかしこれは、キー
+ ワード `units` で変更できます。
 
  これに関しては、3 種類の代用品があります:
  `units xy` が描画指定に含まれている場合、その軸は上に述べたように縮尺
  されます。`units xx` とすると、直径は両軸とも x 軸の単位で計算され、
  `units yy` は両軸とも y 軸の単位で計算されます。後の 2 つは、描画のサ
  イズを変更しても、楕円は正しいアスペクト比を持ちます。
-
- `units` を省略した場合は、デフォルトの設定が使用され、`units xy` とな
- りますが、これは、`set style ellipse` で再定義可能です。
+ plot コマンドで `units` を省略した場合は、`set style ellipse` の設定を
+ 使います。
 
  例 (楕円を有効な線種を周期的に使用して描画):
 
      plot 'data' using 1:2:3:4:(0):0 with ellipses
 
  以下も参照: `set object ellipse`, `set style ellipse`, `fillstyle`。
+
 2 dots
 ?plotting styles dots
 ?style dots
+?with dots
 ?dots
 Ffigure_dots
  `dots` スタイルは各点に小さなドットを描画します。これはたくさんの点か
@@ -3812,6 +4220,7 @@ Ffigure_dots
 2 filledcurves
 ?plotting styles filledcurves
 ?style filledcurves
+?with filledcurves
 ?filledcurves
 Ffigure_filledcurves
  スタイル `filledcurves` は 2 次元描画でのみ利用します。これは 3 種類の
@@ -3848,7 +4257,7 @@ Ffigure_yerrorfill
  誤差データである場合は、不確定領域を陰影で表現することができます。
  これに似た 3 次元描画スタイル `zerrorfill` も参照してください。
 
-      3 列:  x  y  yerror
+     3 列:  x  y  yerror
 
      plot $DAT using 1:($2-$3):($2+$3) with filledcurves, \
           $DAT using 1:2 smooth mcs with lines
@@ -3886,6 +4295,7 @@ Ffigure_yerrorfill
 2 financebars
 ?plotting styles financebars
 ?style financebars
+?with financebars
 ?financebars
  `financebars` スタイルは金融データの 2 次元のデータ描画でのみ利用可能
  です。これは、x 座標 1 つ (通常日付) と、4 つの y 座標 (金額) を必要と
@@ -3906,9 +4316,11 @@ Ffigure_financebars
 ^ <a href="http://www.gnuplot.info/demo/finance.html">
  金融データデモ。
 ^ </a>
+#TeX \newpage
 2 fsteps
 ?plotting styles fsteps
 ?style fsteps
+?with fsteps
 ?fsteps
 Ffigure_fsteps
  `fsteps` スタイルは 2 次元描画でのみ利用可能です。これは 2 本の線分で
@@ -3924,12 +4336,14 @@ Ffigure_fsteps
 ^ </a>
 2 fillsteps
 ?style fillsteps
+?with fillsteps
 ?fillsteps
  `fillsteps` スタイルは、`steps` とほぼ同じですが、曲線と y=0 との間の
  領域を現在の fillstyle で塗り潰します。以下参照: `steps`。
 2 histeps
 ?plotting styles histeps
 ?style histeps
+?with histeps
 ?histeps
 Ffigure_histeps
  `histeps` スタイルは 2 次元描画でのみ利用可能です。これはヒストグラム
@@ -3950,6 +4364,7 @@ Ffigure_histeps
 
 2 histograms
 ?style histograms
+?with histograms
 ?set style histogram
 ?plotting styles histograms
 ?histograms
@@ -4089,7 +4504,7 @@ Ffigure_histcols
 3 newhistogram
 ?newhistogram
 ?histograms newhistogram
-?plotting style histograms newhistogram
+?plotting styles histograms newhistogram
  書式:
 
       newhistogram {"<title>" {font "name,size"} {tc <colorspec>}}
@@ -4147,6 +4562,7 @@ Ffigure_newhist
 2 image
 ?plotting styles image
 ?style image
+?with image
 ?image
 ?rgbimage
 ?rgbalpha
@@ -4198,16 +4614,15 @@ Ffigure_scaled_image
  これは、PNG や JPEG ファイルで使用されている仕組みに合っています (以下
  参照: `binary filetype`)。しかし、RGB 成分として [0:1] の範囲の実数値
  を取る仕組みを使用するようなデータファイルも中にはあります。そのような
- データで `rgbimage` スタイルを使用するには、色成分を [0:255] の範囲に
- スケール変換しなければいけません。
+ データで `rgbimage` スタイルを使用するには、まず `set rgbmax 1.0` とし
+ てください。
 
  スタイル `rgbalpha` は、赤、緑、青の RGB 成分に加えて、アルファ値 (透
  過パラメータ) の情報も含んだピクセルの入力を処理します。よって、`plot`
  では 6 次元データ (x,y,r,g,b,a) が、`splot` では 7 次元データ
  (x,y,z,r,g,b,a) が必要になります。赤、緑、青、およびアルファの各成分は
  [0:255] の範囲内にあると仮定されます。RGBA 成分が [0:1] の範囲の実数値
- であるデータを描画するには、色成分を [0:255] の範囲内にスケール変換し
- なければいけません。
+ であるデータを描画するには、まず `set rgbmax 1.0` としてください。
 3 透明化 (transparency)
 ?image transparency
 ?transparency
@@ -4221,12 +4636,9 @@ Ffigure_scaled_image
 3 image pixels
 ?plotting styles image pixels
 ?style image pixels
+?with image pixels
 ?image pixels
 ?pixels
-?plotting styles image failsafe
-?style image failsafe
-?image failsafe
-?failsafe
  出力形式によっては、2 次元の長方形領域内での画像データ描画の、デバイス
  やライブラリに依存した最適化ルーチンを使用しています。これは、例えばク
  リッピングや伸縮がうまくなかったり、縁が欠けるなど、望ましくない出力を
@@ -4234,13 +4646,15 @@ Ffigure_scaled_image
  わりに、画像を 1 ピクセルずつ描画するような一般的なコードを使用するよ
  う gnuplot に指示します。この描画モードでは、描画は遅く、とても大きな
  出力ファイルを生成しますが、どの出力形式でも共通的な見た目を作成してく
- れるでしょう (オプション `pixels` は、以前の gnuplot では `failsafe`
- と呼ばれていました)。
+ れるでしょう。
  例:
        plot 'data' with image pixels
+
+#TeX \newpage
 2 impulses
 ?plotting styles impulses
 ?style impulses
+?with impulses
 ?impulses
 Ffigure_impulses
  `impulses` スタイルは、2 次元描画では y=0 から各点の y の値への、3 次
@@ -4257,6 +4671,7 @@ Ffigure_impulses
 2 labels
 ?plotting styles labels
 ?style labels
+?with labels
 ?labels
 Ffigure_labels1
  スタイル `labels` は、データファイルから座標と文字列を読み込み、その文
@@ -4310,6 +4725,7 @@ Ffigure_labels2
 2 lines
 ?plotting styles lines
 ?style lines
+?with lines
 ?lines
 Ffigure_lines
  `lines` スタイルは隣接する点を真直な線分で結びます。
@@ -4329,7 +4745,9 @@ Ffigure_lines
 2 linespoints
 ?plotting styles linespoints
 ?style linespoints
+?with linespoints
 ?style lp
+?with lp
 ?linespoints
 ?lp
 ?pointinterval
@@ -4354,69 +4772,189 @@ Ffigure_linespoints
  `pi` 同様、負の値を指定すると、記号の下の線分の部分を消します。
 
 2 parallelaxes
-?plotting style parallelaxes
-?style parallelaxes
-?parallelaxes
 Ffigure_parallel
+?plotting styles parallelaxes
+?plot with parallelaxes
+?with parallelaxes
+?parallelaxes
+?parallel
  平行座標描画 (parallel axis plot, parallel coordinates plot とも呼ばれ
- る) は、多次元データの相関を視覚化します。各入力列は、別々のスケールの
- 縦軸に割り当てられます。入力 1 行から読み込んだそれぞれの列の値は、1
- つ目の軸から 2 つ目の軸へ、2 つ目の軸から 3 つ目の軸へと線分で結ばれま
- す。すなわち平行座標描画中では、入力の各行がそれぞれ独立した折れ線にな
- ります。それらを数種類に分類して色を割り当てることはよく行われますが、
+ る) は、多次元データの相関を視覚化します。入力データの個々の列は、それ
+ ぞれ別々のスケールの縦軸に割り当てられます。一つのファイルのすべての列
+ を描画する場合は、グラフの折れ線 1 本が、そのファイルのデータの 1 行分
+ の値を表しています。
+ それらを数種類に分類して色を割り当てることはよく行われますが、
  それは、その分類と軸との間の関係を視覚的に調査することを可能にします。
+
+ 書式:
+
+     set style data parallelaxes
+     plot $DATA using col1{:varcol1} {at <xpos>} {<line properties}, \
+          $DATA using col2, ...
+
+ 変更: gnuplot バージョン 5.4 では、描画スタイル parallelaxes の書式に
+ 変更を導入しています。改良された書式では、平行座標軸数の制限をなくすこ
+ とが可能です。
+
+      gnuplot 5.2:   plot $DATA using 1:2:3:4:5 with parallelaxes
+      gnuplot 5.4:   plot for [col=1:5] $DATA using col with parallelaxes
+
+ 新しい書式では、以下の例に見られるように、平行座標軸の x 軸位置での明
+ 示的な配置も可能になっています。明示的な x 座標指定がなければ、N 番目
+ の軸は x=N の場所に置かれます。
+
+      array xpos[5] = [1, 5, 6, 7, 11, 12]
+      plot for [col=1:5] $DATA using col with parallelaxes at xpos[col]
+
  デフォルトでは、gnuplot は自動的に個々の軸の範囲、スケールを入力データ
  から決定しますが、通常の `set axis range` コマンドによってそれをカスタ
  マイズすることも可能です。以下参照: `set paxis`。
-
- 平行軸の最大個数は、gnuplot のコンパイル時に固定され、その最大値は、
- `show version long` で表示されます。
+2 極座標描画 (Polar plots)
+=polar
+Ffigure_polar
+ 極座標描画 (polar) は、plot コマンドを入力する前に現在の座標系を極座標
+ に変更することによって生成します。オプション `set polar` は、入力する
+ 2 次元座標を <x>,<y> の代わりに <角>,<半径> と解釈することを gnuplot
+ に指示します。すべてではないですが、多くの 2 次元描画スタイルが極座標
+ モードでも機能します。図は、描画スタイル `lines` と `filledcurves` の
+ 組み合わせを示しています。(訳注: 図が表示されている場合) 以下参照:
+ `set polar`, `set rrange`, `set size square`, `set theta`, `set ttics`。
+#TeX \newpage
 2 points
 ?plotting styles points
 ?style points
+?with points
 ?points
 ?point type
 ?pointtype
 Ffigure_points
- `points` スタイルは各点に小さな記号を表示します。その記号のデフォルト
- の大きさを変更するにはコマンド `set pointsize` が使えます。デフォルト
- の点種は、線種と同じものになります。以下参照: `linetype`。plot コマン
- ドに `using` 指定がない場合は、入力データ列は仮定された方法で解釈され
- ます。以下参照: `style lines`。
+ `points` スタイルは各点に小さな記号を表示します。すべての記号のデフォ
+ ルトの大きさを変更するにはコマンド `set pointsize` を使います。デフォ
+ ルトの点種は、線種と同じものになります。以下参照: `linetype`。plot コ
+ マンドに `using` 指定がない場合は、入力データ列は暗黙のうちに
+      x y pointsize pointtype color
+ の順で解釈されます。最初の 2 つ (x, y) の後ろのすべての列は省略可能で、
+ それらは追加の描画属性 `pointsize variable`, `pointtype variable` 等に
+ 対応します。
 
  最初の 8 つの点種は、すべての出力形式で共通ですが、より多くの点種を個
  別にサポートする出力形式もあります。現在の出力形式の設定でどのような点
- 種が用意されているかを見るには、コマンド `test` を使用してください。ま
- た、下の例のようにして、任意の印字可能文字を点種番号の代わりに使用する
- こともできます。より長い文字列は、描画スタイル `points` ではなく
- `labels` を使えば出力できます。
+ 種が用意されているかを見るには、コマンド `test` を使用してください。
 
-      plot sin(x) with points pt "#"
+ また、下の例のようにして、任意の印字可能文字を点種番号の代わりに使用す
+ ることもできます。点種として、任意の UTF-8 文字を使用できます (utf8 を
+ サポートしている必要あり)。以下参照: `escape sequences`。より長い文字
+ 列は、描画スタイル `points` ではなく `labels` を使えば出力できます。
 
- 点種として、任意の UTF-8 文字を使用できます。以下参照: `utf8`。
+      plot f(x) with points pt "#"
+      plot d(x) with points pt "\U+2299"
+
+?points variable
+?with points variable
 =variable
 ?variable
-?variable pointtype
-?variable pointsize
 ?pointtype variable
 ?pointsize variable
  plot コマンド上でキーワード `pointtype`, `pointsize`, `linecolor` を使
  う際、番号の代わりにキーワード `variable` を追加することができます。こ
  の場合、各点の対応する属性値を入力データの追加列から取得します。可変
  (variable) pointsize 値は、常に `using` 指定で与えられる最初の追加列か
- ら取り、可変 color 値は、常に最後の追加列から取ります。今のところは、
- スタイル `linespoints` の描画で線と点の色を別々に指定することはできま
- せん。各点に対して 3 つの属性をすべて指定する場合は、入力データ列指定
- の順番は以下のようになります。
+ ら取り、可変 color 値は、常に最後の追加列から取ります。以下参照:
+ `colorspec`。各点に対して 3 つの属性をすべて指定する場合は、入力データ
+ 列指定の順番は以下のようになります。
 
       plot DATA using x:y:pointsize:pointtype:color \
            with points lc variable pt variable ps variable
 
  注意: 「ユーザ定義変数」の方の variable に関する情報については、以下参
  照: `variables`。
+2 polygons
+?plotting styles polygons
+?style polygons
+?with polygons
+?polygons
+      splot DATA {using x:y:z} with polygons
+            {fillstyle <fillstyle spec>}
+            {fillcolor <colorspec>}
+ `splot with polygons` は、3 次元空間の個々の三角形、四角形、およびそれ
+ 以上の多角形を描画するのに pm3d を使用します。これらは 3 次元曲面の一
+ 面や単独の形状となり得ます。このルーチンは、頂点が一つの平面に乗ってい
+ なければいけません。
+ 個々の多角形を定義する頂点は、入力ファイルの連続する行から読み込みます。
+ 空行は多角形同士を分離します。
+
+ 塗り潰しスタイルと色は、splot コマンド上で指定できますが、そうでなけれ
+ ば大域的な塗り潰しスタイルの `set style fill` の設定を使用します。pm3d
+ ルーチンの制限のため、`set pm3d border` による一つの境界線スタイルが、
+ すべての多角形に適用されますが、この制限は将来の版の gnuplot では取り
+ 除かれるでしょう。
+
+ 面には、pm3d のソート順と光源モデルを適用しますので、常に、
+ `set pm3d depthsort` を使う方がいいかもしれせん。
+
+Ffigure_polygons
+      set xyplane at 0
+      set view equal xyz
+      unset border
+      unset tics
+      set pm3d depth
+      set pm3d border lc "black" lw 1.5
+      splot 'icosahedron.dat' with polygons \
+            fs transparent solid 0.8 fc bgnd
+2 spiderplot
+?plotting styles spiderplot
+?with spiderplot
+?spiderplot
+?radar chart
+ クモの巣グラフ (spiderplot) は、本質的に、平行座標描画 (parallel axis)
+ で、その軸を垂直方向ではなく放射状に配置したものです。これはよく「レー
+ ダーチャート」(`rader chart`) とも呼ばれます。gnuplot 内部では、これは
+ コマンド `set spiderplot` で確立される座標系での作業が必要となりますが、
+ これは偏角座標が平行軸番号によって暗黙に決まることを除けば `set polar`
+ に似ています。見た目や、ラベル付け、軸の目盛りの配置は、`set paxis` で
+ 制御できます。このスタイルのさらなる設定は、`set style spiderplot`、
+ `set grid`、および plot コマンドの個々の指定で行えます。
+
+ 各クモの巣グラフは、列データではなく行データに対応するため、通常の方法
+ での凡例 (key) タイトルの生成は意味がありません。代わりに、描画要素が
+ タイトル文字列を持っていれば、その文字列を対応する軸のラベルに使用しま
+ す。これは、事前の `set paxis n label "Foo"` をすべて上書きします。凡
+ 例にタイトルを配置するには、個別の `keyentry` コマンドを使用するか、ま
+ たは using 指定で `key(column)` を使って入力ファイル列から文字列を展開
+ する方法が使えます。
+
+ 以下の図は、軸が 5 つのクモの巣グラフで、それぞれ 5 つの点数で特徴付け
+ られる複数のものを比較するのに使います。$DATA の各行は、グラフ上に新し
+ い多角形を生成します。
+Ffigure_spiderplot
+
+      set spiderplot
+      set style spiderplot fs transparent solid 0.2 border
+      set for [p=1:5] paxis p range [0:100]
+      set for [p=2:5] paxis p tics format ""
+      set             paxis 1 tics font ",9"
+      set for [p=1:5] paxis p label sprintf("Score %d",p)
+      set grid spiderplot
+      plot for [i=1:5] $DATA using i:key(1)
+
+3 newspiderplot
+?newspiderplot
+?spiderplot newspiderplot
+ 通常、`with spiderplot` による plot コマンドに与えられるデータ列の個々
+ の値は、1 個の多角形に対するそれぞれの頂点に対応します。1 つのグラフ上
+ に、複数の多角形を描くには、それらを `newspiderplot` で分離して指定し
+ ます。
+ 例:
+      # 以下は 10 個の頂点を持つ 1 つの多角形
+      plot for [i=1:5] 'A' using i, for [j=1:5] 'B' using j
+      # 以下は 5 個の頂点を持つ 2 つの多角形
+      plot for [i=1:5] 'A' using i, newspiderplot, for [j=1:5] 'B' using j
+
+#TeX \newpage
 2 steps
 ?plotting styles steps
 ?style steps
+?with steps
 ?steps
 Ffigure_steps
  `steps` スタイルは 2 次元描画でのみ利用可能です。これは 2 本の線分で隣
@@ -4434,14 +4972,17 @@ Ffigure_steps
 2 rgbalpha
 ?plotting styles rgbalpha
 ?style rgbalpha
+?with rgbalpha
  以下参照: `image`。
 2 rgbimage
 ?plotting styles rgbimage
 ?style rgbimage
+?with rgbimage
  以下参照: `image`。
 2 vectors
 ?plotting styles vectors
 ?style vectors
+?with vectors
 ?vectors
 Ffigure_vectors
  2 次元の `vectors` スタイルは (x,y) から (x+xdelta,y+ydelta) までのベ
@@ -4474,9 +5015,13 @@ Ffigure_vectors
  ートされています。
  `set clip one` と `set clip two` は 2 次元のベクトルの描画に影響を与え
  ます。以下参照: `set clip`, `arrowstyle`。
+
+ 2 次元描画スタイルの以下も参照: `with arrows`。これは、各矢印を
+ x:y:length:angle の形式で指定する以外は `with vectors` と同じです。
 2 xerrorbars
 ?plotting styles xerrorbars
 ?style xerrorbars
+?with xerrorbars
 ?xerrorbars
 Ffigure_xerrorbars
  `xerrorbars` スタイルは 2 次元のデータ描画のみで利用可能です。
@@ -4496,6 +5041,7 @@ Ffigure_xerrorbars
 2 xyerrorbars
 ?plotting styles xyerrorbars
 ?style xyerrorbars
+?with xyerrorbars
 ?xyerrorbars
 Ffigure_xyerrorbars
  `xyerrorbars` スタイルは 2 次元のデータ描画のみで利用可能です。
@@ -4520,11 +5066,14 @@ Ffigure_xyerrorbars
  入力列を追加 (5,7 列目) すると、それらは各データ点毎の variable color
  情報として使われます。
 
+#TeX \newpage
 2 yerrorbars
 ?plotting styles yerrorbars
 ?plotting styles errorbars
 ?style yerrorbars
+?with yerrorbars
 ?style errorbars
+?with errorbars
 ?yerrorbars
 Ffigure_yerrorbars
  `yerrorbars` (または `errorbars`) スタイルは 2 次元のデータ描画のみで
@@ -4548,6 +5097,7 @@ Ffigure_yerrorbars
 2 xerrorlines
 ?plotting styles xerrorlines
 ?style xerrorlines
+?with xerrorlines
 ?xerrorlines
 Ffigure_xerrorlines
  `xerrorlines` スタイルは 2 次元のデータ描画のみで利用可能です。
@@ -4566,6 +5116,7 @@ Ffigure_xerrorlines
 2 xyerrorlines
 ?plotting styles xyerrorlines
 ?style xyerrorlines
+?with xyerrorlines
 ?xyerrorlines
 Ffigure_xyerrorlines
  `xyerrorlines` スタイルは 2 次元のデータ描画のみで利用可能です。
@@ -4593,7 +5144,9 @@ Ffigure_xyerrorlines
 ?plotting styles yerrorlines
 ?plotting styles errorlines
 ?style yerrorlines
+?with yerrorlines
 ?style errorlines
+?with errorlines
 ?yerrorlines
 Ffigure_yerrorlines
  `yerrorlines` (または `errorlines`) スタイルは 2 次元のデータ描画のみ
@@ -4613,47 +5166,7 @@ Ffigure_yerrorlines
 ^ <a href="http://www.gnuplot.info/demo/mgr.html">
  エラーバーのデモ
 ^ </a>
-2 zerrorfill
-?plotting styles zerrorfill
-?style zerrorfill
-?zerrorfill
- 書式:
-
-      splot DATA using 1:2:3:4[:5] with zerrorfill {fc|fillcolor <colorspec>}
-                 {lt|linetype <n>} {<line properties>}
-
- 描画スタイル `zerrorfill` は、2 次元の描画スタイルの一つの変種のような
- ものです。これは、2 つの関数の間、または同じ x に対して 2 つの y 座標
- の点を与えて得られるデータの折れ線の間の領域を塗り潰します。これは、4
- 列か 5 列の入力が必要です。
-
-      4 列:  x  y  z  zdelta
-      5 列:  x  y  z  zlow  zhigh
-
- zlow と zhigh の間の領域を塗り潰し、その後 z の値のところに線を描きま
- す。デフォルトでは、その線と塗り潰しには同じ色を使いますが、その色は
- splot コマンド上で変更できます。塗り潰しの設定は、大域的な fill style
- の影響も受けます。以下参照 `set style fill`。
-
- splot コマンドに複数の曲線を指定した場合は、後に描いた曲線が、前のすべ
- ての曲線を隠してしまう可能性があります。見る人側の手前の曲線のみが隠す
- ように適切な深さ順の並べかえを行うには、`set pm3d depthorder base` を
- 使用してください。残念ながら、これは z の値に対応するすべての折れ線を
- 描いた後に、すべての領域の塗り潰しを行います。よって、折れ線を見えるよ
- うにして、かつ領域の塗り潰しの深さ順の並べかえを行うには、領域の塗り潰
- しは部分的に透過 (transparent) させるか、ベタ塗り (solid fill) の代わ
- りにパターン塗り (pattern fill) を使用するといいかもしれません。
-
- 以下の最初の 2 つの例の塗り潰し領域は、同じものになります。
-
-      splot 'data' using 1:2:3:4 with zerrorfill fillcolor "grey" lt black
-      splot 'data' using 1:2:3:($3-$4):($3+$4) with zerrorfill
-      splot '+' using 1:(const):(func1($1)):(func2($1)) with zerrorfill
-      splot for [k=1:5] datafile[k] with zerrorfill lt black fc lt (k+1)
-
- この描画スタイルは、柵グラフ (fence plot) を作成するのに使うこともでき
- ます。以下参照: `fenceplots`。
-
+#TeX \newpage
 2 3 次元描画 (3D plots)
 ?3D plots
 ?plotting styles 3D plots
@@ -4672,42 +5185,31 @@ Ffigure_surface+contours
  行うことができます。曲面は通常、それが 3 次元の曲面であるとはっきりわ
  かるような適切な視方向から表示されます。以下参照: `set view`。
  その場合、X, Y, Z 軸はすべて描画内に表示されます。3 次元的な錯覚は、隠
- 線処理や、曲面要素の深さ整列により、より増幅されます。以下参照:
- `hidden3d`, および `set pm3d` のオプションである `depthorder`。
+ 線処理により、より増幅されます。以下参照: `hidden3d`。
  コマンド `splot` は、定数の Z 値に対する等高線を計算し描画することもで
  きます。これらの等高線は、曲面それ自体の上に書くこともできますし、XY
  平面へ射影することもできます。以下参照: `set contour`。
 Ffigure_mapcontours
 3 2 次元射影 (set view map)
 ?2D projection (set view map)
-?projection
- コマンド `splot` の特別な場合として、描画の Z 方向の射影による、Z 座標
- の 2 次元曲面への地図作成 (map) があります。以下参照: `set view map`。
- この描画モードは、等高線の描画や温度分布を生成するのに利用できます。こ
- の図は描画スタイル `lines` を一度、`labels` を一度描画した等高線を示し
- ています (訳注: 図が表示されている場合)。
-2 極座標描画 (Polar plots)
-=polar
-Ffigure_polar
- 極座標描画 (polar) は、plot コマンドを入力する前に現在の座標系を極座標
- に変更することによって生成します。オプション `set polar` は、入力する
- 2 次元座標を <x>,<y> の代わりに <角>,<半径> と解釈することを gnuplot
- に指示します。すべてではないですが、多くの 2 次元描画スタイルが極座標
- モードでも機能します。図は、描画スタイル `lines` と `filledcurves` の
- 組み合わせを示しています。(訳注: 図が表示されている場合) 以下参照:
- `set polar`, `set rrange`, `set size square`, `set theta`, `set ttics`。
-2 ビースウォーム描画 (Bee swarm plots)
-?beeswarm
-?bee swarm
-=jitter
-Ffigure_jitter
- ビースウォーム (bee swarm) グラフは、揺らぎ (jitter) を適用して重複点
- を分離することにより得られる結果です。その典型的な例は、各点に x 座標
- を決定する 2 つ以上のカテゴリによって表わされる y の値の分布の比較です。
- 重なりの判定基準や、jitter で使用する移動パターンを制御する方法に関し
- ては、以下参照: `set jitter`。この図のグラフは、異なる jitter の設定に
- 対する同じ plot コマンドによって作られたものです。
-      `plot $data using 1:2:1 lc variable`
+ コマンド `splot` の特別な場合として、グラフの Z 軸に沿った xy 平面への
+ 射影による、Z 座標の 2 次元曲面への地図作成 (map) があります。以下参照:
+ `set view map`。この描画モードは、等高線の描画や温度分布を生成に便利で
+ しょう。以下の図は描画スタイル `lines` を一度、`labels` を一度描画した
+ 等高線を示しています (訳注: 図が表示されている場合)。
+3 PM3D 描画 (PM3D plots)
+?PM3D PLOTS
+Ffigure_pm3dsolid
+ 3 次元曲面は、線分でなく、単色の pm3d 四辺形を使って描画することもでき
+ ます。その場合、隠面処理はありませんが、各面要素を背景から前面に向かっ
+ て描くことで同様の効果が得られます。以下参照: `set pm3d depthorder`。
+ pm3d 曲面は、デフォルトでは滑らかな連続的なカラーパレットを使って色付
+ けします (以下参照: `set palette`) が、単色の曲面を指定することもでき
+ ますし、この図にあるように (訳注: 図が表示されている場合)、上の面と下
+ の面に異なる単色を指定することもできます。以下参照: `pm3d fillcolor`。
+ hidden3d モードでの線分の切り取りとは違い、pm3d 曲面は現在の zrange の
+ 範囲に滑らかにクリッピングできます。以下参照: `set pm3d clip z`。
+
 2 柵グラフ (Fence plots)
 ?fenceplots
 =zerrorfill
@@ -4718,9 +5220,72 @@ Ffigure_fenceplot
  整列と Z 座標の高さの違いの見た目を強調します。gnuplot でこの形式のグ
  ラフを書くにはいくつかの方法があります。最も単純なのは、5 列の形式の
  `zerrorfill` スタイルを利用する方法です。i で添字化された複数の曲線 z
-  = Fi(y) があるとき、`splot with zerrorfill` で以下のような入力列を使
- えば柵グラフを書くことができます:
+ = Fi(y) があるとき、`splot with zerrorfill` で以下のような入力列を使え
+ ば柵グラフを書くことができます:
       i y z_base z_base Fi(y)
+
+2 ボクセルデータのモザイク型曲面 (isosurface)
+?plotting styles isosurface
+?style isosurface
+?with isosurface
+?isosurface
+Ffigure_isosurface
+ この 3 次元描画スタイルには、値の入っているボクセル格子データが必要で
+ す (以下参照: `set vgrid`, `vfill`)。要求する値レベルに対応する非整数
+ 格子座標を評価する際は、ボクセル格子値の線形補間を使用します。それらの
+ 点は、モザイク型曲面を生成するのに使用します。その曲面を構成する切片は、
+ `set pm3d` で色、透過、境界属性などが制御できるよう pm3d 多角形として
+ 描画します。一般に、その曲面は、その切片が細い境界で与えられ、その境界
+ が塗り潰しの色よりも暗い色であれば、見た目がわかりやすくなります。デフ
+ ォルトでは、モザイク型曲面は四角形と三角形を混ぜて使いますが、三角形の
+ みを使いたい場合は、以下参照: `set isosurface`。
+ 例:
+      set style fill solid 0.3
+      set pm3d depthorder border lc "blue" lw 0.2
+      splot $helix with isosurface level 10 fc "cyan"
+
+2 3 次元での曲線間の塗り潰し (Zerrorfill)
+?plotting styles zerrorfill
+?style zerrorfill
+?with zerrorfill
+?zerrorfill
+ 書式:
+
+      splot DATA using 1:2:3:4[:5] with zerrorfill {fc|fillcolor <colorspec>}
+                 {lt|linetype <n>} {<line properties>}
+
+ 描画スタイル `zerrorfill` は、2 次元の描画スタイルの一つの変種のような
+ ものです。これは、2 つの関数の間、または同じ x, y に対して 2 つの z の
+ 値を点を与えて得られるデータの折れ線の間の領域を塗り潰します。これは、
+ 4 列か 5 列の入力が必要です。
+
+      4 列:  x  y  z  zdelta
+      5 列:  x  y  z  zlow  zhigh
+
+Ffigure_zerror
+ zlow と zhigh の間の領域を塗り潰し、その後 z の値のところに線を描きま
+ す。デフォルトでは、その線と塗り潰しには同じ色を使いますが、その色は
+ splot コマンド上で変更できます。塗り潰しの設定は、大域的な fill style
+ の影響も受けます。以下参照 `set style fill`。
+
+ splot コマンドに複数の曲線を指定した場合は、後に描いた曲線が、前のすべ
+ ての曲線を隠してしまう可能性があります。見る人側の手前の曲線のみが隠す
+ ように適切な深さ順の並べかえを行うには、`set pm3d depthorder base` を
+ 使用してください。残念ながら、これは z の値に対応するすべての折れ線を
+ 描いた後に、すべての領域の塗り潰しを行います。よって、折れ線を見えるよ
+ うにして、かつ領域の塗り潰しの深さ順の並べかえを行うには、領域の塗り潰
+ しは部分的に透過 (transparent) させるか、単色塗り (solid fill) の代わ
+ りにパターン塗り (pattern fill) を使用するといいかもしれません。
+
+ 以下の最初の 2 つの例の塗り潰し領域は、同じものになります。
+
+      splot 'data' using 1:2:3:4 with zerrorfill fillcolor "grey" lt black
+      splot 'data' using 1:2:3:($3-$4):($3+$4) with zerrorfill
+      splot '+' using 1:(const):(func1($1)):(func2($1)) with zerrorfill
+      splot for [k=1:5] datafile[k] with zerrorfill lt black fc lt (k+1)
+
+ この描画スタイルは、柵グラフ (fence plot) を作成するのにも使えます。
+ 以下参照: `fenceplots`。
 
 1 コマンド (Commands)
 ?commands
@@ -4749,21 +5314,21 @@ Ffigure_fenceplot
  `cd` コマンドはカレントディレクトリを変更します。
 
  書式:
-         cd '<ディレクトリ名>'
+       cd '<ディレクトリ名>'
 
  ディレクトリ名は引用符に囲まれていなければなりません。
 
  例:
-         cd 'subdir'
-         cd '..'
+       cd 'subdir'
+       cd '..'
 
  バックスラッシュ (\) は二重引用符内 (") では特別な意味を持ってしまうた
  めにエスケープする必要がありますので、Windows ユーザには単一引用符を使
  うことを勧めます。例えば、
-         cd "c:\newdata"
+       cd "c:\newdata"
  では失敗しますが、
-         cd 'c:\newdata'
-         cd "c:\\newdata"
+       cd 'c:\newdata'
+       cd "c:\\newdata"
  なら期待通りに動くでしょう。
 2 call
 ?commands call
@@ -4782,9 +5347,35 @@ Ffigure_fenceplot
  ARGC にはパラメータ数が設定され、ARG1 から ARG9 にはコマンドラインに並
  べられたパラメータの値が読み込まれます。
 
- 通常パラメータは文字列値として保存されるので、それをマクロ展開して参照
- することもできます (古い形式の書式の類似)。しかし、多くの場合、それらは
- 他の変数と同様に利用する方がより自然でしょう。
+ 通常パラメータ ARG1 ... ARG9 は文字列値として保存されるので、それをマ
+ クロ展開して参照することもできます (古い形式の書式の類似)。しかし、多
+ くの場合、それらは他の変数と同様に利用する方がより自然でしょう。
+
+ 文字列パラメータ ARG1 ... ARG9 と平行して、与えられたパラメータは、配
+ 列 ARGV[9] にも保存します。以下参照: `argv`。
+
+3 argv[ ]
+?argv
+?ARGV
+?call argv
+?call ARGV
+ `call` コマンドにより gnuplot スクリプトに入った場合、呼び出し側からの
+ パラメータは、2 つの仕組みで利用できます。各パラメータは、まず文字列と
+ して変数 ARG1, ARG2, ... ARG9 に保存します。さらにそれらは配列 ARGV[9]
+ の各要素としても保存します。こちらは、数値は複素変数値として保存します
+ が、それ以外はすべて文字列として保存します。よって、以下の call 後には
+
+      call 'routine_1.gp'  1 pi "title"
+
+ 以下の 3 つの引数を routine_1.gp 内で以下の値として利用できます:
+
+      ARG1 = "1"         ARGV[1] = 1.0
+      ARG2 = "3.14159"   ARGV[2] = 3.14159265358979...
+      ARG3 = "title"     ARGV[3] = "title"
+
+ この例では、ARGV[1] と ARGV[2] は可能な限りの精度を持つ浮動小数値とな
+ りますが、ARG2 は書式 "%g" による文字列として保存されるため精度が落ち
+ ています。
 3 例 (Example)
 ?call example
 ?commands call example
@@ -4803,9 +5394,10 @@ Ffigure_fenceplot
           print ARG2 * 4.56, @ARG2 * 4.56
           print "This plot produced by script ", ARG0
 
- この例の ARG1 はマクロとして参照しなければいけませんが、ARG2 はマクロ
- 参照でも (数値定数になる)、変数のままでも (文字列 "1.23" が実数値に自
- 動的に変換された後の同じ数値になる) 構わないことに注意してください。
+ この例の ARG1 は文字列なので、それはマクロとして参照しなければいけませ
+ んが、ARG2 はマクロ参照でも (数値定数になる)、変数のままでも (文字列
+ "1.23" が実数値に自動的に変換された後の同じ数値になる) 構わないことに
+ 注意してください。
 
  シェルスクリプトで gnuplot をコマンドラインオプション `-c` つきで実行
  することで、これと同じことを直接行うこともできます:
@@ -4815,8 +5407,8 @@ Ffigure_fenceplot
 3 old-style
 ?commands call old-style
 ?call old-style
- 以下は、古いバージョンの gnuplot で使われていた call の仕組みの記述で
- すが、現在は非推奨です。
+ 以下は、古いバージョンの gnuplot で使われていた、非推奨な call の仕組
+ みの説明です。
 
        call "<input-file>" <param-0> <param-1> ... <param-9>
 
@@ -4831,13 +5423,13 @@ Ffigure_fenceplot
  例:
 
  ファイル 'calltest.gp' は以下の行を含んでいるとすると:
-     print "argc=$# p0=$0 p1=$1 p2=$2 p3=$3 p4=$4 p5=$5 p6=$6 p7=x$7x"
+       print "argc=$# p0=$0 p1=$1 p2=$2 p3=$3 p4=$4 p5=$5 p6=$6 p7=x$7x"
 
  次の行を入力すると:
-     call 'calltest.gp' "abcd" 1.2 + "'quoted'" -- "$2"
+       call 'calltest.gp' "abcd" 1.2 + "'quoted'" -- "$2"
 
  以下のように表示されるでしょう:
-     argc=7 p0=abcd p1=1.2 p2=+ p3='quoted' p4=- p5=- p6=$2 p7=xx
+       argc=7 p0=abcd p1=1.2 p2=+ p3='quoted' p4=- p5=- p6=$2 p7=xx
 
  注意: 文字 `$` は、gnuplot 自身のデータ列用の書式とぶつかりますし、
  Unix 系のシェルの環境変数を参照する `$` ともぶつかります。特別な文字列
@@ -4897,7 +5489,8 @@ Ffigure_fenceplot
 2 evaluate
 ?commands evaluate
 ?evaluate
- コマンド `evaluate` は、引数文字列として与えられたコマンドを実行します。
+ コマンド `evaluate` は、その引数として与えた文字列をコマンドとして実行
+ します。
  その文字列中に改行文字を入れてはいけません。
 
  書式:
@@ -4912,7 +5505,7 @@ Ffigure_fenceplot
        eval set_label(2., 1., 'two/one')
        eval set_label(1., 2., 'one/two')
 
- 文字列からコマンドを実行する別の方法に関しては、以下参照:
+ 文字列からコマンドを実行する別の方法に関しては、以下も参照:
  `substitution macros`。
 2 exit
 ?commands exit
@@ -4943,8 +5536,6 @@ Ffigure_fenceplot
  gnuplot が終了しシェルの制御に戻る場合、その返り値は意味のないものにな
  ることがありますが、このコマンドを以下のように実行すれば、シェルに特定
  の値を返すことが可能です。
- このコマンドは試験段階のもので、仕様の細かい部分は変更する可能性があり
- ます。5.4 に現れるかは保証できません。
 
       exit status <value>
 
@@ -5042,8 +5633,8 @@ Ffigure_fenceplot
  の `yerrorlines` と `xyerrorlines` に同等であることに注意してください。
 
  コマンド `set fit v4` を使用すると、fit のコマンド書式は `gnuplot` バ
- ージョン 4 以前と互換の書式になります。その場合、`using` には、独立変
- 数が 2 つ以上ならば、独立変数の数より 2 つ (z と s) 多い指定が必要で、
+ ージョン 4 と互換の書式になります。その場合、`using` には、独立変数が
+ 2 つ以上ならば、独立変数の数より 2 つ (z と s) 多い指定が必要で、
  `gnuplot` は、`using` 指定で与えられた列の数に応じて、以下の書式に従い
  ます:
 
@@ -5354,12 +5945,10 @@ Ffigure_fenceplot
 3 制御 (control)
 ?commands fit control
 ?fit control
- コマンド `fit` の設定は、`set fit` で制御します。以前の `gnuplot` のユ
- ーザ変数は、バージョン 5 で非推奨となっています。以下参照:
+ `gnuplot` の起動前に、`fit` に影響を与えるように定義できる多くの環境変
+ 数があります。以下参照: `fit control environment`。実行時の `fit` コマ
+ ンドの操作に対する調整は、`set fit` で制御できます。以下参照:
  `fit control variables`。
-
- `gnuplot` の起動前に `fit` に影響を与えるように定義できる多くの環境変
- 数があります。以下参照: `fit control environment`。
 4 制御変数 (control variables)
 ?commands fit control variables
 ?fit control variables
@@ -5367,40 +5956,16 @@ Ffigure_fenceplot
 =FIT_MAXITER
 =FIT_START_LAMBDA
 =FIT_LAMBDA_FACTOR
- ここで説明するユーザ定義変数は、非推奨です。以下参照: `set fit`。
+ バージョン 5 では非推奨。
+ 以下のユーザ変数は、fit の挙動に影響を与えるために使われます。
 
- デフォルトのもっとも小さい数字の限界 (1e-5) は、変数
-       FIT_LIMIT
- で変更できます。残差の平方自乗和が 2 つの反復ステップ間で、この数値よ
- り小さい数しか変化しなかった場合、当てはめルーチンは、これを '収束した'
- と見なします。
+     FIT_LIMIT - `set fit limit <epsilon>` を使用のこと
+     FIT_MAXITER - `set fit maxiter <number_of_cycles>` を使用のこと
+     FIT_START_LAMBDA - `set fit start-lambda <value>` を使用のこと
+     FIT_LAMBDA_FACTOR - `set fit lambda-factor <value>` を使用のこと
+     FIT_SKIP - datafile の `every` 指定を使用のこと
+     FIT_INDEX - 以下参照: `fit multi-branch`
 
- 反復数の最大値は変数
-       FIT_MAXITER
- で制限されます。0 (または定義しない場合) は制限無しを意味します。
-
- 更にそのアルゴリズムを制御したい場合で、かつ Marquardt-Levenberg アル
- ゴリズムを良く知っている場合は、さらにそれに影響を与える変数があります。
- `lambda` (λ) の最初の値は、通常 ML 行列から自動的に計算されますが、も
- しそれをあらかじめ用意した値にセットしたければ
-       FIT_START_LAMBDA
- にセットしてください。FIT_START_LAMBDA を 0 以下にセットすると、自動的
- に計算されるようになります。変数
-       FIT_LAMBDA_FACTOR
- は、χ自乗化された関数が増加、あるいは減少するにつれて `lambda` が増加
- あるいは減少する因数を与えます。FIT_LAMBDA_FACTOR を 0 とすると、それは
- デフォルトの因数 10.0 が使用されます。
-
- `fit` には FIT_ から始まる変数が他にもありますから、ユーザ定義変数とし
- てはそのような名前で始まる変数は使わないようにするのが安全でしょう。
-
- 変数 FIT_SKIP と FIT_INDEX は、以前の版の `gnuplot` の、`gnufit` と呼
- ばれていた `fit` パッチで使われていたもので、現在は使用されていません。
- FIT_SKIP の機能はデータファイルに対する `every` 指定子で用意されていま
- す。FIT_INDEX は複数当てはめ法 (multi-branch fitting) で使われていたも
- のですが、1 変数の複数当てはめ法は、今では 疑似 3 次元当てはめとして行
- なわれていて、そこでは枝の指定には 2 変数と `using` が使われています。
- 以下参照: `fit multi-branch`。
 4 環境変数 (control environment)
 ?commands fit control environment
 ?fit control environment
@@ -5540,7 +6105,7 @@ Ffigure_fenceplot
  `help`コマンドは、組み込みヘルプを表示します。ある項についての説明を指
  定したいときには、次の書式を使って下さい:
 
-         help {<項目名>}
+       help {<項目名>}
 
  もし <項目名> が指定されなかった場合は、`gnuplot` についての簡単な説明
  が表示されます。指定した項目についての説明が表示された後、それに対する
@@ -5571,7 +6136,6 @@ Ffigure_fenceplot
        history 10 "|head -5 >>diary.gp" # パイプで履歴を 5 つ書き出す
        history ?load         # 履歴内の "load" で始まるものすべてを表示
        history ?"set c"      # 上と同様 (複数の語は引用符で囲む)
-       hi !reread            # "reread" で始まる最も新しい行を実行
        hist !"set xr"        # 上と同様 (複数の語は引用符で囲む)
        hist !55              # 55 番目の履歴項目のコマンドを再実行
 2 if
@@ -5682,9 +6246,12 @@ Ffigure_fenceplot
  `load` 中のファイルの中にさらに `load` または `call` コマンドがあって
  も構いません。コマンド中のコメントについては、以下参照: `comments`。
  `load` するときに引数を与える方法については、以下参照: `call`。
+ 試験段階の機能: コマンドはファイルでなくデータブロックからも読み込めま
+ す。
 
  書式:
-         load "<入力ファイル名>"
+       load "<入力ファイル名>"
+       load $datablock
 
  入力ファイル名は引用符で囲まなければなりません。
 
@@ -5697,9 +6264,9 @@ Ffigure_fenceplot
  ファイル名にすることで、入力ファイルをパイプから読み込むことができます。
 
  例:
-         load 'work.gnu'
-         load "func.dat"
-         load "< loadfile_generator.sh"
+       load 'work.gnu'
+       load "func.dat"
+       load "< loadfile_generator.sh"
 
  `gnuplot` への引数として与えられたファイル名は、暗黙のうちに `load` コ
  マンドによって実行されます。これらは、指定された順にロードされ、その後
@@ -5717,6 +6284,7 @@ Ffigure_fenceplot
  書式:
        pause <time> {"<string>"}
        pause mouse {<endcondition>}{, <endcondition>} {"<string>"}
+       pause mouse close
 
  <time> は、任意の定数または実数値の式です。`pause -1` は改行キーが押さ
  されるまで待ち、0 を指定すると一切待たず、正の数を指定するとその秒数だ
@@ -5755,15 +6323,33 @@ Ffigure_fenceplot
 
  亜種である "pause mouse key" は、有効な描画ウィンドウ内での任意のキー
  入力によって再開されます。特別なキー入力まで待つようにしたい場合は、以
- 下のような reread によるループを使うことができます:
+ 下のようなループを使うことができます:
 
        print "描画ウィンドウ内で Tab キーを打つと復帰します。"
-       load "wait_for_tab"
-
- ファイル "wait_for_tab" は以下のようなものです:
-
+       plot <something>
        pause mouse key
-       if (MOUSE_KEY != 9) reread
+       while (MOUSE_KEY != 9) {
+           pause mouse key
+       }
+3 pause mouse close
+?commands pause mouse close
+?pause mouse close
+?pause close
+ コマンド `pause mouse close` は、外部イベントを待つために中断する特徴
+ 的な例の一つです。この場合、gnuplot は描画ウィンドウから "close" イベ
+ ントが来るのを待ちます。デスクトップ環境、構成毎に正確にそのイベントを
+ 生成する方法は異なりますが、通常は、描画ウィンドウをウィンドウの境界に
+ あるなんらかの部品をマウスクリックするか、<alt><F4> や <ctrl>q のよう
+ なホットキー列をタイプすることで close できます。それに適切な枠の部品
+ や、ホットキーをユーザが利用可能であるかわからない場合、gnuplot 自身の
+ 仕組みでホットキー列を定義することもできます。以下参照: `bind`。
+
+ 以下のコマンド列は、gnuplot をコマンドラインからでなくスクリプトから実
+ 行している場合に有用です。
+
+      plot <...whatever...>
+      bind all "alt-End" "exit gnuplot"
+      pause mouse close
 
 2 plot
 ?commands plot
@@ -5900,10 +6486,6 @@ Ffigure_fenceplot
  内に与えることで有効になります。それ以外の場合は、非一様な matrix バイ
  ナリ形式と見なします。(詳細に関しては、以下参照: `binary matrix`。)
 
- 注意: 以前の版の gnuplot では、バイナリデータ用のキーワードの解釈に、
- `plot` と `splot` では少し違いがありました。その意味の違う箇所は、今後
- の版の gnuplot では、その一方あるいは両方が変更される可能性があります。
-
  gnuplot は、例えば PNG 画像のように完全に自己記述される標準的なバイナ
  リファイル形式の読み込み方法をいくつか知っています。その一覧は、対話画
  面で `show datafile binary` と入力することで参照できます。それら以外の
@@ -5925,9 +6507,6 @@ Ffigure_fenceplot
  場合は、カッコは省略できます。複数のデータのサイズ指定を分離するのに、
  コロンを使うことができます。例えば `array=25:35` は 2 つの 1 次元デー
  タがファイルの中にあることを意味します。
-       注意:  gnuplot バージョン 4.2 では array=(128,128) という書式で
-              はなく、array=128x128 という書式を使用していました。古い
-              書式は推奨されていません。
 4 record
 ?binary record
  このキーワードは `array` と同じ書式で、同じ機能を提供します。しかし
@@ -6166,15 +6745,22 @@ Ffigure_fenceplot
                           {volatile} {noautoscale}
 
  修正子の `binary`, `index`, `every`, `skip`, `using`, `bins`, `smooth`
- は、それぞれに分けて説明します。簡単に言うと、`binary` はデータ列をバ
- イナリファイルから取得できるようにし、`index` はマルチデータ集合ファイ
- ルからどのデータ集合を表示するのかを選び、`every` が、一つのデータ集合
- からどの点を表示するのかを選び、`using` は一行からどの列を解釈するのか
- を決定し、そして `smooth` が、単純な補間と近似を行います。`bins` は個
- 々の入力点を x に沿う等幅の区間に仕分け、各区間に一つだけの累積値を描
- 画します。
+ をそれぞれに分けて説明します。簡単に言うと以下の通り。
+#start
+#b `skip N` は入力ファイルの先頭 N 行を無視するよう gnuplot に指示
+#b `binary` はファイルがテキストでなくバイナリデータを持つと指示
+#b `index` は複数のデータ集合からどのデータ集合を描画するかを選択
+#b `every` は一つのデータ集合からどの点を描画するかを選択
+#b `using` はファイルのどの列をどの順で使うかを指定
+#b `smooth` は描画の前にデータに単純なフィルタリング、補間、曲線補間を
+## 実行
+#b `bins` は個々の入力点を x 軸に沿う等幅の区間に仕分け、各区間毎の単
+## 一の累積値として描画
+#b `volatile` はファイルの内容が後で再読み込みすることはできず、よって
+## 再使用のためには内部に保持しておかなければいけないことを指示
+#end
 
- `splot` もよく似た書式を使いますが、`smooth` オプションはサポートして
+ `splot` もよく似た書式を使いますが、`smooth` と `bins` はサポートして
  いません。
 
  キーワード `noautoscale` は、自動的に軸の範囲が決定される機能が有効で
@@ -6183,36 +6769,29 @@ Ffigure_fenceplot
 
  テキストデータファイル:
 
- データファイルは、一行につき少なくとも一つのデータ点を含む必要がありま
- す (`using` は一行から一つのデータポイントを選ぶことができます)。`#`
- (VMS では `!`) で始まる行は、コメントとして扱われ、無視されます。各デ
- ータ点は、(x,y) の組を表します。エラーバー、または折れ線表示付エラーバ
- ーの `plot` では (以下参照: `errorbars`, `errorlines`)、各データ点は、
- (x,y,ydelta), (x,y,ylow,yhigh), (x,y,xdelta), (x,y,xlow,xhigh),
- (x,y,xlow,xhigh,ylow,yhigh) のいずれかを意味します。
+ データファイルの空でない各行は、一つのデータ点を記述しますが、`#` (VMS
+ では `!`) で始まる行は例外で、これはコメントとして扱われ無視されます。
 
- どんな場合でも、書式の指定子が `using` オプションによって与えられてい
- なければ、データファイルの各行の数字は、ホワイトスペース (一つまたは複
- 数の空白かタブ) によって区切られている必要があります。このホワイトスペ
- ースは、各行を列の項目に区切ります。ただし、二重引用符で囲まれたホワイ
- トスペースは列の勘定では無視され、よって次のようなデータ行は 3 列、と
- 見なされます:
+ 描画スタイルと指定したオプションに依存し、各行から 1 つ以上 8 個以下の
+ 値を読み込み、単一のデータ点に関連付けます。以下参照: `using`。
+
+ データファイルの単一行中の個々の値は、ホワイトスペース (一つまたは複数
+ の空白かタブ) か、またはコマンド `set datafile` で指定した特別なフィー
+ ルド区切り文字で区切られている必要があります。フィールド全体が二重引用
+ 符で囲まれている場合、またはフィールド区切り文字りがホワイトスペース以
+ 外になっている場合は、そのフィールドがホワイトスペースを含むことが可能
+ です。二重引用符内のホワイトスペースは列数の勘定の際には無視されるので、
+ 次のデータ行は 3 列と見なされます:
        1.0 "second column" 3.0
 
  データは、指数部に e, E の文字をつけた指数表記で書かれていても構いませ
  ん。コマンド `set datafile fortran` が有効な場合は、fortran の指数指定
  子 d, D, q, Q も使えます。
 
- 必要であるのはただ一つの列 (y の値) のみです。もし x の値が省略された
- ら、`gnuplot` はそれを 0 で始まる整数値として用意します。
-
- データファイルにおいて、ブランク行 (空白と改行、復帰以外に文字を含まな
- い行) は重要です。
-
+ データファイルの空行は重要です。
  1 行のブランク行は、`plot` に不連続を指示します; ブランク行によって区
  切られた点は線で結ばれることはありません (line style で書かれている場
  合には)。
-
  2 行のブランク行は、別々のデータ集合間の区切りを示します。以下参照:
  `index`。
 
@@ -6234,9 +6813,9 @@ Ffigure_fenceplot
        19 19
        e
 
- これを避けるには、`set autoscale` コマンドの `fixmin`/`fixmax` オプシ
- ョンを使うことができます。これは、次の目盛りの刻みに合うように軸の範囲
- を自動的に拡張する機能を無効にします。
+ これを避けるには、`set autoscale` コマンドか `set [axis]range` コマン
+ ドの `noextend` オプションを使うことができます。これは、次の目盛りの刻
+ みを入れるような軸の範囲の拡張機能を無効にします。
 
  ラベルの座標と文字列もデータファイルから読み込むことができます (以下参
  照: `labels`)。
@@ -6247,7 +6826,7 @@ Ffigure_fenceplot
 ?data-file bins
 ?datafile bins
 ?bins
- 試験段階の機能 (仕様の細かい部分は、今後の版で変更する可能性あり)。
+ 試験段階の機能 (仕様の細かい部分は将来の版で変更する可能性があります)。
  書式:
       plot 'DATA' using <XCOL> {:<YCOL>} bins{=<NBINS>}
            {binrange [<LOW>:<HIGH>]} {binwidth=<width>}
@@ -6286,6 +6865,37 @@ Ffigure_fenceplot
 
  関連する描画スタイルに関しては、以下参照: `smooth frequency`,
  `smooth kdensity`。
+4 columnheaders
+?commands plot datafile columnheaders
+?data-file columnheaders
+?datafile columnheaders
+?columnheaders
+ コマンド plot のキーワード `skip` を使うことで、データファイルの先頭の
+ 追加行 (複数行も可) を、明示的に無視させることができます。データファイ
+ ルには、文字列の列ヘッダを含む追加の単一行がある場合もあります。コマン
+ ド plot が列ヘッダ (column header) を、例えばタイトルとして使用するな
+ どのように明示的に参照する場合は、その行を自動的にスキップします。そう
+ でなければ、スキップ数に 1 を追加するか、`set datafile columnheaders`
+ の属性を設定することで明示的にその行をスキップする必要があるでしょう。
+ 以下参照: `skip`, `columnhead`, `autotitle columnheader`。
+4 カンマ区切りファイル (csv files)
+?csv files
+?datafile csv
+ 書式:
+      set datafile separator {whitespace | tab | comma | "chars"}
+
+ "csv" は、本来はカンマ区切り ("comma-separated values") の略語ですが、
+ ここでの「csv ファイル」 ("csv file") という言葉は、その中のデータフィ
+ ールドが、必ずしもカンマである必要はない特定の文字で区切られているよう
+ なファイルとします。csv ファイルからデータを読むためには、gnuplot にフ
+ ィールド区切り文字がなんであるかを示す必要があります。例えば、フィール
+ ド区切り文字としてセミコロンを使うファイルから読む場合は:
+
+      set datafile separator ";"
+
+ 以下参照: `set datafile separator`。これは、入力用のファイルにのみ適用
+ されます。出力として CSV ファイルを生成するには、`set table` にオプシ
+ ョン `separator` を使用してください。
 4 every
 ?commands plot datafile every
 ?plot datafile every
@@ -6296,9 +6906,12 @@ Ffigure_fenceplot
  キーワード `every` は、描画するデータをデータ集合から周期的にサンプリ
  ングすることを可能にします。
 
- ここでは 「ポイント」はファイル中の 1 つの行によって定義されるデータと
- し、データの「ブロック」は、前後のブロックと空行で区切られる連続した行
- の集合を意味することとします。
+ 通常のファイルに対しては、「ポイント」は 1 つの行、データの「ブロック」
+ は、前後のブロックと空行で区切られる連続した行のまとまりを意味すること
+ とします。
+
+ matrix データに対しては、「ブロック」と「ポイント」は、それぞれ「行」
+ と「列」に対応します。以下参照: `matrix every`。
 
  書式:
        plot 'file' every {<ポイント増分>}
@@ -6323,11 +6936,11 @@ Ffigure_fenceplot
  ん。`every` を指定しなければ、全ての行の全てのポイントをプロットします。
 
  例:
-        every :::3::3   # 4 番目のブロックだけ選びます (0 番が最初)
-        every :::::9    # 最初の 10 ブロックを選びます
-        every 2:2       # 1 つおきのブロックで 1 つおきのポイントを選び
+       every :::3::3    # 4 番目のブロックだけ選びます (0 番が最初)
+       every :::::9     # 最初の 10 ブロックを選びます
+       every 2:2        # 1 つおきのブロックで 1 つおきのポイントを選び
                         # ます
-        every ::5::15   # それぞれのブロックでポイント 5 から 15 までを
+       every ::5::15    # それぞれのブロックでポイント 5 から 15 までを
                         # 選びます
 
  参照:
@@ -6470,16 +7083,17 @@ Ffigure_fenceplot
 ?datafile smooth
 ?smooth
 ?splines
- `gnuplot` は、データの補間と近似を行う汎用的なルーチンをいくつか持っ
- ています。これ `smooth` オプションの中にグループ化されています。より
- 洗練されたデータ処理をしたければ、外部においてデータの前処理をするか、
- または適切なモデルで fit を使うのがいいでしょう。
+ `gnuplot` は、元々の入力データがそうだったようにフィルタリング、補間、
+ およびグループ化するような汎用的なルーチンをいくつか持っています。これ
+ らは `smooth` オプション内にグループ化されています。さらに洗練されたデ
+ ータ処理をしたければ、gnuplot の外でデータの前処理をするか、または適切
+ なモデルでの `fit` を使うのがいいでしょう。
 
  書式:
        smooth {unique | frequency | fnormal | cumulative | cnormal | bins
                       | kdensity {bandwidth}
                       | csplines | acsplines | mcsplines | bezier | sbezier
-                      | unwrap}
+                      | unwrap | zsort}
 
  `unique`, `frequency`, `fnormal`, `cumulatie`, `cnormal` は、x 座標に
  関してデータをソートし、そしてその x の値に対する分布のある種の様子を
@@ -6495,6 +7109,8 @@ Ffigure_fenceplot
 
  `unwrap` は、データがπより大きなジャンプをしないように、2πの整数倍を
  加える操作をします。
+
+ `zsort` は、入力列の 3 列目を使って描画前に点の並びをソートします。
 
  もし `autoscale` の状態であれば、軸の範囲は元のデータからではなく、そ
  こから作られる最終的な曲線に対して計算されます。
@@ -6517,12 +7133,12 @@ Ffigure_fenceplot
 ?plot acsplines
 ?smooth acsplines
 ?acsplines
- `smooth acsplines` オプションは「自然な滑らかなスプライン」でデータを
- 近似します。データが x に関して単調にされた後 (以下参照:
- `smooth unique`)、1 つの曲線が、いくつかの 3 次多項式の一部分により区
- 分的に構成されます。それらの 3 次式の係数は、個々のデータ点に合うよう
- に求められますが、using 指定によって 3 列目の値が与えられた場合は、そ
- の値で個々の点に重みをつけます。デフォルトは、以下と同じです:
+ オプション `smooth acsplines` は自然な滑らかなスプラインでデータを近似
+ します。データが x に関して単調にされた後 (以下参照: `smooth unique`)、
+ 1 つの曲線が、いくつかの 3 次多項式の一部分により区分的に構成されます。
+ それらの 3 次式の係数は、個々のデータ点に合うように求められますが、
+ using 指定によって 3 列目の値が与えられた場合は、その値で個々の点に重
+ みをつけます。デフォルトは、以下と同じです:
        plot 'data-file' using 1:2:(1.0) smooth acsplines
 
  性質上、重みの絶対的な大きさは、曲線を構成するのに使われる区分の数を決
@@ -6548,8 +7164,8 @@ Ffigure_fenceplot
 ?plot bezier
 ?smooth bezier
 ?bezier
- `smooth bezier` オプションは、n 次 (データ点の個数) のベジェ曲線でデー
- タを近似します。この曲線は両端の点をつなぎます。
+ オプション `smooth bezier` は、n 次 (データ点の個数) のベジェ曲線でデ
+ ータを近似します。この曲線は両端の点をつなぎます。
 5 bins
 ?data-file smooth bins
 ?datafile smooth bins
@@ -6566,7 +7182,7 @@ Ffigure_fenceplot
 ?plot csplines
 ?smooth csplines
 ?csplines
- `smooth csplines` オプションはデータを単調に揃えた後で (以下参照:
+ オプション `smooth csplines` はデータを単調に揃えた後で (以下参照:
  `smooth unique`) 自然 3 次スプライン曲線で引き続く点をつなぎます。
 5 mcsplines
 ?commands plot datafile smooth mcsplines
@@ -6577,7 +7193,7 @@ Ffigure_fenceplot
 ?plot mcsplines
 ?smooth mcsplines
 ?mcsplines
- `smooth mcsplines` オプションは、平滑化された関数が元の点の単調性と凸
+ オプション `smooth mcsplines` は、平滑化された関数が元の点の単調性と凸
  性を保存するような 3 次スプライン曲線で引き続く点をつなぎます。これは、
  外れ値の影響を低減します。
  FN Fritsch & RE Carlson (1980) "Monotone Piecewise Cubic Interpolation",
@@ -6591,7 +7207,7 @@ Ffigure_fenceplot
 ?plot sbezier
 ?smooth sbezier
 ?sbezier
- `smooth sbezier` オプションは、最初にデータを単調に揃え (以下参照:
+ オプション `smooth sbezier` は、最初にデータを単調に揃え (以下参照:
  `unique`) そして `bezier` アルゴリズムを適用します。
 5 unique
 ?commands plot datafile smooth unique
@@ -6602,9 +7218,9 @@ Ffigure_fenceplot
 ?plot unique
 ?smooth unique
 ?unique
- `smooth unique` オプションは、データを x 方向に単調にします。同じ x を
- 持つデータ点は y の値を平均して一つの点で置き換えます。そしてその結果
- として得られる点を線分で結びます。
+ オプション `smooth unique` は、データを x 方向に単調にします。同じ x
+ を持つデータ点は y の値を平均して一つの点で置き換えます。そしてその結
+ 果として得られる点を線分で結びます。
 5 unwrap
 ?commands plot datafile smooth unwrap
 ?plot datafile smooth unwrap
@@ -6614,10 +7230,10 @@ Ffigure_fenceplot
 ?plot unwrap
 ?smooth unwrap
 ?unwrap
- `smooth unwrap` オプションは、2 つの続く点がπを越える違いが出ないよう
- にデータを修正します: y の値がその範囲を越えるような点に対しては、前の
- 点との差がπの範囲に収まるように 2πの整数倍を加えます。この操作は、巻
- き戻しを持つ系の値を時間的に連続にさせるのに有用です。
+ オプション `smooth unwrap` は、2 つの続く点がπを越える違いが出ないよ
+ うにデータを修正します: y の値がその範囲を越えるような点に対しては、前
+ の点との差がπの範囲に収まるように 2πの整数倍を加えます。この操作は、
+ 巻き戻しを持つ系の値を時間的に連続にさせるのに有用です。
 5 frequency
 ?commands plot datafile smooth frequency
 ?plot datafile smooth frequency
@@ -6639,7 +7255,6 @@ Ffigure_fenceplot
       bin(val) = binwidth * floor(val/binwidth)
       plot "datafile" using (bin(column(1))):(1.0) smooth frequency
       plot "datafile" using (bin(column(1))) smooth frequency  # 同上
-
  以下も参照。
 ^ <a href="http://www.gnuplot.info/demo/smooth.html">
  smooth.dem
@@ -6660,7 +7275,8 @@ Ffigure_fenceplot
  き換えます。多くの値のデータのヒストグラムを一定の階級幅 (bin) で描く
  には、それらの y の値を 1.0 にして、それでその和が同じ階級幅内の点の個
  数を表すようにします。これは、データ 1 列だけを指定した場合は、暗黙の
- うちに行なわれます。以下も参照。
+ うちに行なわれます。
+ 以下も参照。
 ^ <a href="http://www.gnuplot.info/demo/smooth.html">
  smooth.dem
 ^ </a>
@@ -6677,7 +7293,8 @@ Ffigure_fenceplot
  座標が同じ点は、それ以下の x の値を持つすべての点 (すなわち現在のデー
  タ点の左側の点) に対する y の値の累積的な合計を y の値として持つ一つの
  点に置き換えられます。これは、データから累積分布関数を得るのに利用でき
- ます。以下も参照。
+ ます。
+ 以下も参照。
 ^ <a href="http://www.gnuplot.info/demo/smooth.html">
  smooth.dem
 ^ </a>
@@ -6724,6 +7341,20 @@ Ffigure_fenceplot
       plot $DATA smooth kdensity bandwidth <value> with boxes
  前の描画で使用されたバンド幅は、変数 GPVAL_KDENSITY_BANDWIDTH に保存さ
  れます。
+5 zsort
+?commands plot datafile smooth zsort
+?plot datafile smooth zsort
+?plot smooth zsort
+?smooth zsort
+?zsort
+ 書式
+      plot FOO using x:y:z:color smooth zsort with points lc palette
+ この機能は、とても膨大な点数データの 2 次元の散布図の表示を、高得点の
+ 分布がわかる形であり続けるようにフィルタするような使い方を意図していま
+ す。z 保証値によるソートにより、高い z 値を持つような点が、低い z 値の
+ 点で覆い隠されることはなくなります。これは、描画スタイル "with points"
+ での描画に限定されています。
+
 4 特別なファイル名 (special-filenames)
 ?special-filenames
 ?commands plot datafile special-filenames
@@ -6751,8 +7382,12 @@ Ffigure_fenceplot
  ンプル点毎に単一の y (または z) の値しか持てません。しかし疑似ファイル
  '+' はそれがあたかも実際の入力ファイルであるように、`using` 指定による
  1 列目の値を標本点として扱い、さらに追加の列の値を指定することも可能で
- す。標本点は、デフォルトでは `set xrange` で設定した範囲全体に渡り、
- `set samples` で制御する標本化に従って取られます。
+ す。標本点数は `set samples` で制御できます。標本点は、デフォルトでは
+ `set trange` で設定した範囲全体に渡りますが、trange が設定されていなけ
+ れば `set xrange` の範囲全体に渡ります。
+
+ 注意: trange の使用は、以前の版の gnuplot の仕様とは異なりますが、これ
+ により x 軸の範囲とは異なる標本範囲が使用できることになります。
 
        plot '+' using ($1):(sin($1)):(sin($1)**2) with filledcurves
 
@@ -6772,7 +7407,7 @@ Ffigure_fenceplot
  を生成する 2 列のデータを返します。よって、'++' の描画の前に、urange
  と vrange を設定する必要がありますが、x と y の範囲は自動的に設定され
  るか、または明示的に urange, vrange とは違う値に設定できます。'++' の
- サンプリングでの u, v の使用は、version 5.0 からの変更です。
+ サンプリングでの u, v の使用は、version 5.2 で導入された変更です。
  例:
 
        splot '++' using 1:2:(sin($1)*sin($2)) with pm3d
@@ -6813,6 +7448,7 @@ Ffigure_fenceplot
 4 パイプによる入力データ (piped-data)
 ?commands plot datafile piped-data
 ?plot datafile piped-data
+?datafile piped-data
 ?plot piped-data
 ?piped-data
 ?pipes
@@ -6843,20 +7479,7 @@ Ffigure_fenceplot
        $ gnuplot -p -e "plot '<&3', '<&4'" 3<data-3 4<data-4
        $ ./gnuplot 5< <(myprogram -with -options)
        gnuplot> plot '<&5'
-4 thru
-?commands plot datafile thru
-?plot datafile thru
-?plot thru
-?data-file thru
-?datafile thru
-?thru
- キーワード `thru` は非推奨です。
 
- 古い書式:
-       plot 'file' thru f(x)
-
- 現在の書式:
-       plot 'file' using 1:(f($2))
 4 using
 ?commands plot datafile using
 ?plot datafile using
@@ -6997,13 +7620,26 @@ Ffigure_fenceplot
  plot 文の `using` 項目内の式では、入力ファイルに含まれる実際のデータ値
  に加えて管理情報も参照でき、これらは "疑似列" (pseudocolumns) に含まれ
  ています。
-       column(0)   データ集合内での各点の順番。順番は 0 から始まり、2
-                   行のブランク行でリセットされます。略記 $0 も使用可。
-       column(-1)  この番号は 0 から始まり、1 行のブランク行でリセット
-                   されます。これは、行列、または格子状データ内のデータ
-                   行に対応します。
-       column(-2)  複数のデータ集合を持つファイル内の、現在のデータ集合
-                   の index 番号。以下参照: `index`。
+       column(0)   データ集合内での各点の順番。順番は 0 から始まり、空
+                   行やコメント行でない行で増え、2 行の連続する空行でリ
+                   セットされます。略記 $0 も使用可。
+       column(-1)  この番号は 0 から始まり、1 行の空行で増え、2 行の連
+                   続する空行でリセットされます。これは、行列、または格
+                   子状データ内のデータ行に対応します。また、データ集合
+                   内の別々の線分や多角形を区別するのにも使えます。
+       column(-2)  0 から始まり、2 行の連続する空行で増えます。これは、
+                   複数のデータ集合を持つファイル内の、現在のデータ集合
+                   の index 番号です。以下参照: `index`。
+5 key
+?using key
+?plot using key
+ ある描画スタイル (列積み上げ型ヒストグラムやクモの巣グラフ) では、デー
+ タ列の先頭から描画タイトルを生成することが無意味なレイアウトになってい
+ ます。(`using 2:3:xticlabels(1)` のように) データ列の内容から軸目盛り
+ ラベルを生成することも無意味になっています。それらの描画スタイルでは、
+ 代わりに `using 2:3:key(1)` の形式を使ってデータ列に含まれる文字列から
+ 凡例 (key) の描画タイトルを生成します。通常は、行の先頭の第 1 列目を取
+ ります。`spiderplot` で提示されている例を参照してください。
 5 xticlabels
 ?xticlabels
 ?using xticlabels
@@ -7053,6 +7689,15 @@ Ffigure_fenceplot
 ?using zticlabels
 ?plot using zticlabels
  以下参照: `plot using xticlabels`。
+5 cbticlabels
+?using cbticlabels
+ 試験段階の機能 (細かい部分は将来のリリースで変更の可能性あり)。
+ 2 次元グラフ: "lc palette z" による変数配色では、色見本 (colorbar) の
+ ラベルを、グラフで使用するパレット座標に配置します。
+ 3 次元グラフ: 色見本のラベルを、点の z 座標に配置します。
+ z には一致しない変数配色での 3 次元色地図の場合、これは正しいラベルに
+ はならない可能性があることに注意してください。
+ 以下も参照: `plot using xticlabels`。
 4 volatile
 ?datafile volatile
 ?data volatile
@@ -7170,7 +7815,6 @@ Ffigure_fenceplot
  でなく、組み込み関数やユーザ定義関数を描画することもできます。関数の値
  は、独立な軸の通常の範囲に渡ってデータサンプルを取ることで評価します。
  以下参照: `set samples`, `set isosamples`。
-
  例:
        approx(ang) = ang - ang**3 / (3*2)
        plot sin(x) title "sin(x)", approx(x) title "approximation"
@@ -7249,8 +7893,7 @@ Ffigure_fenceplot
  `set xrange` や `set yrange` を使用してください。
 
  リンクされた軸に対しては、plot コマンドでの一時的な範囲指定の使用は、
- 期待する結果を生まないかもしれません (以下参照: `set link`)。代わりに
- `set xrange` と `set yrange` の文を別々に指定する方がいいでしょう。
+ 期待する結果を生まないかもしれません (以下参照: `set link`)。
 
  時間データに対しては、範囲は、データファイルから読み込むのに使用するの
  と同じ書式で、引用符で囲んで指定する必要があります。以下参照:
@@ -7368,8 +8011,8 @@ Ffigure_fenceplot
  繰り返しの適用範囲 (scope) は、次のコンマ (,) かコマンドの終わり、のい
  ずれか先に現れたところまでです。ただし、描画する項目の前に定義式 (複数
  も可) が並んでいる場合は、コンマが間に入っていてもその例外となります。
-  繰り返しは媒介変数モード (parametric) では機能しないことに注意してく
- ださい。
+ 繰り返しは媒介変数モード (parametric) では機能しないことに注意してくだ
+ さい。
 
  例:
        plot for [j=1:3] sin(j*x)
@@ -7460,7 +8103,7 @@ Ffigure_fenceplot
  タファイル修飾子もそのデフォルトタイトルに含まれます。
 
  位置やタイトルの位置揃えなどの凡例のレイアウトは、`set key` で制御でき
- ます。詳細は、以下参照: `set key`。
+ ます。
 
  キーワード `at` により、曲線のタイトルを、自動的に作られる key の箱の
  外にでも置くことができるようになります。`at {beginning|end}` を使用し
@@ -7518,6 +8161,7 @@ Ffigure_fenceplot
                          {linecolor | lc <colorspec>}
                          {pointtype | pt <point_type>}
                          {pointsize | ps <point_size>}
+                         {arrowstyle | as <arrowstyle_index>}
                          {fill | fs <fillstyle>} {fillcolor | fc <colorspec>}
                          {nohidden3d} {nocontours} {nosurface}
                          {palette}}
@@ -7525,15 +8169,15 @@ Ffigure_fenceplot
 
 
  ここで、<style> は以下のいずれか:
-
-      lines        dots       steps     errorbars     xerrorbar    xyerrorlines
-      points       impulses   fsteps    errorlines    xerrorlines  yerrorbars
-      linespoints  labels     histeps   financebars   xyerrorbars  yerrorlines
-      surface      vectors    parallelaxes
+      lines        dots       steps     vectors      yerrorlines
+      points       impulses   fsteps    xerrorbar    xyerrorbars
+      linespoints  labels     histeps   xerrorlines  xyerrorlines
+      financebars  surface    arrows    yerrorbar    parallelaxes
  または、
       boxes         boxplot        ellipses       histograms  rgbalpha
       boxerrorbars  candlesticks   filledcurves   image       rgbimage
-      boxxyerror    circles        fillsteps      pm3d        zerrorfill
+      boxxyerror    circles        fillsteps      pm3d        polygons
+      isosurface    zerrorfill
  または
       table
 
@@ -7577,16 +8221,13 @@ Ffigure_fenceplot
  タイルの番号を <line_style> にセットすることでそれらを使うことができま
  す。
 
- gnuplot が `pm3d` をサポートするようにインストールされているならば、
- `splot` において lines, points, dots の色を滑らかに変化させるための特
- 別なキーワード `palette` が使えます。その色は、コマンド `set palette`
- であらかじめ設定された滑らかに変化するカラーパレットから選択します。色
- の値は、点の z 座標の値か、または `using` で 4 番目のパラメータとして
- 指定される色座標に対応します。2 次元、3 次元の描画 (`plot` と `splot`
- コマンド) の両方で、パレット色を小数値かまたはカラーボックスの範囲へ対
- 応づけられた値のいずれかで指定することができます。パレット色の値は、
- `using` 指定で明示的に指定された入力列から読み込むことも可能です。
- 以下参照: `colors`, `set palette`, `linetype`。
+ 2 次元、3 次元両方の描画で (`plot` と `splot` コマンド)、事前にコマン
+ ド `set palette` で設定した滑らかなパレットからの色を使えます。色の値
+ は、点の z 座標の値か、または `using` によるオプションの追加列で与える
+ 個別の色座標に対応します。色の値は、小数値 (`palette frac`) か、または
+ カラーボックスの範囲へ対応づけられた座標値 (`palette` か `palette z`)
+ のいずれかで指定できます。以下参照: `colorspec`, `set palette`,
+ `linetype`。
 
  キーワード `nohidden3d` は、`splot` コマンドで生成される描画にのみ適用
  されます。通常、グローバルなオプション `set hidden3d` はグラフ上の全て
@@ -7664,7 +8305,7 @@ Ffigure_fenceplot
  じです。<式> は、数を生成する `gnuplot` の数式か、または文字列です。
 
  書式:
-         print <式> {, <式>, ...}
+       print <式> {, <式>, ...}
 
  以下参照: `expressions`。出力ファイルは `set print` で設定できます。
  以下も参照: `printerr`。
@@ -7764,63 +8405,29 @@ Ffigure_fenceplot
 2 reread
 ?commands reread
 ?reread
- `reread` コマンドは、`load` コマンドまたはコマンドラインで指定した
- `gnuplot` のコマンドファイルを、その次のコマンドが読まれる前に、開
- 始点に再設定します。これは、コマンドファイルの最初から `reread` コマ
- ンドまでのコマンドの無限ループを本質的に実装していることになります。
- (しかし、これは何も悪いことではありません。`reread` は `if` と組み合
- わせることでとても有用なコマンドとなります。)
- 標準入力からの入力の場合は、`reread` コマンドは何も影響を与えません。
+ [バージョン 5.4 では非推奨]
 
- 例:
-
- ファイル "looper" が次のようなファイルで
-       a=a+1
-       plot sin(x*a)
-       pause -1
-       if(a<5) reread
- そして、`gnuplot` から次のように実行するとします。
-       a=0
-       load 'looper'
- すると、pause のメッセージで分割された 5 回のプロットが行われることに
- なります。
-
- ファイル "data" が、各行に、0 から 10 までの範囲 (yrange) の 6 つのデ
- ータ を持ち、最初が x 座標で、その他は 5 つの異なる関数の、その x での
- 値であるとします。そして、ファイル "plotter" が
-       c_p = c_p+1
-       plot "$0" using 1:c_p with lines linetype c_p
-       if(c_p <  n_p) reread
- で、`gnuplot` から次のように実行するとします。
-       n_p=6
-       c_p=1
-       unset key
-       set yrange [0:10]
-       set multiplot
-       call 'plotter' 'data'
-       unset multiplot
- すると、5 つのプロットを合わせた 1 つのグラフができます。yrange は、
- multiplot モードで最初のものに続けて書かれる 5 つのグラフが、同じ軸を
- 持つように、明示的に指定する必要があります。線種も指定しなければなりま
- せん。さもないと、全てのグラフが同じ線種で書かれることになります。
- アニメーションのサンプルとして、demo ディレクトリの animate.dem も参照
- してください。
-
+ 明示的な繰り返し (iteration) を支持し、このコマンドは非推奨とします。
+ 以下参照: `iterate`。
+ `reread` コマンドは、`load` コマンドで指定した `gnuplot` のコマンドフ
+ ァイルを、その次のコマンドが読まれる前に、開始点に再設定します。これは、
+ コマンドファイルの最初から `reread` コマンドまでのコマンドの無限ループ
+ を本質的に実装していることになります。対話型の入力 (標準入力から) の際
+ は、`reread` コマンドは何の効力も持ちません。
 2 reset
 ?commands reset
 ?reset
-?reset errors
-?reset bind
-?reset session
+      reset {bind | errors | session}
+
  コマンド `reset` は、`set` コマンドで定義できる、グラフに関する全ての
  オプションをデフォルトの値に戻します。このコマンドは、load したコマン
  ドファイルを実行した後でデフォルトの設定を復帰したり、設定をたくさん変
  更した後で元の状態に戻したいときなどに便利です。
 
- 以下のものは、`reset` の影響を受けません。
-      `set term` `set output` `set loadpath` `set fontpath` `set linetype`
-      `set encoding` `set decimalsign` `set locale` `set psdir` `set fit`
-      `set multiplot`
+ 以下のものは、`reset` の影響を受けません:
+      `set term` `set output` `set loadpath` `set linetype` `set fit`
+      `set encoding` `set decimalsign` `set locale` `set psdir`
+      `set overflow` `set multiplot`
 
  `reset` は、必ずしもプログラム立ち上がった初期状態には戻さないことに注
  意してください。それは、初期設定ファイル gnuplotrc や $HOME/.gnuplot
@@ -7828,16 +8435,19 @@ Ffigure_fenceplot
  うからです。しかし `reset session` とすれば、それらのコマンドも再実行
  します。
 
+?reset session
 =session
  `reset session` は、ユーザ定義変数、ユーザ定義関数すべてを削除し、デフ
  ォルトの設定を復帰し、システム全体の初期設定ファイル gnuplotrc と個人
- 用の初期設定ファイル $HOME/.gnuplot を再実行します。以下参照:
+ 用の初期設ファイル $HOME/.gnuplot を再実行します。以下参照:
  `initialization`。
 
+?reset errors
 =error state
  `reset errors` は、エラー状態変数 GPVAL_ERRNO と GPVAL_ERRMSG のみをク
  リアします。
 
+?reset bind
 =bind
  `reset bind` は、キー定義をデフォルトの状態に復帰します。
 2 save
@@ -8075,10 +8685,11 @@ Ffigure_fenceplot
        unset autoscale {<axes>}
        show autoscale
 
- ここで、<axes> (軸) は `x`, `y`, `z`, `cb`, `x2`, `y2`, `xy` のいずれ
- かです。`min` または `max` を軸に追加指定すると (`xy` では使えませんが)
- それは `gnuplot` にその軸の最小値、または最大値のみを自動縮尺させるこ
- とになります。軸も何も指定されていない場合は全ての軸が対象となります。
+ ここで、<axes> (軸) は `x`, `y`, `z`, `cb`, `x2`, `y2`, `xy`,
+ `paxis {n}` のいずれかです。`min` または `max` を軸に追加指定すると
+ (`xy` では使えませんが) それは `gnuplot` にその軸の最小値、または最大
+ 値のみを自動縮尺させることになります。軸も何も指定されていない場合は全
+ ての軸が対象となります。
 
  自動縮尺機能を使うときは、描画範囲は自動的に割り出され、従属変数軸
  (`plot` のときは y 軸、`splot` のときは z 軸) は、関数やデータの値域が
@@ -8117,7 +8728,7 @@ Ffigure_fenceplot
 ?keepfix
 ?fix
       set autoscale noextend
- 
+
  デフォルトでは、自動縮尺機能は軸の範囲の限界を、描画データ全体を含む、
  最も近い目盛りラベル位置に設定します。キーワード `fixmin`, `fixmax`,
  `fix`, `noextend` は、次の目盛り位置までの範囲の自動拡大を gnuplot に
@@ -8130,6 +8741,7 @@ Ffigure_fenceplot
 
  `set autoscale keepfix` は、fix の設定を変更せずに残したまま、すべての
  軸を自動縮尺にします。
+
 4 例 (examples)
 ?autoscale examples
 ?set autoscale examples
@@ -8389,6 +9001,14 @@ Ffigure_fenceplot
 
  棒の幅を絶対的な値 2 にするには
        set boxwidth 2 absolute
+3 boxdepth
+?commands set boxdepth
+?commands show boxdepth
+?set boxdepth
+?show boxdepth
+?boxdepth
+ コマンド `set boxdepth` は、`splot with boxes` で作った 3 次元グラフに
+ のみ影響します。これは、y 軸方向の各箱の奥行き (箱の太さ) を設定します。
 3 カラーモード (color)
 ?commands set color
 ?set color
@@ -8409,8 +9029,8 @@ Ffigure_fenceplot
 
  `set colorsequence classic` は、出力形式別にそのドライバが用意する線色
  の列を選択します。色の種類は、4 色から 100 色超まで幅がありますが、そ
- の多くは、赤、緑、青、紫、水色、黄色、で始まります。これが以前の版の
- gnuplot のデフォルトの挙動です。
+ の多くは、赤、緑、青、紫、水色、黄色、で始まります。これがバージョン 5
+ 以前のデフォルトの挙動です。
 
  `set colorsequence podo` は、Wong (2011) [Nature Methods 8:441] で推奨
  されている、P 型、D 型 (Protanopia, Deuteranopia) の色弱者が容易に区別
@@ -8438,14 +9058,15 @@ Ffigure_fenceplot
 ?show clip
 ?clip
  書式:
-       set clip {points|one|two}
-       unset clip {points|one|two}
+       set clip {points|one|two|radial}
+       unset clip {points|one|two|radial}
        show clip
 
  デフォルトの状態:
        unset clip points
        set clip one
        unset clip two
+       unset clip radial
 
  グラフ領域の境界内に中心があるデータ点は、その点を表す記号のサイズがそ
  の記号を境界線の外にはみだしてしまうような場合でも、通常は描画します。
@@ -8453,24 +9074,37 @@ Ffigure_fenceplot
  る場合でも、そのような点をクリッピングします (つまり描画しません)。点
  の中心がグラフ領域外にあるようなデータ点は、決して描画しません。
 
- 線分については、その一方の端点が描画範囲 (xrange と yrange) の外にある
- 場合は、通常その線分は描画しません。
- `set clip one` は、一方の端点が描画範囲の外にある線分の範囲内の部分を
- 描画するように `gnuplot` に指示します。
- `set clip two` は、両方の端点が描画範囲の外にある線分の範囲内の部分を
+ `unset clip` の場合は、線分の一方の端点が描画範囲 (xrange と yrange)
+ の外にあれば、その線分は描画しないようにします。
+
+ `set clip one` の場合は、一方の端点が描画範囲内にあって、かつもう一方
+ の端点が範囲外にあるような線分の、範囲内に含まれる部分を描画するように
+ `gnuplot` に指示します。
+ `set clip two` は、両方の端点が描画範囲外にある線分の、範囲内の部分を
  描画するように `gnuplot` に指示します。
  線分全体が描画範囲外であるような線分は決して描画しません。
+
+ `set clip radial` は、極座標モードでのみ効力を持ちます。これは、線のク
+ リッピングを、`set rrange [0:MAX]` で確定する円状境界に対して行います。
+ この仕組みは、`set clip {one|two}` と組み合わせて使用します。すなわち、
+ R > RMAX である 2 つの点の間の線が R = RMAX の円によって切り取られる部
+ 分は、`clip two` と `clip radial` の両方が設定されている場合のみ描画さ
+ れます。
 
  注意:
 
  * `set clip` は、描画スタイル `lines`, `linespoints`, `points`,
- `vectors` で生成される点、線分のみに影響します。
+ `arrows`, `vectors` で生成される点、線分のみに影響します。
 
- * `pm3d` の 2 次元射影や曲面で使用する色長方形のクリッピングは、
- `set pm3d clip1in` と `set pm3d clip4in` で行います。
+ * `pm3d` 曲面や他の中身の詰まったオブジェクトの描画に使用する色長方形
+ のクリッピングの制御は、`set pm3d clip` で行います。デフォルトは、現在
+ の zrange に対する滑らかなクリッピングです。
 
  * オブジェクトのクリッピングは、個々のオブジェクト (object) の
- `{clip|noclip}` 属性で制御します。
+ `clip` か `noclip` 属性で制御します。
+
+ * 現在の gnuplot の版では、極座標モードの "plot with vectors" は、テス
+ トしていませんし、最大半径に対するクリッピングもしません。
 
 3 等高線ラベル (cntrlabel)
 ?commands set cntrlabel
@@ -8481,7 +9115,7 @@ Ffigure_fenceplot
  書式:
        set cntrlabel {format "format"} {font "font"}
        set cntrlabel {start <int>} {interval <int>}
-       set contrlabel onecolor
+       set cntrlabel onecolor
 
  `set cntrlabel` は、凡例内 (デフォルト) か、`splot ... with labels` の
  際のグラフ上の等高線のラベルを制御します。後者の場合、ラベルはラベル記
@@ -8566,9 +9200,9 @@ Ffigure_fenceplot
 
  `levels incremental` --- 等高線は z = <start> から始まり、<increment>
  ずつ増えて行き限界の個数に達するまで書かれます。<end> はその等高線の数
- を決定するのに使われますが、これは後の `set cntrparam levels <n>` によ
- って常に変更されます。z 軸が対数軸の場合、`set ztics` の場合と同様に、
- <increment> は倍数として解釈され、<end> は使用しません。
+ を決定するのに使いますが、これは後の `set cntrparam levels <n>` によっ
+ て常に変更されます。z 軸が対数軸の場合、`set ztics` の場合と同様に、
+ <increment> は倍数として解釈し、<end> は使用しません。
 
  等高線の線種の割り当てを制御するキーワード:
 
@@ -8656,8 +9290,8 @@ Ffigure_fenceplot
 ?colorbox
 
  色の一覧表、すなわち `pm3d` の `palette` の min_z から max_z までの滑
- らかな色の勾配は、`unset colorbox` が使われていない限りカラーボックス
- (colorbox) に描かれます。
+ らかなグラデーションは、`unset colorbox` が使われていない限りカラーボ
+ ックス (colorbox) に描かれます。
 
        set colorbox
        set colorbox {
@@ -8676,8 +9310,8 @@ Ffigure_fenceplot
  クスは、グラフや曲面の後 (`front`) あるいは先 (`back`) に描画させるこ
  ともできます。
 
- 色勾配の方向は、オプション `vertical` と `horizontal` で切替えることが
- 可能です。
+ グラデーションの方向は、オプション `vertical` と `horizontal` で切替え
+ ることが可能です。
 
  `origin x, y` と `size x, y` は `user` オプションとの組でのみ使用され
  ます。x, y の値は、デフォルトではスクリーン座標と解釈されますが、これ
@@ -8685,7 +9319,7 @@ Ffigure_fenceplot
  よる splot を含む 2 次元描画では、任意の座標系での指定が可能です。例え
  ば以下を試してみてください:
      set colorbox horiz user origin .1,.02 size .8,.04
- これは水平方向の色勾配をグラフの下の辺りに描画します。
+ これは水平方向のグラデーションをグラフの下の辺りに描画します。
 
  `border` は境界描画を ON にします (デフォルト) し、`noborder` は境界描
  画を OFF にします。`border` の後ろに正の整数を与えると、それを境界を描
@@ -8811,7 +9445,18 @@ Ffigure_fenceplot
 ?show datafile
  コマンド `set datafile` は、`plot`, `splot`, `fit` コマンドで入力デー
  タを読む場合に、その列 (field) の解釈の仕方を制御するオプションを持ち
- ます。現在は、6 つのそのようなオプションが実装されています。
+ ます。
+ 現在は、そのようなオプションがいくつか実装されています。
+4 set datafile columnheaders
+?set datafile columnheaders
+=columnheaders
+ コマンド `set datafile columnheaders` は、入力の最初の行を、データ値と
+ してではなく、columnheader として解釈することを保証します。これは、
+ plot, splot, fit, stats の各コマンドの入力データ源すべてに影響します。
+ この設定を `unset datafile columnheaders` で無効にすると、明示的な
+ columnheader() 関数が using 指定にあるか、plot タイトルがファイルに関
+ 連づけされている場合、同じ効果がファイル毎にオンにされます。以下参照:
+ `set key autotitle`, `columnheader`。
 4 set datafile fortran
 ?set datafile fortran
 ?show datafile fortran
@@ -8856,9 +9501,7 @@ Ffigure_fenceplot
  逆に、`set datafile missing NaN` とすると、数式やデータ中の数値ではな
  い値 (NaN) はすべて欠損データとして扱います。
 
- `注意`: ある場合の欠損データと無効な値の扱いは、現在のバージョンの
-  gnuplot では変更されています。以下の例で、gnuplot バージョン 4 とバー
- ジョン 5 での違いを示します。
+ 以下の例で、gnuplot バージョン 4 とバージョン 5 での違いを示します。
 Ffigure_missing
  例:
        set style data linespoints
@@ -8908,7 +9551,7 @@ Ffigure_missing
  imageNaN デモ。
 ^ </a>
  同様に、plot コマンドで `using N`、`using ($N)`、`using (func($N))` の
- いずれを使う場合でも、今の gnuplot は列 N に欠損値フラグを通知します。
+ いずれを使う場合でも、gnuplot 5.4 は列 N に欠損値フラグを通知します。
  しかし、「欠損値」がかなり複雑な数式の評価中に出てきた場合、例えば
  `using (column(strcol(1))` などの場合は、それを NaN と評価し、欠損デー
  タ点ではなく不正データとして取り扱う可能性があります。その場合でもこれ
@@ -9216,7 +9859,7 @@ Ffigure_missing
  コマンド `set encoding locale` は、他のオプションとは違い、これは現在
  のロカールを実行時の環境から決定しようとします。たいていのシステムでは
  これは環境変数 LC_ALL, LC_CTYPE, LANG のいずれかによって制御されます。
- この仕組みは、例えば wxt, cairopdf 出力形式で、UTF-8 や EUC-JP のよう
+ この仕組みは、例えば wxt, pdf 出力形式で、UTF-8 や EUC-JP のよう
  なマルチバイト文字エンコードを通すために必要です。このコマンドは日付や
  数字などのロカール特有の表現には影響を与えません。
  以下も参照: `set locale`, `set decimalsign`。
@@ -9235,7 +9878,7 @@ Ffigure_missing
 ?show bars
 ?bars
  コマンド `set errorbars` は、誤差グラフ (errorbar) の両端、および
- boxplot につく箱ひげの両端のマークを制御します。以下参照: `boxplot`。
+ boxplot につく箱ひげの両端のマークを制御します。
 
  書式:
        set errorbars {small | large | fullwidth | <size>} {front | back}
@@ -9305,8 +9948,8 @@ Ffigure_missing
  デフォルトでは、そのログファイルに書かれる情報は、対話型出力にも出力し
  ます。`set fit quiet` はその対話型出力をオフにし、`results` は最終結果
  のみを出力します。`brief` は、追加で fit のすべての繰り返しに関して 1
- 行の要約を提供します。`verbose` は、バージョン 5 以前でデフォルトだっ
- た、詳細な繰り返しの報告を行います。
+ 行の要約を提供します。`verbose` は、バージョン 4 のような詳細な繰り返
+ しの報告を行います。
 
  オプション `errorvariables` を ON にすると、`fit` コマンドで計算された
  個々の当てはめパラメータの誤差が、そのパラメータの名前に "_err" をつけ
@@ -9339,7 +9982,6 @@ Ffigure_missing
  オプション `limit` は、収束を検出するためのもっとも小さい数字の限界
  (1e-5) のデフォルトの値を変更するのに使えます。自乗残差の和がこの数値
  未満の比率の変化しかしない場合は、当てはめは「収束した」と判断されます。
-
  オプション `limit_abs` は、自乗残差の和の変化の限界 (絶対値) を追加し
  ます。デフォルトは 0 です。
 
@@ -9372,41 +10014,30 @@ Ffigure_missing
 ?set fontpath
 ?show fontpath
 ?fontpath
- `fontpath` の設定は、フォントファイルを読み込む場合のファイルの検索パ
- スを追加定義します。今のところ、postscript 出力形式のみが `fontpath`
- をサポートしています。ファイルが現在のディレクトリに見つからなかった場
- 合、`fontpath` のディレクトリが検索されます。サポートしているフォント
- ファイルの形式に関するより詳しい説明は `terminal postscript` セクショ
- ンの文書中にあります。
-
  書式:
-       set fontpath {"pathlist1" {"pathlist2"...}}
-       show fontpath
+       set fontpath "/directory/where/my/fonts/live"
+       set term postscript fontfile <filename>
 
- パス名は単一のディレクトリ名、または複数のパス名のリストとして入力しま
- す。複数のパスからなるパスリストは OS 固有のパス区切り、例えば Unix で
- はコロン (':'), MS-DOS, Windows, OS/2 ではセミコロン (';') 等で区切り
- ます。`show fontpath`, `save`, `save set` コマンドは、可搬性のために
- OS 固有のパス区切りをスペース (' ') で置き換えます。ディレクトリ名がエ
- クスクラメーションマーク ('!') で終っている場合、そのディレクトリのサ
- ブディレクトリも検索されます。
+ [version 5.4 では非推奨]
 
- 環境変数 GNUPLOT_FONTPATH が設定されている場合、その内容は `fontpath`
- に追加されますが、それが設定されていない場合システムに依存したデフォル
- トの値が使用されます。最初にフォントパスを使ったときに、その幾つかのデ
- ィレクトリが存在するかテストされ、セットされます。よって、一番最初の
- `set fontpath`, `show fontpath`, `save fontpath` や、埋め込みフォント
- を使用した場合の `plot`, `splot` は、少し時間がかかります。それを少し
- でも短くしたければ、環境変数 GNUPLOT_FONTPATH を設定してください。そう
- すればディレクトリのチェックは OFF になります。デフォルトのフォントパ
- スが何であるかは、`show fontpath` で見ることができます。
+ `fontpath` のディレクトリは、postscript 出力形式が作る PostScript 出力
+ 内に埋め込むフォントにのみ関係します。
+ 他の gnuplot 出力形式には何の影響も与えません。
+ あなたがフォントを埋めこまなければ、このコマンドはあなたには必要ありま
+ せんし、埋めこむ場合でも、以下に示す他のパスにフォントが見つからない場
+ 合にのみ必要なだけです。
 
- `show fontpath` は、ユーザ定義の fontpath とシステムの fontpath を別々
- に表示しますが、`save`, `save set` コマンドは、ユーザ定義の `fontpath`
- のみを保存します。
+ 以前の版の gnuplot は、フォントを含む複数のディレクトリツリーを探索す
+ ることでフォント管理ソフトをまねていました。
+ しかし現在は、以下の場所を検索する方法に置き換わっています。
+ (1) `set term postscript fontfile` コマンドで与えた絶対パス
+ (2) 現在のディレクトリ (カレントディレクトリ)
+ (3) `set loadpath` で指定したディレクトリのすべて
+ (4) `set fontpath` で指定したディレクトリ
+ (5) 環境変数 GNUPLOT_FONTPATH に指定されているディレクトリ
 
- gd ライブラリを通じてファイル名でフォントにアクセスする出力ドライバに
- 関しては、フォント検索パスは環境変数 GDFONTPATH で制御されます。
+ 注意: libgd の出力形式 (png gif jpeg sixel) 用にファイル名で指定するフ
+ ォントの検索パスは、環境変数 GDFONTPATH で制御できます。
 3 軸の刻み書式 (format)
 ?commands set format
 ?commands show format
@@ -9605,8 +10236,8 @@ Ffigure_missing
 
 @start table - first is interactive cleartext form
        書式         説明
-       %a           曜日名の省略形 (Sun,Mon,...) (入力は無視)
-       %A           曜日名 (Sunday,Monday,...) (入力は無視)
+       %a           曜日名の省略形 (Sun,Mon,...) (入力では無視)
+       %A           曜日名 (Sunday,Monday,...) (入力では無視)
        %b, %h       月名の省略形 (Jan,Feb,...)
        %B           月名 (January,February,...)
        %d           日 (01--31)
@@ -9626,10 +10257,12 @@ Ffigure_missing
        %s           1970 年最初からの秒数
        %T           "%H:%M:%S" の簡略形 (出力のみ)
        %U           その年の通算週 (週は日曜日開始)
-       %w           曜日番号 (0--6, 日曜 = 0) (入力は無視)
-       %W           その年の通算週 (週は月曜日開始) (入力は無視)
+       %w           曜日番号 (0--6, 日曜 = 0) (入力では無視)
+       %W           その年の通算週 (週は月曜日開始) (入力では無視)
        %y           西暦 (2000-2068 年は 0-68、1969-1999 年は 69-99)
        %Y           西暦 (4 桁)
+       %z           タイムゾーン、[+-]hh:mm
+       %Z           タイムゾーン名、文字列は無視
 #\begin{tabular}{|cl|} \hline
 #\multicolumn{2}{|c|}{日付指定子}\\
 #\hline \hline
@@ -9654,11 +10287,13 @@ Ffigure_missing
 #\verb@%S@ & 秒 (出力では 00--60 の整数、入力では実数)\\
 #\verb@%s@ & 1970 年最初からの秒数 \\
 #\verb@%T@ & \verb@"%H:%M:%S"@ の簡略形 (出力のみ)\\
-#\verb@%U@ & その年の通算週 (週は日曜日からと数える) \\
+#\verb@%U@ & その年の通算週 (週は日曜日開始) \\
 #\verb@%w@ & 曜日番号 (0--6, 日曜 = 0) \\
-#\verb@%W@ & その年の通算週 (週は月曜日からと数える) \\
+#\verb@%W@ & その年の通算週 (週は月曜日開始) \\
 #\verb@%y@ & 西暦 (0-99、1969-2068 年の下 2 桁) \\
 #\verb@%Y@ & 西暦 (4 桁) \\
+#\verb@%z@ & タイムゾーン、[+-]hh:mm \\
+#\verb@%Z@ & タイムゾーン名、文字列は無視 \\
 %c l .
 %書式@説明
 %_
@@ -9682,11 +10317,13 @@ Ffigure_missing
 %%S@秒 (出力では 0--60 の整数、入力では実数)
 %%s@1970 年最初からの秒数
 %%T@"%H:%M:%S" の簡略形 (出力のみ)
-%%U@その年の通算週 (週は日曜日からと数える)
+%%U@その年の通算週 (週は日曜日開始)
 %%w@曜日番号 (0--6, 日曜 = 0)
-%%W@その年の通算週 (週は月曜日からと数える)
+%%W@その年の通算週 (週は月曜日開始)
 %%y@西暦 (0-99、1969-2068 年の下 2 桁)
 %%Y@西暦 (4 桁)
+%%z@タイムゾーン、[+-]hh:mm
+%%Z@タイムゾーン名、文字列は無視
 @end table
 
 
@@ -9719,11 +10356,13 @@ Ffigure_missing
 ^<tr>    <td><tt>%S</tt></td>    <td>秒 (出力では 0&ndash;60 の整数、入力では実数)</td></tr>
 ^<tr>    <td><tt>%s</tt></td>    <td>1970 年最初からの秒数</td></tr>
 ^<tr>    <td><tt>%T</tt></td>    <td><tt>%H:%M:%S</tt> の簡略形 (出力のみ)</td></tr>
-^<tr>    <td><tt>%U</tt></td>    <td>その年の通算週 (週は日曜日からと数える)</td></tr>
+^<tr>    <td><tt>%U</tt></td>    <td>その年の通算週 (週は日曜日開始)</td></tr>
 ^<tr>    <td><tt>%w</tt></td>    <td>曜日番号 (0&ndash;6, 日曜 = 0)</td></tr>
-^<tr>    <td><tt>%W</tt></td>    <td>その年の通算週 (週は月曜日からと数える)</td></tr>
+^<tr>    <td><tt>%W</tt></td>    <td>その年の通算週 (週は月曜日開始)</td></tr>
 ^<tr>    <td><tt>%y</tt></td>    <td>西暦 (0-99、1969-2068 年の下 2 桁)</td></tr>
 ^<tr>    <td><tt>%Y</tt></td>    <td>西暦 (4 桁)</td></tr>
+^<tr>    <td><tt>%z</tt></td>    <td>タイムゾーン、[+-]hh:mm</td></tr>
+^<tr>    <td><tt>%Z</tt></td>    <td>タイムゾーン名、文字列は無視</td></tr>
 ^</tbody>
 ^</table>
 
@@ -9803,9 +10442,9 @@ Ffigure_missing
 
 3 function style
 ?set function style
- このコマンドの形式は現在は推奨されていません。以下参照:
- `set style function`。
-3 functions
+ このコマンドの形式は現在は推奨されていません。`set style function` を
+ 使用してください。
+3 ユーザ定義関数 (functions)
 ?commands show functions
 ?show functions
  `show functions` コマンドはユーザーが定義した関数とその定義内容を表示
@@ -9829,6 +10468,7 @@ Ffigure_missing
 ?commands unset grid
 ?commands show grid
 ?set grid
+?set grid vertical
 ?unset grid
 ?show grid
 ?grid
@@ -9917,16 +10557,15 @@ Ffigure_missing
  各曲面は自分自身と他の曲面で隠される部分も持ちます。曲面上への等高線の
  表示 (`set contour surface`) は機能しません。
 
- gnuplot バージョン 4.6 では、グラフ上に曲面が一つもない状態でも、
- hidden3d は `points`, `labels`, `vectors`, `impulses` の 3 次元の描画
- スタイルに影響を与えます。`vectors` は、隠されない部分は線分 (矢先なし)
- として表示されます。グラフ内の各々の描画をこの処理から明示的に除外した
- いときは、`with` 指定に特別のオプション `nohidden3d` を追加してくださ
- い。
+ グラフ上に曲面が一つもない状態でも、hidden3d は `points`, `labels`,
+ `vectors`, `impulses` の 3 次元の描画スタイルに影響を与えます。
+ `vectors` は、隠されない部分は線分 (矢先なし) として表示されます。グラ
+ フ内の各々の描画をこの処理から明示的に除外したいときは、`with` 指定に
+ 特別のオプション `nohidden3d` を追加してください。
 
- hidden3d は、pm3d モードで描画された、塗り潰された曲面には影響を与えま
- せん。pm3d の曲面に対して同様の効果を純粋に得たいならば、これの代わり
- に `set pm3d depthorder` を使ってください。複数の pm3d 曲面に通常の
+ hidden3d は、pm3d モードで描画された、単色塗りの曲面には影響を与えませ
+ ん。pm3d の曲面に対して同様の効果を純粋に得たいならば、これの代わりに
+ `set pm3d depthorder` を使ってください。複数の pm3d 曲面に通常の
  `hidden3d` 処理を組み合わせるには、オプション `set hidden3d front` を
  使用してください。これは、hidden3d 処理の全ての要素を、pm3d 曲面を含む
  残りの他の描画要素の後に強制的に描画するものです。
@@ -10030,8 +10669,7 @@ Ffigure_missing
  `set history quiet` は、今後のすべての `history` の番号を省略します。
 
  オプション `trim` は、現在のコマンドに対する前の同じものを削除すること
- で、コマンド履歴内の重複する行の数を減らします。gnuplot のバージョン 5
- 以前では、これがデフォルトの挙動でした。
+ で、コマンド履歴内の重複する行の数を減らします。
 
  デフォルトの設定: `set history size 500 numbers trim`
 3 孤立線サンプル数 (isosamples)
@@ -10063,6 +10701,23 @@ Ffigure_missing
  `set hidden3d`。等高線描画ルーチンは、関数の点の標本化は各孤立線の交点
  で行われると仮定しているので、関数の曲面と等高線の解像度を変更するとき
  は、`isosamples` と同じように `samples` を変更するのが望ましいでしょう。
+3 等値曲面 (isosurface)
+?commands set isosurface
+?commands show isosurface
+?set isosurface
+?show isosurface
+ 書式:
+      set isosurface {mixed|triangles}
+      set isosurface {no}insidecolor <n>
+ コマンド `splot $voxelgrid with isosurface` で描かれる曲面は、デフォル
+ トでは四角形と三角形の混合で構成されます。四角形を使用することで、見た
+ 目の複雑さの印象を減らす効果があります。このコマンドには、三角形のみで
+ モザイク型曲面を描画するオプションも用意されています。
+
+ デフォルトでは、等値曲面の内部は、個別の色で塗ります。色の選択法は、
+ hidden3d 曲面の場合と同じで、基本となる線種にオフセットの <n> を追加し
+ た値を使用します。曲面の内側と外側の両方を同じ色で塗るには、
+ `set isosurface noinsidecolor` を使用してください。
 3 jitter
 ?commands set jitter
 ?set jitter
@@ -10081,7 +10736,8 @@ Ffigure_missing
  重なる点を、それらの座標にずらし値を与えることでその点を房状に広げます。
  点が重なっていると見なすための閾値は、文字幅単位、あるいは任意の座標オ
  プションを使って指定できます。以下参照: `coordinates`。jitter は、2 次
- 元グラフの `with points` と `with impulses` にのみ影響を与えます。
+ 元グラフの `with points` と `with impulses` に影響を与えます。これは、
+ 3 次元のボクセルデータの描画にも影響を与えます。
 
  デフォルトの jitter 動作は、点を x 方向のみ移動します。これは、「ビー
  スォームグラフ」(bee swarm plot) と呼ばれる独特のパターンを作ります。
@@ -10099,7 +10755,13 @@ Ffigure_missing
  ントサイズ、キャンバスサイズ、拡大率によって変更してしまいます。これを
  避けるには、重なりの判定基準を y 座標系の単位 (キーワード `first`) で
  指定し、点のサイズと拡大係数を適切な値に調整してください。以下参照:
- `coordinates`, `pointsize`, `jitter`。
+ `coordinates`, `pointsize`。
+
+ `set jitter` は、3 次元のボクセルデータでも有用です。ボクセル格子デー
+ タは、均等に配置された点の規則正しい格子であるため、多くの視方向で、点
+ が重なったり、モアレパターンを生成したりします。それらの副作用は、各格
+ 子点からランダムに移動させた場所に描画する記号を置くことで避けることが
+ 可能です。
 3 凡例 (key)
 ?commands set key
 ?commands unset key
@@ -10214,14 +10876,13 @@ Ffigure_missing
 ?set key fixed
 ?key fixed
  3 次元グラフ (`splot`) の凡例の配置は、デフォルトでは `fixed` オプショ
- ンを使用します。これは、以前の版の gnuplot とは異なる挙動であるこに注
- 意してください。`fixed` による配置は、`inside` による配置に似ています
- が、重要な違いが一つあります。3 次元グラフの視点が回転したりスケールす
- ると、それに伴なって描画の境界も変化します。凡例の配置が `inside` の場
- 合は、視点が変更するときにこれらの境界が移動するため、凡例も移動します。
- `fixed` の場合は、視角やスケールの変更を無視して凡例を配置するので、グ
- ラフが回転しても、凡例の位置はキャンバスの一つの場所に固定されたままに
- なります。
+ ンを使用します。注意: これは、gnuplot 5.0 以前とは異なる挙動です。
+ `fixed` による配置は、`inside` による配置に似ていますが、重要な違いが
+ 一つあります。3 次元グラフの視点が回転したりスケールすると、それに伴な
+ って描画の境界も変化します。凡例の配置が `inside` の場合は、視点が変更
+ するときにこれらの境界が移動するため、凡例も移動します。`fixed` の場合
+ は、視角やスケールの変更を無視して凡例を配置するので、グラフが回転して
+ も、凡例の位置はキャンバスの一つの場所に固定されたままになります。
 
  なお、2 次元グラフでは、`fixed` オプションは完全に `inside` と同じです。
 
@@ -10257,7 +10918,8 @@ Ffigure_keyentry
  ーワード `keyentry` をつけることで、余分に凡例行を追加できます。plot
  にファイル名や関数名を与える代わりに、`keyentry` をその場所に指定し、
  スタイル情報 (凡例の記号を生成するのに使用される) とタイトルをその後ろ
- に指定します。
+ に指定します。通常のタイトルフォント、文字色、`at` 座標、拡張文字列処
+ 理に対するオプションは、すべて適用します。
  例:
       plot $HEATMAP matrix with image notitle, \
            keyentry with boxes fc palette cb 0 title "no effect", \
@@ -10270,6 +10932,8 @@ Ffigure_keyentry
 ?set key autotitle
 ?key autotitle
 ?autotitle
+?autotitle columnheader
+?key autotitle columnheader
  `set key autotitle` は、凡例の各グラフを、plot コマンドで使用したデー
  タファイルや関数の名前によって特定するようにしますが、これがデフォルト
  の挙動です。`set key noautotitle` は、その自動的なグラフのタイトル付け
@@ -10287,7 +10951,9 @@ Ffigure_keyentry
  注意: `set key autotitle columnheader` とすると、たとえ凡例 (key) が
  `unset key` で無効になっている場合でも、1 列目をデータとしてではなく、
  列のヘッダとして処理します。これは、`stats` や `fit` のように凡例を作
- らないコマンドに対しても同様です。
+ らないコマンドに対しても同様です。データの先頭行をグラフのタイトルでは
+ なく columnheader として使用したい場合は、`set datafile columnheaders`
+ としてください。
 
  また、いずれの場合でも、plot コマンドに明示的な `title` や `notitle`
  キーワードを指定すれば、それは `set key autotitle` による設定より優先
@@ -10430,7 +11096,7 @@ Ffigure_multiple_keys
                  {textcolor <colorspec>}
                  {point <pointstyle> | nopoint}
                  {offset <offset>}
-                 {boxed}
+                 {nobox} {boxed {bs <boxstyle>}}
                  {hypertext}
        unset label {<tag>}
        show label
@@ -10580,12 +11246,18 @@ Ffigure_multiple_keys
        plot 'data' using 1:2:0 with labels hypertext point pt 7 \
             title 'mouse over point to see its order in data set'
 
- 試験段階の機能 (仕様の細かい部分は変更の可能性あり):
+ wxt と qt 出力形式では、文字列が表示されたあとにハイパーテキスト部分を
+ 左クリックするとそのハイパーテキストがクリップボードにコピーされます。
+
+ 試験段階の機能 (仕様の細かい部分は変更の可能性あり)
  "image{<xsize>,<ysize>}:<filename>{\n<caption text>}" の形式の文字列は
  ポップアップボックス内で画像ファイルを表示させるようにします。サイズ指
  定によりデフォルトのサイズ 300x200 を変更できます。認識する画像ファイ
  ルの型は出力形式によって違いますが、*.png は常に OK です。画像ファイル
  名の後ろに書いた文字列は、通常のハイパーテキストと同様に表示します。
+ 例:
+       set label 7 "image:../figures/Fig7_inset.png\nFigure 7 caption..."
+       set label 7 at 10,100 hypertext point pt 7
 3 線種 (linetype)
 ?commands set linetype
 ?commands show linetype
@@ -10625,8 +11297,7 @@ Ffigure_multiple_keys
  こうすると、あなたが gnuplot を実行する度に線種はこれらの値に初期化さ
  れます。線種はあなたが好む数だけ初期化できます。再定義しない場合は、そ
  れはデフォルトの属性を持ち続けます。例えば線種 3 を再定義から外せば、
- それは青で pt 3, lw 1 となります。なお、サンプルスクリプトの最初の 2,3
- の行は、古いバージョンの gnuplot ではスキップさせるための保険です。
+ それは青で pt 3, lw 1 となります。
 
  同様のスクリプトファイルで、テーマベースの色選択の定義を行ったり、特定
  の描画タイプ、あるいは特定の出力形式用に色をカスタマイズしたりすること
@@ -10743,16 +11414,16 @@ Ffigure_multiple_keys
  例:
 
  x, z 両軸について対数目盛りを設定する:
-        set logscale xz
+       set logscale xz
 
  y 軸について底 2 とする対数目盛りを設定する:
-        set logscale y 2
+       set logscale y 2
 
  pm3d plot 用に z と色の軸に対数目盛りを設定する:
-        set logscale zcb
+       set logscale zcb
 
  z 軸の対数目盛りを解除する:
-        unset logscale z
+       unset logscale z
 3 マクロ (macros)
 ?commands set macros
 ?set macros
@@ -10861,8 +11532,8 @@ Ffigure_multiple_keys
  用されるバイト列は、現在の encoding に依存します。以下参照:
  `format specifiers`, `encoding`。
 
- このコマンドは試験段階のもので、制限がありますし、仕様の細かい部分は変
- 更する可能性があります。
+ このコマンドは試験段階のもので、仕様の細かい部分は変更する可能性があり
+ ます。
 
 3 minussign
 ?commands set minussign
@@ -10898,8 +11569,8 @@ Ffigure_multiple_keys
  postscript 用前処理ルーチンが ascii のハイフンコード \055 を `minus`
  という名前の異なる文字に変換するので、このコマンドは必要はありません。
 
- このコマンドは試験段階のもので、制限がありますし、仕様の細かい部分は変
- 更する可能性があります。
+ このコマンドは試験段階のもので、仕様の細かい部分は変更する可能性があり
+ ます。
 
  例 (utf8 ロケールを仮定):
 
@@ -10978,7 +11649,7 @@ Ffigure_multiple_keys
                  {noruler | ruler {at x,y}}
                  {polardistance{deg|tan} | nopolardistance}
                  {format <string>}
-                 {mouseformat <int>/<string>}
+                 {mouseformat <int> | <string> | function <f(x,y)>}
                  {{no}labels {"labeloptions"}}
                  {{no}zoomjump} {{no}verbose}
        unset mouse
@@ -11021,20 +11692,32 @@ Ffigure_multiple_keys
  用のもので、現在のマウス位置をクリップボード (`clipboard`) にコピーす
  るのに使う出力形式があります。デフォルトの値は 300 ms です。これを 0
  ms に設定するとシングルクリックでそのコピーを行うようになります。
-4 mouseformat
+4 format
 ?set mouse format
-?set mouse mouseformat
 ?mouse format
-?mouseformat
  コマンド `set mouse format` は、sprintf() に対する書式文字列の指定で、
  マウスカーソルの [x,y] 座標を描画ウィンドウとクリップボードにどのよう
  に表示するかを決定します。デフォルトは "% #g" です。
 
- `set mouse mouseformat` は、ボタン 1 とボタン 2 の作用時 (座標をクリッ
- プボードへコピーし、マウス位置に一時的に注釈をつける) の文字列の書式用
- に使われます。引数が整数の場合、以下の表にある書式オプションの一つを選
- 択します。引数が文字列の場合は、書式オプション 6 の sprintf() の書式文
- 字列として使われますので、2 つの実数の指定子を含む必要があります。例:
+ この設定は、"set mouse mouseformat" を置き換えるものです。
+4 mouseformat
+?set mouse mouseformat
+?mouseformat
+ 書式:
+      set mouse mouseformat i
+      set mouse mouseformat "custom format"
+      set mouse mouseformat function string_valued_function(x, y)
+ このコマンドは、現在のマウス位置を報告するのに使用する書式を制御します。
+ 整数を指定することで、下の表の書式オプションの一つを選択できます。
+ 文字列を指定すると、それを書式オプション 7 の sprintf() に対する書式と
+ して使用しますが、x, y に対応する 2 つの実数指定子を持つ必要があります。
+
+ 最後の文字列を返すカスタム関数の指定は「試験段階」です。それは、スクリ
+ ーン座標からグラフ座標への逆の対応が x, y の両方を組で考慮する必要があ
+ るような座標系の読み出しを可能にします。例については、map_projection
+ デモを参照してください。
+
+ 例:
       `set mouse mouseformat "mouse x,y = %5.2g, %10.3f"`.
  この文字列をまたオフにするには、`set mouse mouseformat ""` とします。
 
@@ -11047,7 +11730,8 @@ Ffigure_multiple_keys
   4   x = 日付        y = 軸座標         [31. 12. 1999, 2.45]
   5   x = 時刻        y = 軸座標         [23:59, 2.45]
   6   x = 日付/時刻   y = 軸座標         [31. 12. 1999 23:59, 2.45]
-  7   `set mouse mouseformat` による書式、例: "mouse x,y = 1.23,     2.450"
+  7   `set mouse mouseformat <format-string>` による書式
+  8   `set mouse mouseformat function <func>` による書式
 4 マウススクロール (scrolling)
 ?set mouse scrolling
 ?mouse scrolling
@@ -11356,7 +12040,6 @@ Ffigure_multiple_keys
        set nonlinear <axis> via f(axis) inverse g(axis)
        unset nonlinear <axis>
 
- [version 5.2 での新コマンド]
  このコマンドはコマンド `set link` に似ていますが、2 つのリンクされた軸
  の一方のみを表示する点が違います。隠される軸は線形軸のままです。表示す
  る軸に沿う座標は、g(x) を適用して隠れている軸の座標から割り当てられ、
@@ -11410,6 +12093,7 @@ Ffigure_multiple_keys
 ?commands set object
 ?commands show object
 ?set object
+?object depthorder
 ?show object
  コマンド `set object` は、その後のすべてのグラフに現れる単一のオブジェ
  クトを定義します。オブジェクトはいくつでも定義できます。オブジェクトの
@@ -11427,7 +12111,8 @@ Ffigure_multiple_keys
  書式:
      set object <index>
          <object-type> <object-properties>
-         {front|back|behind} {clip|noclip}
+         {front|back|behind|depthorder}
+         {clip|noclip}
          {fc|fillcolor <colorspec>} {fs <fillstyle>}
          {default} {lw|linewidth <width>} {dt|dashtype <dashtype>}
      unset object <index>
@@ -11436,6 +12121,8 @@ Ffigure_multiple_keys
  かです。個々のオブジェクトの型は、その型に特有の性質もいくつか持ってい
  ます。
 
+ オプション `front`, `back`, `behind` は、グラフ自身の描画の前、あるい
+ は後のどちらに描くかを制御します。以下参照: `layers`。
  `front` を指定すると、オブジェクトはすべての描画要素の前 (上) に描画さ
  れますが、`front` と指定されたラベルよりは後ろ (下) になります。`back`
  を指定すると、すべての描画要素、すべてのラベルの後ろに配置されます。
@@ -11574,7 +12261,18 @@ Ffigure_multiple_keys
  例:
      set object 1 polygon from 0,0 to 1,1 to 2,0
      set object 1 fc rgb "cyan" fillstyle solid 1.0 border lt -1
+5 depthorder
+?polygon depthorder
+?set object depthorder
+ オプション `set object N depthorder` は、3 次元多角形オブジェクトのみ
+ に適用されます。オブジェクトを front/back/behind のレイヤではなく、ソ
+ ートされた pm3d 四辺形のリストの中に入れ、`set pm3d depthorder` の深さ
+ の順に描画します。pm3d 曲面で使う場合、両面の色付けは object fillcolor
+ を linestyle で指定することで生成できます。この場合、多角形の最初の 3
+ つの頂点の順序が「表裏」を決定します。
 
+ 3 次元多角形ではないオブジェクトにこの機能を設定すると、それは多分全く
+ 描画されません。
 3 グラフ位置の調整 (offsets)
 ?commands set offsets
 ?commands unset offsets
@@ -11596,12 +12294,16 @@ Ffigure_multiple_keys
  各オフセットは定数、または数式が使え、それらのデフォルトの値は 0 です。
  デフォルトでは、左右のオフセットは x1 軸と同じ単位で指定し、上下のオフ
  セットは y1 軸と同じ単位で指定しますが、キーワード "graph" を用いるこ
- とで軸の全範囲に対する割合としてオフセットを指定することもできます。正
- のオフセットの値は、軸の範囲を指定された方向へ伸ばします。例えば正の下
- 方向のオフセットは y の最小値をより小さな値にします。許されている範囲
- での負のオフセットは、自動縮尺、あるいはクリッピングとの思いもよらぬ結
- 果を生む可能性があります。自動縮尺機能から軸の範囲の調節を守りたい場合
- は、"set auto fix" も指定するといいでしょう。
+ とで全グラフサイズに対する割合としてオフセットを指定することもできます。
+ 非線形軸 (nonlinear axes) に対しては、"graph" によるオフセットのみ可能
+ です。
+
+ 正のオフセットの値は、軸の範囲を指定された方向へ伸ばします。例えば正の
+ 下方向のオフセットは y の最小値をより小さな値にします。負のオフセット
+ 値は、自動縮尺とクリッピングに対して悪く影響します。
+
+ 軸の範囲の調節を自動縮尺機能にさせたくない場合は、`set auto fix` か
+ `set xrange noextend` も指定するといいでしょう。
 
  例:
        set auto fix
@@ -11659,402 +12361,111 @@ Ffigure_multiple_keys
 
  MS-DOS では、`set output "PRN"` とすると標準のプリンタに出力されます。
  VMS では出力は任意のスプール可能なデバイスに送ることが出来ます。
-3 媒介変数モード (parametric)
-?commands set parametric
-?commands unset parametric
-?commands show parametric
-?set parametric
-?unset parametric
-?show parametric
-?parametric
-?noparametric
- `set parametric` コマンドは `plot` および `splot` の意味を通常の関数描
- 画から媒介変数表示 (parametric) 関数描画に変更します。`unset parametric`
- を使えば元の描画モードに戻ります。
-
+3 overflow
+?overflow
+?commands set overflow
+?commands unset overflow
+?set overflow
+?unset overflow
+?show overflow
  書式:
-       set parametric
-       unset parametric
-       show parametric
+      set overflow {float | NaN | undefined}
+      unset overflow
 
- 2 次元グラフにおいては、媒介変数表示関数はひとつの媒介変数に対する 2
- つの関数で定められます。例としては plot sin(t),cos(t) とすることによっ
- て円が描けます (アスペクト比が正しく設定されていれば。以下参照:
- `set size`)。`gnuplot` は、両方の関数が媒介変数による `plot` のために
- 与えられていなければエラーメッセージを出します。
+ gnuplot のこのバージョンは、64 ビット整数演算をサポートします。これは、
+ 2^53 から 2^63 (おおまかには 10^16 から 10^19) の整数評価の方が、IEEE
+ 754 の浮動小数演算を使用する評価よりも精度の高い値を保持することを意味
+ します。しかし IEEE 浮動小数表現は、精度は犠牲にする代わりに、おおまか
+ には [-10^307 : 10^307] の全範囲をカバーしますが、整数演算は、その結果
+ が [-2^63 : 2^63] の範囲外になる場合はオーバーフローします。そのオーバ
+ ーフローが起きた場合に何をさせるかはコマンド `set overflow` により制御
+ できます。そのオプションは、以下を参照してください。
 
- 3 次元グラフにおいては面は x = f(u,v), y = g(u,v), z = h(u,v) で定め
- られます。よって 3 つの関数を組で指定する必要があります。例としては、
- `cos(u)*cos(v),cos(u)*sin(v),sin(u)` とすることによって球面が描けます。
- `gnuplot` は、3 つ全部の関数が媒介変数による `splot` のために与えられ
- ていなければエラーメッセージを出します。
+ `set overflow` は、`set overflow float` と同じで、結果を整数として返す
+ 代わりに実数値として返します。これがデフォルトです。
 
- これによって表現できる関数群は、単純な f(x) 型の関数群の内包することに
- なります。なぜならば、2 つ (3 つ) の関数は x, y (, z) の値を独立に計算
- する記述ができるからです。実際、t,f(t) のグラフは、一番目の関数のよう
- な恒等関数を用いて x の値が計算される場合に f(x) によって生成されるグ
- ラフと等価です。同様に、3 次元での u,v,f(u,v) の描画は、f(x,y) と等価
- です。
+ コマンド `unset overflow` は、整数演算のオーバーフローを無視するように
+ します。エラーは出ません。32 ビット整数演算しかできない環境で、5.4 よ
+ り前のバージョンの gnuplot の挙動に近づけたい場合は、これを使用すると
+ いいでしょう。
 
- 媒介変数表示関数は、x の関数、y の関数 (、z の関数) の順に指定し、それ
- らは共通の媒介変数およびその変域で定義されることに留意して下さい。
+ コマンド `reset` は、オーバーフロー処理の状態に影響を与えません。
 
- さらに、`set parametric` の指定は、新しい変数変域を使用することを暗に
- 宣言します。通常の f(x) や f(x,y) が xrange、yrange (、zrange) を使用
- するのに対して、媒介変数モードではそれに加えて、trange, urange, vrange
- を使用します。これらの変域は `set trange`, `set urange`, `set vrange`
- によって直接指定することも、`plot` や `splot` で指定することもできます。
- 現時点では、これらの媒介変数のデフォルトの変域は [-5:5] となっています。
- 将来的にはこれらのデフォルト値をもっと有意なものに変更する予定です。
-3 平行描画軸設定 (paxis)
-?paxis
-?commands set paxis
-?set paxis
-?show paxis
- 書式:
-       set paxis <axisno> {range <range-options> | tics <tic-options>}
-       show paxis <axisno> {range | tics}
- コマンド `set paxis` は、平行座標描画の p1, p2, ... 軸の一つに作用する
- こと以外は、`set xrange` や `set xtics` と同じです。以下参照:
- `parallelaxes`, `set xrange`, `set xtics`。range と tics コマンドへの
- 通常のオプションは、平行座標描画スタイルには意味のないものもありますが、
- 一応すべてを受けつけます。
-3 plot
-?commands show plot
-?show plot
- コマンド `show plot` は現在の描画コマンド、すなわち `replot` コマンド
- で再現される、直前に行われた `plot` や `splot` コマンドを表示します。
-
- さらにコマンド`show plot add2history` は、この現在の描画コマンドを
- `history` に書き出します。これは、`replot` を使って直前の描画コマンド
- に曲線を追加した場合、そしてコマンド行全体をすぐに編集したい場合に便利
- です。
-3 pm3d
-?commands set pm3d
-?commands show pm3d
-?set pm3d
-?show pm3d
-?pm3d
- pm3d は `splot` の一つのスタイルで、パレットに割り付けられた 3 次元、
- 4 次元データを、カラー/灰色の色地図/曲面として描画します。これはあるア
- ルゴリズムを用いていて、これはデータが格子状であっても、データ走査毎に
- 点の数が違っているような非格子状のデータであっても、前処理することなく
- 描画できます。
-
- 書式 (オプションは任意の順で与えることができます):
-       set pm3d {
-                  { at <position> }
-                  { interpolate <steps/points in scan, between scans> }
-                  { scansautomatic | scansforward | scansbackward | depthorder }
-                  { flush { begin | center | end } }
-                  { ftriangles | noftriangles }
-                  { clip1in | clip4in }
-                  { {no}clipcb }
-                  { corners2color
-                    { mean|geomean|harmean|rms|median|min|max|c1|c2|c3|c4 }
-                  }
-                }
-       show pm3d
-       unset pm3d
-
- splot コマンドで `with pm3d` を指定した場合、またはデータや関数描画ス
- タイル (`style`) が大域的に pm3d にセットされている場合、あるいは、
- pm3d モードが `set pm3d implicit` となっている場合は、pm3d のカラー曲
- 面が描画されます。後の 2 つの場合は、plot コマンドで指定したスタイルで
- 生成される網目に p3md 曲面を追加する形で描画します。例えば、
-       splot 'fred.dat' with lines, 'lola.dat' with lines
- は、各データ集合毎に折れ線による網目と pm3d 曲面の両方を描画します。
- オプション `explicit` が ON (または `implicit` が OFF) の場合は、属性
- `with pm3d` が指定された描画のみが pm3d 曲面として描画されます。例えば
-       splot 'fred.dat' with lines, 'lola.dat' with pm3d
- は、'freq.dat' は折れ線で (線のみで)、'lola.dat' は pm3d 曲面で描画さ
- れます。
-
- gnuplot の起動時はそのモードは `explicit` になっています。歴史的、そし
- て互換性のために、コマンド `set pm3d;` (すなわちオプションを指定しない
- 場合) と `set pm3d at X ...` (すなわち `at` が最初のオプションの場合)
- はモードを `implicit` に変更します。コマンド `set pm3d;` は、その他の
- オプションをそれらのデフォルトの状態に設定します。
-
- デフォルトのデータ/関数の描画スタイルを `pm3d` にしたい場合は、例えば
-       set style data pm3d
- とします。この場合、オプション `implicit` と `explicit` は効力を持ちま
- せん。
-
- いくつかの描画においては、それらはコマンドラインで与えられた順に描画さ
- れることに注意してください。これは特に、以前の描画を上書きしてそれでそ
- の一部を隠してしまう可能性があるような曲面の塗りつぶしの際に関心を持た
- れるでしょう。
-
- p3md の色付けは、3 つの異なる位置 `top`, `bottom`, `surface` のいずれ
- か、またはすべてに行えます。以下参照: `pm3d position`。以下のコマンド
- は、異なった高さで 3 つの色付きの曲面を描きます:
-       set border 4095
-       set pm3d at s
-       splot 10*x with pm3d at b, x*x-y*y, x*x+y*y with pm3d at t
-
- 以下も参照: `set palette`, `set cbrange`, `set colorbox`。そしてもちろ
- んデモファイル `demo/pm3d.dem` も参考になるでしょう。
-4 pm3d のアルゴリズム (algorithm)
-?pm3d algorithm
-
- まず、地図/曲面がどのように描かれるのかについて記述します。入力データ
- は、関数を評価して得られるかまたは `splot data file` から得られます。
- 曲面は、走査 (孤立線) の繰り返しで構成されます。pm3d アルゴリズムでは、
- 最初の走査で検出された隣り合う 2 点と、次の走査で検出された他の 2 点の
- 間の領域が、これら 4 点の z の値 (または追加された 'color' 用の列の値、
- 以下参照: `using`) に従って灰色で (または カラーで) 塗られます。デフォ
- ルトでは 4 つの角の値の平均値が使われますが、それはオプション
- `corners2color` で変更できます。それなりの曲面を描くためには、隣り合う
- 2 点の走査が交差してはいけなくて、近接点走査毎の点の数が違いすぎてはい
- けません。もちろん、最も良いのは走査の点の数が同じことです。他には何も
- 必要ではありません (例えばデータは格子状である必要もない)。他にもこの
- pm3d アルゴリズムは、入力された (計測された、あるいは計算された) 領域
- の外には何も描かない、という長所があります。
-
- 曲面の色づけは、以下のような入力データに関して行われます:
-
- 1. 関数、または 1 つか 3 つのデータ列からなるデータの splot: 上に述べ
- た四角形の 4 つの角の z 座標の平均値 (または `corners2color`) から、灰
- 色の範囲 [0:1] を与える `zrange` または `cbrange` の範囲
- [min_color_z,max_color_z] への対応により、灰色/カラーの値が得られます。
- この値は、直接灰色の色地図用の灰色の値として使うことができます。正規化
- された灰色の値をカラーに対応させることもできます。完全な説明は、以下参
- 照: `set palette`。
-
- 2. 2 つか 4 つのデータ列からなるデータの splot: 灰色/カラーの値は、z
- の値の代わりに最後の列の座標を使って得られますので、色と z 座標が独立
- なものになります。これは 4 次元データの描画に使うことができます。
-
- 他の注意:
-
- 1. 物理学者の間では、gnuplot の文書やソースに現われる 'iso_curve' (孤
- 立線) という言葉よりも、上で言及した '走査 (scan)' という言葉の方が使
- われています。1 度の走査と他の走査の記録により色地図を評価する、という
- のはそういう意味です。
-
- 2. 'gray' や 'color' の値 (scale) は、滑らかに変化するカラーパレットへ
- の、連続な変数の線形写像です。その写像の様子は描画グラフの隣に長方形で
- 表示されます。この文書ではそれを "カラーボックス (colorbox)" と呼び、
- その変数をカラーボックス軸の変数と呼びます。以下参照: `set colorbox`,
- `set cbrange`。
-4 光源モデル (lighting)
-?lighting
-?pm3d lighting
-?pm3d nolighting
-?set pm3d lighting
- デフォルトでは、pm3d の色の割り当ては、向きや視方位には依存しません。
- その状態は `set pm3d nolighting` に対応します。
- 一方、コマンド `set pm3d lighting` は、一点の点光源からの照明からの
- 50% の光による単純な光源モデルを選択します。周囲の明るさに対するその光
- 源の強度は `set pm3d lighting primary <fraction>` で調整できます。反射
- 光 (specular) を含ませる度合いは、その比率の設定ができます:
-      set pm3d lighting primary 0.50 specular 0.0   # ハイライトなし
-      set pm3d lighting primary 0.50 specular 0.6   # 強いハイライト
-4 pm3d の位置 (position)
-?pm3d position
-?set pm3d position
- 色の曲面は底面か天井 (この場合は灰色/カラーの平面地図) か曲面上の点の
- z 座標 (灰色/カラー曲面) に描くことができます。その選択は、オプション
- `at` に、`b`, `t`, `s` の 6 つまでの組合せの文字列をつけて指定すること
- で行えます。例えば `at b` は底面のみに描画しますし、`at st` は最初に曲
- 面に描いて次に天井面に色地図を描きますし、`at bstbst` は ... 真面目な
- 話、こんなものは使いません。
-
- 塗られた四角形は、次から次へと描画されて行きます。曲面を描画する場合
- (`at s`)、後の四角形が前のものに重なり (上書きし) ます (gnuplot は塗ら
- れた多角形の網の重なりの相互作用を計算するような仮想現実ツールではあり
- ません)。 最初に走査されるデータを最初に描くか最後に描くかを切替えるス
- イッチオプション `scansforward` と `scansbackward` を試してみてくださ
- い。デフォルトは `scansautomatic` で、これは gnuplot 自身に走査の順を
- 推測させます。一方で、オプション `depthorder` は四角形の順序を完全に再
- 構成します。塗りつぶしは深さ順に並び変えされた後で行われ、これによりか
- なり複雑な曲面でも視覚的なものにすることができます。詳細は、以下参照:
- `pm3d depthorder`。
-4 走査の順番 (scanorder)
-?pm3d scanorder
-?pm3d depthorder
-?pm3d flush
-?pm3d ftriangles
-?set pm3d scanorder
-?set pm3d depthorder
-?set pm3d flush
-?set pm3d ftriangles
-?depthorder
-=flush
-=scansforward
-=scansbackward
-=scansautomatic
-=depthorder
-=ftriangles
- デフォルトでは、pm3d の塗り潰し曲面を構成する四角形は、それらが曲面の
- 格子点に沿って出会う順番に塗り潰されます。この順番は、オプション
- `scansautomatic`|`scansforward`|`scansbackward` で制御できます。これら
- の走査 (scan) オプションは、一般には隠面処理とは両立しません。
-
- 2 回の連続する走査で点の数が同じでなかった場合、四角形の点の取り始めを、
- 両方の走査の最初から (`flush begin`) にするか、最後から (`flush end`)
- にするか、真中から (`flush center`) にするかを決定しなければいけません。
- `flush (center|end)` は `scansautomatic` とは両立せず、よって
- `flush center` または `flush end` を指定して `scansautomatic` が設定さ
- れた場合、それは無言で `scansforward` に変更されます。
-
- 2 回の連続する走査で点の数が同じでなかった場合、個々の走査で点が足りな
- い場合に、走査の最後に色三角形を描くかどうかをオプション `ftriangles`
- は指示します。これは滑らかな色地図の境界を描くのに使われます。
-
- gnuplot は、曲面の塗り潰しにおいては、本当の隠面処理は行いませんが、た
- いていは遠い方から近い方へ順に四角形要素を塗り潰すことで十分なできあが
- りになります。このモードは、以下のオプションを使うことで選択できます:
-       set pm3d depthorder hidden3d
- オプション `depthorder` は塗り潰し四角形への指示で、オプション
- `hidden3d` は同様に境界線 (もし描くなら) への指示です。大域的なオプシ
- ョンである `set hidden3d` は、pm3d 曲面には影響しないことに注意してく
- ださい。
-
-4 クリッピング (clipping)
-?pm3d clipping
-?set pm3d clipping
-?clipcb
-?pm3d clipcb
-?pm3d noclipcb
-?noclipcb
- 四角形の x,y 座標に関する pm3d のクリッピングは 2 つの方法で行われます。
- `clip1in`: 各四角形の全ての 4 点が定義されていなければならず、少なくと
- もそのうちの 1 点が x, y の範囲におさまっていなければなりません。
- `clip4in`: 各四角形の全ての 4 点が x, y の範囲におさまっていなければな
- りません。
-
- `clipcb`: (デフォルト) cbmin 未満のパレットカラー値は cbmin に。
- `noclipcb`: cbmin 未満のパレットカラー値の四辺形は何も描画しません。
-
-4 色の割り当て
-?pm3d color_assignment
- `3 列のデータ (x,y,z) の場合`:
-
- 色づけの設定はカラーボックスの描画と同様に `set palette` で決定されま
- す。一つの描画では一つのパレットのみが存在し得ます。いくつもの曲面を異
- なるパレットで描画するには、`origin` と `size` を固定して `mutiplot`
- を使うことで行えます。出力ドライバが利用できる色を使い尽くしてしまう場
- 合には `set palette maxcolors` を使うことを忘れずに。
-
- 描画される各 pm3d 四角形には一つの灰色/カラー値が対応します (それは色
- 勾配ではなく無地の色です)。その値は、`corners2color <option>` に従って
- 4 つの角の z 座標から計算されます。
- `4 列のデータ (x,y,z,color) の場合`:
-
- 4 列目にデータを与えた場合、それを通常は別にパレットに割り当てる灰色階
- 調値とみなします。個々の四角形の彩色は上と同様に行いますが、色の値は z
- の値とは切り離されます。別の彩色オプションにより、4 列目のデータに RGB
- 色を与えることもできます。以下参照: `rgbcolor variable`。この場合、描
- 画コマンドは以下のようにする必要があります:
-
-       splot ... using 1:2:3:4 with pm3d lc rgb variable
-
- 与えられた節点に対して、その周りの 4 つの節点の平均化された (x,y) 座標
- から角を得て四角形を作って、その四角形を節点の色で塗る、といったような
- 他の描画アルゴリズムが将来実装されるかもしれません。
- これは、イメージの描画 (2 次元の格子) に対しては `image` と `rgbimage`
- スタイルによって既に行なわれています。
-
- z の値の範囲と曲面の色の値の範囲は、z と cb に関する `set log` 同様、
- `set zrange` と `set cbrange` によって独立に調整し得ることに注意して
- ください。色地図は cb 軸のみで調節されます。以下も参照: `set view map`,
- `set colorbox`。
-4 corners2color
-?pm3d corners2color
-?set pm3d corners2color
-?corners2color
-=mean
-=geomean
-=harmean
-=median
-=min
-=max
-=rms
- pm3d 曲面の各四角形の色は、その 4 つの頂点の色の値に基づいて割り当てら
- れます。<option> は 'mean' (デフォルト)、'geomean', 'harmean', 'rms',
- 'median' で、曲面のカラーの平滑化に幾つかの種類を与え、'min','max' は
- それぞれ最小値、最大値を選択します。これらは鋭敏な、あるいは急激なピー
- ク値を持つようなピクセルイメージや色地図を作るときには必要ありません。
- そのような場合には、むしろオプション 'c1', 'c2', 'c3', 'c4' を使って、
- 四角形の色の割当にただ一つの角の z 座標を使うようにすればいいでしょう。
- どの角が 'c1' に対応するのかを知るためには何回か実験してみる必要がある
- でしょう。その向きは描画の方向に依存しています。
- pm3d アルゴリズムは、カラー曲面を入力データ点の範囲の外には描かないの
- で、オプション 'c<j>' は、格子の 2 つのへりに沿ったピクセルが、どの四
- 角形の色にも寄与しない、という結果をもたらします。例えば、pm3d アルゴ
- リズムを 4x4 のデータ点の格子に適用するスクリプト `demo/pm3d.dem` (是
- 非見てください) では、(4-1)x(4-1)=9 色しかない長方形が生成されます。
-4 border
-?set pm3d hidden3d
-?pm3d hidden3d
-?set pm3d border
-?pm3d border
- オプション `set pm3d border {line-properties}` は、各四角形の境界線を、
- 四角形が描画されてあるように描画します。通常これは、擬似的な隠線処理を
- 行うために、オプション `depthorder` とともに使用します。pm3d グラフで
- は、大域的なオプション `set hidden3d` は何の効果も生まないことに注意し
- てください。デフォルトの線の属性 (色、幅) を、キーワード border の後ろ
- にオプションとして後ろにつけます。そのデフォルト値は、その後の splot
- コマンドで変更できます。
-
- 推奨する使用例:
-
-       set pm3d at s depthorder border lw 0.2 lt black
-       unset hidden3d
-       unset surf
-       splot x*x+y*y linecolor rgb "blue"   # こうしないと黒
-
- 注: 非推奨のオプション `set pm3d hidden3d N` もまだ使えますが、これは
- `set pm3d border ls N` と同じです。
-
-4 interpolate
-?set pm3d interpolate
-?pm3d interpolate
- オプション `interpolate m,n` は、より細かな網目を作るために格子点間を
- 補間します。データ描画に対しては、これは色の曲面を滑らかにし、その曲面
- の尖りを補正します。関数描画に対しては、この補間はほとんど意味はありま
- せんから、関数描画の場合は普通 `samples` や `isosamples` を使って標本
- 数を増加させるのがいいでしょう。
-
- 正の m, n に対しては各四角形、または三角形は、それぞれの方向に m 回、
- n 回補間されます。負の m, n では補間の頻度は、少なくとも |m|, |n| 点が
- 描画されるように選択されます。これは特別な格子関数と見なすことができま
+ 前のバージョンの gnuplot は、32 ビット演算に制限され、整数オーバーフロ
+ ーは無視していました。しかし、組み込み演算の一部は、整数引数を与えても
+ 完全に整数演算を行うとは限らないことに注意してください。これには、指数
+ 演算 N**M や、和の演算 (以下参照: `summation`) などが含まれます。これ
+ らの演算は、現在は整数引数を与えた場合は整数値を返し、それらを内在的に
+ オーバーフローの影響を受けやすくすることで `set overflow` の状態に支配
+ されるようにしています。
+4 float
+?set overflow float
+?overflow float
+ 整数演算式が制限範囲 (64 ビット整数では [-2^63 : 2^63]) をオーバーフロ
+ ーした場合、その結果は代わりに浮動小数値として返します。これは、エラー
+ としては扱われません。
+ 例:
+      gnuplot> set overflow float
+      gnuplot> A = 2**62 - 1;  print A, A+A, A+A+A
+      4611686018427387903 9223372036854775806 1.38350580552822e+19
+4 NaN
+?set overflow NaN
+?overflow NaN
+?overflow nan
+ 整数演算式が制限範囲 (64 ビット整数では [-2^63 : 2^63]) をオーバーフロ
+ ーした場合、その結果は NaN (非数) を返します。これは、エラーとしては扱
+ われません。
+ 例:
+      gnuplot> set overflow NaN
+      gnuplot> print 10**18, 10**19
+      1000000000000000000 NaN
+4 undefined
+?set overflow undefined
+?overflow undefined
+ 整数演算式が制限範囲 (64 ビット整数では [-2^63 : 2^63]) をオーバーフロ
+ ーした場合、その結果は未定義値となります。これは、エラーとして扱われま
  す。
+ 例:
+      gnuplot> set overflow undefined
+      gnuplot> A = 10**19
+                   ^
+               undefined value
+4 affected operations
+?set overflow affected_operations
+?overflow affected_operations
+ `set overflow` の状態は、以下の整数演算
+      + - * / **
+ と、組み込みの和演算 `sum` に影響します。
 
- 注意: `interpolate 0,0` は、自動的に最適な補間曲面点数を選択します。
+ これらの演算はすべて、引数がすべて整数ならば、その評価でオーバーフロー
+ が起きない限り、整数値の結果を返します。
 
- 注意: corners2color で幾何平均 (geomean) のような非線形評価が設定され
- ていたとしても、現在の色の補間は常に線形補間で行われます。
-4 非推奨なオプション
-?set pm3d deprecated_options
-?pm3d deprecated_options
-?set pm3d map
-?pm3d map
-?map
- このコマンドにはオプション {transparent|solid} も使われていました。現
- 在は、同じ効果をそれぞれ `set grid {front|layerdefault}` によって得る
- ことができます。
+ `set overflow` は、以下の論理演算、ビット演算には影響しません。
+      << >>  | ^ &
 
- 旧式のコマンド `set pm3d map` は以下の一連のものと同値です:
- `set pm3d at b; set view map scale 1.0; set style data pm3d;
- set style func pm3d;`
+ 和の評価の過程のどこかでオーバーフローが起きた場合は、
+ `set overflow float` とすると、最終的な和が整数の制限範囲内におさまる
+ 場合であっても、実数値を返すようになります。
 3 パレット (palette)
 ?commands set palette
 ?commands show palette
 ?set palette
-?show palette
-?palette
- パレットは、`pm3d` で、カラー等高線や多角形、カラーヒストグラム、色勾
- 配の背景、その他実装されている、あるいは実装されるものの塗りつぶしで使
- われる、色の記憶場所です。ここではそれは滑らかで "連続的な" カラーや灰
- 色階調のパレットを意味しますが、それを単にパレットと呼ぶことにします。
-
- カラーパレットは、多角形の色の塗りつぶしと滑らかな色のパレットをサポー
- トした出力形式を必要とし、それは現在、`pm3d` で一覧表示される出力形式
- で使用可能です。色の値の範囲は、`set cbrange` と `set log cb` で独立に
- 調整可能です。カラーパレット全体は `colorbox` 中に表示されます。
+=palette
+ パレットは、色の集合で、通常は一つ以上の段階的なグラデーションの形式で
+ 順序づけられ、`pm3d` 曲面やその他のグラフ要素を z の値で色付けするのに
+ 使われます。plot の z 座標か、追加のデータ列の灰色階調値が、現在のパレ
+ ットの色に自動的に写像されます。パレットの色は、明示的な色指定でもアク
+ セスできます (以下参照: `colorspec`)。
+#start
+#b 範囲 [0:1] 内の、パレット比 (`palette fraction`) ともいう灰色階調値
+## (`gray value`) として
+#b 描画要素の z 座標に対応する z 値 (`z value`) として
+#b 範囲 [cbmin:cbmax] 内のカラーボックス値 (`cb value`) として
+## (以下参照: `set cbrange`)
+#end
+ 現在のパレットは、デフォルトでは描画スタイル `pm3d` を使用するグラフの
+ 隣に別のカラーボックス (`colorbox`) として表示されます。そのカラーボッ
+ クスは、手動で選択したり無効にしたりできます。以下参照: `set colorbox`。
 
  書式:
        set palette
@@ -12067,7 +12478,7 @@ Ffigure_multiple_keys
                     | functions <R>,<G>,<B>
                   }
                   { cubehelix {start <val>} {cycles <val>} {saturation <val>} }
-                  { model { RGB | HSV | CMY | XYZ } }
+                  { model { RGB | HSV | CMY } }
                   { positive | negative }
                   { nops_allcF | ps_allcF }
                   { maxcolors <maxcolors> }
@@ -12131,7 +12542,7 @@ Ffigure_multiple_keys
 
  `set palette gamma <gamma>` による自動的なガンマ補正は、灰色のパレット
  (`set palette gray`) と、`cubehelix` カラーパレット形式に行われます。
- gamma = 1 の場合は、線形の光度勾配を生成します。以下参照:
+ gamma = 1 の場合は、線形の光度グラデーションを生成します。以下参照:
  `test palette`。
 
  出力形式の多くは、有限個の色数しかサポートしていません (例えば gif で
@@ -12147,10 +12558,9 @@ Ffigure_multiple_keys
  RGB 色空間が作業を行うのに常にもっとも有用な色空間であるとは限らない、
  という理由で、色空間は `model` を使うことで、`RGB`, `HSV`, `CMY` のい
  ずれかに変更できます。RGB 以外の色空間では `set palette defined` の表
- で色名を使うと、それはおかしな色になります。
- 全ての説明は RGB 色空間用に書いてありますが、それぞれの色空間で、例え
- ば `R` は `H`, `C` のことを意味することに注意してください (`G`, `B` も
- 同様)。
+ で色名を使うと、それはおかしな色になります。全ての説明は RGB 色空間用
+ に書きますが、それぞれの色空間で、例えば `R` は `H`, `C` のことを意味
+ することに注意してください (`G`, `B` も同様)。
 
  全ての色空間で、全ての値は [0,1] に制限されています。
 
@@ -12206,10 +12616,10 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?palette defined
 =colors
  灰色から RGB への対応は `palette defined` を使うことで手動で設定できま
- す: 色勾配 (gradient) は RGB の値を与えるために定義され使用されます。
- 勾配は、[0,1] の灰色値から [0,1]x[0,1]x[0,1] の RGB 空間への、区分的に
- 線形な写像です。その線形補間に使われる灰色値と RGB 値の組を指定する必
- 要があります:
+ す: グラデーションは RGB の値を与えるために定義され使用されます。
+ グラデーションは、[0,1] の灰色値から [0,1]x[0,1]x[0,1] の RGB 空間への
+ 区分的に線形な写像です。その線形補間に使われる灰色値と RGB 値の組を指
+ 定する必要があります:
 
  書式:
        set palette  defined { ( <gray1> <color1> {, <grayN> <colorN>}... ) }
@@ -12221,10 +12631,10 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 
  赤、緑、青に対応する空白で区切られた 3 つの値 (それぞれ [0,1] 内)、引
  用符でくくられた色名、または引用符でくくられた X 形式の指定方式、のい
- ずれかです。勾配の定義では、これらの 3 種の型を自由に組み合わせること
- ができますが、色空間として RGB でないものが選択された場合色名 "red" は
- 少し違ったものになるでしょう。使用できる色名は `show colornames` でそ
- の一覧を見ることができます。
+ ずれかです。グラデーションの定義では、これらの 3 種の型を自由に組み合
+ わせることができますが、色空間として RGB でないものが選択された場合色
+ 名 "red" は少し違ったものになるでしょう。使用できる色名は
+ `show colornames` でその一覧を見ることができます。
 
  <r> と書いても、HSV 色空間ではそれは <H> 成分を、といったように選択さ
  れたカラーモデルに依存して意味が違うことに注意してください。
@@ -12232,9 +12642,10 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  <gray> の値は実数の昇順に並べる必要があります。その列の値は自動的に
  [0,1] に変換されます。
 
- カッコつきの勾配の定義なしで `set palette defined` とした場合、RGB 色
- 空間にし、あらかじめ設定されたフルスペクトル色勾配を使用します。勾配を
- 表示するには `show palette gradient` を使用してください。
+ カッコつきのグラデーションの定義なしで `set palette defined` とした場
+ 合、RGB 色空間にし、あらかじめ設定されたフルスペクトルグラデーションを
+ 使用します。グラデーションを表示するには `show palette gradient` を使
+ 用してください。
 
  例:
 
@@ -12334,8 +12745,8 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  例によって、<filename> が `'-'` の場合は、データがインライン形式で引き
  続いて与えられ、一つの `e` のみの行でそれが終了することを意味します。
 
- 勾配 (gradient) を表示するには `show palette gradient` を使用してくだ
- さい。
+ グラデーションを表示するには `show palette gradient` を使用してくださ
+ い。
 
  例:
 
@@ -12373,8 +12784,8 @@ C 下記の以下参照: オプション `positive`, `negative`)。
        set palette model RGB
        set palette functions gray**0.64, gray**0.67, gray**0.70
 
- 補間された勾配を使ってガンマ補正を行うには、適当なカラーに中間の値を指
- 定します。
+ 補間されたグラデーションを使ってガンマ補正を行うには、適当な色に中間の
+ 値を指定します。
 
        set palette defined ( 0 0 0 0, 1 1 1 1 )
 
@@ -12410,6 +12821,496 @@ C 下記の以下参照: オプション `positive`, `negative`)。
      awk -f pm3dCompress.awk thefile.ps >smallerfile.ps
      awk -f pm3dConvertToImage.awk thefile.ps >smallerfile.ps
 
+3 媒介変数モード (parametric)
+?commands set parametric
+?commands unset parametric
+?commands show parametric
+?set parametric
+?unset parametric
+?show parametric
+?parametric
+?noparametric
+ `set parametric` コマンドは `plot` および `splot` の意味を通常の関数描
+ 画から媒介変数表示 (parametric) 関数描画に変更します。`unset parametric`
+ を使えば元の描画モードに戻ります。
+
+ 書式:
+       set parametric
+       unset parametric
+       show parametric
+
+ 2 次元グラフにおいては、媒介変数表示関数はひとつの媒介変数に対する 2
+ つの関数で定められます。例としては plot sin(t),cos(t) とすることによっ
+ て円が描けます (アスペクト比が正しく設定されていれば。以下参照:
+ `set size`)。`gnuplot` は、両方の関数が媒介変数による `plot` のために
+ 与えられていなければエラーメッセージを出します。
+
+ 3 次元グラフにおいては面は x = f(u,v), y = g(u,v), z = h(u,v) で定め
+ られます。よって 3 つの関数を組で指定する必要があります。例としては、
+ `cos(u)*cos(v),cos(u)*sin(v),sin(u)` とすることによって球面が描けます。
+ `gnuplot` は、3 つ全部の関数が媒介変数による `splot` のために与えられ
+ ていなければエラーメッセージを出します。
+
+ これによって表現できる関数群は、単純な f(x) 型の関数群の内包することに
+ なります。なぜならば、2 つ (3 つ) の関数は x, y (, z) の値を独立に計算
+ する記述ができるからです。実際、t,f(t) のグラフは、一番目の関数のよう
+ な恒等関数を用いて x の値が計算される場合に f(x) によって生成されるグ
+ ラフと等価です。同様に、3 次元での u,v,f(u,v) の描画は、f(x,y) と等価
+ です。
+
+ 媒介変数表示関数は、x の関数、y の関数 (、z の関数)の順に指定し、それ
+ らは共通の媒介変数およびその変域で定義されることに留意して下さい。
+
+ さらに、`set parametric` の指定は、新しい変数変域を使用することを暗に
+ 宣言します。通常の f(x) や f(x,y) が xrange、yrange (、zrange) を使用
+ するのに対して、媒介変数モードではそれに加えて、trange, urange, vrange
+ を使用します。これらの変域は `set trange`, `set urange`, `set vrange`
+ によって直接指定することも、`plot` や `splot` で指定することもできます。
+ 現時点では、これらの媒介変数のデフォルトの変域は [-5:5] となっています。
+ 将来的にはこれらのデフォルト値をもっと有意なものに変更する予定です。
+3 平行描画軸設定 (paxis)
+?paxis
+?commands set paxis
+?set paxis
+?show paxis
+ 書式:
+       set paxis <axisno> {range <range-options> | tics <tic-options>}
+       set paxis <axisno> label <label-options> { offset <radial-offset> }
+       show paxis <axisno> {range | tics}
+ コマンド `set paxis` は、平行座標描画 (parallel axis) とクモの巣グラフ
+ (spiderplot) の p1, p2, ... 軸の一つに作用すること以外は、`set xrange`
+ や `set xtics` と同じです。以下参照: `parallelaxes`, `set xrange`,
+ `set xtics`。range と tics コマンドへの通常のオプションは、平行座標描
+ 画スタイルには意味のないものもありますが、一応すべてを受けつけます。
+
+ `set paxis <axisno> label <label-options>` は、spiderplot 用で、その他
+ では無視されます。平行座標描画の軸は、plot コマンドの `title` オプショ
+ ンでラベル付けできます。これは xtic ラベルを生成するので、`set xtics`
+ も必要となることに注意してください。
+ 
+ 軸の線種属性は、`set style parallelaxis` で制御します。
+3 pixmap
+?pixmap
+?set pixmap
+?unset pixmaps
+?show pixmaps
+?commands set pixmap
+ 書式:
+       set pixmap <index> "filename" at <position>
+                  {width <w> | height <h> | size <w>,<h>}
+                  {front|back|behind} {center}
+       show pixmaps
+       unset pixmaps
+       unset pixmap <index>
+
+ コマンド `set pixmap` は、その後に続く plot で表示されるオブジェクトを
+ 定義するコマンド `set object` と似ています。そのピクスマップを構成する
+ R/G/B/alpha の値の長方形配列が png, jpeg, gif ファイルのいずれかから読
+ み込まれます。gnuplot 出力上の位置とピクスマップが占有する範囲は、任意
+ の座標系 (以下参照: `coordinates`) で指定できます。`at <position>` で
+ 与えた座標は、キーワード `center` が指定されていない限り、ピクスマップ
+ の左下角を意味します。
+
+ `width <x-extent>` を使用して描画するピクスマップの x の範囲を 指定し
+ た場合、元の画像のアスペクト比が保持され、軸のスケールや回転ではアスペ
+ クト比もピクスマップの向きも変更しません。`height <y-extent>` を使用し
+ て y の範囲を指定した場合も同様です。`size <x-extent> <y-extent>` を使
+ 用して x と y の範囲の両方を指定した場合、元のアスペクト比を変更します。
+ サイズを指定しなければピクセル単位での元のサイズを使用します (よってそ
+ の実際のサイズは、出力形式に依存します)。
+
+ ピクスマップは、グラフの境界でクリッピングしません。オブジェクトやレイ
+ ヤの一般的な挙動に対する例外として、`behind` レイヤに割り当てたピクス
+ マップは、multiplot では最初の plot でのみ描画します。これは、一つの背
+ 景用のピクスマップを、multiplot のすべてのパネルで共有することを可能に
+ します。
+
+ 例:
+       # すべてのグラフの背景としてグラデーションを使用
+       # キャンバス全体を埋めるよう x, y の両方をリサイズする
+       set pixmap 1 "gradient.png"
+       set pixmap 1 at screen 0, 0 size screen 1, 1 behind
+
+       # グラフの各ページの右下にロゴをを配置
+       set pixmap 2 "logo.jpg"
+       set pixmap 2 at screen 0.95, 0 width screen 0.05 behind
+
+       # ある 3 次元座標に小さい画像を配置
+       # それは描画されている曲面に張り付いているように移動するが、
+       # 常に前を向き直立し続ける
+       set pixmap 3 "image.png" at my_x, my_y, f(my_x,my_y) width screen .05
+       splot f(x,y)
+3 plot
+?commands show plot
+?show plot
+ コマンド `show plot` は現在の描画コマンド、すなわち `replot` コマンド
+ で再現される、直前に行われた `plot` や `splot` コマンドを表示します。
+
+ さらにコマンド`show plot add2history` は、この現在の描画コマンドを
+ `history` に書き出します。これは、`replot` を使って直前の描画コマンド
+ に曲線を追加した場合、そしてコマンド行全体をすぐに編集したい場合に便利
+ です。
+3 pm3d
+?commands set pm3d
+?commands show pm3d
+?set pm3d
+?show pm3d
+?pm3d
+ pm3d は `splot` の一つのスタイルで、パレットに割り付けられた 3 次元、
+ 4 次元データを、カラー/灰色の色地図や曲面として描画します。これは、格
+ 子状のデータや非格子状のデータを前処理なしに描画できます。pm3d のスタ
+ イルオプションは、他の 3 次元描画要素を構築するのに使われる単色多角形
+ にも影響を与えます。
+
+ 書式 (オプションは任意の順で与えることができます):
+       set pm3d {
+                  { at <position> }
+                  { interpolate <steps/points in scan, between scans> }
+                  { scansautomatic | scansforward | scansbackward
+                                   | depthorder {base} }
+                  { flush { begin | center | end } }
+                  { ftriangles | noftriangles }
+                  { clip {z} | clip1in | clip4in }
+                  { {no}clipcb }
+                  { corners2color
+                    { mean|geomean|harmean|rms|median|min|max|c1|c2|c3|c4 }
+                  }
+                  { {no}lighting
+                    {primary <fraction>} {specular <fraction>}
+                    {spec2 <fraction>}
+                  }
+                  { border {<linestyle-options>}}
+                  { implicit | explicit }
+                  { map }
+                }
+       show pm3d
+       unset pm3d
+
+ pm3d の曲面は、splot コマンドに与えた順に連続して描画することに注意し
+ てください。先に描かれたグラフは、後のグラフで隠される可能性があります。
+ それを避けるために、scan オプションの `depthorder` を使用することがで
+ きます。
+
+ pm3d 曲面は、表示枠の天井 (`top`) や底面 (`bottom`) に射影できます。
+ 以下参照: `pm3d position`。
+ 以下のコマンドは、異なった高さで 3 つの色付きの曲面を描きます:
+       set border 4095
+       set pm3d at s
+       splot 10*x with pm3d at b, x*x-y*y, x*x+y*y with pm3d at t
+
+ 以下も参照: `set palette`, `set cbrange`, `set colorbox`。そしてデモフ
+ ァイル `demo/pm3d.dem` も参考になるでしょう。
+4 暗黙的な pm3d (implicit)
+?pm3d implicit
+?pm3d explicit
+ splot コマンドで `with pm3d` を指定した場合、またはデータや関数描画ス
+ タイル (`style`) が大域的に pm3d にセットされている場合、あるいは、
+ pm3d モードが `set pm3d implicit` となっている場合は、pm3d のカラー曲
+ 面を描画します。後の 2 つの場合は、plot コマンドで指定したスタイルで生
+ 成する網目に pm3d 曲面を追加する形で描画します。例えば、
+       splot 'fred.dat' with lines, 'lola.dat' with lines
+ は、各データ集合毎に折れ線による網目と pm3d 曲面の両方を描画します。
+ オプション `explicit` (明示的) が ON (または `implicit` が OFF) の場合
+ は、属性 `with pm3d` を指定したグラフのみが pm3d 曲面として描画されま
+ す。例えば
+       splot 'fred.dat' with lines, 'lola.dat' with pm3d
+ は、'freq.dat' は折れ線で (線のみで)、'lola.dat' は pm3d 曲面で描画し
+ ます。
+
+ gnuplot の起動時はそのモードは `explicit` (明示的) になっています。歴
+ 史的、そして互換性のために、コマンド `set pm3d;` (すなわちオプションが
+ ない場合) と `set pm3d at X ...` (すなわち `at` が最初のオプションの場
+ 合) はモードを `implicit` (暗黙的) に変更します。コマンド `set pm3d;`
+ は、その他のオプションをそれらのデフォルトの状態に設定します。
+
+ デフォルトのデータ/関数の描画スタイルを `pm3d` にしたい場合は、例えば
+       set style data pm3d
+ とします。この場合、オプション `implicit` と `explicit` は効力を持ちま
+ せん。
+4 pm3d のアルゴリズム (algorithm)
+?pm3d algorithm
+
+ まず、地図/曲面がどのように描かれるのかについて記述します。入力データ
+ は、関数を評価して得られるかまたは `splot data file` から得られます。
+ 曲面は、走査 (孤立線) の繰り返しで構成されます。pm3d アルゴリズムでは、
+ 最初の走査で検出された隣り合う 2 点と、次の走査で検出された他の 2 点の
+ 間の領域が、これら 4 点の z の値 (または追加された 'color' 用の列の値、
+ 以下参照: `using`) に従って灰色で (または カラーで) 塗られます。デフォ
+ ルトでは 4 つの角の値の平均値が使われますが、それはオプション
+ `corners2color` で変更できます。それなりの曲面を描くためには、隣り合う
+ 2 点の走査が交差してはいけなくて、近接点走査毎の点の数が違いすぎてはい
+ けません。もちろん、最も良いのは走査の点の数が同じことです。他には何も
+ 必要ではありません (例えばデータは格子状である必要もない)。他にもこの
+ pm3d アルゴリズムは、入力された (計測された、あるいは計算された) 領域
+ の外には何も描かない、という長所があります。
+
+ 曲面の色づけは、以下のような入力データに関して行われます:
+
+ 1. 関数、または 1 つか 3 つのデータ列からなるデータの splot: 上に述べ
+ た四角形の 4 つの角の z 座標の平均値 (または `corners2color`) から、灰
+ 色の範囲 [0:1] を与える `zrange` または `cbrange` の範囲
+ [min_color_z,max_color_z] への対応により、灰色/カラーの値が得られます。
+ この値は、直接灰色の色地図用の灰色の値として使うことができます。正規化
+ された灰色の値をカラーに対応させることもできます。完全な説明は、以下参
+ 照: `set palette`。
+
+ 2. 2 つか 4 つのデータ列からなるデータの splot: 灰色/カラーの値は、z
+ の値の代わりに最後の列の座標を使って得られますので、色と z 座標が独立
+ なものになります。これは 4 次元データの描画に使うことができます。
+
+ 他の注意:
+
+ 1. 物理学者の間では、gnuplot の文書やソースに現われる 'iso_curve' (孤
+ 立線) という言葉よりも、上で言及した '走査 (scan)' という言葉の方が使
+ われています。1 度の走査と他の走査の記録により色地図を評価する、という
+ のはそういう意味です。
+
+ 2. 'gray' や 'color' の値 (scale) は、滑らかに変化するカラーパレットへ
+ の、連続な変数の線形写像です。その写像の様子は描画グラフの隣に長方形で
+ 表示されます。この文書ではそれを "カラーボックス (colorbox)" と呼び、
+ その変数をカラーボックス軸の変数と呼びます。以下参照: `set colorbox`,
+ `set cbrange`。
+4 光源モデル (lighting)
+?lighting
+?pm3d lighting
+?pm3d nolighting
+?set pm3d lighting
+ デフォルトでは、pm3d の色の割り当ては、向きや視方位には依存しません。
+ その状態は `set pm3d nolighting` に対応します。
+ 一方、コマンド `set pm3d lighting` は、一点の点光源からの照明からの
+ 50% の光による単純な光源モデルを選択します。周囲の明るさに対するその光
+ 源の強度は `set pm3d lighting primary <fraction>` で調整できます。反射
+ 光 (specular) を含ませる度合いは、その比率の設定ができます:
+      set pm3d lighting primary 0.50 specular 0.0   # ハイライトなし
+      set pm3d lighting primary 0.50 specular 0.6   # 強いハイライト
+ ベタ塗り (solid color) の pm3d 曲面は、反射光のハイライトがないととて
+ も平らに見える傾向があります。点光源のハイライトは曲面の片側にしか効力
+ を持たないので、反対方向から反射光ハイライトを与えるために 2 つ目のス
+ ポットライトが必要な場合もありますが、それは "spec2 <contribution>" で
+ 制御できます。
+ 試験段階の機能 (詳細は将来の版で変更の可能性あり): 2 番目のスポットラ
+ イトは、単純な赤色光源で、デフォルトでは何も寄与しません (spec2 0.0)。
+ hidden_compare.dem も参照してください。
+^ <a href="http://www.gnuplot.info/demo_5.4/hidden_compare.html">
+ (単色塗り曲面の hidden3d と pm3d の処理の比較)
+^ </a>
+4 pm3d の位置 (position)
+?pm3d position
+?set pm3d position
+ 色の曲面は底面か天井 (この場合は灰色/カラーの平面地図) か曲面上の点の
+ z 座標 (灰色/カラー曲面) に描くことができます。その選択は、オプション
+ `at` に、`b`, `t`, `s` の 6 つまでの組合せの文字列をつけて指定すること
+ で行えます。例えば `at b` は底面のみに描画しますし、`at st` は最初に曲
+ 面に描いて次に天井面に色地図を描きますし、`at bstbst` は ... 真面目な
+ 話、こんなものは使いません。
+
+ 塗られた四角形は、次から次へと描画されて行きます。曲面を描画する場合
+ (`at s`)、後の四角形が前のものに重なり (上書きし) ます (gnuplot は塗ら
+ れた多角形の網の重なりの相互作用を計算するような仮想現実ツールではあり
+ ません)。 最初に走査されるデータを最初に描くか最後に描くかを切替えるス
+ イッチオプション `scansforward` と `scansbackward` を試してみてくださ
+ い。デフォルトは `scansautomatic` で、これは gnuplot 自身に走査の順を
+ 推測させます。一方で、オプション `depthorder` は四角形の順序を完全に再
+ 構成します。塗りつぶしは深さ順に並び変えされた後で行われ、これによりか
+ なり複雑な曲面でも視覚的なものにすることができます。詳細は、以下参照:
+ `pm3d depthorder`。
+4 走査の順番 (scanorder)
+?pm3d scanorder
+?pm3d depthorder
+?pm3d flush
+?pm3d ftriangles
+?set pm3d scanorder
+?set pm3d depthorder
+?set pm3d flush
+?set pm3d ftriangles
+?depthorder
+=flush
+?scansforward
+?scansautomatic
+?scansbackward
+=ftriangles
+      set pm3d {scansautomatic | scansforward | scansbackward | depthorder}
+
+ デフォルトでは、pm3d の単色塗り曲面を構成する四角形は、それらが曲面の
+ 格子点に沿って出会う順番に塗り潰されます。この順番は、オプション
+ `scansautomatic`|`scansforward`|`scansbackward` で制御できます。これら
+ の走査 (scan) オプションは、一般には隠面処理とは両立しません。
+
+ 2 回の連続する走査で点の数が同じでなかった場合、四角形の点の取り始めを、
+ 両方の走査の最初から (`flush begin`) にするか、最後から (`flush end`)
+ にするか、真中から (`flush center`) にするかを決定しなければいけません。
+ `flush (center|end)` は `scansautomatic` とは両立せず、よって
+ `flush center` または `flush end` を指定して `scansautomatic` が設定さ
+ れた場合、それは無言で `scansforward` に変更されます。
+
+ 2 回の連続する走査で点の数が同じでなかった場合、個々の走査で点が足りな
+ い場合に、走査の最後に色三角形を描くかどうかをオプション `ftriangles`
+ は指示します。これは滑らかな色地図の境界を描くのに使われます。
+
+ gnuplot は、曲面の単色塗りにおいては、本当の隠面処理は行いませんが、た
+ いていは遠い方から近い方へ順に四角形要素を塗り潰すことで十分なできあが
+ りになります。このモードは、以下のオプションを使うことで選択できます:
+       set pm3d depthorder
+ 大域的なオプションである `set hidden3d` は、pm3d 曲面には影響しないこ
+ とに注意してください。
+
+ オプション `depthorder` は、`splot with boxes` で作った細長い長方形に
+ 適用すると、良くない結果を生む傾向があります。その場合、キーワード
+ `base` を追加することで、z=0 の平面と箱の共通部分で深さのソートを行う
+ ため少しましになります。その形式のグラフは、光源モデル (lighting) を追
+ 加すれば更に改善できます。
+ 例:
+      set pm3d depthorder base
+      set pm3d lighting
+      set boxdepth 0.4
+      splot $DATA using 1:2:3 with boxes
+
+4 クリッピング (clipping)
+?pm3d clipping
+?set pm3d clipping
+?clipcb
+?pm3d clipcb
+?noclipcb
+?pm3d noclipcb
+?set pm3d clip z
+?set pm3d clip1in
+?set pm3d clip4in
+ 書式:
+      set pm3d {clip {z} | clip1in | clip4in}
+      set pm3d {no}clipcb
+
+ pm3d 曲面や他の 3 次元オブジェクトを構成する四辺形は、デフォルトでは現
+ 在の zrange に関して滑らかにクリッピングします。これは、gnuplot 5.0 以
+ 前とは異なる挙動です。
+ それとは別に、4 つの角全部が x, y, z の範囲内である四辺形全体
+ (`set pm3d clip4in`)、または少なくとも 1 つの角が x, y, z の範囲内であ
+ る四辺形全体 (`set pm3d clip1in`)を描画することにより、クリッピングす
+ ることもできます。
+
+ 空間座標 x, y, z ベースのクリッピングとは別に、四辺形を描画するかどう
+ かを最終的なパレットカラー値で決定することもできます。
+ `clipcb`: (デフォルト) cbmin 未満のパレットカラー値は cbmin にクリッピ
+ ングし、cbmax より大きいパレットカラー値は cbmax にクリッピングします。
+ `noclipcb`: cbrange 外のパレットカラー値の四辺形は何も描画しません。
+
+4 色の割り当て
+?pm3d color_assignment
+ デフォルトでは、pm3d の色は、その曲面の格子の各 4 辺形毎に個別に割り当
+ てられます。曲面全体に一様な色を割り当てるような他の彩色の仕組みについ
+ ては、以下参照: `pm3d fillcolor`。
+
+ 各四辺形には一つの灰色/カラー値 (グラデーションではない) を割り当てま
+ す。その値は、`corners2color <option>` に従って四辺形の 4 つの角の z
+ 座標から計算します。そして、その値を現在のパレットから色を選択するのに
+ 使用します。以下参照: `set palette`。
+ 一つの `splot` コマンド内でパレットを変更することはできません。
+
+ 4 列目にデータを与えた場合、個々の四角形の彩色は上と同様に行いますが、
+ 色の値は z の値とは別とみなされます。別の彩色オプションにより、4 列目
+ のデータに RGB 色を与えることもできます。以下参照: `rgbcolor variable`。
+ この場合、描画コマンドは以下のようにする必要があります:
+
+       splot ... using 1:2:3:4 with pm3d lc rgb variable
+
+ z の値の範囲と曲面の色の値の範囲は、`set zrange`, `set cbrange`,
+ `set log z`, `set log cb` 等によって独立に調整し得ることに注意してくだ
+ さい。
+4 corners2color
+?pm3d corners2color
+?set pm3d corners2color
+?corners2color
+=mean
+=geomean
+=harmean
+=median
+=min
+=max
+=rms
+ pm3d 曲面の各四角形の色は、その 4 つの頂点の色の値に基づいて割り当てら
+ れます。<option> は 'mean' (デフォルト)、'geomean', 'harmean', 'rms',
+ 'median' で、曲面のカラーの平滑化に幾つかの種類を与え、'min','max' は
+ それぞれ最小値、最大値を選択します。これらは鋭敏な、あるいは急激なピー
+ ク値を持つようなピクセルイメージや色地図を作るときには必要ありません。
+ そのような場合には、むしろオプション 'c1', 'c2', 'c3', 'c4' を使って、
+ 四角形の色の割当にただ一つの角の z 座標を使うようにすればいいでしょう。
+ どの角が 'c1' に対応するのかを知るためには何回か実験してみる必要がある
+ でしょう。その向きは描画の方向に依存しています。
+ pm3d アルゴリズムは、カラー曲面を入力データ点の範囲の外には描かないの
+ で、オプション 'c<j>' は、格子の 2 つのへりに沿ったピクセルが、どの四
+ 角形の色にも寄与しない、という結果をもたらします。例えば、pm3d アルゴ
+ リズムを 4x4 のデータ点の格子に適用するスクリプト `demo/pm3d.dem` (是
+ 非見てください) では、(4-1)x(4-1)=9 色しかない長方形が生成されます。
+4 border
+?set pm3d hidden3d
+?pm3d hidden3d
+?set pm3d border
+?pm3d border
+ オプション `set pm3d border {line-properties}` は、各四角形の境界線を、
+ 四角形が描画されてあるように描画します。通常これは、擬似的な隠線処理を
+ 行うために、オプション `depthorder` とともに使用します。pm3d グラフで
+ は、大域的なオプション `set hidden3d` は何の効果も生まないことに注意し
+ てください。デフォルトの線の属性 (色、幅) を、キーワード border の後ろ
+ にオプションとして後ろにつけます。そのデフォルト値は、その後の splot
+ コマンドで変更できます。
+
+ 推奨する使用例:
+
+       set pm3d at s depthorder border lw 0.2 lt black
+       unset hidden3d
+       unset surf
+       splot x*x+y*y linecolor rgb "blue"   # こうしないと黒
+
+4 fillcolor
+?pm3d fillcolor
+      splot FOO with pm3d fillcolor <colorspec>
+
+ 描画スタイル `with pm3d` は、splot コマンド上で fillcolor 追加オプショ
+ ンを受けつけます。その指定は、pm3d 曲面全体に適用されます。以下参照:
+ `colorspec`。たいていの fillcolor 指定では単一色の単色塗りになりますが
+ 曲面の表裏の要素を区別するための光源モデルが存在しない場合は見た目を解
+ 釈するのが難しいでしょう。以下参照: `pm3d lighting`。
+
+ 2,3 特別な例を紹介します。`with pm3d fillcolor palette` は、デフォルト
+ の pm3d のパレットベースの配色と全く同じ結果を生成しますので、役に立つ
+ オプションではありません。
+ `with pm3d fillcolor linestyle N` は多少意味があります。これは、
+ gnuplot の `hidden3d` モードを使った場合の配色の仕組みと同様、pm3d 曲
+ 面の上側と下側に異なる色を割り当てる変種です。線種 N を上側の曲面に、
+ 線種 N+1 を下側の曲面に使用します。「上側」と「下側」は、走査 (scan)
+ 順序に依存しますので、`pm3d scansbackward` と `pm3d scansforward` では
+ 配色が逆になることに注意してください。この配色オプションは、
+ `pm3d depthorder` とでは最適に機能しますが、それは残念ながら走査順序の
+ 制御を許しませんので、代わりに線種 N と N+1 で定義される色を入れ替えな
+ いといけないかもしれません。
+4 interpolate
+?set pm3d interpolate
+?pm3d interpolate
+ オプション `interpolate m,n` は、より細かな網目を作るために格子点間を
+ 補間します。データ描画に対しては、これは色の曲面を滑らかにし、その曲面
+ の尖りを補正します。関数描画に対しては、この補間はほとんど意味はありま
+ せんから、関数描画の場合は普通 `samples` や `isosamples` を使って標本
+ 数を増加させるのがいいでしょう。
+
+ 正の m, n に対しては各四角形、または三角形は、それぞれの方向に m 回、
+ n 回補間されます。負の m, n では補間の頻度は、少なくとも |m|, |n| 点が
+ 描画されるように選択されます。これは特別な格子関数と見なすことができま
+ す。
+
+ 注意: `interpolate 0,0` は、自動的に最適な補間曲面点数を選択します。
+
+ 注意: corners2color で幾何平均 (geomean) のような非線形評価が設定され
+ ていたとしても、現在の色の補間は常に線形補間で行われます。
+4 非推奨なオプション
+?set pm3d deprecated_options
+?pm3d deprecated_options
+?set pm3d map
+?pm3d map
+?map
+ 非推奨なオプション `set pm3d map` は、以下と同等です。
+ `set pm3d at b; set view map; set style data pm3d; set style func pm3d;`
+
+ 非推奨なオプション `set pm3d hidden3d N` は、以下と同等です。
+ `set pm3d border ls N`
 3 pointinterval の箱サイズ (pointintervalbox)
 ?commands set pointintervalbox
 ?set pointintervalbox
@@ -12523,6 +13424,8 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 
  コマンド `print` の対象は名前付きデータブロックでも構いません。データ
  ブロック名は '$' で始まります。以下参照: `inline data`。
+ データブロックへ文字列を出力する場合、改行文字が入っていると、それは
+ 複数のデータブロック行を生成するように展開されます (仕様の変更)。
 3 PostScript 定義ファイルパス (psdir)
 ?commands set psdir
 ?commands show psdir
@@ -12562,10 +13465,6 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  `rgbimage` や `rgbalpha` でのグラフの色成分の生成に使うデータ値を、
  [0:1] の範囲の実数値であるとみなします。`unset rgbmax` は、それをデフ
  ォルトの整数値の範囲 [0:255] に戻します。
-
- 警告: このコマンドは試験段階です。詳細は変更する可能性があります。
- 特に、gnuplot の将来の版では、rgbmax は大域的な設定ではなく、むしろフ
- ァイル毎、あるいは plot 毎に適切に設定される形で実装されるでしょう。
 3 rlabel
 ?commands set rlabel
 ?rlabel
@@ -12703,6 +13602,19 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 
  グラフの高さを横幅の 2 倍にします:
        set size ratio 2
+3 クモの巣グラフ (spiderplot)
+?set spiderplot
+ コマンド `set spiderplot` は、座標の解釈を極座標に切り替え、各データ点
+ は、動径軸に沿った位置に割り当てられます。paxis 1 は通常鉛直向きで、2
+ から N までの軸は、時計回りに等間隔に配置されます。このコマンドは、描
+ 画の前に発行しなければなりません。これは、グラフに以下と同様の効果も追
+ 加します。
+      set style data spiderplot
+      unset border
+      unset tics
+      set key noautotitle
+      set size ratio 1.0
+ 描画語にこれらを元の状態に復帰するには、`reset` を使用してください。
 
 3 描画スタイル設定 (style)
 ?set style
@@ -12730,7 +13642,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
        set style histogram <histogram style options>
        set style line <n> <linestyle>
        set style rectangle <object options> <linestyle> <fillstyle>
-       set style textbox {opaque|transparent} {{no}border} {fillcolor}
+       set style textbox {<n>} {opaque|transparent} {{no}border} {fillcolor}
 
 4 矢印スタイル設定 (set style arrow)
 ?commands set style arrow
@@ -12773,7 +13685,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  つの矢先がついています。`heads` の指定で線分の両端に矢先が描かれます。
 
  矢先の大きさは `size <length>,<angle>` または
- `size <length>,<angle>,<backangle>` で制御できます。`<length>` は矢先
+ `size <length>,<angle>,<backangle>` で変更できます。`<length>` は矢先
  の各枝の長さで、`<angle>` は矢先の枝と矢軸がなす角度 (単位は度) です。
  `<length>` の単位は x 軸と同じですが、それは `<length>` の前に `first`,
  `second`, `graph`, `screen`, `character` をつけることで変更できます。
@@ -12850,9 +13762,10 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  以下のようにします。
        set style boxplot fraction 0.95
 
- 箱ひげの範囲の外にある任意の点は、outliers と見なされます。デフォルト
- ではそれらはひとつひとつ円 (pointtype 7) で描かれますが、オプション
- `nooutliers` はこれを無効にします。
+ 箱ひげの範囲の外にある任意の点は、outliers (孤立した標本値) と見なされ
+ ます。デフォルトではそれらをひとつひとつ円 (pointtype 7) で描きますが、
+ オプション `nooutliers` はこれを無効にします。
+ 描画されない outliers は、autoscaling には影響を与えません。
 
  デフォルトでは boxplot は candlesticks と似たスタイルで描画しますが、
  financebars と似たスタイルで描画するためのオプションもあります。
@@ -12910,7 +13823,10 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  コマンド `set style fill` は、boxes, histograms, candlesticks,
  filledcurves での描画における描画要素のデフォルトのスタイルの設定に使
  われます。このデフォルトは、個々の描画に塗り潰しスタイル (fillstyle)
- を指定することで上書きできます。以下参照: `set style rectangle`。
+ を指定することで上書きできます。
+
+ `set obj` で生成する長方形 (rectangle) の塗り潰しスタイルには、別のデ
+ フォルトがあることに注意してください。 以下参照: `set style rectangle`。
 
  書式:
        set style fill {empty
@@ -12918,9 +13834,10 @@ C 下記の以下参照: オプション `positive`, `negative`)。
                        | {transparent} pattern {<n>}}
                       {border {lt} {lc <colorspec>} | noborder}
 
- デフォルトの塗りつぶしスタイル (fillstyle) は `empty` です。
+ オプション `empty` は、塗り潰し領域を塗り潰しません。これがデフォルト
+ です。
 
- オプション `solid` は、出力形式がサポートしている場合、その色でのベタ
+ オプション `solid` は、出力形式がサポートしている場合、その色での単色
  塗りを行います。パラメータ <density> は塗りつぶし色の強さを表していて
  <density> が 0.0 なら箱は空、<density> が 1.0 なら箱はその内部は現在の
  線種と完全に同じ色で塗られます。出力形式によっては、この強さを連続的に
@@ -12933,8 +13850,6 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  バに依存します。塗りつぶしの boxes スタイルで複数のデータ集合を描画す
  る場合そのパターンは、複数の曲線の描画における線種の周期と同様、有効な
  パターンを、パターン <n> から始めて周期的に利用します。
-
- オプション `empty` は、箱を塗りつぶしませんが、これがデフォルトです。
 
 ?fillcolor
 ?fc
@@ -12972,8 +13887,8 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?set style fill transparent
 ?fillstyle transparent
 ?transparent
- いくつかの出力形式は、塗りつぶし領域の `transparent` (透明化) 属性をサ
- ポートしています。transparent solid の領域塗りつぶしでは、`density`
+ いくつかの出力形式は、単色塗り領域の `transparent` (透明化) 属性をサポ
+ ートしています。transparent solid の領域塗りつぶしでは、`density`
  (密度) パラメータはアルファ値として使用されます。つまり、密度 0 は完全
  な透明を、密度 1 は完全な不透明を意味します。transparent pattern の塗
  りつぶしでは、パターンの背景が完全な透明か完全な不透明のいずれかです。
@@ -13191,7 +14106,8 @@ C 下記の以下参照: オプション `positive`, `negative`)。
      set style rectangle back fc rgb "white" fs solid 1.0 border lt -1
      set style rectangle fc linsestyle 3 fs pattern 2 noborder
 
- デフォルトの設定は、背景色での塗り潰しで、境界は黒になっています。
+ デフォルトの設定は、背景色での単色塗り (solid fill) で、境界は黒になっ
+ ています。
 
 4 楕円スタイル指定 (set style ellipse)
 ?commands set style ellipse
@@ -13235,6 +14151,34 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 
  楕円の object の定義に関しては以下も参照: `set object ellipse`。2 次元
  の描画スタイルに関しては以下参照: `ellipses`。
+4 平行座標スタイル指定 (set style parallelaxis)
+?commands set style parallelaxis
+?set style parallelaxis
+?show style parallelaxis
+
+ 書式:
+       set style parallelaxis {front|back} {line-properties}
+
+ これは、`with parallelaxes` グラフの垂直軸を書く際の線種とレイヤーを指
+ 定します。以下参照: `with parallelaxes`, `set paxis`。
+4 クモの巣グラフスタイル指定 (set style spiderplot)
+?commands set style spiderplot
+?set style spiderplot
+
+ 書式:
+         set style spiderplot
+                   {fillstyle <fillstyle-properties>}
+                   {<line-properties> | <point-properties>}
+ このコマンドは、クモの巣グラフ (spider plot) のデフォルトの見た目を制
+ 御します。塗り潰し、線分、点の属性は、plot コマンドの最初の要素で変更
+ できます。全体的なグラフの見た目は、`set grid spiderplot` などの他の設
+ 定の影響も受けます。以下も参照: `set paxis`、`spiderplot`。
+ 例:
+      # デフォルトのクモの巣グラフを太い境界で塗り潰しなしの多角形に
+      set style spiderplot fillstyle empty border lw 3
+      # 以下は各軸に円 (pt 6) を追加する
+      plot for [i=1:6] DATA pointtype 6 pointsize 3
+
 4 文字列ボックススタイル指定 (set style textbox)
 ?commands set style textbox
 ?commands show style textbox
@@ -13244,16 +14188,28 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?textbox
 ?boxed
 
- 書式: set style textbox {opaque|transparent}
-                         {{no}border {<bordercolor>}}{linewidth <lw>}
-                         {fillcolor <color>}
-                         {margins <xmargin>,<ymargin>}
+ 書式:
+         set style textbox {<boxstyle-index>}
+                   {opaque|transparent} {fillcolor <color>}
+                   {{no}border {<bordercolor>}}{linewidth <lw>}
+                   {margins <xmargin>,<ymargin>}
 
  このコマンドは、属性 `boxed` による label の表示を制御します。箱付き文
  字列をサポートしない出力形式はこのスタイルを無視します。
- 注意: 現在の実装は試験的で、仕様は変更されるかもしれません。
- いくつかの出力形式 (svg, latex) での実装は不完全です。
+ 注意: いくつかの出力形式 (svg, latex) での実装は不完全です。
  また、ほとんどの出力形式は、回転した文字列の箱付けが正しくできません。
+
+ 番号付きの textbox スタイルを 3 種類定義できます。boxstyle 番号 <bs>
+ を指定しないと、デフォルトスタイル (番号なし) を変更します。
+ 例:
+
+      # デフォルトのスタイルは、黒の境界線のみ
+      set style textbox transparent border lc "black"
+      # スタイル 2 (bs 2) を明るい青背景で境界なしに
+      set style textbox 2 opaque fc "light-cyan" noborder
+      set label 1 "I'm in a box" boxed
+      set label 2 "I'm blue" boxed bs 2
+
 3 曲面描画 (surface)
 ?commands set surface
 ?commands unset surface
@@ -13295,15 +14251,14 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  の値の複数列からなる表形式のテキスト出力を行ないます。フラグ文字 <frag>
  は、その点が有効な範囲内にある場合は "i"、範囲外の場合は "o"、未定義値
  (undefined) の場合は "u" です。データの書式は、軸の刻みの書式 (以下参
- 照: `set format`) によって決まります。列は、デフォルトでは空白区切りで
- す。表データを CSV 形式で書き出す方法の詳細は、以下参照: `with table`。
- これは、等高線を生成し、それを再利用のために保存したいときに便利です。
- この方法は、補間されたデータを保存するのにも使うことができます (以下参
- 照: `set samples`, `set dgrid3d`)。
+ 照: `set format`) によって決まり、列は一つの空白で区切られます。これは、
+ 等高線を生成し、それを再利用のために保存したいときに便利です。この方法
+ は、補間されたデータを保存するのにも使うことができます (以下参照:
+ `set samples`, `set dgrid3d`)。
 
  書式:
        set table {"outfile" | $datablock} {append}
-                 {separator {whitespace|tab|comma|"<char>"}
+                 {separator {whitespace|tab|comma|"<char>"}}
        plot <whatever>
        unset table
 
@@ -13322,7 +14277,6 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 4 plot with table
 ?plot with table
 ?with table
-?csv
  以下の説明は、特別な描画スタイル `with table` にのみ適用されます。
 
  表データに変換される入力データに対する描画スタイルに依存する処理 (平滑
@@ -13352,6 +14306,15 @@ C 下記の以下参照: オプション `positive`, `negative`)。
       set table "tab.csv" separator comma
       plot <foo> using 1:2:3:4 with table
 
+ [試験段階の機能] 表データ化のためにデータ点の部分集合のみを選択するには
+ 入力フィルタ条件 (`if <expression>`) をコマンドの最後に指定することがで
+ きます。その入力フィルタは、出力はされないデータ列も参照できることに注
+ 意してください。この機能は、gnuplot のリリース版が現れる前に大幅に変更
+ される可能性があります。
+
+      plot <file> using 1:2:($4+$5) with table if (strcol(3) eq "Red")
+      plot <file> using 1:2:($4+$5) with table if (10. < $1 && $1 < 100.)
+      plot <file> using 1:2:($4+$5) with table if (filter($6,$7) != 0)
 3 出力形式 (terminal)
 ?commands set terminal
 ?commands show terminal
@@ -13434,6 +14397,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?commands set tics
 ?commands unset tics
 ?commands show tics
+?set tics scale
 ?set tics
 ?unset tics
 ?show tics
@@ -13569,16 +14533,14 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?set timefmt
 ?show timefmt
 ?timefmt
- このコマンドは、データが日時の形式になっている場合に、その時系列データ
- に適用されます。これはコマンド `set *data time` も与えられていないと意
- 味がありません。
+ このコマンドは、日時データの入力で使用するデフォルトの書式を設定します。
+ 以下参照: `set xdata time`, `timecolumn`。
 
  書式:
        set timefmt "<format string>"
        show timefmt
 
- 文字列引数 (<format string>) は `gnuplot` に日時データをデータファイル
- からどのように読むかを指示します。有効な書式は以下の通りです:
+ `timefmt` と `timecolumn` の両方で有効な書式は以下の通りです:
 
 @start table - まずは対話型テキスト形式
        書式         説明
@@ -13593,6 +14555,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
        %S           何秒 (出力では 0--60 の整数、入力では実数)
        %b           月名 (英語) の 3 文字省略形
        %B           月名 (英語)
+       %p           2 文字の am AM pm PM のいずれか
 #\begin{tabular}{|cl|} \hline
 #\multicolumn{2}{|c|}{時系列データ書式指定子}\\
 #\hline \hline
@@ -13608,6 +14571,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 #\verb@%S@ & 何秒 (出力では 0--60 の整数、入力では実数)\\
 #\verb@%b@ & 月名 (英語) の 3 文字省略形 \\
 #\verb@%B@ & 月名 (英語) \\
+#\verb@%p@ & 2 文字の am AM pm PM のいずれか \\
 %c l .
 %書式@説明
 %_
@@ -13622,6 +14586,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 %%S@何秒 (出力では 0--60 の整数、入力では実数)
 %%b@月名 (英語) の 3 文字省略形
 %%B@月名 (英語)
+%%p@2 文字の am AM pm PM のいずれか
 @end table
 
 
@@ -13645,6 +14610,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ^<tr>    <td><tt>%S</tt></td>    <td>何秒 (出力では 0&ndash;60 の整数、入力では実数)</td></tr>
 ^<tr>    <td><tt>%b</tt></td>    <td>月名 (英語) の 3 文字省略形</td></tr>
 ^<tr>    <td><tt>%B</tt></td>    <td>月名 (英語)</td></tr>
+^<tr>    <td><tt>%p</tt></td>    <td>2 文字の am AM pm PM のいずれか</td></tr>
 ^</tbody>
 ^</table>
 
@@ -13673,6 +14639,9 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  2 桁の西暦を %y で読む場合、69-99 は 2000 年未満、00-68 は 2000 年以後
  と見なします。注意: これは、UNIX98 の仕様に合わせたものですが、この慣
  例はあちこちで違いがあるので、2 桁の西暦値は本質的にあいまいです。
+
+ 書式 %p が "am" か "AM" を返す場合、12 時は 0 時と解釈します。
+ 書式 %p が "pm" か "PM" を返す場合、12 未満の時刻には 12 追加します。
 
  他の情報については、以下も参照: `set xdata`, `time/date`。
 
@@ -13734,9 +14703,15 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?set trange
 ?show trange
 ?trange
- コマンド `set trange` は、媒介変数モード、あるいは極座標モードでの x,y
- の値を計算するのに使われる媒介変数の範囲を設定します。詳細は、以下参照:
- `set xrange`。
+ 書式:    set trange [tmin:tmax]
+ 媒介変数 t の範囲は、以下の 3 つの状況で有効です。
+ 1) 媒介変数モードでは、これがコマンド `plot` の両方の生成関数の標本範
+    囲を制限します。以下参照: `set parametric`, `set samples`。
+ 2) 極座標モードでは、これがコマンド `plot` の偏角変数θの範囲を制限、
+    または定義します。以下参照: `polar`。
+ 3) `plot` または `splot` コマンドでは、疑似ファイル "+" による 1 次元
+    データの標本化に使用します。以下参照: `sampling 1D`,
+    `special-filenames`。
 3 ttics
 ?commands set ttics
 ?commands show ttics
@@ -13761,14 +14736,17 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?set urange
 ?show urange
 ?urange
- `set urange` と `set vrange` は、`splot` の媒介変数モードで x,y,z の値
- を計算するのに使われる媒介変数の範囲を設定します。詳細は、以下参照:
- `set xrange`。
+ 書式:     set urange [umin:umax]
+ 媒介変数 u と v の範囲は、以下の 2 つの状況で有効です。
+ 1) 媒介変数モードの `splot`。以下参照: `set parametric`,
+    `set isosamples`。
+ 2) `plot` または `splot` コマンドでは、疑似ファイル "++" による 2 次元
+    標本化データの生成に使用します。以下参照: `sampling 2D`。
 3 variables
 ?commands show variables
 ?show variables all
 ?show variables
- `show variables` コマンドはユーザ定義変数と内部変数の現在の値の一覧を
+ コマンド `show variables` はユーザ定義変数と内部変数の現在の値の一覧を
  表示します。gnuplot は、GPVAL_, MOUSE_, FIT_, TERM_ で始まる名前を持つ
  変数を内部で定義しています。
 
@@ -13790,6 +14768,38 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  `long` オプションを与えると、さらにオペレーティングシステム、`gnuplot`
  インストール時のコンパイルオプション、ヘルプファイルの置き場所、そして
  (再び) 有用なメールアドレスを表示します。
+3 vgrid
+?commands set vgrid
+?set vgrid
+?unset vgrid
+?show vgrid
+?vgrid
+ 書式:
+      set vgrid $gridname {size N}
+      unset vgrid $gridname
+      show vgrid
+
+ 指定した名前付き格子 $gridname が既に存在していれば、こえはそれを有効
+ にし、これに続く `vfill` と `voxel` の操作で使えるようにします。サイズ
+ を新たに指定した場合、存在するデータを 0 で埋めた N x N x N 格子に置き
+ 換えます。その名前の格子がまだない場合は、N x N x N 格子 (デフォルトは
+ N=100) の領域をメモリに割り当て、その中身を 0 にし、有効にします。格子
+ 名は、'$' から始めなければいけないことに注意してください。
+
+ `show vgrid` は、現在定義済みのボクセル格子すべての一覧を表示します。
+ 出力例:
+       $vgrid1: (active)
+                size 100 X 100 X 100
+                vxrange [-4:4]  vyrange[-4:4]  vzrange[-4:4]
+                non-zero voxel values:  min 0.061237 max 94.5604
+                number of zero voxels:  992070   (99.21%)
+
+ `unset vgrid $gridname` は、そのボクセル格子に関係するすべてのデータ領
+ 域をメモリから開放します。そのデータ領域は、`reset session` でも開放さ
+ れます。
+ 関数 `voxel(x,y,z)` は、その座標に一番近い有効な格子点の値を返します。
+ 以下も参照: `splot voxel-grids`。
+
 3 視線方向 (view)
 ?commands set view
 ?commands show view
@@ -13806,6 +14816,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  書式:
        set view <rot_x>{,{<rot_z>}{,{<scale>}{,<scale_z>}}}
        set view map {scale <scale>}
+       set view projection {xy|xz|yz}
        set view {no}equal {xy|xyz}
        set view azimuth <angle>
        show view
@@ -13860,15 +14871,73 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  れます。
 
  以下も参照: `set xyplane`。
+4 projection
+?set view projection
+?view projection
+?projection
+ 書式:
+      set view projection {xy|xz|yz}
+ 3 次元グラフの視角を回転し、主平面 xy, xz, yz のいずれかがグラフの平面
+ に乗るようにします。軸の目盛りとラベルの配置はそれに従って調整され、そ
+ れに垂直な第 3 軸の目盛りとラベルは無効になります。そのグラフは、'plot'
+ が同じ軸の範囲で生成するものとほぼ一致するサイズにスケール変換します。
+ `set view projection xy` は、`set view map` と同じです。
 3 vrange
 ?commands set vrange
 ?commands show vrange
 ?set vrange
 ?show vrange
 ?vrange
- コマンド `set urange` と `set vrange` は、`splot` の媒介変数 (パラメー
- タ) モードで x, y, z の値を計算するのに使われる媒介変数の範囲を設定し
- ます。 詳細は、以下参照: `set xrange`。
+ 書式:     set vrange [vmin:vmax]
+ 媒介変数 u と v の範囲は、以下の 2 つの状況で有効です。
+ 1) 媒介変数モードの `splot`。以下参照: `set parametric`,
+    `set isosamples`。
+ 2) `plot` または `splot` コマンドでは、疑似ファイル "++" による 2 次元
+    標本化データの生成に使用します。以下参照: `sampling 2D`。
+3 vxrange
+?commands set vxrange
+?set vxrange
+?vxrange
+ 書式:      set vxrange [vxmin:vxmax]
+
+ これは、現在有効なボクセル格子が占める x 座標の範囲を設定します。ボク
+ セル格子の他の 2 つの方向用に、これと同様のコマンド `set vyrange`,
+ `set vzrange` があります。最初の `vclear`, `vfill`, `voxel(x,y,z) = `
+ のコマンドの前に明示的な範囲が設定されていなかった場合、vmin と vmax
+ は現在の `xrange` の範囲をコピーします。
+3 vyrange
+?commands set vyrange
+?set vyrange
+?vyrange
+ 以下参照: `set vxrange`
+3 vzrange
+?commands set vzrange
+?set vzrange
+?vzrange
+ 以下参照: `set vxrange`
+3 walls
+?commands set walls
+?commands show walls
+?set walls
+?show walls
+?unset walls
+?walls
+ 書式:
+      set walls
+      set wall {x0|y0|z0|x1|y1} {<fillstyle>} {fc <fillcolor>}
+
+Ffigure_walls
+ `splot` が描く 3 次元曲面は、x, y, z 軸の範囲とは無関係に正規化された
+ 単位立方体の中に置きます。そしてこの立方体の境界壁は、グラフ座標の
+ x == 0 や x == 1 等の平面となります。コマンド `set walls` は、これらの
+ 壁を x0, y0, z0 を、単色塗りの曲面として描画します。デフォルトではこれ
+ らの壁は、半透明 (fillstyle transparent solid 0.5) とします。このコマ
+ ンドでどの壁を描画するか、そして個別の色や個別の塗り潰しスタイル
+ (fillstyle) をカスタマイズできます。壁の描画を有効にする場合は、
+ `set xyplane 0` も設定するといいでしょう。
+ 例:
+
+      set wall z0 fillstyle solid 1.0 fillcolor "gray"
 3 x2data
 ?commands set x2data
 ?commands show x2data
@@ -14109,6 +15178,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?commands show xrange
 ?set xrange
 ?show xrange
+?set range
 ?writeback
 ?restore
 ?xrange
@@ -14925,6 +15995,7 @@ C 度の記号は set encoding locale で出るようになると。
              {<iteration>}
              <function> | {{<file name> | <datablock name>}
                            {datafile-modifiers}}
+                        | <voxelgridname>
                         | keyentry
              {<title-spec>} {with <style>}
              {, {definitions{,}} <function> ...}
@@ -14934,6 +16005,13 @@ C 度の記号は set encoding locale で出るようになると。
  タを処理します。データファイル名は、通常引用符で囲んだ文字列として与え
  ます。関数は 1 本の数式ですが、媒介変数モード (parametric) では 3 つの
  数式の組として与えます。
+
+ バージョン 5.4 での新しい機能は、`splot` でボクセルデータの操作ができ
+ ることです。以下参照: `voxel-grids`, `set vgrid`, `vxrange`。有効なボ
+ クセル格子データは、スタイル `with dots`, `with points`,
+ `with isosurface` のいずれかを使って描画できます。ボクセル格子データ値
+ は、これら以外の描画スタイルでも `using` 指定を使えば参照でき、例えば
+ 色を割り当てるなどに利用できます。
 
  デフォルトでは、`splot` は描画されるデータの下に完全な xy 面を描きます。
  z の一番下の目盛りと xy 平面の位置関係は `set xyplane` で変更できます。
@@ -15084,7 +16162,6 @@ C 度の記号は set encoding locale で出るようになると。
          :      :      :      :   ...    :
 
  これらは以下のような 3 つの数字の組に変換されます:
-
        <x0> <y0> <z0,0>
        <x0> <y1> <z0,1>
        <x0> <y2> <z0,2>
@@ -15102,8 +16179,8 @@ C 度の記号は set encoding locale で出るようになると。
 ?matrix every
  キーワード `every` は、matrix データに対して使用すると特別な意味を持ち
  ます。データの点やブロックに適用するのでなく、データの行、列に適用しま
- す。matrix の行と列は、最初に 0 から番号付けされていますので、第 N 行
- は (N+1) 番目の行であることに注意してください。
+ す。matrix データの行と列の番号は、0 から始まり、よって番号 N の列は、
+ (N+1) 番目であることに注意してください。
  書式:
        plot 'file' every {<column_incr>}
                            {:{<row_incr>}
@@ -15112,9 +16189,9 @@ C 度の記号は set encoding locale で出るようになると。
                                  {:{<end_column>}
                                    {:<end_row>}}}}}
  例:
-       plot 'file' matrix every :::N::N   # 第 N 行のすべての値を描画
+       plot 'file' matrix every :::N::N   # N 番の行のすべての値を描画
        plot 'file' matrix every ::3::7    # すべての行の 3-7 列を描画
-       plot 'file' matrix every ::3:0:7:4 # [3,0] と [7,4] 枠の部分行列
+       plot 'file' matrix every ::3:0:7:4 # [3,0], [7,4] 枠の部分行列
 5 examples
 ?commands plot datafile matrix examples
 ?commands splot datafile matrix examples
@@ -15251,6 +16328,34 @@ C 度の記号は set encoding locale で出るようになると。
  等高線は曲面の上に表示することもできますし、底面に射影することもできま
  す。底面への射影は、ファイルに書き出すこともでき、そしてそれを `plot`
  で再び読み込んで `plot` のより強い整形能力を生かすこともできます。
+3 ボクセル格子データ (voxel-grid)
+?commands splot voxel-grid
+?splot voxel-grids
+?voxel-grids
+ 書式:
+      splot $voxelgridname with {dots|points} {above <threshold>} ...
+      splot $voxelgridname with isosurface {level <threshold>} ...
+
+ ボクセルデータは、指定した閾値 (threshold; デフォルトは 0) よりも大き
+ い値の個々のボクセルに印を付けるように、with dots か with points で描
+ 画できます。色、点種、線幅の属性は、通常と同様に追加指定できます。
+
+ 多くの視方向に対して、ボクセル格子点は、ディスプレイ上で互いを隠したり
+ モアレを生成したりします。それらの副作用は、jitter を導入してドットや
+ 点を実際のボクセル格子座標からランダムにずらすことで避けることが可能で
+ す。以下参照: `set jitter`。
+
+ 密なボクセル格子は、`pointinterval` 属性 (省略形 `pi`) を使うことで、
+ 点の数を減らすよう標本化レベルを下げることが可能です。
+      splot $vgrid with points pointtype 6 pointinterval 2
+
+ `with isosurface` は、指定された閾値より大きいボクセル全体を包む、3 次
+ 元モザイク型曲面を生成します。この曲面は、閾値それ自体を通過するよう、
+ 線形補間により調整されて配置されます。
+
+ 以下参照: `set vgrid`, `vfill`。
+ 以下のデモも参照してください: `vplot.dem`, `isosurface.dem`。
+
 2 stats (簡単な統計情報)
 ?commands stats
 ?stats
@@ -15271,30 +16376,34 @@ C 度の記号は set encoding locale で出るようになると。
 
  画面出力に加え、gnuplot は個々の統計情報を 3 つの変数グループに保存し
  ます。
- 1 番目の変数グループは、どんなデータが並んでいるかを示します:
+ 1 番目の変数グループは、どんなデータが並んでいるかを示しますが、先頭行
+ の配列は、`set datafile columnheaders` が有効な場合にのみ作成されます:
 @start table
-      STATS_records           # 範囲内のデータ行の総数 (N)
+      STATS_records           # 範囲内のデータ行の総数 N
       STATS_outofrange        # 範囲外として除かれた行数
       STATS_invalid           # 無効/不完全/欠損データ行の総数
       STATS_blank             # 空行の総数
       STATS_blocks            # ファイル内のデータの index ブロック数
       STATS_columns           # データ先頭行の列数
+      STATS_column_header     # 先頭行に見つかった文字列を保持する配列
 #\begin{tabular}{|lcl|} \hline
-#\verb@STATS_records@    & $~~N~~$ &  範囲内のデータ行の総数 \\
-#\verb@STATS_outofrange@ & $~~~~~$  &  範囲外として除かれた行数 \\
-#\verb@STATS_invalid@    & $~~~~~$  &  無効/不完全/欠損データ行の総数 \\
-#\verb@STATS_blank@      & $~~~~~$  &  空行の総数 \\
-#\verb@STATS_blocks@     & $~~~~~$  &  ファイル内のデータの index ブロック数 \\
-#\verb@STATS_columns@    & $~~~~~$  &  データ先頭行の列数 \\
+#\verb@STATS_records@      & $~~N~~$  &  範囲内のデータ行の総数 $N$ \\
+#\verb@STATS_outofrange@   & $~~~~~$  &  範囲外として除かれた行数 \\
+#\verb@STATS_invalid@      & $~~~~~$  &  無効/不完全/欠損データ行の総数 \\
+#\verb@STATS_blank@        & $~~~~~$  &  空行の総数 \\
+#\verb@STATS_blocks@       & $~~~~~$  &  ファイル内のデータの index ブロック数 \\
+#\verb@STATS_columns@      & $~~~~~$  &  データ先頭行の列数 \\
+#\verb@STATS_column_header@& $~~~~~$  &  先頭行に見つかった文字列を保持する配列 \\
 %l l .
 %変数@説明
 %_
-%STATS_records@範囲内のデータ行の総数
+%STATS_records@範囲内のデータ行の総数 N
 %STATS_outofrange@範囲外として除かれた行数
 %STATS_invalid@無効/不完全/欠損データ行の総数
 %STATS_blank@空行の総数
 %STATS_blocks@ファイル内のデータの index ブロック数
 %STATS_columns@データ先頭行の列数
+%STATS_column_header@先頭行に見つかった文字列を保持する配列
 @end table
 
  2 番目の変数グループは、1 つの列の、範囲内のデータの性質を示します。こ
@@ -15406,21 +16515,20 @@ C 度の記号は set encoding locale で出るようになると。
 %STATS_pos_max_y@y の最大値を与える x 座標
 @end table
 
- `matrix` が指定されると、全ての行列要素がその解析の対象になります。そ
- の行列のサイズは、変数 STATS_size_x と STATS_size_y に保存されます。
-
-=columnheader
- 2 つ以上のファイルやデータ列からの統計情報を並列に扱うことができれば便
- 利ですので、変数のデフォルトの接頭辞である "STATS" を、オプション
- `name` でユーザが指定する文字列に置き換えることができるようになってい
- ます。例えば、異なる 2 つのファイルのそれぞれの 2 列目のデータの平均値
- は以下のようにして比較できます:
-      stats "file1.dat" using 2 name "A"
-      stats "file2.dat" using 2 name "B"
-      if (A_mean < B_mean) {...}
- キーワード `columnheader` や関数 `columnheader(N)` により、データファ
- イルの 1 行目から取得した内容により接頭辞を生成することもできます:
-      do for [COL=5:8] { stats 'datafile' using COL name columnheader }
+ キーワード `matrix` は、入力が行列形式であることを指示します (以下参照:
+ `matrix`)。通常の統計情報は、すべての行列要素を考慮して生成します。行
+ 列のサイズは、変数 STATS_size_x, STATS_size_y に保存します。
+@start table
+      STATS_size_x            # 行列の列数
+      STATS_size_y            # 行列の行数
+#\begin{tabular}{|lll|} \hline
+#\verb@STATS_size_x@ &   &  行列の列数 \\
+#\verb@STATS_size_y@ &   &  行列の列数 \\
+%l l .
+%Variable@Description
+%STATS_size_x@行列の列数
+%STATS_size_y@行列の行数
+@end table
 
  STATS_index_xxx で示される添字の値は、plot コマンドの第 0 疑似列 ($0)
  の値に対応し、最初の点は添字は 0、最後の点の添字は N-1 となります。
@@ -15437,8 +16545,25 @@ C 度の記号は set encoding locale で出るようになると。
 ^ </a>
 
  現在のバージョンの gnuplot の `stats` コマンドでは、日時フィールド
- (`set xdata time` や `set ydata time`) がない場合は対数軸のデータも処
- 理できます。この制限は、将来のバージョンで緩和されるでしょう。
+ (`set xdata time` や `set ydata time`) でなければ対数軸のデータも処理
+ できます。この制限は、将来のバージョンで緩和されるでしょう。
+3 接頭辞名 (name)
+?stats name
+?statistics name
+ 2 つ以上のファイルやデータ列からの統計情報を並列に扱うことができれば便
+ 利ですので、変数のデフォルトの接頭辞である "STATS" を、オプション
+ `name` でユーザが指定する文字列に置き換えることができるようになってい
+ ます。例えば、異なる 2 つのファイルのそれぞれの 2 列目のデータの平均値
+ は以下のようにして比較できます:
+      stats "file1.dat" using 2 name "A"
+      stats "file2.dat" using 2 name "B"
+      if (A_mean < B_mean) {...}
+
+=columnheader
+ name として文字列定数を用意する代わりに、キーワード `columnheader` や
+ 関数 `columnheader(N)` により、データファイルの 1 行目から取得した任意
+ の文字列から接頭辞を生成することもできます:
+      do for [COL=5:8] { stats 'datafile' using COL name columnheader }
 
 2 system
 ?commands system
@@ -15569,31 +16694,47 @@ C 度の記号は set encoding locale で出るようになると。
 ?update
  注意: このコマンドは「非推奨」です。代わりに `save fit` を使用してくだ
  さい。
-
- コマンド `update` は、バージョン 5.2 では後方互換性のために残してあり
- ますが、将来は削除する予定です。
-
+2 vclear
+?commands vclear
+?vclear
  書式:
-       update <filename> {<filename>}
+      vclear {$gridname}
+ これは、存在するボクセル格子内のすべてのボクセル値を 0 にリセットしま
+ す。格子名を指定しない場合、現在有効な格子をクリアします。
+2 vfill
+?commands vfill
+?vfill
+=VoxelDistance
+?VoxelDistance
+ 書式:
+      vfill FILE using x:y:z:radius:(<expression>)
 
- このコマンドは、与えられたファイルに保存されている変数を現在の値に更新
- しますが、これらは初期値のファイルと同じ書式でなければいけません。以下
- 参照: `fit`。
+ コマンド `vfill` は、それがグラフを生成する代わりに現在有効なボクセル
+ 格子データを変更する以外は、コマンド `plot` と同様に作用します。入力フ
+ ァイルから読み込んだ各点に対して、その点を含むボクセル、及び中心が
+ (x,y,z) で指定半径 (radius) の球に含まれるその他すべてのボクセルが以下
+ のように増やされます:
+#start
+#b (x,y,z) からそのボクセルの格子座標 (vx,vy,vz) までの距離をユーザ変数
+## VoxelDistance にセットします。
+#b `using` 指定の 5 番目に指定した数式を評価します。この数式は、新しい
+## VoxelDistance の値を使用できます。
+#b voxel(vx,vy,vz) += その数式 <expression> の評価結果
+#end
+ 例:
+      vfill "file.dat" using 1:2:3:(3.0):(1.0)
+ このコマンドは、file.dat 内の各点の半径 3.0 の球の中にあるすべてのボク
+ セル値を 1 増やします。
 
- そのファイルが存在しない場合、現在定義されているすべてのユーザ変数を含
- む新しいファイルを作成しますが、最後の fit 内で使用しなかった変数には
- すべて "#FIXED" と印をつけています。これは、fit 変数の現在の値を後で使
- うために、あるいは終了/中断した当てはめを再実行するために保存しておく
- のに有用です。
+ 例:
+      vfill "file.dat" using 1:2:3:4:(VoxelDistance < 1 ? 1 : 1/VoxelDistance)
+ このコマンドは、各点の 4 列目で決まる半径の円内のすべてのボクセル値を
+ 変更します。各ボクセルに追加される増分値は、データ点からの距離に従って
+ 減少します。
 
- 2 番目のファイル名を指定すると、元のパラメータファイルは変更せずに 2
- 番目のファイルの方に更新された値を書き出します。
-
- そうでなければ、指定したファイルが存在すれば `gnuplot` はそのファイル
- 名に `.old` をつけてファイル名を変更し、指定したファイル名のファイルを
- 新たに開き直します。つまり、"`update 'fred'`" とすると、それは
- "`!rename fred fred.old; update 'fred.old' 'fred'`" としたことと同じこ
- とになります。
+ `vfill` は、現在のボクセル格子の存在する値を常に増加させることに注意し
+ てください。それらの値を 0 にリセットさせるには、`vclear` を使用してく
+ ださい。
 2 While
 ?while
 ?commands while
@@ -15638,21 +16779,6 @@ C 度の記号は set encoding locale で出るようになると。
  `do` や `while` ループの中括弧内でインラインデータ (例: plot '-' ...)
  を使うことはできません。
 
-=gamma
-=bessel
-=timefmt
-=nohidden3d
-
- ガンマ関数とベッセル関数は複素数引数をサポートしていません。
-
- "時刻" として指定された座標は 24 時で折り返します。
-
- 媒介変数の曲線: `nohidden3d` は、全体的な設定である `set hidden3d` を
- 個々のグラフに対して免除するためのオプションですが、これは媒介変数の曲
- 線 (parametric) に対しては機能しません。
- コマンド `plot` 内の繰り返し (iteration) は、媒介変数の曲線に対しては
- 機能しません。
-
  X11 出力形式: UTF-8 フォントの選択が困難です。
  すべての x11 描画ウィンドウに対して、一度には 1 つのカラーパレットのみ
  が有効です。これは、異なるパレットを使用する描画を含んだ multiplot で
@@ -15662,7 +16788,7 @@ C 度の記号は set encoding locale で出るようになると。
  これは Qt のレンダリングモード (Qt の説明書を参照してください) に強く
  依存します。
 
- `raise` と `lower` の機能はあまり当てにできません。
+ コマンド `raise` と `lower` はあまり当てにできません。
 
 2 外部ライブラリ (External libraries)
 ?bugs external_libraries
@@ -15671,22 +16797,16 @@ C 度の記号は set encoding locale で出るようになると。
 =locale
 =internationalization
 =pdf
- 外部ライブラリ GD (PNG/JPEG/GIF ドライバで使用):
+ 外部ライブラリ GD (PNG/JPEG/GIF/sixelgd 出力形式、pixmap で使用):
  バージョン 2.0.33 までの libgd には、Adobe の Symbol フォントの文字の
- マッピングに関するいくつかのバグがありました。また、アンチエイリアスさ
- れた線分がキャンバスの上の角と交わる場合に、ライブラリがセグメンテーシ
- ョンフォルトを引き起すこともありました。
+ マッピングに関するいくつかのバグがありました。
+ 点線-破線パターンは、これらの出力形式ではサポートしていません。
 
- 外部ライブラリ PDFlib (PDF ドライバで使用):
+ 外部ライブラリ PDFlib (pdfcairo ではない PDF terminal で使用):
  gnuplot は libpdf のバージョン 4, 5, 6 のいずれかをリンクできます。し
  かし、これらはバージョンによってパイプされた入出力の処理が違っています
  ので、パイプを使って PDF を出力する gnuplot スクリプトは、PDFlib のあ
  るバージョンでだけしかちゃんと動かないかもしれません。
-
- 外部ライブラリ svgalib (linux, vgadl ドライバで使用):
- これは gnuplot が root に setuid (嫌!) されることを要求しますし、ビデ
- オカードや X11 で使用されるグラフィックドライバに特有の多くのバグがあ
- ります。
 
  国際化 (ロケールの設定):
  gnuplot は、入出力の数、時刻、日付文字列のロケールに依存した書式の制御
@@ -15694,3 +16814,6 @@ C 度の記号は set encoding locale で出るようになると。
  ケールの有効性や、ロケール機能のサポートのレベル (例えば数字の 3 桁毎
  の区切り文字など) などは、あなたのコンピュータが提供する国際化のサポー
  トの度合いに依存します。
+
+ 外部ライブラリ libcerf のバージョン 1.8, 1.9, 1.10 は、voigt 関数の不
+ 正な結果を返すので、使わないでください。

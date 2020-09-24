@@ -1,6 +1,4 @@
 #
-# $Id: makefile.g,v 1.6 2004/04/13 17:23:30 broeker Exp $
-#
 # GNUPLOT Makefile for GRASS, a geographic information system. 
 #
 # To compile, make modifications below (if necessary) then
@@ -38,7 +36,7 @@
 # you compiled the plain (non-GRASS) version of gnuplot.
 #
 # the following is what I use for Solaris 2.3
-REGULAR_FLAGS=-DREADLINE=1 -DNOCWDRC=1 -DPROTOTYPES=1 -DHAVE_STRINGIZE=1 \
+REGULAR_FLAGS=-DREADLINE=1 -DNOCWDRC=1 -DHAVE_STRINGIZE=1 \
 	-DX11=1 -DHAVE_UNISTD_H=1 -DHAVE_TERMIOS_H=1 -DSTDC_HEADERS=1 \
 	-DRETSIGTYPE=void -DGAMMA=lgamma -DHAVE_GETCWD=1 -DHAVE_STRNCASECMP=1 \
 	-DXPG3_LOCALE=1 -DHAVE_SYS_SYSTEMINFO_H=1 -DHAVE_SYSINFO=1 \

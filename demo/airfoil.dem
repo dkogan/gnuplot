@@ -1,6 +1,4 @@
 #
-# $Id: airfoil.dem,v 1.9 2004/09/28 06:06:10 sfeam Exp $
-#
 # This demo shows how to use bezier splines to define NACA four
 # series airfoils and complex variables to define Joukowski
 # Airfoils.  It will be expanded after overplotting in implemented
@@ -150,7 +148,7 @@ set style data lines
 set style function lines
 print  "Joukowski Airfoil using Complex Variables" 
 set title "Joukowski Airfoil using Complex Variables" offset 0,0
-set time
+set timestamp
 set yrange [-.2 : 1.8]
 set trange [0: 2*pi]
 set xrange [-.6:.6]

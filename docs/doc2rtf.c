@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: doc2rtf.c,v 1.16 2007/10/24 00:47:51 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - doc2rtf.c */
 
 /*[
@@ -61,9 +57,9 @@ static char *RCSid() { return RCSid("$Id: doc2rtf.c,v 1.16 2007/10/24 00:47:51 s
 
 static TBOOLEAN debug = FALSE;
 
-void footnote __PROTO((int, char *, FILE *));
-void convert __PROTO((FILE *, FILE *));
-void process_line __PROTO((char *, FILE *));
+void footnote(int, char *, FILE *);
+void convert(FILE *, FILE *);
+void process_line(char *, FILE *);
 
 int
 main (int argc, char **argv)

@@ -1,7 +1,3 @@
-#ifndef lint
-static char *RCSid() { return RCSid("$Id: doc2tex.c,v 1.29 2017/05/13 03:42:05 sfeam Exp $"); }
-#endif
-
 /* GNUPLOT - doc2tex.c */
 
 /*[
@@ -62,12 +58,12 @@ static char *RCSid() { return RCSid("$Id: doc2tex.c,v 1.29 2017/05/13 03:42:05 s
 #include "stdfn.h"
 #include "doc2x.h"
 
-void init __PROTO((FILE *));
-void convert __PROTO((FILE *, FILE *));
-void process_line __PROTO((char *, FILE *));
-void section __PROTO((char *, FILE *));
-void puttex __PROTO((char *, FILE *));
-void finish __PROTO((FILE *));
+void init(FILE *);
+void convert(FILE *, FILE *);
+void process_line(char *, FILE *);
+void section(char *, FILE *);
+void puttex(char *, FILE *);
+void finish(FILE *);
 
 static TBOOLEAN intable = FALSE;
 static TBOOLEAN verb = FALSE;
@@ -274,8 +270,8 @@ process_line( char *line, FILE *b)
 	                        inhref = TRUE;
 				in_internal_href = FALSE;
                                 if (strstr(line,"</a>") == NULL){
-				   // To always place urls on a separate line
-                                   // fputs("\\par\\hskip2.7em\\href{",b);
+				   /* To always place urls on a separate line */
+                                   /* fputs("\\par\\hskip2.7em\\href{",b); */
                                    fputs("\\href{",b);
                                 } else {
                                    fputs("\\href{",b);
@@ -551,12 +547,17 @@ puttex( char *str, FILE *file)
 	    }
 	    break;
         case 's':    /* find backquote after 'see' {see `} */
-        case 'S':
+        case 'S':    /* use the quoted text to generate a cross-ref */
             (void) fputc(ch, file);
 	    if ( str[0] == 'e' && str[1] == 'e' && isspace((unsigned char)str[2])){
                 see = TRUE;
             }
             break;
+	case 'c':   /* treat 'controlled using' the same as 'see' */
+            (void) fputc(ch, file);
+	    if (!strncmp( str, "ontrolled using", 15 ))
+		see = TRUE;
+	    break;
         case ')':
         case '.':
             see = FALSE;

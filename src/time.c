@@ -31,15 +31,10 @@
 ]*/
 
 
-/* This module either adds a routine gstrptime() to read a formatted time,
- * augmenting the standard suite of time routines provided by ansi,
- * or it completely replaces the whole lot with a new set of routines
- * which count time relative to the EPOCH date. Default is to use the
- * new routines. Define USE_SYSTEM_TIME to use the system routines, at your
- * own risk. One problem in particular is that not all systems allow
- * the time with integer value 0 to be represented symbolically, which
- * prevents use of relative times.  Also, the system routines do not allow
- * you to read in fractional seconds.
+/* This module provides a set of routines to read or write times using
+ * human-friendly units (hours, days, years, etc).  Unlike similar
+ * ansi routines, these ones support sub-second precision and relative
+ * times.  E.g.   -1.23 seconds is a valid time.
  */
 
 
@@ -48,7 +43,7 @@
 #include "util.h"
 #include "variable.h"
 
-static char *read_int __PROTO((char *s, int nr, int *d));
+static char *read_int(char *s, int nr, int *d);
 
 static char *
 read_int(char *s, int nr, int *d)
@@ -63,18 +58,11 @@ read_int(char *s, int nr, int *d)
 }
 
 
-
-#ifndef USE_SYSTEM_TIME
-
-/* a new set of routines to completely replace the ansi ones
- * Use at your own risk
- */
-
-static int gdysize __PROTO((int yr));
+static int gdysize(int yr);
 
 static int mndday[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
-static size_t xstrftime __PROTO((char *buf, int bsz, const char *fmt, struct tm * tm, double usec, double fulltime));
+static size_t xstrftime(char *buf, int bsz, const char *fmt, struct tm * tm, double usec, double fulltime);
 
 /* days in year */
 static int
@@ -111,11 +99,16 @@ gstrptime(char *s, char *fmt, struct tm *tm, double *usec, double *reltime)
     int yday = 0;
     TBOOLEAN sanity_check_date = FALSE;
     TBOOLEAN reltime_formats = FALSE;
+    TBOOLEAN explicit_pm = FALSE;
+    TBOOLEAN explicit_am = FALSE;
+    TBOOLEAN leading_minus_sign = FALSE;
 
     tm->tm_mday = 1;
     tm->tm_mon = tm->tm_hour = tm->tm_min = tm->tm_sec = 0;
     /* make relative times work (user-defined tic step) */
     tm->tm_year = ZERO_YEAR;
+
+    init_timezone(tm);
 
     /* Fractional seconds will be returned separately, since
      * there is no slot for the fraction in struct tm.
@@ -265,9 +258,11 @@ gstrptime(char *s, char *fmt, struct tm *tm, double *usec, double *reltime)
 		ggmtime(tm, when);
 		if (fraction && fraction < s)
 		    ufraction = atof(fraction);
-		if (ufraction < 1.)		/* Filter out e.g. 123.456e7 */
+		if (ufraction < 1.)	/* Filter out e.g. 123.456e7 */
 		    *usec = ufraction;
-		*reltime = when;		/* not used unless return DT_DMS */
+		*reltime = when;	/* not used unless we return DT_DMS ... */
+		if (when < 0)		/* ... which we force for negative times */
+		    reltime_formats = TRUE;
 		break;
 	    }
 
@@ -275,6 +270,16 @@ gstrptime(char *s, char *fmt, struct tm *tm, double *usec, double *reltime)
 	    /* Relative time formats tH tM tS */
 	    {
 		double cont = 0;
+
+		/* Special case of negative time with first field 0,
+		 * e.g.  -00:12:34
+		 */
+		if (*reltime == 0) {
+		    while (isspace(*s)) s++;
+		    if (*s == '-')
+			leading_minus_sign = TRUE;
+		}
+
 		fmt++;
 		if (*fmt == 'H') {
 		    cont = 3600. * strtod(s, &s);
@@ -287,9 +292,12 @@ gstrptime(char *s, char *fmt, struct tm *tm, double *usec, double *reltime)
 		}
 		if (*reltime < 0)
 		    *reltime -= fabs(cont);
+		else if (*reltime > 0)
+		    *reltime += fabs(cont);
+		else if (leading_minus_sign)
+		    *reltime -= fabs(cont);
 		else
-		    *reltime += cont;
-		/* FIXME:  reltime > 0 && cont < 0 should be disallowed */
+		    *reltime = cont;
 		/* FIXME:  leading precision field should be accepted but ignored */
 		break;
 	    }
@@ -307,6 +315,36 @@ gstrptime(char *s, char *fmt, struct tm *tm, double *usec, double *reltime)
 		s++;
 	    break;
 
+	case 'p':		/* am or pm */
+	    if (!strncmp(s, "pm", 2) || !strncmp(s, "PM", 2))
+		explicit_pm = TRUE;
+	    if (!strncmp(s, "am", 2) || !strncmp(s, "AM", 2))
+		explicit_am = TRUE;
+	    s += 2;
+	    break;
+
+#ifdef HAVE_STRUCT_TM_TM_GMTOFF
+	case 'z':		/* timezone offset  */
+	    {
+		int neg = (*s == '-') ? -1 : 1;
+		int off_h, off_m;
+		if (*s == '-' || *s == '+')
+		    s++;
+		s = read_int(s, 2, &off_h);
+		if (*s == ':')
+		    s++;
+		s = read_int(s, 2, &off_m);
+		tm->tm_gmtoff = 3600*off_h + 60*off_m;
+		tm->tm_gmtoff *= neg;
+
+	        break;
+	    }
+	case 'Z':		/* timezone name (ignored) */
+	    while (*s && !isspace(*s))
+		s++;
+	    break;
+#endif
+
 	default:
 	    int_warn(DATAFILE, "Bad time format in string");
 	}
@@ -319,6 +357,12 @@ gstrptime(char *s, char *fmt, struct tm *tm, double *usec, double *reltime)
     }
 
     FPRINTF((stderr, "read date-time : %02d/%02d/%d:%02d:%02d:%02d\n", tm->tm_mday, tm->tm_mon + 1, tm->tm_year, tm->tm_hour, tm->tm_min, tm->tm_sec));
+
+    /* apply AM/PM correction */
+    if ((tm->tm_hour < 12) && explicit_pm)
+	tm->tm_hour += 12;
+    if ((tm->tm_hour == 12) && explicit_am)
+	tm->tm_hour = 0;
 
     /* now sanity check the date/time entered, normalising if necessary
      * read_int cannot read a -ve number, but can read %m=0 then decrement
@@ -738,7 +782,7 @@ double
 gtimegm(struct tm *tm)
 {
     int i;
-    /* returns sec from year ZERO_YEAR, defined in gp_time.h */
+    /* returns sec from year ZERO_YEAR in UTC, defined in gp_time.h */
     double dsec = 0.;
 
     if (tm->tm_year < ZERO_YEAR) {
@@ -766,8 +810,13 @@ gtimegm(struct tm *tm)
     dsec *= 60.0;
     dsec += tm->tm_sec;
 
-    FPRINTF((stderr, "broken-down time : %02d/%02d/%d:%02d:%02d:%02d = %g seconds\n", tm->tm_mday, tm->tm_mon + 1, tm->tm_year, tm->tm_hour,
-	     tm->tm_min, tm->tm_sec, dsec));
+#ifdef HAVE_STRUCT_TM_TM_GMTOFF
+    dsec -= tm->tm_gmtoff;
+
+    FPRINTF((stderr, "broken-down time : %02d/%02d/%d:%02d:%02d:%02d:(%02d:%02d) = %g seconds\n",
+	     tm->tm_mday, tm->tm_mon + 1, tm->tm_year, tm->tm_hour,
+	     tm->tm_min, tm->tm_sec, tm->tm_gmtoff / 3600, (tm->tm_gmtoff % 3600) / 60, dsec));
+#endif
 
     return (dsec);
 }
@@ -789,6 +838,8 @@ ggmtime(struct tm *tm, double l_clock)
 
     tm->tm_year = ZERO_YEAR;
     tm->tm_mday = tm->tm_yday = tm->tm_mon = tm->tm_hour = tm->tm_min = tm->tm_sec = 0;
+    init_timezone(tm);
+
     if (l_clock >= 0) {
 	for (;;) {
 	    int days_in_year = gdysize(tm->tm_year);
@@ -837,105 +888,3 @@ ggmtime(struct tm *tm, double l_clock)
     return (0);
 }
 
-
-
-
-#else /* USE_SYSTEM_TIME */
-
-/* define gnu time routines in terms of system time routines */
-
-size_t
-gstrftime(char *buf, size_t bufsz, const char *fmt, double l_clock)
-{
-    time_t t = (time_t) l_clock;
-    return strftime(buf, bufsz, fmt, gmtime(&t));
-}
-
-double
-gtimegm(struct tm *tm)
-{
-    return (double) mktime(tm);
-}
-
-int
-ggmtime(struct tm *tm, double l_clock)
-{
-    time_t t = (time_t) l_clock;
-    struct tm *m = gmtime(&t);
-    *tm = *m;			/* can any non-ansi compilers not do this ? */
-    return 0;
-}
-
-/* supplemental routine gstrptime() to read a formatted time */
-
-char *
-gstrptime(char *s, char *fmt, struct tm *tm)
-{
-    FPRINTF((stderr, "gstrptime(\"%s\", \"%s\")\n", s, fmt));
-
-    /* linux does not appear to like years before 1902
-     * NT complains if its before 1970
-     * initialise fields to midnight, 1st Jan, 1970 (for relative times)
-     */
-    tm->tm_sec = tm->tm_min = tm->tm_hour = 0;
-    tm->tm_mday = 1;
-    tm->tm_mon = 0;
-    tm->tm_year = 70;
-    /* oops - it goes wrong without this */
-    tm->tm_isdst = 0;
-
-    for (; *fmt && *s; ++fmt) {
-	if (*fmt != '%') {
-	    if (*s != *fmt)
-		return s;
-	    ++s;
-	    continue;
-	}
-	assert(*fmt == '%');
-
-	switch (*++fmt) {
-	case 0:
-	    /* uh oh - % is last character in format */
-	    return s;
-	case '%':
-	    /* literal % */
-	    if (*s++ != '%')
-		return s - 1;
-	    continue;
-
-#define NOTHING	/* nothing */
-#define LETTER(L, width, field, extra)		\
-	case L:					\
-	    s=read_int(s,width,&tm->field);	\
-	    extra;				\
-	    continue;
-
-	    LETTER('d', 2, tm_mday, NOTHING);
-	    LETTER('m', 2, tm_mon, NOTHING);
-	    LETTER('y', 2, tm_year, NOTHING);
-	    LETTER('Y', 4, tm_year, tm->tm_year -= 1900);
-	    LETTER('H', 2, tm_hour, NOTHING);
-	    LETTER('M', 2, tm_min, NOTHING);
-	    LETTER('S', 2, tm_sec, NOTHING);
-#undef NOTHING
-#undef LETTER
-
-	default:
-	    int_error(DATAFILE, "incorrect time format character");
-	}
-    }
-
-    FPRINTF((stderr, "Before mktime : %d/%d/%d:%d:%d:%d\n", tm->tm_mday, tm->tm_mon, tm->tm_year, tm->tm_hour, tm->tm_min, tm->tm_sec));
-    /* mktime range-checks the time */
-
-    if (mktime(tm) == -1) {
-	FPRINTF((stderr, "mktime() was not happy\n"));
-	int_error(DATAFILE, "Invalid date/time [mktime() did not like it]");
-    }
-    FPRINTF((stderr, "After mktime : %d/%d/%d:%d:%d:%d\n", tm->tm_mday, tm->tm_mon, tm->tm_year, tm->tm_hour, tm->tm_min, tm->tm_sec));
-
-    return s;
-}
-
-
-#endif /* USE_SYSTEM_TIME */

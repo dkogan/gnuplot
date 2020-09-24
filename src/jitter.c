@@ -1,7 +1,4 @@
 /*
- * $Id: jitter.c,v 1.3 2015/10/29 19:24:55 sfeam Exp $
- */
-/*
  * This file contains routines used to support the "set jitter" option.
  * This plot mode was inspired by the appearance of "beeswarm" plots produced
  * by R, but I do not know to what extent the algorithms used are the same.
@@ -51,15 +48,15 @@
  * with the distribution.
  *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
- * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE 
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
  * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE 
- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR 
- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF 
- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS 
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN 
- * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
- * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE 
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  * POSSIBILITY OF SUCH DAMAGE.
  *
 ]*/
@@ -68,7 +65,7 @@
 
 t_jitter jitter = {{first_axes, first_axes, first_axes, 0.0, 0.0, 0.0}, 0.0, 0.0, JITTER_DEFAULT};
 
-static int compare_xypoints __PROTO((SORTFUNC_ARGS arg1, SORTFUNC_ARGS arg2));
+static int compare_xypoints(SORTFUNC_ARGS arg1, SORTFUNC_ARGS arg2);
 
 static int
 compare_xypoints(SORTFUNC_ARGS arg1, SORTFUNC_ARGS arg2)
@@ -92,7 +89,7 @@ compare_xypoints(SORTFUNC_ARGS arg1, SORTFUNC_ARGS arg2)
 }
 
 /*
- * "set jitter overlap <ydelta> spread <factor>" 
+ * "set jitter overlap <ydelta> spread <factor>"
  * displaces overlapping points in a point plot.
  * The jittering algorithm is inspired by the beeswarm plot variant in R.
  */
@@ -156,7 +153,7 @@ jitter_points(struct curve_points *plot)
 	    }
 
 	}
-        i += j;
+	i += j;
     }
 
     /* Copy variable colors back to where the plotting code expects to find them */
