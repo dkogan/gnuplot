@@ -1,3 +1,14 @@
+gnuplot (5.4.0+dfsg1-1) unstable; urgency=medium
+
+  * [f271431] Add debian/.gitlab-ci.yml
+  * [9ca5c2a] New upstream version 5.4.0+dfsg1
+  * [3337ff1] Refresh patches
+  * [0b0a411] Add texlive-science as BD
+  * [c633c1a] Remove installing of tutorial
+  * [6b6e08d] Add  Rules-Requires-Root: no
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 25 Sep 2020 20:00:27 +0200
+
 gnuplot (5.2.8+dfsg1-2) unstable; urgency=medium
 
   * [cd85ca9] Set texdir explicitly. (Closes: #951970)
