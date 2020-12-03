@@ -1,3 +1,12 @@
+gnuplot (5.4.1+dfsg1-1) unstable; urgency=medium
+
+  * [945257b] New upstream version 5.4.1+dfsg1
+  * [0493a77] Update watch file format version to 4.
+  * [3f7c63f] Ignore quilt dir
+  * [ca3d15d] Refresh patches
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 03 Dec 2020 22:27:21 +0100
+
 gnuplot (5.4.0+dfsg1-1) unstable; urgency=medium
 
   * [f271431] Add debian/.gitlab-ci.yml
