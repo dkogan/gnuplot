@@ -3130,7 +3130,8 @@ set_mouse()
     PM_update_menu_items();
 #endif
 #else /* USE_MOUSE */
-    c_token++;
+    while (!END_OF_COMMAND)
+	c_token++;
     int_warn(NO_CARET, "this copy of gnuplot has no mouse support");
 #endif /* USE_MOUSE */
 }
@@ -3918,11 +3919,9 @@ set_colorbox()
 		c_token--;
 		continue;
 	    case S_COLORBOX_INVERT: /* Flip direction of color gradient + cbaxis */
-		c_token++;
 		color_box.invert = TRUE;
 		continue;
 	    case S_COLORBOX_NOINVERT: /* Flip direction of color gradient + cbaxis */
-		c_token++;
 		color_box.invert = FALSE;
 		continue;
 	    } /* switch over colorbox lookup table */
@@ -4011,9 +4010,9 @@ set_pm3d()
 	    case S_PM3D_CLIP_4IN: /* "clip4$in" */
 		pm3d.clip = PM3D_CLIP_4IN;
 		continue;
-	    case S_PM3D_CLIP_Z: /* "clip z" */
+	    case S_PM3D_CLIP_Z: /* "clip" */
 		pm3d.clip = PM3D_CLIP_Z;
-		if (equals(c_token+1, "z"))
+		if (equals(c_token+1, "z")) /* DEPRECATED */
 		    c_token++;
 		continue;
 	    case S_PM3D_CLIPCB:
@@ -5059,6 +5058,18 @@ set_terminal()
 	fprintf(stderr,"Options are '%s'\n",term_options);
     if ((term->flags & TERM_MONOCHROME))
 	init_monochrome();
+
+    /* Sanity check:
+     * The most common failure mode found by fuzzing is a divide-by-zero
+     * caused by initializing the basic unit of the current terminal character
+     * size to zero.  I keep patching the individual terminals, but a generic
+     * sanity check may at least prevent a crash due to mistyping.
+     */
+    if (term->h_char <= 0 || term->v_char <= 0) {
+	int_warn(NO_CARET, "invalid terminal font size");
+	term->h_char = 10;
+	term->v_char = 10;
+    }
 }
 
 

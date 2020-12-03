@@ -667,6 +667,11 @@ C
 ?canvas
 ?set term size
 
+ This documentation uses the term "canvas" to mean the full drawing area
+ available for positioning the plot and associated elements like labels,
+ titles, key, etc.  NB: For information about the HTML5 canvas terminal
+ see `set term canvas`.
+
  In earlier versions of gnuplot, some terminal types used the values from
  `set size` to control also the size of the output canvas; others did not.
  The use of 'set size' for this purpose was deprecated in version 4.
@@ -4515,6 +4520,13 @@ Ffigure_scaled_image
  for `splot`.  The r, g, b, and alpha components are assumed to lie in the range
  [0:255].  To plot data for which RGBA components are floating point values in
  the range [0:1], first use the command `set rgbmax 1.0`.
+
+ If only a single data column is provided for the color components of either
+ rgbimage or rgbalpha plots, it is interpreted as containing 32 bit packed ARGB 
+ data using the convention that alpha=0 means opaque and alpha=255 means fully
+ transparent. Note that this is backwards from the alpha convention if alpha
+ is supplied in a separate column, but matches the ARGB packing convention for
+ individual commands to set color. See `colorspec`.
 3 transparency
 ?image transparency
 ?transparency
@@ -5086,7 +5098,7 @@ Ffigure_pm3dsolid
  solid color surface or to specify distinct solid colors for the top and bottom
  surfaces as in the figure shown here.  See `pm3d fillcolor`.
  Unlike the line-trimming in hidden3d mode, pm3d surfaces can be smoothly
- clipped to the current zrange.  See `set pm3d clip z`.
+ clipped to the current zrange.  See `set pm3d clipping`.
 
 2 Fence plots
 ?fenceplots
@@ -6696,7 +6708,6 @@ Ffigure_zerror
 ?data-file bins
 ?datafile bins
 ?bins
- EXPERIMENTAL (implementation details may change in a future version)
  Syntax:
       plot 'DATA' using <XCOL> {:<YCOL>} bins{=<NBINS>}
            {binrange [<LOW>:<HIGH>]} {binwidth=<width>}
@@ -6952,7 +6963,7 @@ Ffigure_zerror
 
  Syntax:
        smooth {unique | frequency | fnormal | cumulative | cnormal | bins
-                      | kdensity {bandwidth}
+                      | kdensity {bandwidth} {period}
                       | csplines | acsplines | mcsplines | bezier | sbezier
                       | unwrap | zsort}
 
@@ -7186,19 +7197,30 @@ Ffigure_zerror
 ?plot kdensity
 ?smooth kdensity
 ?kdensity
- The `smooth kdensity` option is a way to plot a kernel density estimate
- (a smooth histogram) for a random collection of points, using Gaussian kernels.
- A Gaussian is placed at the location of each point in the first column and
- the sum of all these Gaussians is plotted as a function. The value in the
- second column is taken as weight of the Gaussian. To obtain a normalized
- histogram, this should be 1/number-of-points. By default gnuplot calculates
- and uses the bandwidth which would be optimal for normally distributed data.
+ The `smooth kdensity` option generates and plots a kernel density estimate
+ using Gaussian kernels for the distribution from which a set of values was
+ drawn.  Values are taken from the first data column, optional weights are
+ taken from the second column.  A Gaussian is placed at the location of each
+ point and the sum of all these Gaussians is plotted as a function.
+ To obtain a normalized histogram, each weight should be 1/number-of-points.
+ 
+ Bandwidth:
+ By default gnuplot calculates and uses the bandwidth which would be optimal
+ for normally distributed data values.
       default_bandwidth = sigma * (4/3N) ** (0.2)
  This will usually be a very conservative, i.e. broad bandwidth.
  Alternatively, you can provide an explicit bandwidth.
       plot $DATA smooth kdensity bandwidth <value> with boxes
- The bandwidth used in the previous plot is stored in variable
- GPVAL_KDENSITY_BANDWIDTH.
+ The bandwidth used in the previous plot is stored in GPVAL_KDENSITY_BANDWIDTH.
+
+ Period:
+ For periodic data individual Gaussian components should be treated as repeating
+ at intervals of one period.  One example is data measured as a function of
+ angle, where the period is 2pi.  Another example is data indexed by day-of-year
+ and measured over multiple years, where the period is 365.
+ In such cases the period should be provided in the plot command:
+      plot $ANGULAR_DAT smooth kdensity period 2*pi with lines
+
 5 zsort
 ?commands plot datafile smooth zsort
 ?plot datafile smooth zsort
@@ -8920,8 +8942,8 @@ Ffigure_zerror
  `linespoints`, `points`, `arrows`, and `vectors`.
 
  * Clipping of colored quadrangles drawn for pm3d surfaces and other solid
- objects is controlled `set pm3d clip`. The default is smooth clipping against
- the current zrange.
+ objects is controlled `set pm3d clipping`. The default is smooth clipping
+ against the current zrange.
 
  * Object clipping is controlled by the `clip` or `noclip` property of the
  individual object.
@@ -9558,7 +9580,7 @@ Ffigure_missing
        exp :       w(d) = exp(-d)
        box :       w(d) = 1                     if d<1
                         = 0                     otherwise
-       hann :      w(d) = 0.5*(1-cos(2*pi*d))   if d<1
+       hann :      w(d) = 0.5*(1+cos(pi*d))     if d<1
                    w(d) = 0                     otherwise
 
  When using one of these five smoothing kernels, up to two additional
@@ -10052,7 +10074,11 @@ Ffigure_missing
 ?set time_specifiers
 ?date_specifiers
 ?time_specifiers
- In time/date mode, the acceptable formats are:
+ There are two groups of time format specifiers: time/date and relative time.
+ These may be used to generate axis tic labels or to encode time in a string.
+ See `set xtics time`, `strftime`, `strptime`.
+
+ The time/date formats are
 
 @start table - first is interactive cleartext form
        Format       Explanation
@@ -10186,13 +10212,12 @@ Ffigure_missing
 ^</tbody>
 ^</table>
 
- Numerical formats may be preceded by a "0" ("zero") to pad the field with
- leading zeroes, and preceded by a positive digit to define the minimum field
- width.  The %S, and %t formats also accept a precision specifier so that
- fractional hours/minutes/seconds can be written.
+ The relative time formats express the length of a time interval on either
+ side of a zero time point.  The relative time formats are
 
 @start table - first is interactive cleartext form
        Format       Explanation
+       %tD          +/- days relative to time=0
        %tH          +/- hours relative to time=0 (does not wrap at 24)
        %tM          +/- minutes relative to time=0
        %tS          +/- seconds associated with previous tH or tM field
@@ -10200,12 +10225,14 @@ Ffigure_missing
 #\multicolumn{2}{|c|}{Time Specifiers}\\
 #\hline \hline
 #Format & Explanation \\ \hline
+#\verb@%tD@ & +/- days relative to time=0 \\
 #\verb@%tH@ & +/- hours relative to time=0 (does not wrap at 24) \\
 #\verb@%tM@ & +/- minutes relative to time=0 \\
 #\verb@%tS@ & +/- seconds associated with previous tH or tM field \\
 %c l .
 %Format@Explanation
 %_
+%%tH@+/- days relative to time=0
 %%tH@+/- hours relative to time=0 (does not wrap at 24)
 %%tM@+/- minutes relative to time=0
 %%tS@+/- seconds associated with previous tH or tM field
@@ -10221,11 +10248,17 @@ Ffigure_missing
 ^<tr>    <th>Time Format</th>    <th>Explanation</th></tr>
 ^</thead>
 ^<tbody>
+^<tr>    <td><tt>%tD</tt></td>    <td>+/- days relative to time=0</td></tr>
 ^<tr>    <td><tt>%tH</tt></td>    <td>+/- hours relative to time=0 (does not wrap at 24)</td></tr>
 ^<tr>    <td><tt>%tM</tt></td>    <td>+/- minutes relative to time=0</td></tr>
 ^<tr>    <td><tt>%tS</tt></td>    <td>+/- seconds associated with previous tH or tM field</td></tr>
 ^</tbody>
 ^</table>
+
+ Numerical formats may be preceded by a "0" ("zero") to pad the field with
+ leading zeroes, and preceded by a positive digit to define the minimum field
+ width.  The %S, and %t formats also accept a precision specifier so that
+ fractional hours/minutes/seconds can be written.
 
 5 Examples
 ?commands set format date_specifiers examples
@@ -10579,6 +10612,8 @@ Ffigure_missing
  overlap criterion in the y axis coordinate system (the `first` keyword) and
  adjust the point size and spread multiplier as appropriate.
  See `coordinates`, `pointsize`.
+
+ Caveat: jitter is incompatible with "pointsize variable".
 
  `set jitter` is also useful in 3D plots of voxel data.  Because voxel grids
  are regular lattices of evenly spaced points, many view angles cause points
@@ -12951,12 +12986,11 @@ Ffigure_multiple_keys
 ?pm3d clipping
 ?set pm3d clipping
 ?clipcb
+?clip1in
+?clip4in
 ?pm3d clipcb
 ?noclipcb
 ?pm3d noclipcb
-?set pm3d clip z
-?set pm3d clip1in
-?set pm3d clip4in
  Syntax:
       set pm3d {clip {z} | clip1in | clip4in}
       set pm3d {no}clipcb
@@ -12964,10 +12998,12 @@ Ffigure_multiple_keys
  The component quadrangles of a pm3d surface or other 3D object are by default
  smoothly clipped against the current zrange.  This is a change from earlier 
  gnuplot versions.
+
  Alternatively, surfaces can be clipped by rendering whole quadrangles but only
  those with all 4 corners in-range on x, y, and z (`set pm3d clip4in`), or only
  those with at least one corner in-range on x, y, and z (`set pm3d clip1in`).
- 
+ The options `clip`, `clip1in`, and `clip4in` are mutually exclusive.
+
  Separate from clipping based on spatial x, y, and z coordinates, quadrangles
  can be rendered or not based on extreme palette color values.
  `clipcb`: (default) palette color values < cbmin are clipped to equal cbmin;
@@ -15241,6 +15277,8 @@ Ffigure_walls
 4 xtics timedata
 ?set xtics timedata
 ?xtics timedata tics
+?set xtics time
+?xtics time
 ?timedata tics
  Times and dates are stored internally as a number of seconds.
 
