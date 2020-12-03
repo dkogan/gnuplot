@@ -1360,7 +1360,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
 	df_datablock = TRUE;
 	df_datablock_line = get_datablock(df_filename);
 	/* Better safe than sorry. Check for inblock != outblock */
-	if (table_var && table_var->udv_value.v.data_array == df_datablock_line)
+	if (plot && table_var && table_var->udv_value.v.data_array == df_datablock_line)
 	    int_error(NO_CARET,"input and output datablock are the same");
     } else if (!strcmp(df_filename, "@@") && df_array) {
 	/* df_array was set in string_or_express() */
@@ -2910,7 +2910,7 @@ valid_format(const char *format)
 	/* Found a % to check --- scan past option specifiers: */
 	do {
 	    format++;
-	} while (strchr("+-#0123456789.", *format));
+	} while (*format && strchr("+-#0123456789.", *format));
 
 	/* Now at format modifier */
 	switch (*format) {
@@ -3357,6 +3357,7 @@ df_insert_scanned_use_spec(int uspec)
 
 /* Not the most elegant way of defining the default columns, but I prefer
  * this to switch and conditional statements when there are so many styles.
+ * EAM: The default columns are irrelevant if there is a using spec in the plot command.
  */
 typedef struct df_bin_default_columns {
     PLOT_STYLE plot_style;
@@ -3425,7 +3426,8 @@ adjust_binary_use_spec(struct curve_points *plot)
 	if (default_style_cols[ps_index].plot_style == plot_style)
 	    break;
     }
-    if (ps_index == sizeof(default_style_cols)/sizeof(default_style_cols[0]))
+    if (ps_index == sizeof(default_style_cols)/sizeof(default_style_cols[0])
+    &&  !df_no_use_specs)
 	int_error(NO_CARET, nothing_known);
 
     /* Matrix format is interpreted as always having three columns. */
@@ -5274,6 +5276,7 @@ df_readbinary(double v[], int max)
 		    }
 
 		    if (a.type == STRING) {
+			v[output] = not_a_number();     /* found a string, not a number */
 			if (use_spec[output].expected_type == CT_STRING) {
 			    char *s = gp_alloc(strlen(a.v.string_val)+3,"quote");
 			    *s = '"';
@@ -5282,7 +5285,16 @@ df_readbinary(double v[], int max)
 			    free(df_stringexpression[output]);
 			    df_tokens[output] = df_stringexpression[output] = s;
 			}
+			/* Expecting a numerical type but got a string value */
+			/* 'with points pt variable' is the only current user */
+			else if (df_current_plot
+			     &&  (df_current_plot->lp_properties.p_type == PT_VARIABLE)) {
+			    static char varchar[8];
+			    safe_strncpy(varchar, a.v.string_val, 8);
+			    df_tokens[output] = varchar;
+			}
 			gpfree_string(&a);
+			continue;	/* otherwise isnan(v[output]) would terminate */
 		    } else if (a.type == CMPLX && (fabs(imag(&a)) > zero)) {
 			/* June 2018: CHANGE. For consistency with function plots, */
 			/* imaginary results are treated as UNDEFINED.		   */

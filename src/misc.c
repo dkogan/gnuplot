@@ -185,65 +185,6 @@ prepare_call(int calltype)
     }
 }
 
-#ifdef OLD_STYLE_CALL_ARGS
-
-const char *
-expand_call_arg(int c)
-{
-    static char numstr[3];
-    if (c == '$') {
-	return "$";
-    } else if (c == '#') {
-	assert(call_argc >= 0 && call_argc <= 9);
-	sprintf(numstr, "%i", call_argc);
-	return numstr;
-    } else if (c >= '0' && c <= '9') {
-	int ind = c - '0';
-	if (ind >= call_argc)
-	    return "";
-	else
-	    return call_args[ind];
-    } else {
-	/* pass through unrecognized syntax elements that begin with $, e.g. datablock names */
-	sprintf(numstr, "$%c", c);
-	return numstr;
-    }
-    return NULL; /* Avoid compiler warning */
-}
-
-
-static void
-expand_call_args(void)
-{
-    int il = 0;
-    int len;
-    char *rl;
-    char *raw_line = gp_strdup(gp_input_line);
-
-    rl = raw_line;
-    *gp_input_line = '\0';
-    while (*rl) {
-	if (*rl == '$') {
-	    const char *sub = expand_call_arg(*(++rl));
-	    len = strlen(sub);
-	    while (gp_input_line_len - il < len + 1)
-		extend_input_line();
-	    strcpy(gp_input_line + il, sub);
-	    il += len;
-	} else {
-	    if (il + 1 > gp_input_line_len)
-		extend_input_line();
-	    gp_input_line[il++] = *rl;
-	}
-	rl++;
-    }
-    if (il + 1 > gp_input_line_len)
-	extend_input_line();
-    gp_input_line[il] = '\0';
-    free(raw_line);
-}
-#endif /* OLD_STYLE_CALL_ARGS */
-
 /*
  * calltype indicates whether load_file() is called from
  * (1) the "load" command, no arguments substitution is done
@@ -390,10 +331,6 @@ load_file(FILE *fp, char *name, int calltype)
 
 	/* process line */
 	if (strlen(gp_input_line) > 0) {
-#ifdef OLD_STYLE_CALL_ARGS
-	    if (calltype == 2 || calltype == 5)
-		expand_call_args();
-#endif
 	    screen_ok = FALSE;	/* make sure command line is echoed on error */
 	    if (do_line())
 		stop = TRUE;
@@ -834,6 +771,7 @@ parse_dashtype(struct t_dashtype *dt)
 
     /* Or string representing pattern elements ... */
     } else if ((dash_str = try_to_get_string())) {
+	int leading_space = 0;
 #define DSCALE 10.
 	while (dash_str[j] && (k < DASHPATTERN_LENGTH || dash_str[j] == ' ')) {
 	    /* .      Dot with short space
@@ -854,20 +792,29 @@ parse_dashtype(struct t_dashtype *dt)
 		dt->pattern[k++] = 1.0 * DSCALE;
 		break;
 	    case ' ':
-		if (k > 0)
-		dt->pattern[k-1] += 1.0 * DSCALE;
+		if (k == 0)
+		    leading_space++;
+		else
+		    dt->pattern[k-1] += 1.0 * DSCALE;
 		break;
 	    default:
 		int_error(c_token - 1, "expecting one of . - _ or space");
 	    }
 	    j++;
-#undef  DSCALE
 	}
+	/* Move leading space, if any, to the end */
+	if (k > 0)
+	    dt->pattern[k-1] += leading_space * DSCALE;
+#undef  DSCALE
+
 	/* truncate dash_str if we ran out of space in the array representation */
 	dash_str[j] = '\0';
 	safe_strncpy(dt->dstring, dash_str, sizeof(dt->dstring));
 	free(dash_str);
-	res = DASHTYPE_CUSTOM;
+	if (k == 0)
+	    res = DASHTYPE_SOLID;
+	else
+	    res = DASHTYPE_CUSTOM;
 
     /* Or index of previously defined dashtype */
     } else {

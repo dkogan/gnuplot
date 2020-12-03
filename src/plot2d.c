@@ -75,6 +75,7 @@ static void impulse_range_fiddling(struct curve_points *plot);
 static void parallel_range_fiddling(struct curve_points *plot);
 static int check_or_add_boxplot_factor(struct curve_points *plot, char* string, double x);
 static void add_tics_boxplot_factors(struct curve_points *plot);
+static void parse_kdensity_options(struct curve_points *this_plot);
 
 /* internal and external variables */
 
@@ -501,6 +502,7 @@ get_data(struct curve_points *current_plot)
 	break;
 
     case IMPULSES:	/* 2 + possible variable color */
+    case POLYGONS:
     case LINES:
     case DOTS:
 	min_cols = 1;
@@ -521,12 +523,12 @@ get_data(struct curve_points *current_plot)
 	break;
 
     case RGBIMAGE:
-	min_cols = 5;
+	min_cols = 3;
 	max_cols = 6;
 	break;
 
     case RGBA_IMAGE:
-	min_cols = 6;
+	min_cols = 3;
 	max_cols = 6;
 	break;
 
@@ -1009,7 +1011,8 @@ get_data(struct curve_points *current_plot)
 	    coordval y1 = v[1];
 	    coordval y2;
 	    if (j==2) {
-		if (current_plot->filledcurves_options.closeto == FILLEDCURVES_CLOSED)
+		if (current_plot->filledcurves_options.closeto == FILLEDCURVES_CLOSED
+		||  current_plot->filledcurves_options.closeto == FILLEDCURVES_DEFAULT)
 		    y2 = y1;
 		else
 		    y2 = current_plot->filledcurves_options.at;
@@ -1020,6 +1023,12 @@ get_data(struct curve_points *current_plot)
 	    }
 	    store2d_point(current_plot, i++, v[0], y1,
 			v[0], v[0], y1, y2, 0.0);
+	    break;
+	}
+
+	case POLYGONS:
+	{   /* Nothing yet to distinguish this from filledcurves */
+	    store2d_point(current_plot, i++, v[0], v[1], v[0], v[0], v[1], v[1], 0);
 	    break;
 	}
 
@@ -1119,6 +1128,15 @@ get_data(struct curve_points *current_plot)
 	case RGBA_IMAGE:
 	{   /* x y red green blue [alpha] */
 	    store2d_point(current_plot, i, v[0], v[1], v[0], v[0], v[1], v[1], 0.0);
+	    /* If there is only one column of image data, it must be 32-bit ARGB */
+	    if (j==3) {
+		unsigned int argb = v[2];
+		v[2] = (argb >> 16) & 0xff;
+		v[3] = (argb >> 8) & 0xff;
+		v[4] = (argb) & 0xff;
+		/* The alpha channel convention is unfortunate */
+		v[5] = 255 - (unsigned int)((argb >> 24) & 0xff);
+	    }
 	    cp = &(current_plot->points[i]);
 	    cp->CRD_R = v[2];
 	    cp->CRD_G = v[3];
@@ -1193,7 +1211,6 @@ get_data(struct curve_points *current_plot)
 	case SURFACEGRID:
 	case ZERRORFILL:
 	case ISOSURFACE:
-	case POLYGONS:
 	    int_error(NO_CARET, "This plot style only available for splot");
 	    break;
 
@@ -2125,7 +2142,7 @@ eval_plots()
 		this_plot->plot_type = DATA;
 		this_plot->plot_style = data_style;
 		this_plot->plot_smooth = SMOOTH_NONE;
-		this_plot->filledcurves_options.closeto = FILLEDCURVES_DEFAULT;
+		this_plot->filledcurves_options = filledcurves_opts_data;
 
 		/* Only relevant to "with table" */
 		free_at(table_filter_at);
@@ -2188,7 +2205,7 @@ eval_plots()
 		}
 		this_plot->plot_type = FUNC;
 		this_plot->plot_style = func_style;
-		this_plot->filledcurves_options.closeto = FILLEDCURVES_DEFAULT;
+		this_plot->filledcurves_options = filledcurves_opts_func;
 		end_token = c_token - 1;
 	    }                   /* end of IS THIS A FILE OR A FUNC block */
 
@@ -2258,11 +2275,7 @@ eval_plots()
 			this_plot->plot_smooth = found_token;
 			break;
 		    case SMOOTH_KDENSITY:
-			this_plot->smooth_parameter = -1; /* Default */
-			if (almost_equals(c_token,"band$width")) {
-			    c_token++;
-			    this_plot->smooth_parameter = real_expression();
-			}
+			parse_kdensity_options(this_plot);
 			/* Fall through */
 		    case SMOOTH_ACSPLINES:
 		    case SMOOTH_BEZIER:
@@ -2506,8 +2519,7 @@ eval_plots()
 			    set_lpstyle = TRUE;
 			    if (new_lt)
 				this_plot->base_linetype = new_lt - 1;
-			    if (this_plot->lp_properties.p_type != PT_CHARACTER)
-				continue;
+			    continue;
 			}
 		    }
 		}
@@ -2539,11 +2551,6 @@ eval_plots()
 			    set_labelstyle = TRUE;
 			    continue;
 			}
-		    } else if (this_plot->lp_properties.p_type == PT_CHARACTER) {
-			if (equals(c_token, ","))
-			    break;
-			else
-			    continue;
 		    }
 		}
 
@@ -3642,6 +3649,29 @@ parametric_fixup(struct curve_points *start_plot, int *plot_num)
 
     /* Ok, stick the free list at the end of the curve_points plot list. */
     *last_pointer = free_list;
+}
+
+
+/*
+ * handle keyword options for "smooth kdensity {bandwidth <val>} {period <val>}
+ */
+static void
+parse_kdensity_options(struct curve_points *this_plot)
+{
+    TBOOLEAN done = FALSE;
+    this_plot->smooth_parameter = -1; /* Default */
+    this_plot->smooth_period = 0;
+
+    while (!done) {
+	if (almost_equals(c_token,"band$width")) {
+	    c_token++;
+	    this_plot->smooth_parameter = real_expression();
+	} else if (almost_equals(c_token,"period")) {
+	    c_token++;
+	    this_plot->smooth_period = real_expression();
+	} else
+	    done = TRUE;
+    }
 }
 
 /*

@@ -940,6 +940,7 @@ do_plot(struct curve_points *plots, int pcount)
 		break;
 
 	    case FILLEDCURVES:
+	    case POLYGONS:
 		if (this_plot->filledcurves_options.closeto == FILLEDCURVES_DEFAULT) {
 		    if (this_plot->plot_type == DATA)
 			memcpy(&this_plot->filledcurves_options,
@@ -1180,7 +1181,7 @@ plot_impulses(struct curve_points *plot, int yaxis_x, int xaxis_y)
 
 	/* The jitter x offset is a scaled multiple of character width. */
 	if (!polar && jitter.spread > 0)
-	    x += plot->points[i].xhigh * 0.3 * term->h_char;
+	    x += plot->points[i].CRD_XJITTER * 0.3 * term->h_char;
 
 	if (invalid_coordinate(x,y))
 	    continue;
@@ -2363,15 +2364,15 @@ plot_points(struct curve_points *plot)
 	     * vertical jitter y offset is a multiple of character heights.
 	     */
 	    if (jitter.spread > 0) {
-		x += plot->points[i].xhigh * 0.7 * t->h_char;
+		x += plot->points[i].CRD_XJITTER * 0.7 * t->h_char;
 		switch (jitter.style) {
 		    case JITTER_ON_Y:
-			y += plot->points[i].yhigh * 0.7 * t->v_char;
+			y += plot->points[i].CRD_YJITTER * 0.7 * t->v_char;
 			break;
 		    case JITTER_SWARM:
 		    case JITTER_SQUARE:
 		    default:
-			y = map_y(plot->points[i].y + plot->points[i].yhigh);
+			y = map_y(plot->points[i].y + plot->points[i].CRD_YJITTER);
 			break;
 		}
 	    }
@@ -4437,15 +4438,16 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
     static gpiPoint *corners = NULL;
     static gpiPoint *clpcorn = NULL;
     BoundingBox *clip_save = clip_area;
+    int vertices = p->type;
     int nv;
 
-    if (!p->vertex || p->type < 2)
+    if (!p->vertex || vertices < 2)
 	return;
 
-    corners = gp_realloc(corners, p->type * sizeof(gpiPoint), "polygon");
-    clpcorn = gp_realloc(clpcorn, 2 * p->type * sizeof(gpiPoint), "polygon");
+    corners = gp_realloc(corners, vertices * sizeof(gpiPoint), "polygon");
+    clpcorn = gp_realloc(clpcorn, 2 * vertices * sizeof(gpiPoint), "polygon");
 
-    for (nv = 0; nv < p->type; nv++) {
+    for (nv = 0; nv < vertices; nv++) {
 	if (dimensions == 3)
 	    map3d_position(&p->vertex[nv], &corners[nv].x, &corners[nv].y, "pvert");
 	else
@@ -4461,8 +4463,8 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 	double v1[2], v2[2], cross_product;
 	v1[0] = corners[1].x - corners[0].x;
 	v1[1] = corners[1].y - corners[0].y;
-	v2[0] = corners[p->type-2].x - corners[0].x;
-	v2[1] = corners[p->type-2].y - corners[0].y;
+	v2[0] = corners[vertices-2].x - corners[0].x;
+	v2[1] = corners[vertices-2].y - corners[0].y;
 	cross_product = v1[0]*v2[1] - v1[1]*v2[0];
 	if (facing == LAYER_FRONT && cross_product > 0)
 	    return;
@@ -4478,12 +4480,10 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 	clip_polygon(corners, clpcorn, nv, &out_length);
 	clpcorn[0].style = style;
 
-	if ((out_length == 5 || out_length == 4)
-	 && (pm3d.direction == PM3D_DEPTH) && (facing < 0)) {
-	    /* "set obj polygon depthorder" and "set pm3d depthorder" only */
-	    /* applies to quadrangles and triangles (= degenerate case)    */
-	    gpdPoint quad[4];
-	    for (nv=0; nv < 4; nv++) {
+	if ((this_object->layer == LAYER_DEPTHORDER) && (vertices < 12)) {
+	    /* FIXME - size arbitrary limit */
+	    gpdPoint quad[12];
+	    for (nv=0; nv < vertices; nv++) {
 		quad[nv].x = p->vertex[nv].x;
 		quad[nv].y = p->vertex[nv].y;
 		quad[nv].z = p->vertex[nv].z;
@@ -4512,7 +4512,7 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 
 	    /* FIXME: could we pass through a per-quadrangle border style also? */
 	    quad[1].c = style;
-	    pm3d_add_polygon( NULL, quad, 4 );
+	    pm3d_add_polygon( NULL, quad, vertices );
 
 	} else { /* Not depth-sorted; draw it now */
 	    if (out_length > 1)

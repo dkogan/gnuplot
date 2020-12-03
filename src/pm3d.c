@@ -1135,7 +1135,6 @@ pm3d_add_quadrangle(struct surface_points *plot, gpdPoint corners[4])
 
 /*
  * The general case.
- * More than 4 vertices not yet supported
  * (plot == NULL) if we were called from do_polygon().
  */
 void
@@ -1466,6 +1465,23 @@ apply_lighting_model( struct coordinate *v0, struct coordinate *v1,
 
     t = sqrt( normal[0]*normal[0] + normal[1]*normal[1] + normal[2]*normal[2] );
 
+    /* Trap and handle degenerate case of two identical vertices.
+     * Aug 2020
+     * FIXME: The problem case that revealed this problem always involved
+     *        v2 == (v0 or v1) but some unknown example might instead yield
+     *        v0 == v1, which is not addressed here.
+     */
+    if (t < 1.e-12) {
+	if (v2 == v3) /* 2nd try; give up and return original color */
+	    return (color_from_rgbvar)
+		? gray
+		:   ((unsigned char)(r*255.) << 16)
+		  + ((unsigned char)(g*255.) <<  8)
+		  + ((unsigned char)(b*255.));
+	else
+	    return apply_lighting_model(v0, v1, v3, v3, gray);
+    }
+
     normal[0] /= t;
     normal[1] /= t;
     normal[2] /= t;
@@ -1552,14 +1568,15 @@ filled_polygon(gpdPoint *corners, int fillstyle, int nv)
      * have a small number of vertices, usually 4.
      * However generalized polygons like cartographic areas could have a
      * vastly larger number of vertices, so we allow for dynamic reallocation.
-     * TODO: cleanup.
      */
     static int max_vertices = 0;
     static gpiPoint *icorners = NULL;
+    static gpiPoint *ocorners = NULL;
     static gpdPoint *clipcorners = NULL;
     if (nv > max_vertices) {
 	max_vertices = nv;
 	icorners = gp_realloc( icorners, (2*max_vertices) * sizeof(gpiPoint), "filled_polygon");
+	ocorners = gp_realloc( ocorners, (2*max_vertices) * sizeof(gpiPoint), "filled_polygon");
 	clipcorners = gp_realloc( clipcorners, (2*max_vertices) * sizeof(gpdPoint), "filled_polygon");
     }
 
@@ -1578,6 +1595,13 @@ filled_polygon(gpdPoint *corners, int fillstyle, int nv)
 	map3d_xy_double(corners[i].x, corners[i].y, corners[i].z, &x, &y);
 	icorners[i].x = x;
 	icorners[i].y = y;
+    }
+
+    /* Clip to x/y only in 2D projection.  */
+    if (splot_map && (pm3d.clip == PM3D_CLIP_Z)) {
+	for (i=0; i<nv; i++)
+	    ocorners[i] = icorners[i];
+	clip_polygon( ocorners, icorners, nv, &nv );
     }
 
     if (fillstyle)
