@@ -1,3 +1,18 @@
+gnuplot (5.4.2+dfsg1.orig-1) unstable; urgency=medium
+
+  * [4370a18] Update d/watch
+  * [7d7c5c0] New upstream version 5.4.2+dfsg1.orig
+  * [97d5d83] Refresh patches
+  * [9d8bbae] Update gitlab.ci
+  * [e168129] Use secure URI in debian/watch.
+  * [08324bf] Bump debhelper from old 12 to 13.
+  * [3a47530] Update standards version to 4.5.1, no changes needed.
+  * [ba4a50d] Avoid explicitly specifying -Wl,--as-needed linker flag.
+  * [9ce752b] Set Standards-Version: 4.6.0
+  * [917e564] Use execute-syntax for some commands in d/rules
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 18 Dec 2021 20:22:42 +0100
+
 gnuplot (5.4.1+dfsg1-1) unstable; urgency=medium
 
   * [945257b] New upstream version 5.4.1+dfsg1
