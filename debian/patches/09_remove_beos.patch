@@ -23,7 +23,7 @@ Index: gnuplot/configure.ac
 ===================================================================
 --- gnuplot.orig/configure.ac
 +++ gnuplot/configure.ac
-@@ -197,7 +197,6 @@ GP_MSDOS
+@@ -190,7 +190,6 @@ GP_MSDOS
  GP_APPLE
  GP_BEOS
  GP_ALPHA
@@ -31,7 +31,7 @@ Index: gnuplot/configure.ac
  
  dnl _instead_ of -lm ...
  AC_CHECK_FUNC(sin,,[AC_CHECK_LIB(m,sin)])
-@@ -1118,7 +1117,6 @@ AC_CONFIG_FILES([Makefile
+@@ -1111,7 +1110,6 @@ AC_CONFIG_FILES([Makefile
             share/Makefile
             share/LaTeX/Makefile
             src/Makefile
@@ -39,7 +39,7 @@ Index: gnuplot/configure.ac
             src/wxterminal/Makefile
             src/qtterminal/Makefile
             term/Makefile])
-@@ -1204,10 +1202,6 @@ if test "$is_msdos" = yes; then
+@@ -1197,10 +1195,6 @@ if test "$is_msdos" = yes; then
    AC_MSG_RESULT([    svga terminal (MSDOS/djgpp): yes])
  fi
  
