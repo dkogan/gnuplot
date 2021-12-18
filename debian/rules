@@ -86,6 +86,12 @@ override_dh_auto_install:
 	rm -f $(BUILDDIR_X11)/demo/Makefil*
 	rm -f $(BUILDDIR_X11)/demo/plugin/Makefil*
 
+execute_after_dh_installman:
+	rm -rf $(CURDIR)/debian/tmp/X11/usr/local
+	rm -rf $(CURDIR)/debian/tmp/NOX/usr/local
+	rm -rf $(CURDIR)/debian/tmp/X11/usr/share
+	rm -rf $(CURDIR)/debian/tmp/NOX/usr/share
+
 override_dh_installinfo:
 	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
 
