@@ -1004,7 +1004,7 @@ gen_tics(struct axis *this, tic_callback callback)
      */
     if (def->def.user) {
 	struct ticmark *mark = def->def.user;
-	double uncertain = (this->max - this->min) / 10;
+	double uncertain = (nonlinear(this)) ? 0 : (this->max - this->min) / 10;
 	double internal_min = this->min - SIGNIF * uncertain;
 	double internal_max = this->max + SIGNIF * uncertain;
 
@@ -2181,7 +2181,7 @@ char *c, *cfmt;
     for (c = cfmt = gp_strdup(format); *c; ) {
 	if (*c++ == '%') {
 	    while (*c && !strchr("DdMmSsEN%",*c)) {
-		if (!isdigit(*c) && !isspace(*c) && !ispunct(*c))
+		if (!isdigit((unsigned char)*c) && !isspace((unsigned char)*c) && !ispunct((unsigned char)*c))
 			int_error(NO_CARET,"unrecognized format: \"%s\"",format);
 		c++;
 	    }
