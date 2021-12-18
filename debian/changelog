@@ -1,4 +1,4 @@
-gnuplot (5.4.2+dfsg1.orig-1) unstable; urgency=medium
+gnuplot (5.4.2+dfsg2-1) unstable; urgency=medium
 
   * [4370a18] Update d/watch
   * [7d7c5c0] New upstream version 5.4.2+dfsg1.orig
