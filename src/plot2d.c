@@ -1942,6 +1942,7 @@ eval_plots()
 
     int nbins = 0;
     double binlow = 0, binhigh = 0, binwidth = 0;
+    int binopt = 0;
 
     /* Histogram bookkeeping */
     double newhist_start = 0.0;
@@ -2249,6 +2250,21 @@ eval_plots()
 			    int_error(c_token, "expecting binwidth=<width>");
 			c_token++;
 			binwidth = real_expression();
+		    }
+		    binopt = 0;
+		    if (almost_equals(c_token, "binval$ue")) {
+			c_token++;
+			if (equals(c_token++, "=")) {
+			    if (equals(c_token, "avg"))
+				binopt = 1;
+			    else if (equals(c_token, "sum"))
+				binopt = 0;
+			    else
+				int_error(c_token, "expecting binvalue={sum|avg}");
+			    c_token++;
+			} else {
+			    int_error(c_token-2, "expecting binvalue={sum|avg}");
+			}
 		    }
 		    continue;
 		}
@@ -2911,7 +2927,7 @@ eval_plots()
 
 		/* If we are to bin the data, do that first */
 		if (this_plot->plot_smooth == SMOOTH_BINS) {
-		    make_bins(this_plot, nbins, binlow, binhigh, binwidth);
+		    make_bins(this_plot, nbins, binlow, binhigh, binwidth, binopt);
 		}
 
 		/* Restore auto-scaling prior to smoothing operation */
@@ -3726,6 +3742,16 @@ parse_plot_title(struct curve_points *this_plot, char *xtitle, char *ytitle, TBO
 		char *skip = try_to_get_string();
 		free(skip);
 
+	    /* In the very common case of a string constant, use it as-is. */
+	    /* This guarantees that the title is only entered in the key once per
+	     * data file rather than once per data set within the file.
+	     */
+	    } else if (isstring(c_token) && !equals(c_token+1,".")) {
+		free_at(df_plot_title_at);
+		df_plot_title_at = NULL;
+		free(this_plot->title);
+		this_plot->title = try_to_get_string();
+
 	    /* Create an action table that can generate the title later */
 	    } else { 
 		free_at(df_plot_title_at);
@@ -3791,6 +3817,14 @@ parse_plot_title(struct curve_points *this_plot, char *xtitle, char *ytitle, TBO
 
 }
 
+/*
+ * If a plot component title (key entry) was provided as a string expression
+ * rather than a simple string constant, we saved the expression to evaluate
+ * after the corresponding data has been input. This routine is called once
+ * for each data set in the input data stream, which would potentially generate
+ * a separate key entry for each data set.  We can short-circuit this by
+ * clearing the saved string expression after generating the first title.
+ */
 void
 reevaluate_plot_title(struct curve_points *this_plot)
 {
@@ -3800,14 +3834,23 @@ reevaluate_plot_title(struct curve_points *this_plot)
 	evaluate_inside_using = TRUE;
 	evaluate_at(df_plot_title_at, &a);
 	evaluate_inside_using = FALSE;
-	if (a.type == STRING) {
+	if (!undefined && a.type == STRING) {
 	    free(this_plot->title);
 	    this_plot->title = a.v.string_val;
+
 	    /* Special case where the "title" is used as a tic label */
 	    if (this_plot->plot_style == HISTOGRAMS
 	    &&  histogram_opts.type == HT_STACKED_IN_TOWERS) {
 		double xpos = this_plot->histogram_sequence + this_plot->histogram->start;
 		add_tic_user(&axis_array[FIRST_X_AXIS], this_plot->title, xpos, -1);
+	    }
+
+	    /* FIXME:  good or bad to suppress all but the first generated title
+	     *         for a file containing multiple data sets?
+	     */
+	    else {
+		free_at(df_plot_title_at);
+		df_plot_title_at = NULL;
 	    }
 	}
     }

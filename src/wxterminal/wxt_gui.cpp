@@ -90,6 +90,8 @@
 
 
 /* define DEBUG here to have debugging messages in stderr */
+/* #define DEBUG */
+
 #include "wxt_gui.h"
 
 /* frame icon composed of three icons of different resolutions */
@@ -876,8 +878,10 @@ void wxtFrame::OnSize( wxSizeEvent& event )
 	PositionStatusBar();
 #endif
 
-	/* Note: On some platforms OnSize() might get called before the settings have been initialized in wxt_init(). */
-	if (wxt_redraw == yes)
+	/* Note: On some platforms OnSize() might get called before
+	 * settings have been initialized in wxt_init().
+	 */
+	if (wxt_redraw == yes && term_initialised)
 		wxt_exec_event(GE_replot, 0, 0, 0 , 0, this->GetId());
 }
 
@@ -2178,6 +2182,12 @@ void wxt_graphics()
 	/* set the transformation matrix of the context, and other details */
 	/* depends on plot->xscale and plot->yscale */
 	gp_cairo_initialize_context(wxt_current_plot);
+
+#ifdef _WIN32
+	/* On Windows, we set the resolution to the screen resolution, i.e. taking
+	   the "text scaling" factor into account. */
+	gp_cairo_set_resolution(GetDPI());
+#endif
 
 	/* set or refresh terminal size according to the window size */
 	/* oversampling_scale is updated in gp_cairo_initialize_context */

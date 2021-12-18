@@ -1,4 +1,4 @@
-C corresponding original gnuplot.doc for 5.4.0 (2020-06-01)
+C corresponding original gnuplot.doc for 5.4.2 (2021-05-25)
 C
 C Copyright (C) 1986 - 1993, 1998, 1999, 2000, 2001, 2004   Thomas Williams, Colin Kelley et al.
 C
@@ -28,7 +28,7 @@ C で書かれているが、それを HTML 名前参照形式に変更している。
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2020 various authors</p>
+^     Copyright (C) 2004 - 2021 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
 ^      Mailing list for bug reports: <tt>gnuplot-bugs@lists.sourceforge.net</tt><br>
 ^      Web access (preferred): <tt>http://sourceforge.net/projects/gnuplot</tt></p>
@@ -204,7 +204,7 @@ C 行が長いのは、できればなんとかしたい
 ?faq
 ?FAQ
 ?seeking-assistance
- 公式の gnuplot Web ページは以下にあります。
+ 公式の gnuplot ホームページは以下にあります。
 ^ <a href="http://www.gnuplot.info">
            http://www.gnuplot.info
 ^ </a>
@@ -215,9 +215,18 @@ C 行が長いのは、できればなんとかしたい
 ^ </a>
  をチェックしてください。
 
- gnuplot ユーザとしての手助けが必要なら、以下のニュースグループを利用し
- てください。
-           comp.graphics.apps.gnuplot
+ 他に、(バグ以外の) 特定のグラフ描画の問題に関する助言は以下でも得られ
+ ます。
+           https://stackoverflow.com/questions/tagged/gnuplot
+
+ バグの報告と、機能のリクエストは、以下のトラッキングシステムにあげてく
+ ださい。
+           http://sourceforge.net/projects/gnuplot/support
+
+ バグの報告や質問を投稿するときは、あなたが使用している gnuplot のバー
+ ジョン、出力形式 (terminal)、オペレーティングシステム、といった情報を
+ すべて入れてください。問題を再現する自己完結型の短いスクリプトを提示す
+ るとなお良いでしょう。
 
  gnuplot メーリングリストへの投稿の方法に関しては、SouceForge にある
  gnuplot の開発 Web サイト
@@ -233,25 +242,16 @@ C 行が長いのは、できればなんとかしたい
  メーリングリストメンバーへのメールアドレス:
            gnuplot-info@lists.sourceforge.net
 
- バグリポート、ソースの改良等は以下の trackers に upload してください:
-           http://sourceforge.net/projects/gnuplot/support
- ただし、リポートを送る前に、あなたがリポートしようとしているバグが、よ
- り新しい版で既に修正されていないかチェックしてください。
-
  開発版に関するメーリングリスト:
            gnuplot-beta@lists.sourceforge.net
 
- 何か質問を投稿するときは、あなたが使用している gnuplot のバージョン、
- 出力形式、オペレーティングシステム、といった全ての情報を含むようにして
- ください。それだけで閉じていて、その問題を再現する短いスクリプトを提示
- するとなお良いでしょう。
-
 2 新しい機能 (New features)
 3 バージョン 5.4 で導入された機能
-?new version_5.4
-?new features
 ?new
+ 以下のセクションでは、バージョン 5.4 で導入した新しいコマンド、新しい
+ 描画スタイルやその他の機能を紹介します。
 4 64 ビット整数演算のサポート
+4 Support for 64-bit integer arithmetic
 #start
 #b 環境がサポートしていればすべての式と関数の評価で 64 ビット整数演算を
 ## 使用。
@@ -260,6 +260,7 @@ C 行が長いのは、できればなんとかしたい
 #end
 
 4 ボクセル格子データ (Voxel grids)
+?new voxels
  gnuplot は、現在ボクセルデータ (空間ピクセルデータ) の 3 次元格子用の
  操作をサポートします。
 
@@ -283,7 +284,7 @@ C 行が長いのは、できればなんとかしたい
 #end
 
 4 新しい描画スタイルやスタイルオプション
-?new plot styles
+?new plot_styles
 #start
 #b 3 次元描画スタイル `with polygons` は、ファイルから多面体の面データ
 ## を読み込みます。これは、曲面を生成したり、中身のつまったオブジェクト
@@ -317,27 +318,26 @@ C 行が長いのは、できればなんとかしたい
 #end
 
 4 新しいコマンドやコマンドオプション
+?new commands
 #start
 #b ボクセル格子データ用コマンド。以下参照: `set vgrid`, `set vxrange`,
 ## `vclear`, `vfill`, `voxel`。
 #b 3D グラフで xy, xz, yz 平面を表示する新しいオプション。
-##以下参照: `set walls`, `set grid vertical`。
+## 以下参照: `set walls`, `set grid vertical`。
 #b `set table separator {tab|comma|"char"}` による CSV ファイルの生成。
-##以下参照: `plot with table`。
+## 以下参照: `plot with table`。
 #b 新しいオプション `set view projection {xy|xy|yz}` は、3 次元 splot
-##の 2 次元射影用の視角、軸の目盛りとラベルの配置を調整する
-##`set view projection xy` は `set view map` と同等。
+## の 2 次元射影用の視角、軸の目盛りとラベルの配置を調整する
+## `set view projection xy` は `set view map` と同等。
 #b `set rgbmax <value>` による入力 RGB 値の解釈の制御。
 #b 配列初期値を指定すればサイズは暗黙化可能に。例: `Array A = [1,2,3]`。
 #b 極座標モードでの線の同心円型のクリッピング。以下参照: `set clip`。
 #b `plot`, `splot` コマンドのファイル名か関数を `keyentry` で置き換える
 ## ことで凡例のカスタマイズ用の余分な線を追加可能に。
-##これは、対応するグラフは描かずに凡例中にそれ用の 1 行を作ります。
-##以下参照: `keyentry`。
+## これは、対応するグラフは描かずに凡例中にそれ用の 1 行を作ります。
+## 以下参照: `keyentry`。
 #b マウス座標変換関数をユーザ指定可に (試験段階)
-##map_projection デモを参照。
-#b コマンド `load` は、入力コマンドをファイルから読み込む代わりにデータ
-## ブロックからも読み込むことができます (試験段階)。
+## map_projection デモを参照。
 #b `set datafile columnheaders` は、入力の先頭行を、データ値ではなく文
 ## 字列として読ませます。これは、凡例行の生成には影響を与えないことを除
 ## けば `set key autotitle columnheader` と同等です。このオプションの有
@@ -346,6 +346,7 @@ C 行が長いのは、できればなんとかしたい
 #end
 
 4 新しい出力形式や出力形式オプション
+?new terminals
 #start
 #b `pcl5` 出力形式は PCL5e/PCL5c プリンタと最近の gnuplot のたくさんの
 ##機能をサポートするように拡張。
@@ -360,11 +361,14 @@ C 行が長いのは、できればなんとかしたい
 #b `windows` 出力形式の、従来の試験的な Direct2D 版は、GDI 版と GDI+ 版
 ## を置き換えます。これは、D2D を用いた印刷やカラーフォントなどをサポー
 ## トしています。
+#b OS/2 用の `pm` 出力形式は今風に、例えば utf8, ボールドやイタリック文
+## 字、破線出力などをサポートするようになりました (5.2.7 より)。
 #b `dospc` と `svga` の DOS 用出力形式は更新され、現在は対話的にキーボ
 ## ードやマウス入力 (svga のみ) もサポートしています。
 #end
 
 4 オブジェクトとしてのピクスマップ画像
+?new pixmaps
 #start
 #b `set pixmap` は、標準的な形式 (png, jpeg, gif) の画像をピクスマップ
 ## 画像として取り込み、グラフやページの任意の位置に配置することを可能に
@@ -373,17 +377,43 @@ C 行が長いのは、できればなんとかしたい
 ## 以下参照: `pixmap`。
 #end
 
+4 週曜日のサポート (Week-date time support)
+?new week-date time
+ 2020-2021 年に起きた新型コロナウィルス (Covid-19) の騒動では、疫学的デ
+ ータのグラフ化の関心が高まりましたが、そこでは報告の慣習として、よく
+ 「週曜日」を使った表が示されていました。そしてこれにより、この慣習に対
+ する gnuplot のサポートの不足が明らかになり、日時書式の %W と %U のエ
+ ラーもわかりました。これらの書式は、5.4.2 より前のバージョンでは正しく
+ 機能しません。
+#start
+#b 日時書式 %W は、ISO 8601 の週曜日規則に従うようになりました。
+#b 日時書式 %U は、CDC/MMWR の週曜日規則に従うようになりました。
+#b 新しい関数 `tm_week(time, std)` は、ISO か CDC 規則でのその年の週番
+## 号を返します。
+#b 新しい関数 `weekdate_iso(year, week, day)` は、ISO 規則での週曜日を
+## カレンダー時刻に変換します。
+#b 新しい関数 `weekdate_cdc(year, week, day)` は、CDC 規則での週曜日を
+## カレンダー時刻に変換します。
+#end
+
 4 その他の新しい機能
+4 Other new features
 #start
 #b 拡張文字列モードで \U+xxxx (xxxx は 16 進値の 4 または 5 文字) で
-##Unicode コードポイントが指定できるように。それは出力時に対応する
-##UTF-8 バイト文字列に変換します。
+## Unicode コードポイントが指定できるように。それは出力時に対応する
+## UTF-8 バイト文字列に変換します。
+#b `using` 指定内での文字列 $# は、現在の入力データ行にある全列数と評価
+## します。例えば、"plot FOO using 0:(column($# - 1))" は、各行の最後か
+## ら一つ手前の列を描画します。
 #b 日時データ入力時に AM/PM の処理をする %p 書式を認識
+#b plot の title は、plot 実行前ではなく、実行後に評価します。これによ
+## り、plot 時に計算する量を参照するタイトルを作れるようになります。
 #b 組み込み変形ベッセル関数 (bes10, besi1, besin)
 #b 組み込み第 1 種、2 種 N 次ベッセル関数 (besjn, besyn)
 #end
 
 4 変更点 (Changes)
+?new changes
 #start
 #b `pm3d filled area quadrangles` は、現在の zrange に従って滑らかにク
 ## リッピングします。これは、pm3d 曲面、そして 3 次元の boxes, polygons
@@ -396,15 +426,14 @@ C 行が長いのは、できればなんとかしたい
 #b `set offsets` は自動縮尺軸にのみ適用するように。マニュアルにはそう書
 ## いていましたが、実際にはそうなっていませんでした。
 #b 2 次元描画での using 指定によって得られる複素数値 value は、その実数
-##部分 real(value) を評価するのではなく、未定義値 (NaN) として処理しま
-##す。これは、関数の plot と 3 次元描画では常にそうなっていました。例え
-##ば、以下の 2 つの plot は同じになります。
-##plot [-1:1] sqrt(x); plot [-1:1] '+' using 1:(sqrt($1)
+## 部分 real(value) を評価するのではなく、未定義値 (NaN) として処理しま
+## す。これは、関数の plot と 3 次元描画では常にそうなっていました。例え
+## ば、以下の 2 つの plot は同じになります。
+## plot [-1:1] sqrt(x); plot [-1:1] '+' using 1:(sqrt($1)
 #b コマンド `set fontpath` は非推奨です。postscript 出力形式からの出力
 ## の中に埋め込まれるフォントの検索パスは改良されています。
 #end
 3 バージョン 5.2 で導入された機能 (Features introduced in version 5.2)
-?Features introduced in version 5.2
 4 新しい描画スタイルやスタイルオプション
 #start
 #b 3 次元描画スタイル `with zerrorfill`。以下参照: `zerrorfill`,
@@ -454,7 +483,6 @@ C 行が長いのは、できればなんとかしたい
 ## による非線形軸の例の一つとして再実装されました。
 #end
 4 新しいコマンドやコマンドオプション
-?new commands in 5.2
 #start
 #b 繰り返し実行部分の中カッコ内では、`continue` は次の繰り返しにすぐに
 ## 移動し、`break` は繰り返しを中断します。
@@ -528,7 +556,6 @@ C 行が長いのは、できればなんとかしたい
 #end
 
 3 バージョン 5.0 で導入された機能 (Features introduced in version 5.0)
-?Features introduced in version 5.0
 #start
 #b 線の点線/破線パターンは、現在は線の他の属性と独立に指定できます。以
 ## 下参照: `dashtype`, `set dashtype`, `set linetype`。
@@ -744,6 +771,11 @@ C 行が長いのは、できればなんとかしたい
 ?canvas size
 ?canvas
 ?set term size
+
+ ここの文書で使用する "canvas" という用語は、グラフやそれに関連するラベ
+ ルやタイトル、凡例などを配置するのに利用可能な描画領域全体を意味します。
+ 注意: HTML5 canvas 出力形式に関する情報を知りたい場合は、以下参照:
+ `set term canvas`。
 
  gnuplot の以前の版では、`set size` の値を、出力する描画領域 (キャンバ
  ス) のサイズを制御するのにも使っていた出力形式もありましたが、すべての
@@ -1428,14 +1460,15 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>palette(z)</td>    <td>実数</td>    <td> z に割り当てられた RGB パレット色</td></tr>
 ^<tr>    <td>stringcolumn(x)</td>    <td>整数</td>    <td> 文字列としての <i>x</i> 列目の内容</td></tr>
 ^<tr>    <td>timecolumn(N,format)</td>    <td>整数, 文字列</td>    <td> データ入力中の <i>N</i> 列目の日時データ</td></tr>
-^<tr>    <td>tm_hour(x)</td>    <td>整数</td>    <td>時</td></tr>
-^<tr>    <td>tm_mday(x)</td>    <td>整数</td>    <td>日</td></tr>
-^<tr>    <td>tm_min(x)</td>    <td>整数</td>    <td>分</td></tr>
-^<tr>    <td>tm_mon(x)</td>    <td>整数</td>    <td>月</td></tr>
-^<tr>    <td>tm_sec(x)</td>    <td>整数</td>    <td>秒</td></tr>
-^<tr>    <td>tm_wday(x)</td>    <td>整数</td>    <td>その週の何日目</td></tr>
-^<tr>    <td>tm_yday(x)</td>    <td>整数</td>    <td>その年の何日目</td></tr>
-^<tr>    <td>tm_year(x)</td>    <td>整数</td>    <td>西暦</td></tr>
+^<tr>    <td>tm_hour(t)</td>    <td>秒数による時刻</td>    <td>時</td></tr>
+^<tr>    <td>tm_mday(t)</td>    <td>秒数による時刻</td>    <td>日 (その月の)</td></tr>
+^<tr>    <td>tm_min(t)</td>    <td>秒数による時刻</td>    <td>分</td></tr>
+^<tr>    <td>tm_mon(t)</td>    <td>秒数による時刻</td>    <td>月</td></tr>
+^<tr>    <td>tm_sec(t)</td>    <td>秒数による時刻</td>    <td>秒</td></tr>
+^<tr>    <td>tm_wday(t)</td>    <td>秒数による時刻</td>    <td>その週の何日目</td></tr>
+^<tr>    <td>tm_week(t)</td>    <td>秒数による時刻</td>    <td>その年の週番号 (ISO 8601)</td></tr>
+^<tr>    <td>tm_yday(t)</td>    <td>秒数による時刻</td>    <td>その年の何日目</td></tr>
+^<tr>    <td>tm_year(t)</td>    <td>秒数による時刻</td>    <td>西暦</td></tr>
 ^<tr>    <td>time(x)</td>    <td>任意</td>    <td>現在のシステム時刻</td></tr>
 ^<tr>    <td>valid(x)</td>    <td>整数</td>    <td> データ中の column(<i>x</i>) の正当性</td></tr>
 ^<tr>    <td>value("name")</td>    <td>文字列</td>    <td> 名前 name の変数の現在の値</td></tr>
@@ -2065,72 +2098,75 @@ C マーカを doc2html へのこのシグナルとして使用します。
 4 tm_hour
 ?expressions functions tm_hour
 ?tm_hour
-#tm\_hour(x) & 整数 & 時\\
-%tm_hour(x)@整数@時
- 関数 `tm_hour(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+#tm\_hour(t) & 秒数による時刻 & 時 (0..23)\\
+%tm_hour(t)@秒数による時刻@時 (0..23)
+ 関数 `tm_hour(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
  時刻の何時 (0--23 の範囲の整数) であるかを、実数として返します。
 4 tm_mday
 ?expressions functions tm_mday
 ?tm_mday
-#tm\_mday(x) & 整数 & 日 \\
-%tm_mday(x)@整数@日
- 関数 `tm_mday(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+#tm\_mday(t) & 秒数による時刻 & 日 (1..31)\\
+%tm_mday(t)@秒数による時刻@日 (1..31)
+ 関数 `tm_mday(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
  その月の何日 (1--31 の範囲の整数) であるかを、実数として返します。
 4 tm_min
 ?expressions functions tm_min
 ?tm_min
-#tm\_min(x) & 整数 & 分 \\
-%tm_min(x)@整数@分
- 関数 `tm_min(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+#tm\_min(t) & 秒数による時刻 & 分 (0..59)\\
+%tm_min(t)@秒数による時刻@分 (0..59)
+ 関数 `tm_min(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
  時刻の何分 (0--59 の範囲の整数) であるかを、実数として返します。
 4 tm_mon
 ?expressions functions tm_mon
 ?tm_mon
-#tm\_mon(x) & 整数 & 月 \\
-%tm_mon(x)@整数@月
- 関数 `tm_mon(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+#tm\_mon(t) & 秒数による時刻 & 月 (0..11)\\
+%tm_mon(t)@秒数による時刻@月 (0..11)
+ 関数 `tm_mon(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
  何月 (0--11 の範囲の整数) であるかを、実数として返します。
 4 tm_sec
 ?expressions functions tm_sec
 ?tm_sec
-#tm\_sec(x) & 整数 & 秒 \\
-%tm_sec(x)@整数@秒
- 関数 `tm_sec(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+#tm\_sec(t) & 秒数による時刻 & 秒 (0..59)\\
+%tm_sec(t)@秒数による時刻@秒 (0..59)
+ 関数 `tm_sec(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
  時刻の何秒 (0--59 の範囲の整数) であるかを、実数として返します。
 4 tm_wday
 ?expressions functions tm_wday
 ?tm_wday
-#tm\_wday(x) & 整数 & その週の何日目 \\
-%tm_wday(x)@整数@その週の何日目
- 関数 `tm_wday(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
- その週の何日目 (0--6 の範囲の整数) であるかを、実数として返します。
+#tm\_wday(t) & 秒数による時刻 & 曜日 (日から土を 0..6 で)\\
+%tm_wday(t)@秒数による時刻@曜日 (日から土を 0..6 で)
+ 関数 `tm_wday(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+ 何曜日であるかを、日曜から土曜を 0 から 6 の整数として返します。
+4 tm_week
+#tm\_week(t) & 秒数による時刻 & ISO 8601 規則での週番号 (1..53)\\
+%tm_week(t)@秒数による時刻@ISO 8601 規則での週番号 (1..53)
 4 tm_yday
 ?expressions functions tm_yday
 ?tm_yday
-#tm\_yday(x) & 整数 & その年の何日目 \\
-%tm_yday(x)@整数@その年の何日目
- 関数 `tm_yday(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
- その年の何日目 (1--366 の範囲の整数) であるかを、実数として返します。
+#tm\_yday(t) & 秒数による時刻 & その年の何日目 (0..365)\\
+%tm_yday(t)@秒数による時刻@その年の何日目 (0..365)
+ 関数 `tm_yday(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+ その年の何日目 (0--365 の範囲の整数) であるかを、実数として返します。
 4 tm_year
 ?expressions functions tm_year
 ?tm_year
-#tm\_year(x) & 整数 & 西暦 \\
-%tm_year(x)@整数@西暦
- 関数 `tm_year(x)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
+%tm_year(t)@秒数による時刻@西暦
+ 関数 `tm_year(t)` は引数を 1970 年 1 月 1 日からの秒数と解釈し、それが
  西暦何年 (整数) であるかを、実数として返します。
 4 time
 ?expressions functions time
 ?time
-#time(x) & 任意 & 現在のシステム時刻 \\
-%time(x)@任意@現在のシステム時刻
+?epoch
+#time(x) & 任意 & 現在のシステム時刻 (秒単位) \\
+%time(x)@任意@現在のシステム時刻 (秒単位)
  関数 `time(x)` は現在のシステム時刻を返します。この値は `strftime` 関
  数で日時文字列に変換できますし、`timecolumn` と組み合わせて相対的な日
  時グラフを作成するのにも使えます。引数の型はそれが返すものを決定します。
  引数が整数の場合は time() は現在の時刻を 1970 年 1 月 1 日からの整数と
- して返し、引数が実数 (または複素数) ならば同様の値を実数として返します。
- 引数が文字列ならば、それを書式文字列であるとみなし、書式化された日時文
- 字列を提供するようそれを `strftime` に渡します。
- 以下参照: `time_specifiers`, `timefmt`。
+ して返します。引数が実数ならば値も実数で、小数以下の秒も含みます。引数
+ が文字列ならば、それを書式文字列であるとみなし、書式化された日時文字列
+ を提供するようそれを `strftime` に渡します。以下参照:
+ `time_specifiers`, `timefmt`。
 4 valid
 ?expressions functions valid
 ?valid
@@ -3352,7 +3388,7 @@ Ffigure_newsyntax
  表示ウィンドウはグラフをその中に持ったままスクリーンに残ります。新しい
  出力形式をセットする際に `persist` や `nopersist` を指定することもでき
  ます。
- 
+
       set term qt persist size 700,500
 
  出力形式によっては、その残ったウィンドウ上でも多少のマウス操作が可能な
@@ -3409,6 +3445,35 @@ Ffigure_newsyntax
  `splot` での縮尺や見出し付けの制御は、z 軸にも有効であること、および
  x2 軸、y2 軸のラベル付けが `set view map` を使って作られる疑似的な 2
  次元描画にのみ可能であることを除けば `plot` と全く同じです。
+2 プラグイン (Plugins)
+?plugins
+?uigamma
+ グラフや数式に利用できる関数群は、共有ライブラリから実行可能な関数を取
+ り込むプラグインの仕組みにより拡張できます。例えば、gnuplot のバージョ
+ ン 5.4 では、上方不完全ガンマ関数 Q(a,x) は組み込み関数としては実装し
+ ていません。
+#TeX \\ $Q(a,x)=\frac{1}{\Gamma(x)}\intop_{x}^{\infty}t^{a-1}e^{-t}dt$ .\quad\quad
+ これは、gnuplot 内で直接以下のようにして近似的に定義できます。
+       Q(a,x) = 1. - igamma(a,x)
+ しかし、これは、1 の近くの Q の値の精度に実質的な限界があります。より
+ 正確な値を返す実装が欲しい場合、プラグインを通して用意するのがいいでし
+ ょう (下を参照)。一度取り込めば、関数は、gnuplot 内の他の組み込み関数、
+ ユーザ定義関数と全く同様に利用できます。
+ 以下参照: `import`。
+
+ gnuplot の配布物のディレクトリ demo/plugin には、プラグインライブラリ
+ を生成するための説明とソースコードがあります。簡単なサンプルファイル
+ `demo_plugin.c` の関数を、あなたの興味ある関数の実装に置き換えて修正し
+ てください。
+ これには、外部の数学ライブラリの関数の呼び出しも含まれています。
+
+ ディレクトリ demo/plugin には、Q(a,x) を実装するプラグインのソースも
+ あります。上で注意したように、このプラグインは、現在の開発版の gnuplot
+ に含まれる `uigamma` と同じ関数を、以前のバージョンに実装することを可
+ 能にします。
+      import Q(a,x) from "uigamma_plugin"
+      uigamma(a,x) = ((x<1 || x<a) ? 1.0-igamma(a,x) : Q(a,x))
+
 2 初期化 (Startup (initialization))
 ?startup
 ?start
@@ -3503,9 +3568,9 @@ Ffigure_newsyntax
  テータスは、変数 GPVAL_SYSTEM_ERRNO と GPVAL_SYSTEM_ERRMSG に返されま
  す。
 
- [変更] (version 4 から 5.2 までと異なる挙動): 復帰 ('\r') と改行 ('\n')
- 文字は、置換時の文字入力から取り除きません。この変更は、インラインの逆
- 引用符の置換に system() 関数を導入したものです。
+ [変更] (version 4 から 5.2 までと異なる挙動): 内部の復帰 ('\r') と改行
+ ('\n') 文字は、置換時の文字入力から取り除きません。この変更は、インラ
+ インの逆引用符の置換に system() 関数を導入したものです。
 
  コマンド置換は、単一引用符内の文字列以外は、`gnuplot` のコマンドライ
  ン中、どこででも使用可能です。
@@ -4623,6 +4688,13 @@ Ffigure_scaled_image
  (x,y,z,r,g,b,a) が必要になります。赤、緑、青、およびアルファの各成分は
  [0:255] の範囲内にあると仮定されます。RGBA 成分が [0:1] の範囲の実数値
  であるデータを描画するには、まず `set rgbmax 1.0` としてください。
+
+ rgbimage か rgbalpha のいずれかでの描画で色要素用にデータ 1 列しか指定
+ しなかった場合は、それは、alpha=0 は不透明、alpha=255 が完全な透明を意
+ 味する、32 bit パックの ARGB データであるとみなします。このアルファ値
+ の見方は、アルファ値が別の列で与えられる場合は古臭い慣習ですが、しかし、
+ 色を設定する必要のある個々のコマンド用の ARGB パックの仕組みには合って
+ います。
 3 透明化 (transparency)
 ?image transparency
 ?transparency
@@ -5208,7 +5280,7 @@ Ffigure_pm3dsolid
  ますし、この図にあるように (訳注: 図が表示されている場合)、上の面と下
  の面に異なる単色を指定することもできます。以下参照: `pm3d fillcolor`。
  hidden3d モードでの線分の切り取りとは違い、pm3d 曲面は現在の zrange の
- 範囲に滑らかにクリッピングできます。以下参照: `set pm3d clip z`。
+ 範囲に滑らかにクリッピングできます。以下参照: `set pm3d clipping`。
 
 2 柵グラフ (Fence plots)
 ?fenceplots
@@ -6215,7 +6287,7 @@ Ffigure_zerror
 ?import
  コマンド `import` は、ユーザ定期関数名を外部共有オブジェクトから取り込
  まれる関数に結びつけます。これは、gnuplot で利用可能な関数の設定を拡張
- するプラグイン機構を構成します。
+ するプラグイン機構を構成します。以下参照: `plugins`。
 
  書式:
        import func(x[,y,z,...]) from "sharedobj[:symbol]"
@@ -6246,12 +6318,9 @@ Ffigure_zerror
  `load` 中のファイルの中にさらに `load` または `call` コマンドがあって
  も構いません。コマンド中のコメントについては、以下参照: `comments`。
  `load` するときに引数を与える方法については、以下参照: `call`。
- 試験段階の機能: コマンドはファイルでなくデータブロックからも読み込めま
- す。
 
  書式:
        load "<入力ファイル名>"
-       load $datablock
 
  入力ファイル名は引用符で囲まなければなりません。
 
@@ -6826,15 +6895,20 @@ Ffigure_zerror
 ?data-file bins
 ?datafile bins
 ?bins
- 試験段階の機能 (仕様の細かい部分は将来の版で変更する可能性があります)。
  書式:
       plot 'DATA' using <XCOL> {:<YCOL>} bins{=<NBINS>}
            {binrange [<LOW>:<HIGH>]} {binwidth=<width>}
+           {binvalue={sum|avg}
 
  `plot` コマンドに対するオプション `bins` は、最初に元のデータを、x 軸
  上で等しい幅を持ついくつかの箱 (ビン) に割り当て、そして箱毎に一つの値
  のみを描画します。箱の数のデフォルト値は、`set samples` で決定しますが
  これは plot コマンドでビンの数を明示的に指定することで変更できます。
+
+ 各箱に対して描画される y の値は、その箱内のすべての点に関する y の値の
+ 和になります。これは、`binvalue=sum` に対応します。
+ 試験段階: `binvalue=avg` では、代わりにその箱に対する y の値の平均を描
+ 画します。
 
  binrange を指定しないと、範囲は 'DATA' 内の値の両端を取ります。
 
@@ -7091,7 +7165,7 @@ Ffigure_zerror
 
  書式:
        smooth {unique | frequency | fnormal | cumulative | cnormal | bins
-                      | kdensity {bandwidth}
+                      | kdensity {bandwidth} {period}
                       | csplines | acsplines | mcsplines | bezier | sbezier
                       | unwrap | zsort}
 
@@ -7328,19 +7402,29 @@ Ffigure_zerror
 ?plot kdensity
 ?smooth kdensity
 ?kdensity
- オプション `smooth kdensity` は、ガウス核を用いた、ランダム選択点の核
- 密度評価 (滑らかなヒストグラム) を描画する方法の一つです。ガウス核が第
- 1 列の各点の位置に置かれ、これらのガウス核すべての和が関数として描画さ
- れます。2 列目の値は、ガウス核の重みとして使用されます。正規化されたヒ
- ストグラムを得るには、これを 1/(点の個数) とすべきです。デフォルトでは、
- gnuplot は正規分布のデータに対して最適となるようなバンド幅を計算し使用
- します。
+ オプション `smooth kdensity` は、描画された値集合の分布に対するガウス
+ 核による核密度評価を生成し描画します。値は最初のデータ列から取り、オプ
+ ションとして重みを第 2 列から取ります。ガウス核は、各点の位置に置かれ、
+ これらのガウス核すべての和が関数として描画されます。正規化されたヒスト
+ グラムを得るには、各重みを 1/(点の個数) とすべきです。
+
+ バンド幅:
+ デフォルトでは、gnuplot は正規分布のデータ値に対して最適となるようなバ
+ ンド幅を計算し使用します。
       default_bandwidth = sigma * (4/3N) ** (0.2)
  これは通常はとても保守的で、すなわち幅広いバンド幅です。バンド幅は、明
  示的に指定することもできます。
       plot $DATA smooth kdensity bandwidth <value> with boxes
- 前の描画で使用されたバンド幅は、変数 GPVAL_KDENSITY_BANDWIDTH に保存さ
- れます。
+ 前の描画で使用したバンド幅は、GPVAL_KDENSITY_BANDWIDTH に保存します。
+
+ 周期:
+ 周期的なデータに対しては、個々のガウス核成分は、1 周期の区間を繰り返す
+ ように扱う必要があります。その一例は、角の関数として測定されたデータで、
+ これは周期が 2πです。他の例は、複数年に渡って、各年の日付毎に取られた
+ データで、この周期は 365 です。
+ このような場合、その周期を描画コマンドで渡す必要があります。
+      plot $ANGULAR_DAT smooth kdensity period 2*pi with lines
+
 5 zsort
 ?commands plot datafile smooth zsort
 ?plot datafile smooth zsort
@@ -7506,8 +7590,13 @@ Ffigure_zerror
  そのエントリがカッコで囲まれた数式の場合、N 列目の値を指定するのに関数
  column(N) を使用できます。つまり、column(1) は読み込まれた最初の項目を
  参照し、column(2) は次の項目、といった具合です。column(1), column(2),
- ... の略記として、特別な記号 $1, $2, ... を使用できます。関数
- `valid(N)` で、N 番目の列が有効な数字であるかどうかテストできます。
+ ... の略記として、特別な記号 $1, $2, ... を使用できます。
+
+ 特別な記号 $# は、現在の入力行の全列数と評価しますので、column($#) や
+ stringcolumn($#) は、列数が不明な場合、あるいは行によって異なる個数の
+ 列を含むファイルからの入力の場合でも、必ず最終列の内容を返します。
+
+ 関数 `valid(N)` で、N 番目の列が有効な数字であるかどうかテストできます。
 =column
 =columnheader
  入力ファイルの最初の行の各列に、データの値ではなくラベルを持っている場
@@ -7630,6 +7719,10 @@ Ffigure_zerror
        column(-2)  0 から始まり、2 行の連続する空行で増えます。これは、
                    複数のデータ集合を持つファイル内の、現在のデータ集合
                    の index 番号です。以下参照: `index`。
+       column($#)  特別な記号 $# は、存在する全列数と評価されますので、
+                   よって column($#) は、現在の入力行の最終列 (最右列)
+                   を参照します。同様に column($# - 1) は、最終列の一つ
+                   手前の列、などとなります。
 5 key
 ?using key
 ?plot using key
@@ -8085,6 +8178,10 @@ Ffigure_zerror
 
  ここで <text> は、引用符で囲まれた文字列か、文字列と評価される式のいず
  れかです。引用符はキーには表示されません。
+ 注意: gnuplot バージョン 5.4 より、<text> が数式や関数である場合、それ
+ は対応する関数や入力データが plot された後に評価します。これにより、
+ plot 中に計算や入力する量を参照するタイトルを生成できますが、これは以
+ 前のバージョンの gnuplot では不可能でした。
 
  入力データの列の最初の項目 (すなわち列の先頭) を文字列フィールドと解釈
  し、それをキータイトルとして利用するオプションもあります。以下参照:
@@ -8724,6 +8821,7 @@ Ffigure_zerror
 ?set autoscale noextend
 ?set autoscale keepfix
 ?set autoscale fix
+?autoscale noextend
 ?noextend
 ?keepfix
 ?fix
@@ -9097,8 +9195,8 @@ Ffigure_zerror
  `arrows`, `vectors` で生成される点、線分のみに影響します。
 
  * `pm3d` 曲面や他の中身の詰まったオブジェクトの描画に使用する色長方形
- のクリッピングの制御は、`set pm3d clip` で行います。デフォルトは、現在
- の zrange に対する滑らかなクリッピングです。
+ のクリッピングの制御は、`set pm3d clipping` で行います。デフォルトは、
+ 現在の zrange に対する滑らかなクリッピングです。
 
  * オブジェクトのクリッピングは、個々のオブジェクト (object) の
  `clip` か `noclip` 属性で制御します。
@@ -9724,13 +9822,9 @@ Ffigure_missing
  これは追加パラメータを取りません。
 
  `qnorm` アルゴリズムは各格子点で入力データの重み付き平均を計算します。
- 各点は格子点からの距離の norm 乗の逆数で重み付けされます。(実際には、
- dx, dy を各データ点と格子点との差の成分であるとすると、重みは dx^norm
- + dy^norm で与えられます。2 のべきのノルム、特に 4, 8, 16 に関しては、
- その重みの計算はユークリッド距離を使うことで (dx^2+dy^2)^norm/2 のよう
- に最適化されてますが、任意の負でない整数を使うことも可能です。) ノルム
- のべきの値をただ一つの追加パラメータとして指定できます。このアルゴリズ
- ムがデフォルトになっています。
+ 各点には、格子点からの距離の逆数のあるベキ乗で重み付けします。そのベキ
+ は追加パラメータの整数値として指定できますが、デフォルトは 1 です。
+ このアルゴリズムがデフォルトになっています。
 
  最後に、重み付き平均の計算用に、いくつかの平滑化重み付け関数 (kernel)
  が用意されています: z = Sum_i w(d_i) * z_i / Sum_i w(d_i), ここで z_i
@@ -9744,7 +9838,7 @@ Ffigure_missing
        exp :       w(d) = exp(-d)
        box :       w(d) = 1                     d<1 の場合
                         = 0                     その他
-       hann :      w(d) = 0.5*(1-cos(2*pi*d))   d<1 の場合
+       hann :      w(d) = 0.5*(1+cos(pi*d))     d<1 の場合
                    w(d) = 0                     その他
 
  これら 5 つの平滑化重み付け関数のうち一つを使用する場合、2 つまでの追
@@ -10232,7 +10326,11 @@ Ffigure_missing
 ?set time_specifiers
 ?date_specifiers
 ?time_specifiers
- 日時データモード (time/date mode) では、次の書式が使用できます:
+ 日時書式指定には、日時指定と相対時刻の 2 つのグループがあります。これ
+ らは、 軸の刻みのラベルを生成したり、時刻を文字列にエンコードするのに
+ 使われます。以下参照: `set xtics time`, `strftime`, `strptime`。
+
+ 日時書式は以下の通りです。
 
 @start table - first is interactive cleartext form
        書式         説明
@@ -10256,9 +10354,9 @@ Ffigure_missing
        %S           秒 (出力では 00--60 の整数、入力では実数)
        %s           1970 年最初からの秒数
        %T           "%H:%M:%S" の簡略形 (出力のみ)
-       %U           その年の通算週 (週は日曜日開始)
+       %U           その年の通算週 (CDC/MMWR 疫学的週) (入力では無視)
        %w           曜日番号 (0--6, 日曜 = 0) (入力では無視)
-       %W           その年の通算週 (週は月曜日開始) (入力では無視)
+       %W           その年の通算週 (ISO 8601 の週番号) (入力では無視)
        %y           西暦 (2000-2068 年は 0-68、1969-1999 年は 69-99)
        %Y           西暦 (4 桁)
        %z           タイムゾーン、[+-]hh:mm
@@ -10287,9 +10385,9 @@ Ffigure_missing
 #\verb@%S@ & 秒 (出力では 00--60 の整数、入力では実数)\\
 #\verb@%s@ & 1970 年最初からの秒数 \\
 #\verb@%T@ & \verb@"%H:%M:%S"@ の簡略形 (出力のみ)\\
-#\verb@%U@ & その年の通算週 (週は日曜日開始) \\
+#\verb@%U@ & その年の通算週 (CDC/MMWR 疫学的週) (入力では無視)\\
 #\verb@%w@ & 曜日番号 (0--6, 日曜 = 0) \\
-#\verb@%W@ & その年の通算週 (週は月曜日開始) \\
+#\verb@%W@ & その年の通算週 (ISO 8601 の週番号) (入力では無視)\\
 #\verb@%y@ & 西暦 (0-99、1969-2068 年の下 2 桁) \\
 #\verb@%Y@ & 西暦 (4 桁) \\
 #\verb@%z@ & タイムゾーン、[+-]hh:mm \\
@@ -10317,9 +10415,9 @@ Ffigure_missing
 %%S@秒 (出力では 0--60 の整数、入力では実数)
 %%s@1970 年最初からの秒数
 %%T@"%H:%M:%S" の簡略形 (出力のみ)
-%%U@その年の通算週 (週は日曜日開始)
+%%U@その年の通算週 (CDC/MMWR 疫学的週)
 %%w@曜日番号 (0--6, 日曜 = 0)
-%%W@その年の通算週 (週は月曜日開始)
+%%W@その年の通算週 (ISO 8601 の週番号)
 %%y@西暦 (0-99、1969-2068 年の下 2 桁)
 %%Y@西暦 (4 桁)
 %%z@タイムゾーン、[+-]hh:mm
@@ -10356,9 +10454,9 @@ Ffigure_missing
 ^<tr>    <td><tt>%S</tt></td>    <td>秒 (出力では 0&ndash;60 の整数、入力では実数)</td></tr>
 ^<tr>    <td><tt>%s</tt></td>    <td>1970 年最初からの秒数</td></tr>
 ^<tr>    <td><tt>%T</tt></td>    <td><tt>%H:%M:%S</tt> の簡略形 (出力のみ)</td></tr>
-^<tr>    <td><tt>%U</tt></td>    <td>その年の通算週 (週は日曜日開始)</td></tr>
+^<tr>    <td><tt>%U</tt></td>    <td>その年の通算週 (CDC/MMWR 疫学的週)</td></tr>
 ^<tr>    <td><tt>%w</tt></td>    <td>曜日番号 (0&ndash;6, 日曜 = 0)</td></tr>
-^<tr>    <td><tt>%W</tt></td>    <td>その年の通算週 (週は月曜日開始)</td></tr>
+^<tr>    <td><tt>%W</tt></td>    <td>その年の通算週 (ISO 8601 の週番号)</td></tr>
 ^<tr>    <td><tt>%y</tt></td>    <td>西暦 (0-99、1969-2068 年の下 2 桁)</td></tr>
 ^<tr>    <td><tt>%Y</tt></td>    <td>西暦 (4 桁)</td></tr>
 ^<tr>    <td><tt>%z</tt></td>    <td>タイムゾーン、[+-]hh:mm</td></tr>
@@ -10366,13 +10464,18 @@ Ffigure_missing
 ^</tbody>
 ^</table>
 
- 数字を表す書式には、先頭に 0 を埋めるために "0" (ゼロ) を前につけるこ
- とができ、また最小の出力幅を指定するために正の整数を前につけることもで
- きます。書式 %S と %t は精度指定も受けつけるので、小数の時/分/秒を書く
- こともできます。
+ 書式 %W (ISO の週番号) に関する詳細は、以下参照: `tm_week`。
+ 書式 %U (CDC/MMWR: アメリカ疾病予防管理センター疫学週報の疫学的週番号)
+ は、週が月曜開始でなく日曜開始であることを除けば %W と同様です。
+ 警告: バージョン 5.4.2 より前の gnuplot では、書式 %W と %U はいずれも
+ 信頼できません。"week_date.dem" の単位テストを参照してください。
+
+ 相対時刻書式は、時刻 0 地点のいずれかの側の時間間隔の長さを表現します。
+ 相対時刻書式は以下の通りです。
 
 @start table - first is interactive cleartext form
        書式         説明
+       %tD          時刻 0 への相対的な正負の日付
        %tH          エポック時への相対的な正負の時 (24 での巻戻しなし)
        %tM          エポック時への相対的な正負の分
        %tS          直前の tH, tM 項目に対応する正負の秒数
@@ -10380,12 +10483,14 @@ Ffigure_missing
 #\multicolumn{2}{|c|}{時刻指定子}\\
 #\hline \hline
 #書式 & 説明 \\ \hline
+#\verb@%tD@ & 時刻 0 への相対的な正負の日付 \\
 #\verb@%tH@ & エポック時への相対的な正負の時 (24 での巻戻しなし) \\
 #\verb@%tM@ & エポック時への相対的な正負の分 \\
 #\verb@%tS@ & 直前の tH, tM 項目に対応する正負の秒数 \\
 %c l .
 %書式@説明
 %_
+%%tD@時刻 0 への相対的な正負の日付
 %%tH@エポック時への相対的な正負の時 (24 での巻戻しなし)
 %%tM@エポック時への相対的な正負の分
 %%tS@直前の tH, tM 項目に対応する正負の秒数
@@ -10401,11 +10506,17 @@ Ffigure_missing
 ^<tr>    <th>時刻書式</th>        <th>説明</th></tr>
 ^</thead>
 ^<tbody>
+^<tr>    <td><tt>%tD</tt></td>    <td>時刻 0 への相対的な正負の日付</td></tr>
 ^<tr>    <td><tt>%tH</tt></td>    <td>エポック時への相対的な正負の時 (24 での巻戻しなし)</td></tr>
 ^<tr>    <td><tt>%tM</tt></td>    <td>エポック時への相対的な正負の分</td></tr>
 ^<tr>    <td><tt>%tS</tt></td>    <td>直前の tH, tM 項目に対応する正負の秒数</td></tr>
 ^</tbody>
 ^</table>
+
+ 数字を表す書式には、先頭に 0 を埋めるために "0" (ゼロ) を前につけるこ
+ とができ、また最小の出力幅を指定するために正の整数を前につけることもで
+ きます。書式 %S と %t は精度指定も受けつけるので、小数の時/分/秒を書く
+ こともできます。
 
 5 例 (Examples)
 ?commands set format date_specifiers examples
@@ -10440,6 +10551,79 @@ Ffigure_missing
        set format x "%.2tH hours"   # "-1.02 hours"
        set format x "%tM:%.2tS"     # "-61:12.50"
 
+4 tm_week
+?expressions functions tm_week
+?functions tm_week
+?time_specifiers tm_week
+?tm_week
+?epidemiological week
+=epidemiological week
+ 関数 `tm_week(t, standard)` は、その引数を 1970 年 1 月 1 日からの秒数
+ での時刻とみなします。なお、関数名から POSIX の tm 構造体のメンバと思
+ うかもしれませんが、そうではありません。
+
+ standard = 0 の場合、これは ISO 8601 週曜日規則での週番号を返します。
+ これは、gnuplot の時刻書式 %W に対応します。
+ standard = 1 の場合、これは CDC (アメリカ疾病予防管理センター) 疫学的
+ 週曜日規則 (「疫学的週」) での週番号を返します。
+ これは、gnuplot の時刻書式 %U に対応します。
+ これらに対応する、週曜日からカレンダー時刻に変換する逆関数については、
+ 以下参照: `weekdate_iso`, `weekdate_cdc`。
+
+ 解説: ISO の YYYY 年の 1 番の週は、YYYY 年 1 月 1 に一番近い月曜日から
+ 始まります。これは、前の年になる可能性もあります。例えば、2008 年 12
+ 月 30 日火曜日は、ISO の週曜日では 2009-W01-2 (2009 年の週番号 1 の第
+ 2 日) となります。逆に、1 月の 1 日から 3 日までは、ISO の週番号 1 の
+ 月曜より前になることがありえます。この場合、これらの日は、前の年の最後
+ の週番号の週に含まれることになります。例えば、2021 年 1 月 1 日金曜日
+ は、ISO の週曜日では 2020-W53-5 です。
+
+ アメリカ疾病予防管理センター (CDC) の定める疫学的週は、同様の週曜日規
+ 則ですが、ISO 規則とは、月曜開始ではなく、日曜開始であるところが違いま
+ す。
+
+4 weekdate_iso
+?expressions functions weekdate_iso
+?functions weekdate_iso
+?weekdate_iso
+ 書式:
+      time = weekdate_iso( year, week [, day] )
+
+ この関数は、ISO 8601 週曜日での year(西暦), week(週番号), day(日番号)
+ の要素を、Unix エポックの 1970 年 1 月 1 日からの秒数でのカレンダー時
+ 刻に変換します。週曜日系での名目上の年 (year) は、カレンダーでの年と必
+ ずしも一致しないことに注意してください。週番号 week は 1 から 53 の間
+ の整数です。日番号 day はオプションで、それが 0 かまたは省略した場合は
+ その週の開始時刻を返し、そうでなければ day は 1 (月曜) から 7 (日曜)
+ までの整数です。
+ カレンダー日を、ISO 規則での週番号に変換する逆関数に関する情報について
+ は、以下参照:`tm_week`。
+
+ 例:
+      # 1 列目に ISO 週番号を持つファイルからのデータの描画
+      #     週      感染者  死亡者
+      #     2020-05    432       1
+      calendar_date(w) = weekdate_iso( int(w[1:4]), int(w[6:7]) )
+      set xtics time format "%b\n%Y"
+      plot FILE using (calendar_date(strcol(1))) : 2   title columnhead
+
+4 weekdate_cdc
+?expressions functions weekdate_cdc
+?functions weekdate_cdc
+?time_specifiers weekdate_cdc
+?weekdate_cdc
+=epidemiological week
+ 書式:
+      time = weekdate_cdc( year, week [, day] )
+
+ この関数は、CDC/MMWR (アメリカ疾病予防管理センター/疫学週報) の疫学的
+ 週曜日での year(西暦), week(週番号), day(日番号) の要素を、Unix エポッ
+ クの 1970 年 1 月 1 日からの秒数でのカレンダー時刻に変換します。CDC 週
+ 曜日規則は、ISO 規則とは、週が 1 = 日曜から 7 = 土曜まで、と定義されて
+ いる点に違いがあります。3 番目のパラメータが 0 または省略した場合は、
+ その週の開始時刻が返ります。
+ 以下参照: `tm_week`, `weekdate_iso`。
+
 3 function style
 ?set function style
  このコマンドの形式は現在は推奨されていません。`set style function` を
@@ -10463,6 +10647,7 @@ Ffigure_missing
 ^ <a href="http://www.gnuplot.info/demo/airfoil.html">
  関数と複素変数を翼に使用 (airfoil.dem)。
 ^ </a>
+
 3 格子線 (grid)
 ?commands set grid
 ?commands unset grid
@@ -10757,6 +10942,8 @@ Ffigure_missing
  指定し、点のサイズと拡大係数を適切な値に調整してください。以下参照:
  `coordinates`, `pointsize`。
 
+ 警告: jitter は "pointsize variable" とは両立しません。
+
  `set jitter` は、3 次元のボクセルデータでも有用です。ボクセル格子デー
  タは、均等に配置された点の規則正しい格子であるため、多くの視方向で、点
  が重なったり、モアレパターンを生成したりします。それらの副作用は、各格
@@ -10788,7 +10975,7 @@ Ffigure_missing
              {left | right | center} {top | bottom | center}
              {vertical | horizontal} {Left | Right}
              {{no}enhanced}
-             {{no}opaque}
+             {{no}opaque {fc <colorspec>}}
              {{no}reverse} {{no}invert}
              {samplen <sample_length>} {spacing <line_spacing>}
              {width <width_increment>} {height <height_increment>}
@@ -10831,9 +11018,9 @@ Ffigure_missing
  記号とタイトルは、それに対応するグラフと同時に描かれます。それは、新し
  いグラフが時には凡例の上に要素をかぶせて配置しうることを意味します。
  `set key opaque` は、凡例をすべてのグラフの描画が終った後に生成させま
- す。この場合、凡例の領域は背景色で塗りつぶされて凡例の記号とタイトルが
- 描かれます。よって、凡例自身はいくつかの描画要素を覆い隠してしまい得る
- ことになります。`set key noopaque` でデフォルトに復帰できます。
+ す。この場合、凡例の領域を背景色か指定した色で塗りつぶし、その後で凡例
+ の記号とタイトルを書きます。
+ `set key noopaque` でデフォルトに復帰できます。
 
  デフォルトでは、最初の描画のラベルが凡例の一番上に現われ、それに続くラ
  ベルがその下に並んで行きます。オプション `invert` は、最初のラベルを凡
@@ -12043,18 +12230,27 @@ Ffigure_multiple_keys
  このコマンドはコマンド `set link` に似ていますが、2 つのリンクされた軸
  の一方のみを表示する点が違います。隠される軸は線形軸のままです。表示す
  る軸に沿う座標は、g(x) を適用して隠れている軸の座標から割り当てられ、
- f(x) は表示する軸の座標を隠れている線形軸に対応させます。
+ f(x) は表示する軸の座標を隠れている線形軸に対応させます。変換式と逆変
+ 換式の両方を指定する必要があります。
 
- 例:
+ これがどのように機能するかを理解するには、x2 軸が対数軸の場合を考えて
+ みてください。
 
-       set xrange [1:1000]
-       set nonlinear x via log10(x) inverse 10**x
+       set x2ange [1:1000]
+       set nonlinear x2 via log10(x) inverse 10**x
 
- この例は対数軸を作成していて、`set log x` と同じ効果を生むもう一つの方
- 法です。この場合隠れている軸は、[log10(xmin):log10(xmax)] を計算するこ
- とで [0:3] という範囲を持ちます。変換式と逆変換式は、その両方を指定す
- る必要があります。
+ この例は、`set log x2` と同じ効果を生みます。この場合隠れている軸は、
+ [log10(xmin):log10(xmax)] を計算することで [0:3] の範囲になります。
 
+ 変換関数 f(), g() は、非線形軸毎に適切なダミー変数を使って定義する必要
+ があります。
+     axis: x x2   dummy variable x
+     axis: y y2   dummy variable y
+     axis: z cb   dummy variable z
+     axis: r      dummy variable r
+
+?set nonlinear examples
+?nonlinear examples
  例:
 
        set xrange [-3:3]
@@ -12282,9 +12478,13 @@ Ffigure_multiple_keys
 ?show offsets
 ?offsets
 ?nooffsets
- オフセットは、自動縮尺されたグラフの中のデータの周りに空の境界を置く仕
- 組みを提供します。オフセットは、x1,y1 軸と 2 次元の `plot` コマンドの
- みで意味を持ちます。
+ 自動縮尺は、x 軸と y 軸の範囲を描画されるデータの座標に合わせます。オ
+ フセットは、この範囲を広げる仕組みを提供し、それによりデータと描画範囲
+ の境界の間に隙間を作るようにします。そうすると、自動縮尺機能は、それが
+ `set autoscale noextend` や `set xrange noextend` によって抑えられてい
+ ない場合は、軸の次の目盛りに達っするまでさらにそれぞれの範囲を拡張しま
+ す。以下参照: `noextend`。
+ オフセットは、x1, y1 軸の縮尺にのみ影響を与えます。
 
  書式:
        set offsets <left>, <right>, <top>, <bottom>
@@ -12302,18 +12502,15 @@ Ffigure_multiple_keys
  下方向のオフセットは y の最小値をより小さな値にします。負のオフセット
  値は、自動縮尺とクリッピングに対して悪く影響します。
 
- 軸の範囲の調節を自動縮尺機能にさせたくない場合は、`set auto fix` か
- `set xrange noextend` も指定するといいでしょう。
-
  例:
-       set auto fix
+       set autoscale noextend
        set offsets graph 0.05, 0, 2, 2
        plot sin(x)
 
- この sin(x) のグラフの y の範囲は [-3:3] になります。それは、関数の
- y の範囲は [-1:1] に自動縮尺されますが、垂直方向のオフセットがそれぞ
- れ 2 であるためです。x の範囲は [-11:10] になりますが、これはデフォ
- ルトが [-10:10] でその全範囲が左に 0.05 の割合だけ伸ばされるためです。
+ この sin(x) のグラフの y の範囲は [-3:3] になります。それは、関数の y
+ の範囲は [-1:1] に自動縮尺されますが、垂直方向のオフセットが端にそれぞ
+ れ 2 を追加するためです。x の範囲は [-11:10] になりますが、これはデフ
+ ォルトが [-10:10] で、左に全範囲の 0.05 の割合分広げられるためです。
 3 グラフ位置の指定 (origin)
 ?commands set origin
 ?commands show origin
@@ -12887,7 +13084,7 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  では無視されます。平行座標描画の軸は、plot コマンドの `title` オプショ
  ンでラベル付けできます。これは xtic ラベルを生成するので、`set xtics`
  も必要となることに注意してください。
- 
+
  軸の線種属性は、`set style parallelaxis` で制御します。
 3 pixmap
 ?pixmap
@@ -13169,12 +13366,11 @@ C 下記の以下参照: オプション `positive`, `negative`)。
 ?pm3d clipping
 ?set pm3d clipping
 ?clipcb
+?clip1in
+?clip4in
 ?pm3d clipcb
 ?noclipcb
 ?pm3d noclipcb
-?set pm3d clip z
-?set pm3d clip1in
-?set pm3d clip4in
  書式:
       set pm3d {clip {z} | clip1in | clip4in}
       set pm3d {no}clipcb
@@ -13182,10 +13378,12 @@ C 下記の以下参照: オプション `positive`, `negative`)。
  pm3d 曲面や他の 3 次元オブジェクトを構成する四辺形は、デフォルトでは現
  在の zrange に関して滑らかにクリッピングします。これは、gnuplot 5.0 以
  前とは異なる挙動です。
+
  それとは別に、4 つの角全部が x, y, z の範囲内である四辺形全体
  (`set pm3d clip4in`)、または少なくとも 1 つの角が x, y, z の範囲内であ
  る四辺形全体 (`set pm3d clip1in`)を描画することにより、クリッピングす
- ることもできます。
+ ることもできます。オプション `clip`, `clip1in`, `clip4in` は相互に排他
+ 的です。
 
  空間座標 x, y, z ベースのクリッピングとは別に、四辺形を描画するかどう
  かを最終的なパレットカラー値で決定することもできます。
@@ -15261,7 +15459,11 @@ Ffigure_walls
  えられた範囲は単にその `plot` コマンドでだけ使われ、`set` コマンドで設
  定された範囲はその後の描画で、コマンドラインで範囲を指定していないもの
  全てで使われます。これは `splot` も同じです。
-
+4 例 (examples)
+?commands set xrange examples
+?set xrange examples
+?set range examples
+?xrange examples
  例:
 
  x の範囲をデフォルトの値にします:
@@ -15290,7 +15492,16 @@ Ffigure_walls
 
  x の最小値を -200 から 100 の間のどこかにします:
        set xrange [-200<*<100:]
-
+4 extend
+?commands set xrange noextend
+?set xrange noextend
+?set range noextend
+?xrange noextend
+?set xrange extend
+?set range extend
+?xrange extend
+ `set xrange noextend` は、`set autoscale x noextend` と全く同じです。
+ 以下参照: `noextend`。
 3 軸主目盛り指定 (xtics)
 ?commands set xtics
 ?commands unset xtics
@@ -15491,6 +15702,8 @@ Ffigure_walls
 4 xtics timedata
 ?set xtics timedata
 ?xtics timedata tics
+?set xtics time
+?xtics time
 ?timedata tics
  時間と日付は内部では秒数として保持されています。
 
@@ -16136,9 +16349,11 @@ C 度の記号は set encoding locale で出るようになると。
      EOD
      plot $DATA matrix columnheaders rowheaders with image
 
- テキストデータでは、空行やコメント行は配列データを終了させ、新たな曲面
- の網 (mesh) を開始します。いつものことですが、`splot` コマンドの
- `index` オプションを使ってファイル内の網を自由に選択できます。
+ テキストデータでは、空行やコメント行は配列データを終了させ、新たなデー
+ タブロックを開始します。いつものことですが、`splot` コマンドの `index`
+ オプションを使ってファイル内のデータブロックを自由に選択できます。オプ
+ ション columnheaders がある場合は、それは最初のデータブロックにのみ適
+ 用します。
 5 nonuniform
 ?commands plot datafile matrix nonuniform
 ?commands splot datafile matrix nonuniform

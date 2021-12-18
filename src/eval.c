@@ -54,6 +54,7 @@ static RETSIGTYPE fpe(int an_int);
 
 /* Global variables exported by this module */
 struct udvt_entry udv_pi = { NULL, "pi", {INTGR, {0} } };
+struct udvt_entry *udv_I;
 struct udvt_entry *udv_NaN;
 /* first in linked list */
 struct udvt_entry *first_udv = &udv_pi;
@@ -208,14 +209,17 @@ const struct ft_entry ft[] =
     {"faddeeva", f_faddeeva},	/* Faddeeva rescaled complex error function "w_of_z" */
 #endif
 
-    {"tm_sec",  f_tmsec},	/* for timeseries */
-    {"tm_min",  f_tmmin},	/* for timeseries */
-    {"tm_hour",  f_tmhour},	/* for timeseries */
-    {"tm_mday",  f_tmmday},	/* for timeseries */
-    {"tm_mon",  f_tmmon},	/* for timeseries */
-    {"tm_year",  f_tmyear},	/* for timeseries */
-    {"tm_wday",  f_tmwday},	/* for timeseries */
-    {"tm_yday",  f_tmyday},	/* for timeseries */
+    {"tm_sec",  f_tmsec},	/* time function */
+    {"tm_min",  f_tmmin},	/* time function */
+    {"tm_hour", f_tmhour},	/* time function */
+    {"tm_mday", f_tmmday},	/* time function */
+    {"tm_mon",  f_tmmon},	/* time function */
+    {"tm_year", f_tmyear},	/* time function */
+    {"tm_wday", f_tmwday},	/* time function */
+    {"tm_yday", f_tmyday},	/* time function */
+    {"tm_week", f_tmweek},	/* time function */
+    {"weekdate_iso", f_weekdate_iso},
+    {"weekdate_cdc", f_weekdate_cdc},
 
     {"sprintf",  f_sprintf},	/* for string variables only */
     {"gprintf",  f_gprintf},	/* for string variables only */
