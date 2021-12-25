@@ -1,6 +1,6 @@
 gnuplot (5.4.2+dfsg2-2) unstable; urgency=medium
 
-  * [8081beb] Fix divide by zero vulnerability. CVE--2021-44917.
+  * [8081beb] Fix divide by zero vulnerability. CVE-2021-44917.
               (Closes: #1002539)
 
  -- Anton Gladky <gladk@debian.org>  Sat, 25 Dec 2021 18:36:08 +0100
