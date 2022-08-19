@@ -22,7 +22,7 @@ C
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2021 various authors</p>
+^     Copyright (C) 2004 - 2022 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
 ^      Mailing list for bug reports: <tt>gnuplot-bugs@lists.sourceforge.net</tt><br>
 ^      Web access (preferred): <tt>http://sourceforge.net/projects/gnuplot</tt></p>
@@ -351,6 +351,10 @@ C
 ## the title to reference quantities calculated while plotting.
 #b Built-in modified Bessel functions (besi0 besi1 besin)
 #b Built-in order N Bessel functions of the 1st and 2nd kind (besjn besyn)
+#b (5.4.2) in "using" context, $# means "number of columns in current data line"
+#b (5.4.2) "plot with fillsteps {above|below y=<value>}" analogous to filledcurves
+#b (5.4.3) "nogrid" flag allows splot components to opt out of dgrid3d processing
+#b (5.4.3) "set style histogram nokeyseparators" (see `newhistogram`)
 #end
 
 4 Changes
@@ -358,6 +362,8 @@ C
 #start
 #b `pm3d filled area quadrangles` are clipped smoothly to current zrange.
 ## This affects pm3d surfaces and also the faces of 3D boxes, polygons, etc.
+## `set pm3d border retrace` paints over potential antialiasing glitches between
+## adjacent pm3d quadrangles by drawing a same-color border.
 #b Revised syntax for plot style 'with parallelaxes'. See `parallel`.
 ## The histogram, parallelaxis, and spiderplot styles now use similar syntax
 ## that can iterate over plot elements:
@@ -372,6 +378,7 @@ C
 #b The `set fontpath` command is deprecated. The search path for fonts to be
 ## embedded in output from the postscript terminal has been revised.
 #end
+
 3 Features introduced in version 5.2
 4 New plot styles and style options
 #start
@@ -464,7 +471,7 @@ C
 #start
 #b An additional rotation angle `azimuth` affects the orientation of 3D plots.
 ## This can be set from the command line (see `set view azimuth`) or by dragging
-## with the right mouse button.
+## with the right mouse button. Hotkey `z` resets azimuth to 0.
 #b gnuplot running under Windows can interpret Unicode (BMP) input scripts by
 ## converting them to the current encoding from `set encoding`, including UTF-8
 #b Textboxes can be assigned a border color and fill color (see `set style textbox`)
@@ -1249,14 +1256,14 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>abs(x)</td>    <td>any</td>    <td>|<i>x</i>|, absolute value of <i>x</i>; same type</td></tr>
 ^<tr>    <td>abs(x)</td>    <td>complex</td>    <td>length of <i>x</i>, &radic;( Re(<i>x</i>)<sup>2</sup> + Im(<i>x</i>)<sup>2</sup> )</td></tr>
 ^<tr>    <td>acos(x)</td>    <td>any</td>    <td>cos<sup>-1</sup> <i>x</i> (inverse cosine)</td></tr>
-^<tr>    <td>acosh(x)</td>    <td>any</td>    <td>cosh<sup>-1</sup> <i>x</i> (inverse hyperbolic cosine) in radians</td></tr>
+^<tr>    <td>acosh(x)</td>    <td>any</td>    <td>cosh<sup>-1</sup> <i>x</i> (inverse hyperbolic cosine) </td></tr>
 ^<tr>    <td>airy(x)</td>    <td>any</td>    <td>Airy function Ai(<i>x</i>)</td></tr>
 ^<tr>    <td>arg(x)</td>    <td>complex</td>    <td>the phase of <i>x</i></td></tr>
 ^<tr>    <td>asin(x)</td>    <td>any</td>    <td>sin<sup>-1</sup> <i>x</i> (inverse sin)</td></tr>
-^<tr>    <td>asinh(x)</td>    <td>any</td>    <td>sinh<sup>-1</sup> <i>x</i> (inverse hyperbolic sin) in radians</td></tr>
+^<tr>    <td>asinh(x)</td>    <td>any</td>    <td>sinh<sup>-1</sup> <i>x</i> (inverse hyperbolic sin) </td></tr>
 ^<tr>    <td>atan(x)</td>    <td>any</td>    <td>tan<sup>-1</sup> <i>x</i> (inverse tangent)</td></tr>
 ^<tr>    <td>atan2(y,x)</td>    <td>int or real</td>    <td>tan<sup>-1</sup>(<i>y/x</i>) (inverse tangent)</td></tr>
-^<tr>    <td>atanh(x)</td>    <td>any</td>    <td>tanh<sup>-1</sup> <i>x</i> (inverse hyperbolic tangent) in radians</td></tr>
+^<tr>    <td>atanh(x)</td>    <td>any</td>    <td>tanh<sup>-1</sup> <i>x</i> (inverse hyperbolic tangent) </td></tr>
 ^<tr>    <td>EllipticK(k)</td>    <td>real k in (-1:1)</td>    <td><i>K(k)</i> complete elliptic integral of the first kind</td></tr>
 ^<tr>    <td>EllipticE(k)</td>    <td>real k in [-1:1]</td>    <td><i>E(k)</i> complete elliptic integral of the second kind</td></tr>
 ^<tr>    <td>EllipticPi(n,k)</td>    <td> real n&lt;1, real k in (-1:1)</td>    <td> &Pi;(<i>n,k</i>) complete elliptic integral of the third kind</td></tr>
@@ -1271,7 +1278,7 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>besin(n,x)</td>   <td>int,real</td><td>Modified Bessel function of order n, <i>x</i> in radians</td></tr>
 ^<tr>    <td>ceil(x)</td>    <td>any</td>    <td>&lceil;<i>x</i>&rceil;, smallest integer not less than <i>x</i> (real part)</td></tr>
 ^<tr>    <td>cos(x)</td>    <td>radians</td>    <td>cos <i>x</i>, cosine of <i>x</i></td></tr>
-^<tr>    <td>cosh(x)</td>    <td>any</td>    <td>cosh <i>x</i>, hyperbolic cosine of <i>x</i> in radians</td></tr>
+^<tr>    <td>cosh(x)</td>    <td>any</td>    <td>cosh <i>x</i>, hyperbolic cosine of <i>x</i> </td></tr>
 ^<tr>    <td>erf(x)</td>    <td>any</td>    <td>erf(Re(<i>x</i>)), error function of real(<i>x</i>)</td></tr>
 ^<tr>    <td>erfc(x)</td>    <td>any</td>    <td>erfc(Re(<i>x</i>)), 1.0 - error function of real(<i>x</i>)</td></tr>
 ^<tr>    <td>exp(x)</td>    <td>any</td>    <td><i>e<sup>x</sup></i>, exponential function of <i>x</i></td></tr>
@@ -1293,10 +1300,10 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>real(x)</td>    <td>any</td>    <td>Re(<i>x</i>), real part of <i>x</i></td></tr>
 ^<tr>    <td>sgn(x)</td>    <td>any</td>    <td>1 if <i>x</i> &gt; 0,  -1 if <i>x</i> &lt; 0,  0 if <i>x</i> = 0. &image;(<i>x</i>) ignored</td></tr>
 ^<tr>    <td>sin(x)</td>    <td>any</td>    <td>sin <i>x</i>, sine of <i>x</i></td></tr>
-^<tr>    <td>sinh(x)</td>    <td>any</td>    <td>sinh <i>x</i>, hyperbolic sine of <i>x</i> in radians</td></tr>
+^<tr>    <td>sinh(x)</td>    <td>any</td>    <td>sinh <i>x</i>, hyperbolic sine of <i>x</i> </td></tr>
 ^<tr>    <td>sqrt(x)</td>    <td>any</td>    <td>&radic;<i>x</i>, square root of <i>x</i></td></tr>
 ^<tr>    <td>tan(x)</td>    <td>any</td>    <td>tan <i>x</i>, tangent of <i>x</i></td></tr>
-^<tr>    <td>tanh(x)</td>    <td>any</td>    <td>tanh <i>x</i>, hyperbolic tangent of <i>x</i> in radians</td></tr>
+^<tr>    <td>tanh(x)</td>    <td>any</td>    <td>tanh <i>x</i>, hyperbolic tangent of <i>x</i> </td></tr>
 ^<tr>    <td>voigt(x,y)</td>    <td>real</td>    <td>convolution of Gaussian and Lorentzian</td></tr>
 ^</tbody>
 ^</table>
@@ -1380,7 +1387,7 @@ C  need @ in table, so end and restart the table !
 ^<tr>    <td>tm_yday(t)</td>    <td>time in sec</td>    <td>the day of the year</td></tr>
 ^<tr>    <td>tm_year(t)</td>    <td>time in sec</td>    <td>the year</td></tr>
 ^<tr>    <td>time(x)</td>    <td>any</td>    <td>the current system time</td></tr>
-^<tr>    <td>valid(x)</td>    <td>int</td>    <td> test validity of column(<i>x</i>) during datafile manip.</td></tr>
+^<tr>    <td>valid(x)</td>    <td>int</td>    <td> test validity of column <i>x</i> during datafile input</td></tr>
 ^<tr>    <td>value("name")</td>    <td>string</td>    <td> returns the current value of the named variable.</td></tr>
 ^</tbody>
 ^</table>
@@ -1424,10 +1431,10 @@ C marker below is used to signal this to doc2html:
 4 acosh
 ?expressions functions acosh
 ?acosh
-#acosh(x) & any  & $\cosh^{-1} x$ (inverse hyperbolic cosine) in radians \\
-%acosh(x)@any@$cosh sup -1 x$ (inverse hyperbolic cosine) in radians
+#acosh(x) & any  & $\cosh^{-1} x$ (inverse hyperbolic cosine) \\
+%acosh(x)@any@$cosh sup -1 x$ (inverse hyperbolic cosine) 
  The `acosh(x)` function returns the inverse hyperbolic cosine of its argument
- in radians.
+ in radians or degrees, as selected by `set angles`.
 4 airy
 ?expressions functions airy
 ?airy
@@ -1455,10 +1462,10 @@ C marker below is used to signal this to doc2html:
 4 asinh
 ?expressions functions asinh
 ?asinh
-#asinh(x) & any  & $\sinh^{-1} x$ (inverse hyperbolic sin) in radians \\
-%asinh(x)@any@$sinh sup -1 x$ (inverse hyperbolic sin) in radians
+#asinh(x) & any  & $\sinh^{-1} x$ (inverse hyperbolic sin) \\
+%asinh(x)@any@$sinh sup -1 x$ (inverse hyperbolic sin) 
  The `asinh(x)` function returns the inverse hyperbolic sin of its argument in
- radians.
+ radians or degress, as selected by `set angles`.
 4 atan
 ?expressions functions atan
 ?atan
@@ -1478,10 +1485,10 @@ C marker below is used to signal this to doc2html:
 4 atanh
 ?expressions functions atanh
 ?atanh
-#atanh(x) & any  & $\tanh^{-1} x$ (inverse hyperbolic tangent) in radians \\
-%atanh(x)@any@$tanh sup -1 x$ (inverse hyperbolic tangent) in radians
+#atanh(x) & any  & $\tanh^{-1} x$ (inverse hyperbolic tangent) \\
+%atanh(x)@any@$tanh sup -1 x$ (inverse hyperbolic tangent) 
  The `atanh(x)` function returns the inverse hyperbolic tangent of its
- argument in radians.
+ argument in radians or degrees, as selected by `set angles`.
 ?expressions functions EllipticK
 ?EllipticK
 4 EllipticK
@@ -1956,22 +1963,10 @@ C marker below is used to signal this to doc2html:
 %c c l .
 %Function@Arguments@Returns
 %_
-4 column
-?expressions functions column
-?column
-#column(x) & int or string & column $x$ during datafile manipulation. \\
-%column(x)@int or string@column $x$ during datafile manipulation.
- `column(x)` may be used only as part of a plot, splot, or stats command.
- It evaluates to the numerical value of the content of column x.
- See `plot datafile using`.
-4 columnhead
-?expressions functions columnhead
-?columnhead
+#column(x) & int or string & column $x$ during datafile input \\
+%column(x)@int or string@column $x$ during datafile input
 #columnhead(x) & int & string containing first entry of column $x$ in datafile. \\
 %columnhead(x)@int@string containing first entry of column $x$ in datafile.
- `columnhead(x)` may only be used as part of a plot, splot, or stats command.
- It evaluates to a string containing the content of column x in the first line
- of a data file. See `plot datafile using`.
 4 exists
 ?expressions functions exists
 ?exists
@@ -1995,29 +1990,11 @@ C marker below is used to signal this to doc2html:
 %palette(z)@double@RGB palette color mapped to z.
  `palette(z)` returns the RGB representation of the palette color mapped to z
   given the current extremes of cbrange.
-4 stringcolumn
-?expressions functions stringcolumn
-?stringcolumn
-?expressions functions strcol
-?strcol
+??
 #stringcolumn(x) & int or string & content of column $x$ as a string. \\
 %stringcolumn(x)@int or string@content column $x$ as a string.
- `stringcolumn(x)` may be used only in expressions as part of `using` manipulations
- to fits or datafile plots.  It returns the content of column x as a string variable.
- `strcol(x)` is shorthand for `stringcolumn(x)`.
- See `plot datafile using`.
-4 timecolumn
-?expressions functions timecolumn
-?timecolumn
 #timecolumn(N,"timeformat") & int, string & time data from column $N$ during data input. \\
 %timecolumn(N,"timeformat")@int, string@time data from column $N$ during data input.
- `timecolumn(N,"timeformat")` may be used only in expressions as part of `using`
- manipulations to fits or datafile plots.   See `plot datafile using`.
-
- It reads string data starting at column N as a time/date value and uses "timeformat"
- to interpret this as "seconds since the epoch" to millisecond precision.
- If no format parameter is given, the format defaults to the string from 
- `set timefmt`.
 4 tm_hour
 ?expressions functions tm_hour
 ?tm_hour
@@ -2094,14 +2071,9 @@ C marker below is used to signal this to doc2html:
  real and may include fractional seconds.  If the argument is a string,
  it is assumed to be a format and  is passed to `strftime` to provide a
  formatted time string.  See also `time_specifiers` and `timefmt`.
-4 valid
-?expressions functions valid
-?valid
-#valid(x) & int & test validity of $\mbox{column}(x)$ during datafile manip.\\
-%valid(x)@int@test validity of column($x$) during datafile manip.
- `valid(x)` may be used only in expressions as part of `using` manipulations
- to fits or datafile plots.  See `plot datafile using`.
-
+??
+#valid(x) & int & test validity of $\mbox{column}(x)$ during datafile input\\
+%valid(x)@int@test validity of column($x$) during datafile input
 #value("name") & string & returns the value of the named variable.\\
 %value("name")@string@returns the current value of the named variable.
 4 voxel
@@ -2148,6 +2120,70 @@ C marker below is used to signal this to doc2html:
                    to x.
        rand({x,y}) for integer 0 < x,y < 2^31-1 sets seed1 to x and
                    seed2 to y.
+
+4 using specifier functions
+ These functions are valid only in the context of data input.  Usually this
+ means use in an expression that provides an input field of the `using`
+ specifier in a `plot`, `splot`, `fit`, or `stats` command.  However the
+ scope of the functions is actually the full clause of the plot command,
+ including for example use of `columnhead` in constructing the plot title.
+
+5 column
+?expressions functions column
+?column
+ The `column(x)` function may be used only in the `using` specifier
+ of a plot, splot, fit, or stats command.
+ It evaluates to the numerical value of the content of column x.
+ If the column is expected to hold a string, use instead stringcolumn(x)
+ or timecolumn(x, "timeformat").
+ See `plot datafile using`, `stringcolumn`, `timecolumn`.
+5 columnhead
+?expressions functions columnhead
+?columnhead
+ The `columnhead(x)` function may only be used as part of a plot, splot,
+ or stats command.  It evaluates to a string containing the content of
+ column x in the first line of a data file.  This is typically used to
+ extract the column header for use in a plot title.
+ See `plot datafile using`.
+ Example:
+      set datafile columnheader
+      plot for [i=2:4] DATA using 1:i title columnhead(i)
+5 stringcolumn
+?expressions functions stringcolumn
+?stringcolumn
+?expressions functions strcol
+?strcol
+ The `stringcolumn(x)` function may be used only in the `using` specification
+ of a data plot or `fit` command.  It returns the content of column x as a
+ string.  `strcol(x)` is shorthand for `stringcolumn(x)`.
+ If the string is to be interpreted as a time or date, use instead
+ timecolumn(x, "timeformat").  See `plot datafile using`.
+5 timecolumn
+?expressions functions timecolumn
+?timecolumn
+ `timecolumn(N,"timeformat")` reads string data starting at column N as a time/date
+ value and uses "timeformat" to interpret this as "seconds since the epoch" to
+ millisecond precision.  If no format parameter is given, the format defaults
+ to the string from `set timefmt`.  This function is valid only in the `using`
+ specification of a plot or stats command.  See `plot datafile using`.
+5 valid
+?expressions functions valid
+?valid
+ The `valid(x)` function may be used only in expressions that are part of a
+ `using` specification.  It can be used to detect explicit NaN values or
+ unexpected garbage in a field of the input stream, perhaps to substitute
+ a default value or to prevent further arithmetic operations using NaN.
+ Both "missing" and NaN (not-a-number) data values are considered to be
+ invalid, but it is important to note that if the program recognizes that a
+ field is truly missing or contains a "missing" flag then the input line is
+ discarded before the expression invoking valid() would be called.
+ See `plot datafile using`, `missing`.
+
+ Example:
+      # Treat an unrecognized bin value as contributing some constant
+      # prior expectation to the bin total rather than ignoring it.
+      plot DATA using 1 : (valid(2) ? $2 : prior) smooth unique
+
 4 value
 ?expressions functions value
 ?value
@@ -3353,7 +3389,7 @@ Ffigure_newsyntax
 #TeX \\ $Q(a,x)=\frac{1}{\Gamma(x)}\intop_{x}^{\infty}t^{a-1}e^{-t}dt$ .\quad\quad
  You could define an approximation directly in gnuplot like this:
        Q(a,x) = 1. - igamma(a,x)
- However this has inherently limited precision as the value of Q approaches 1.
+ However this has inherently limited precision as igamma(a,x) approaches 1.
  If you need a more accurate implementation, it would be better to provide one
  via a plugin (see below).  Once imported, the function can be used just as any
  other built-in or user-defined function in gnuplot.
@@ -4303,8 +4339,16 @@ Ffigure_fsteps
 ?style fillsteps
 ?with fillsteps
 ?fillsteps
- The `fillsteps` style is exactly like `steps` except that the area between
- the curve and y=0 is filled in the current fill style.  See `steps`.
+      plot <data> with fillsteps [above|below] [y=<baseline>]
+
+Ffigure_steps
+ The `fillsteps` style is only relvant to 2D plotting.
+ It is exactly like the style `steps` except that the area between
+ the curve and the baseline (default y=0)  is filled in the current fill style.
+ The options `above` and `below` fill only the portion to one side of the
+ baseline. Note that in moving from one data point to the next, both `steps`
+ and `fillsteps` first trace the change in x coordinate and then the change
+ in y coordinate.  See `steps`.
 2 histeps
 ?plotting styles histeps
 ?style histeps
@@ -4398,6 +4442,10 @@ Ffigure_histeps
  Histograms always use the x1 axis, but may use either y1 or y2.
  If a plot contains both histograms and other plot styles, the non-histogram
  plot elements may use either the x1 or the x2 axis.
+
+ One additional style option `set style histogram nokeyseparators`
+ is relevant only to plots that contain multiple histograms.
+ See `newhistogram` for additional discussion of this case.
 
  Examples:
 Ffigure_histclust
@@ -4494,6 +4542,12 @@ Ffigure_histcols
  Similarly you can force the next histogram to begin with a specified fillstyle.
  If the fillstyle is set to `pattern`, then the pattern used for filling will
  be incremented automatically.
+
+ Starting a new histogram will normally add a blank entry to the key, so that
+ titles from this set of histogram components will be separated from those of
+ the previous histogram.  This blank line may be undesirable if the components
+ have no individual titles.  It can be suppressed by modifying the style with
+ `set style histogram nokeyseparators`.
 
 Ffigure_newhist
  The `at <x-coord>` option sets the x coordinate position of the following
@@ -4952,20 +5006,21 @@ Ffigure_vectors
       4 columns:  x  y  xdelta  ydelta
       6 columns:  x  y  z  xdelta  ydelta  zdelta
 
- The keywords "with vectors" may be followed by an inline arrow style
- specifications, a reference to a predefined arrow style, or a request to read
- the index of the desired arrow style for each vector from a separate column.
- Note: If you choose "arrowstyle variable" it will fill in all arrow properties
- at the time the corresponding vector is drawn; you cannot mix this keyword with
- other line or arrow style qualifiers in the plot command.
+ The keywords "with vectors" may be followed by inline arrow style properties,
+ by reference to a predefined arrow style, or by a request to read the index
+ of the desired arrow style for each vector from a separate input column.
+ See the first three examples below.
 
-      plot ... with vectors filled heads
-      plot ... with vectors arrowstyle 3
+ Examples:
+
+      plot ... using 1:2:3:4 with vectors filled heads
+      plot ... using 1:2:3:4 with vectors arrowstyle 3
       plot ... using 1:2:3:4:5 with vectors arrowstyle variable
+      splot 'file.dat' using 1:2:3:(1):(1):(1) with vectors filled head lw 2
 
- Example:
-       plot 'file.dat' using 1:2:3:4 with vectors head filled lt 2
-       splot 'file.dat' using 1:2:3:(1):(1):(1) with vectors filled head lw 2
+ Notes:  You cannot mix the `arrowstyle` keyword with other line style
+ qualifiers in the plot command. An additional column of color values is
+ required if the arrow style includes `lc variable` or `lc rgb variable`.
 
  splot with vectors is supported only for `set mapping cartesian`.
  `set clip one` and `set clip two` affect vectors drawn in 2D.
@@ -4989,8 +5044,7 @@ Ffigure_xerrorbars
       3 columns:  x  y  xdelta
       4 columns:  x  y  xlow  xhigh
 
- An additional input column (4th or 5th) may be used to provide information
- such as variable point color.
+ An additional input column (4th or 5th) may be used to provide variable color.
 
 2 xyerrorbars
 ?plotting styles xyerrorbars
@@ -5033,14 +5087,15 @@ Ffigure_yerrorbars
  At each point (x,y), a line is drawn from (x,y-ydelta) to (x,y+ydelta) or
  from (x,ylow) to (x,yhigh), depending on how many data columns are provided.
  The appearance of the tic mark at the ends of the bar is controlled by
- `set errorbars`.
+ `set errorbars`.  The clearance between the point and the error bars is
+ controlled by `set pointintervalbox`.
 
       2 columns:  [implicit x] y ydelta
       3 columns:  x  y  ydelta
       4 columns:  x  y  ylow  yhigh
 
- An additional input column (4th or 5th) may be used to provide information
- such as variable point color.
+ Additional input columns may be used to provide information such as variable
+ point size, point type, or color.
 
  See also
 ^ <a href="http://www.gnuplot.info/demo/mgr.html">
@@ -5062,8 +5117,7 @@ Ffigure_xerrorlines
       3 columns:  x  y  xdelta
       4 columns:  x  y  xlow  xhigh
 
- An additional input column (4th or 5th) may be used to provide information
- such as variable point color.
+ An additional input column (4th or 5th) may be used to provide variable color.
 
 2 xyerrorlines
 ?plotting styles xyerrorlines
@@ -6246,7 +6300,6 @@ Ffigure_zerror
  <time> may be any constant or floating-point expression.  `pause -1` will wait
  until a carriage return is hit, zero (0) won't pause at all, and a positive
  number will wait the specified number of seconds.
- `pause 0` is synonymous with `print`.
 
  If the current terminal supports `mousing`, then `pause mouse` will terminate
  on either a mouse click or on ctrl-C.  For all other terminals, or if mousing
@@ -7300,7 +7353,7 @@ Ffigure_zerror
  huge number of points so that the distribution of high-scoring points
  remains evident. Sorting the points on z guarantees that points with
  a high z-value will not be obscured by points with lower z-values.
- Limited to plot style "with points".
+ Limited to plot styles "with points" and "with linespoints".
 
 4 special-filenames
 ?special-filenames
@@ -8231,15 +8284,25 @@ Ffigure_zerror
 2 print
 ?commands print
 ?print
- The `print` command prints the value of <expression> to the screen.  It is
- synonymous with `pause 0`.  <expression> may be anything that `gnuplot` can
- evaluate that produces a number, or it can be a string.
-
  Syntax:
        print <expression> {, <expression>, ...}
 
- See `expressions`.  The output file can be set with `set print`.
- See also `printerr`.
+ The `print` command prints the value of one or more expressions.
+ Output is to the screen unless it has been redirected using a prior
+ `set print` command.  See `expressions`.  See also `printerr`.
+
+ An <expression> may be any valid gnuplot expression, including numeric
+ or string constants, a function returning a number or string, an array,
+ or the name of a variable.  It is also possible to print a datablock.
+ The sprintf and gprintf functions can be used in conjunction with `print`
+ for additional flexibility in formmating output.
+
+ Examples:
+      print 123 + 456
+      print sinh(pi/2)
+      print "rms of residuals (FIT_STDFIT) is ", FIT_STDFIT
+      print sprintf("rms of residuals is %.3f after fit.", FIT_STDFIT)
+      print $DATA
 2 printerr
 ?commands printerr
 ?printerr
@@ -8605,30 +8668,30 @@ Ffigure_zerror
  `noautoscale`.  See `datafile`.
 
  Syntax:
-       set autoscale {<axes>{|min|max|fixmin|fixmax|fix} | fix | keepfix}
+       set autoscale {<axis>{|min|max|fixmin|fixmax|fix} | fix | keepfix}
        set autoscale noextend
-       unset autoscale {<axes>}
+       unset autoscale {<axis>}
        show autoscale
 
- where <axes> is either `x`, `y`, `z`, `cb`, `x2`, `y2`, `xy`, or `paxis {n}`.
- A keyword with `min` or `max` appended (this cannot be done with `xy`) tells
- `gnuplot` to autoscale just the minimum or maximum of that axis.
- If no keyword is given, all axes are autoscaled.
+ where <axis> is `x`, `y`, `z`, `cb`, `x2`, `y2`, `xy`, or `paxis <p>`.
+ Appending `min` or `max` to the axis name tells `gnuplot` to autoscale only
+ the minimum or maximum of that axis.
 
- When autoscaling, the axis range is automatically computed and the dependent
- axis (y for a `plot` and z for `splot`) is scaled to include the range of the
- function or data being plotted.
+ If no axis name is given, all axes are autoscaled.
 
- If autoscaling of the dependent axis (y or z) is not set, the current y or z
- range is used.
+ Autoscaling the independent axes (x for `plot` and x,y for `splot`) adjusts
+ the axis range to match the data being plotted.  If the plot contains only
+ functions (no input data), autoscaling these axes has no effect.
 
- Autoscaling the independent variables (x for `plot` and x,y for `splot`) is a
- request to set the domain to match any data file being plotted.  If there are
- no data files, autoscaling an independent variable has no effect.  In other
- words, in the absence of a data file, functions alone do not affect the x
- range (or the y range if plotting z = f(x,y)).
+ Autoscaling the dependent axis (y for a `plot` and z for `splot`) adjusts the
+ axis range to match the data or function being plotted.
 
- Please see `set xrange` for additional information about ranges.
+ Adjustment of the axis range includes extending it to the next tic mark;
+ i.e. unless the extreme data coordinate exactly matches a tic mark, there
+ will be some blank space between the data and the plot border.
+ Addition of this extra space can be suppressed by `noextend`.
+ It can be further increased by the command `set offset`.
+ Please see `set xrange` and `set offsets` for additional information.
 
  The behavior of autoscaling remains consistent in parametric mode, (see
  `set parametric`).  However, there are more dependent variables and hence more
@@ -9625,19 +9688,19 @@ Ffigure_missing
  row/col_size parameters is created for plotting and contouring.  The grid
  is equally spaced in x (rows) and in y (columns); the z values are computed
  as weighted averages or spline interpolations of the scattered points' z
- values. In other words, a regularly spaced grid is created and the a smooth
- approximation to the raw data is evaluated for all grid points. This
- approximation is plotted in place of the raw data.
+ values. In other words, a regularly spaced grid is created and then a smooth
+ approximation to the raw data is evaluated for each grid point.
+ This approximation is plotted in place of the raw data.
 
  The number of columns defaults to the number of rows, which defaults to 10.
 
  Several algorithms are available to calculate the approximation from the
  raw data. Some of these algorithms can take additional parameters.
- These interpolations are such the closer the data point is to a grid point,
- the more effect it has on that grid point.
+ These interpolations are such that the closer the data point is to a grid
+ point, the more effect it has on that grid point.
 
- The `splines` algorithm calculates an interpolation based on "thin plate
- splines". It does not take additional parameters.
+ The `splines` algorithm calculates an interpolation based on thin plate
+ splines. It does not take additional parameters.
 
  The `qnorm` algorithm calculates a weighted average of the input data at
  each grid point. Each data point is weighted by the inverse of its distance
@@ -9679,10 +9742,10 @@ Ffigure_missing
  function (one of the five defined above) is placed at each data point,
  the sum of these kernels is evaluated at every grid point, and this smooth
  surface is plotted instead of the original data. This is similar in
- principle to + what the `smooth kdensity` option does to 1D datasets.
+ principle to what the `smooth kdensity` option does to 1D datasets.
  (See kdensity2d.dem for usage demo)
 
- A slightly different syntax is also supported for reasons of backwards
+ DEPRECATED: A slightly different syntax is also supported for backwards
  compatibility. If no interpolation algorithm has been explicitly selected,
  the `qnorm` algorithm is assumed. Up to three comma-separated, optional
  parameters can be specified, which are interpreted as the the number of
@@ -9693,13 +9756,13 @@ Ffigure_missing
  to this problem exist and should be used to preprocess the data outside
  `gnuplot` if this simple solution is found inadequate.
 
- See also
+ See also the online
 ^ <a href="http://www.gnuplot.info/demo/dgrid3d.html">
- dgrid3d.dem: dgrid3d demo.
+ dgrid3d demo
 ^ </a>
  and
 ^ <a href="http://www.gnuplot.info/demo/scatter.html">
- scatter.dem: dgrid3d demo.
+ scatter demo
 ^ </a>
 
 3 dummy
@@ -12961,7 +13024,7 @@ Ffigure_multiple_keys
                   { {no}lighting
                     {primary <fraction>} {specular <fraction>} {spec2 <fraction>}
                   }
-                  { border {<linestyle-options>}}
+                  { {no}border {retrace} {<linestyle-options>}}
                   { implicit | explicit }
                   { map }
                 }
@@ -13220,20 +13283,18 @@ Ffigure_multiple_keys
 ?pm3d hidden3d
 ?set pm3d border
 ?pm3d border
- The option `set pm3d border {line-properties}` draws bounding lines around each
- quadrangle as it is rendered. Normally this is used in conjunction with the
- `depthorder` option to approximate hidden line removal.
- Note that the global option `set hidden3d` has no effect on pm3d plots.
- Default line properties (color, width) optionally follow the keyword `border`.
- These defaults can be overridden later in an splot command.
+      set pm3d border {retrace} {line-properties}
+      set pm3d noborder
 
- Example of recommended usage:
+ This option draws bounding lines around each pm3d quadrangle as it is rendered.
+ Additional line properties (linetype, color, linewidth) are optional.
+ By default the border is drawn as a solid black line with width 1.
 
-       set pm3d at s depthorder border lw 0.2 lt black
-       unset hidden3d
-       unset surf
-       splot x*x+y*y linecolor rgb "blue"   # otherwise it would be black
-
+ `set pm3d border retrace` causes a border to be drawn in the same color as the
+ quadrangle.  In principle this should give the same result as `noborder`, but
+ some output modes can suffer from antialiasing artifacts between adjacent
+ filled quadrangles. Retracing the border hides these artifacts, at the cost of
+ a larger output file.
 4 fillcolor
 ?pm3d fillcolor
       splot FOO with pm3d fillcolor <colorspec>
@@ -13382,7 +13443,7 @@ Ffigure_multiple_keys
 ?commands show print
 ?set print
 ?show print
- The `set print` command redirects the output of the `print` command to a file.
+ The `set print` command redirects the output of the `print` command.
 
  Syntax:
        set print
@@ -13650,6 +13711,12 @@ Ffigure_multiple_keys
  If the linestyle <index> already exists, only the given parameters are
  changed while all others are preserved.  If not, all undefined values are
  set to the default values.
+
+ An arrow style invoked from a `plot` or `splot` command can include a
+ data-dependent linecolor (`lc variable` or `lc rgb variable`) that consumes
+ an additional column of data in the corresponding `using` specification.
+ In this case the style is probably not useful for individual arrows created
+ by `set arrow`.
 
  Specifying `nohead` produces arrows drawn without a head---a line segment.
  This gives you yet another way to draw a line segment on the plot.  By
@@ -14811,6 +14878,7 @@ Ffigure_multiple_keys
  along the screen vertical.  Non-zero azimuth rotates the plot about the line
  of sight through the origin so that a projection of the z axis is no longer
  vertical.  When azimuth = 90 the z axis is horizontal rather than vertical.
+ During interactive viewing, hot-key `z` resets azimuth to 0.
 4 equal_axes
 ?set view equal_axes
 ?set view equal xyz

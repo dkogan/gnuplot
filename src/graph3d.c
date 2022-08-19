@@ -270,6 +270,7 @@ find_maxl_keys3d(struct surface_points *plots, int count, int *kcnt)
 		mlen = len;
 	}
 	if (draw_contour && !clabel_onecolor && this_plot->contours != NULL
+	&&  !this_plot->title_is_suppressed
 	&&  this_plot->plot_style != LABELPOINTS) {
 	    len = find_maxl_cntr(this_plot->contours, &cnt);
 	    if (len > mlen)
@@ -344,7 +345,9 @@ boundary3d(struct surface_points *plots, int count)
 
     if (rmargin.scalex == screen)
 	plot_bounds.xright = rmargin.x * (double)t->xmax + 0.5;
-    else /* No tic label on the right side, so ignore rmargin */
+    else if (splot_map && rmargin.x >= 0)
+	plot_bounds.xright = xsize * t->xmax - (rmargin.x * t->h_char + 0.5);
+    else
 	plot_bounds.xright = xsize * t->xmax - t->h_char * 2 - t->h_tic;
 
     key_rows = ptitl_cnt;
@@ -408,7 +411,9 @@ boundary3d(struct surface_points *plots, int count)
 
     if (tmargin.scalex == screen)
 	plot_bounds.ytop = tmargin.x * (double)t->ymax + 0.5;
-    else /* FIXME: Why no provision for tmargin in terms of character height? */
+    else if (splot_map && tmargin.x >= 0)
+	plot_bounds.ytop = ysize * t->ymax - t->v_char * (titlelin + tmargin.x) - 1;
+    else
 	plot_bounds.ytop = ysize * t->ymax - t->v_char * (titlelin + 1.5) - 1;
 
     if (key->visible)
@@ -443,6 +448,23 @@ boundary3d(struct surface_points *plots, int count)
 	    plot_bounds.xleft += key_width;
     }
 
+    /* Make room for the colorbar to the right of the plot */
+    if (splot_map && is_plot_with_colorbox() && rmargin.scalex != screen) {
+	if ((color_box.where != SMCOLOR_BOX_NO) && (color_box.where != SMCOLOR_BOX_USER))
+	    plot_bounds.xright -= 0.1 * (plot_bounds.xright-plot_bounds.xleft);
+	color_box.xoffset = 0;
+    }
+
+    /* Leave room for optional x2label and y2label in "set view map" mode.
+     * These estimates are crude compared to the effort we make in 2D plots
+     * but the user can adjust it with "offset" and "set rmargin".
+     * Later we will adjust the colorbox position by the same amount.
+     */
+    if (splot_map && axis_array[SECOND_X_AXIS].label.text)
+	plot_bounds.ytop -= 1.5 * t->v_char;
+    if (splot_map && axis_array[SECOND_Y_AXIS].label.text)
+	plot_bounds.xright -= 2.5 * t->h_char;
+
     if (!splot_map && aspect_ratio_3D > 0) {
 	int height = (plot_bounds.ytop - plot_bounds.ybot);
 	int width  = (plot_bounds.xright - plot_bounds.xleft);
@@ -472,9 +494,9 @@ boundary3d(struct surface_points *plots, int count)
     yscaler = ((plot_bounds.ytop - plot_bounds.ybot) * 4L) / 7L;
 
     /* Allow explicit control via set {}margin screen */
-    if (tmargin.scalex == screen || bmargin.scalex == screen)
+    if (tmargin.scalex == screen && bmargin.scalex == screen)
 	yscaler = (plot_bounds.ytop - plot_bounds.ybot) / surface_scale;
-    if (rmargin.scalex == screen || lmargin.scalex == screen)
+    if (rmargin.scalex == screen && lmargin.scalex == screen)
 	xscaler = (plot_bounds.xright - plot_bounds.xleft) / surface_scale;
 
     /* prevent infinite loop or divide-by-zero if scaling is bad */
@@ -507,7 +529,7 @@ boundary3d(struct surface_points *plots, int count)
     }
 
     /* For anything that really wants to be the same on x and y */
-    xyscaler = sqrt(xscaler*yscaler);
+    xyscaler = sqrt((double)xscaler * (double)yscaler);
 
     /* This one is used to scale circles in 3D plots */
     radius_scaler = xscaler * surface_scale / (X_AXIS.max - X_AXIS.min);
@@ -842,7 +864,6 @@ do_3dplot(
     memcpy(&page_bounds, &plot_bounds, sizeof(page_bounds));
 
     /* Clipping in 'set view map' mode should be like 2D clipping */
-    /* FIXME:  Wasn't this already done in boundary3d?            */
     if (splot_map) {
 	int map_x1, map_y1, map_x2, map_y2;
 	map3d_xy(X_AXIS.min, Y_AXIS.min, base_z, &map_x1, &map_y1);
@@ -886,6 +907,10 @@ do_3dplot(
 	       tics is as given by character height: */
 	    x = ((map_x1 + map_x2) / 2);
 	    y = (map_y1 + tics_len + (titlelin + 0.5) * (t->v_char));
+	    if (splot_map && axis_array[SECOND_X_AXIS].ticmode)
+		y += 0.5 * t->v_char;
+	    if (splot_map && axis_array[SECOND_X_AXIS].label.text)
+		y += 1.0 * t->v_char;
 	} else { /* usual 3d set view ... */
 	    x = (plot_bounds.xleft + plot_bounds.xright) / 2;
 	    y = (plot_bounds.ytop + titlelin * (t->h_char));
@@ -1005,6 +1030,11 @@ do_3dplot(
     } else						\
 	yl -= key_entry_height;                         \
     } while (0)
+#define INVERT_KEY()					\
+    do {						\
+	yl = key->bounds.ybot + (yl_ref - yl) + (key_entry_height/2); \
+    } while (0)
+
     key_count = 0;
     yl_ref = yl -= key_entry_height / 2;	/* centralise the keys */
 
@@ -1137,9 +1167,6 @@ do_3dplot(
 	    case BOXXYERROR:	/* HBB: ignore these as well */
 	    case BOXERROR:
 	    case ARROWS:
-	    case CANDLESTICKS:	/* HBB: ditto */
-	    case BOXPLOT:
-	    case FINANCEBARS:
 	    case CIRCLES:
 	    case ELLIPSES:
 	    case POINTSTYLE:
@@ -1206,9 +1233,6 @@ do_3dplot(
 		}
 		break;
 
-	    case HISTOGRAMS: /* Cannot happen */
-		break;
-
 	    case IMAGE:
 		/* Plot image using projection of 3D plot coordinates to 2D viewing coordinates. */
 		this_plot->image_properties.type = IC_PALETTE;
@@ -1228,6 +1252,11 @@ do_3dplot(
 
 	    case PARALLELPLOT:
 	    case SPIDERPLOT:
+	    case HISTOGRAMS:
+	    case CANDLESTICKS:
+	    case BOXPLOT:
+	    case FINANCEBARS:
+		/* These should have been caught in plot3d */
 		int_error(NO_CARET, "plot style not supported in 3D");
 		break;
 
@@ -1269,9 +1298,6 @@ do_3dplot(
 	    case XYERRORBARS:	/* ignored; treat like points */
 	    case BOXXYERROR:	/* HBB: ignore these as well */
 	    case BOXERROR:
-	    case CANDLESTICKS:	/* HBB: ditto */
-	    case BOXPLOT:
-	    case FINANCEBARS:
 	    case ELLIPSES:
 	    case POINTSTYLE:
 		if (this_plot->plot_type == VOXELDATA) {
@@ -2657,8 +2683,16 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	    }
 	}
 
+	/* In "set view map" 2D projection there may also be x2 tics and label */
 	if (splot_map && axis_array[SECOND_X_AXIS].ticmode)
 	    gen_tics(&axis_array[SECOND_X_AXIS], xtick_callback);
+	if (splot_map && axis_array[SECOND_X_AXIS].label.text) {
+	    int x2 = (plot_bounds.xright + plot_bounds.xleft) / 2;
+	    int y2 = plot_bounds.ytop + 1.0 * t->v_char;
+	    if (axis_array[SECOND_X_AXIS].ticmode)
+		y2 += 2.5 * t->h_char;
+	    write_label(x2, y2, &(axis_array[SECOND_X_AXIS].label));
+	}
     }
 
     /* y axis */
@@ -2767,8 +2801,27 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	    }
 	}
 
-	if (splot_map && axis_array[SECOND_Y_AXIS].ticmode)
-	    gen_tics(&axis_array[SECOND_Y_AXIS], ytick_callback);
+	/* In "set view map" 2D projection there may also be y2 tics and label */
+	if (splot_map) {
+	    int y2tic_textwidth = 0;      /* width of y2 tic labels */
+	    int y2label_width = 0;
+	    if (axis_array[SECOND_Y_AXIS].ticmode) {
+		gen_tics(&axis_array[SECOND_Y_AXIS], ytick_callback);
+		widest_tic_strlen = 0;
+		gen_tics(&axis_array[SECOND_Y_AXIS], widest_tic_callback);
+		y2tic_textwidth = (1.5 + widest_tic_strlen) * t->h_char;
+	    }
+	    if (axis_array[SECOND_Y_AXIS].label.text) {
+		int y2 = (plot_bounds.ytop + plot_bounds.ybot) / 2;
+		int x2 = plot_bounds.xright;
+		y2label_width = 2.5 * t->h_char;
+		x2 += y2tic_textwidth;
+		x2 += y2label_width;
+		write_label(x2, y2, &(axis_array[SECOND_Y_AXIS].label));
+	    }
+	    /* Jan 2022: this is at least one character width to the right of previous layout */
+	    color_box.xoffset = t->h_char + y2tic_textwidth + y2label_width;
+	}
     }
 
     /* do z tics */
@@ -3431,6 +3484,9 @@ key_text(int xl, int yl, char *text)
 {
     legend_key *key = &keyT;
 
+    if (key->invert)
+	INVERT_KEY();
+
     (term->layer)(TERM_LAYER_BEGIN_KEYSAMPLE);
     if (key->just == GPKEY_LEFT) {
 	write_multiline(xl + key_text_left, yl, text, LEFT, JUST_TOP, 0, key->font);
@@ -3448,6 +3504,7 @@ key_text(int xl, int yl, char *text)
 static void
 key_sample_line(int xl, int yl)
 {
+    legend_key *key = &keyT;
     BoundingBox *clip_save = clip_area;
 
     /* Clip against canvas */
@@ -3455,6 +3512,9 @@ key_sample_line(int xl, int yl)
 	clip_area = NULL;
     else
 	clip_area = &canvas;
+
+    if (key->invert)
+	INVERT_KEY();
 
     (term->layer)(TERM_LAYER_BEGIN_KEYSAMPLE);
     draw_clip_line(xl + key_sample_left, yl, xl + key_sample_right, yl);
@@ -3466,6 +3526,7 @@ key_sample_line(int xl, int yl)
 static void
 key_sample_point(struct surface_points *this_plot, int xl, int yl, int pointtype)
 {
+    legend_key *key = &keyT;
     BoundingBox *clip_save = clip_area;
 
     /* Clip against canvas */
@@ -3473,6 +3534,10 @@ key_sample_point(struct surface_points *this_plot, int xl, int yl, int pointtype
 	clip_area = NULL;
     else
 	clip_area = &canvas;
+
+
+    if (key->invert)
+	INVERT_KEY();
 
     (term->layer)(TERM_LAYER_BEGIN_KEYSAMPLE);
     if (!clip_point(xl + key_point_offset, yl)) {
@@ -3493,12 +3558,18 @@ key_sample_point(struct surface_points *this_plot, int xl, int yl, int pointtype
 static void
 key_sample_fill(int xl, int yl, struct surface_points *this_plot)
 {
+    legend_key *key = &keyT;
     struct fill_style_type *fs = &this_plot->fill_properties;
     int style = style_from_fill(fs);
     int x = xl + key_sample_left;
     int y = yl - key_entry_height/4;
     int w = key_sample_right - key_sample_left;
     int h = key_entry_height/2;
+
+    if (key->invert) {
+	INVERT_KEY();
+	y = yl - key_entry_height/4;
+    }
 
     if (!(term->fillbox))
 	return;
@@ -3569,6 +3640,7 @@ get_surface_cbminmax(struct surface_points *plot, double *cbmin, double *cbmax)
 static void
 key_sample_line_pm3d(struct surface_points *plot, int xl, int yl)
 {
+    legend_key *key = &keyT;
     int steps = GPMIN(24, abs(key_sample_right - key_sample_left));
     /* don't multiply by key->swidth --- could be >> palette.maxcolors */
     int x_to = xl + key_sample_right;
@@ -3600,6 +3672,9 @@ key_sample_line_pm3d(struct surface_points *plot, int xl, int yl)
     gray_to = cb2gray(cbmax);
     gray_step = (gray_to - gray_from)/steps;
 
+    if (key->invert)
+	INVERT_KEY();
+
     clip_move(x1, yl);
     x2 = x1;
     while (i <= steps) {
@@ -3623,6 +3698,7 @@ key_sample_point_pm3d(
     int xl, int yl,
     int pointtype)
 {
+    legend_key *key = &keyT;
     BoundingBox *clip_save = clip_area;
     int x_to = xl + key_sample_right;
     int i = 0, x1 = xl + key_sample_left, x2;
@@ -3664,6 +3740,9 @@ key_sample_point_pm3d(
     else
 	clip_area = &canvas;
 
+    if (key->invert)
+	INVERT_KEY();
+
     while (i <= steps) {
 	/* if (i>0) set_color( i==steps ? gray_to : (i-0.5)/steps ); ... range [0:1] */
 	gray = (i==steps) ? gray_to : gray_from+i*gray_step;
@@ -3703,13 +3782,16 @@ plot3d_vectors(struct surface_points *plot)
 
 	/* variable arrow style read from extra data column */
 	if (plot->arrow_properties.tag == AS_VARIABLE) {
-	    int as= heads[i].CRD_COLOR;
+	    int as = heads[i].CRD_ASTYLE;
 	    arrow_use_properties(&ap, as);
 	    term_apply_lp_properties(&ap.lp_properties);
 	    apply_head_properties(&ap);
-	} else {
-	    check3d_for_variable_color(plot, &heads[i]);
+	    /* copy to plot lp_properties so check for variable color can see it */
+	    plot->lp_properties = ap.lp_properties;
 	}
+
+	/* variable color read from extra data column */
+	check3d_for_variable_color(plot, &heads[i]);
 
 	/* The normal case: both ends in range */
 	if (heads[i].type == INRANGE && tails[i].type == INRANGE) {

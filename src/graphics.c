@@ -801,7 +801,9 @@ do_plot(struct curve_points *plots, int pcount)
 	/* Skip a line in the key between histogram clusters */
 	if (this_plot->plot_style == HISTOGRAMS
 	&&  previous_plot_style == HISTOGRAMS
-	&&  this_plot->histogram_sequence == 0 && !at_left_of_key()) {
+	&&  this_plot->histogram_sequence == 0
+	&&  this_plot->histogram->keyentry
+	&& !at_left_of_key()) {
 	    key_count++;
 	    advance_key(TRUE);	/* correct for inverted key */
 	    advance_key(0);
@@ -1641,12 +1643,15 @@ plot_steps(struct curve_points *plot)
     int xleft, xright, ytop, ybot;	/* plot limits in terminal coords */
     int y0=0;				/* baseline */
     int style = 0;
+    int oneside = plot->filledcurves_options.oneside;	/* above/below */
 
     /* EAM April 2011:  Default to lines only, but allow filled boxes */
     if ((plot->plot_style & PLOT_STYLE_HAS_FILL) && t->fillbox) {
 	double ey = 0;
 	style = style_from_fill(&plot->fill_properties);
-	if (Y_AXIS.log)
+	if (plot->filledcurves_options.closeto == FILLEDCURVES_ATY1)
+	    ey = plot->filledcurves_options.at;
+	else if (Y_AXIS.log)
 	    ey = Y_AXIS.min;
 	else
 	    cliptorange(ey, Y_AXIS.min, Y_AXIS.max);
@@ -1684,12 +1689,12 @@ plot_steps(struct curve_points *plot)
 			break;
 
 		    /* Some terminals fail to completely color the join between boxes */
-		    if (style == FS_OPAQUE)
+		    if (style == FS_OPAQUE && oneside == 0)
 			draw_clip_line(xl, yprev, xl, y0);
 
-		    if (yprev - y0 < 0)
+		    if ((yprev - y0 < 0) && (oneside <= 0))
 			(*t->fillbox)(style, xl, yprev, (xr-xl), y0-yprev);
-		    else
+		    if ((yprev - y0 >= 0) && (oneside >= 0))
 			(*t->fillbox)(style, xl, y0, (xr-xl), yprev-y0);
 		} else {
 		    draw_clip_line(xprev, yprev, x, yprev);
@@ -2393,12 +2398,14 @@ plot_points(struct curve_points *plot)
 		    && x <= plot_bounds.xright - p_width
 		    && y <= plot_bounds.ytop - p_height)) {
 
-		if ((plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS)
-		&&  plot->lp_properties.p_size == PTSZ_VARIABLE)
+		if ((plot->lp_properties.p_size == PTSZ_VARIABLE)
+		&&  (plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS
+		     || plot->plot_style == YERRORBARS))
 		    (*t->pointsize)(pointsize * plot->points[i].CRD_PTSIZE);
 
 		/* Feb 2016: variable point type */
-		if ((plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS)
+		if ((plot->plot_style == POINTSTYLE || plot->plot_style == LINESPOINTS
+		     || plot->plot_style == YERRORBARS)
 		&&  (plot->lp_properties.p_type == PT_VARIABLE)
 		&&  !(isnan(plot->points[i].CRD_PTTYPE))) {
 		    pointtype = plot->points[i].CRD_PTTYPE - 1;
@@ -2411,7 +2418,8 @@ plot_points(struct curve_points *plot)
 		/* implementing a special point type, but that would require    */
 		/* modification to all terminal drivers. It might be worth it.  */
 		/* term_apply_lp_properties will restore the point type and size*/
-		if (plot->plot_style == LINESPOINTS && interval < 0) {
+		if ((plot->plot_style == LINESPOINTS && interval < 0)
+		||  (plot->plot_style == YERRORBARS)) {
 		    (*t->set_color)(&background_fill);
 		    (*t->pointsize)(pointsize * pointintervalbox);
 		    (*t->point) (x, y, 6);
@@ -2616,7 +2624,7 @@ plot_dots(struct curve_points *plot)
 }
 
 /* plot_vectors:
- * Plot the curves in VECTORS style
+ * Plot the curves in VECTORS style (used also for ARROWS)
  */
 static void
 plot_vectors(struct curve_points *plot)
@@ -2674,6 +2682,8 @@ plot_vectors(struct curve_points *plot)
 	    arrow_use_properties(&ap, as);
 	    term_apply_lp_properties(&ap.lp_properties);
 	    apply_head_properties(&ap);
+	    /* Over-write plot lp_properties so the check for variable color works */
+	    plot->lp_properties = ap.lp_properties;
 	}
 
 	/* variable color read from extra data column. */
@@ -4678,6 +4688,10 @@ process_image(void *plot, t_procimg_action action)
      * function for images will be used.  Otherwise, the terminal function for
      * filled polygons are used to construct parallelograms for the pixel elements.
      */
+    /* Catch pathological cases */
+    if (points[0].type == UNDEFINED || points[p_count-1].type == UNDEFINED)
+	int_error(NO_CARET, "image coordinates undefined");
+
     if (project_points) {
 	map3d_xy_double(points[0].x, points[0].y, points[0].z,
 			&p_start_corner[0], &p_start_corner[1]);
