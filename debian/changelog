@@ -1,8 +1,16 @@
 gnuplot (5.4.4+dfsg1-1) unstable; urgency=medium
 
-  * Test
+  [ Adrian Bunk ]
+  * [ab6f961] Remove the unused build dependencies
+     on libqt5webkit5-dev and libqt5opengl5-dev. (Closes: #1012523)
 
- -- Anton Gladky <gladk@debian.org>  Fri, 19 Aug 2022 23:55:46 +0200
+  [ Anton Gladky ]
+  * [6b082c9] New upstream version 5.4.4+dfsg1
+  * [1f93c7e] Refresh patches
+  * [b5dc272] Fix PDF compilation. (Closes: #1016323)
+  * [a4c0ca5] Set Standards-Version: 4.6.1
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 20 Aug 2022 21:18:13 +0200
 
 gnuplot (5.4.2+dfsg2-2) unstable; urgency=medium
 
