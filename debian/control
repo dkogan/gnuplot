@@ -31,7 +31,7 @@ Build-Depends-Indep: latex2html,
                      texlive-latex-recommended,
                      texlive-science,
                      emacs-nox
-Standards-Version: 4.6.0
+Standards-Version: 4.6.1
 Vcs-Browser: https://salsa.debian.org/science-team/gnuplot
 Vcs-Git: https://salsa.debian.org/science-team/gnuplot.git
 Homepage: http://gnuplot.sourceforge.net/
