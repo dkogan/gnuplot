@@ -20,7 +20,7 @@ Build-Depends: autoconf,
                libx11-dev,
                libxt-dev,
                pkg-config,
-               libwxgtk3.0-gtk3-dev,
+               libwxgtk3.2-dev,
                zlib1g-dev
 Build-Depends-Indep: latex2html,
                      texinfo,
