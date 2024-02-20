@@ -22,7 +22,7 @@ if ((typeof(gnuplot.active_plot) == "undefined" || gnuplot.active_plot != linked
   gnuplot.polar_sense = 1;
   ctx.clearRect(0,0,600,400);
 }
-// Gnuplot version 5.2.5
+// Gnuplot version 5.4.5
 // short forms of commands provided by gnuplot_common.js
 function DT  (dt)  {gnuplot.dashtype(dt);};
 function DS  (x,y) {gnuplot.dashstart(x,y);};
@@ -60,7 +60,7 @@ L(4679,3500);
 ctx.stroke();
 ctx.closePath();
 ctx.fillStyle = " rgb(000,000,000)";
-T(600,3550,10.0,"Right","−20.0e");
+T(600,3550,10.0,"Right","-20.0e");
 ctx.beginPath();
 M(680,3086);
 L(780,3086);
@@ -68,7 +68,7 @@ M(4779,3086);
 L(4679,3086);
 ctx.stroke();
 ctx.closePath();
-T(600,3136,10.0,"Right","−15.0e");
+T(600,3136,10.0,"Right","-15.0e");
 ctx.beginPath();
 M(680,2672);
 L(780,2672);
@@ -76,7 +76,7 @@ M(4779,2672);
 L(4679,2672);
 ctx.stroke();
 ctx.closePath();
-T(600,2722,10.0,"Right","−10.0e");
+T(600,2722,10.0,"Right","-10.0e");
 ctx.beginPath();
 M(680,2258);
 L(780,2258);
@@ -84,7 +84,7 @@ M(4779,2258);
 L(4679,2258);
 ctx.stroke();
 ctx.closePath();
-T(600,2308,10.0,"Right"," −5.0e");
+T(600,2308,10.0,"Right"," -5.0e");
 ctx.beginPath();
 M(680,1843);
 L(780,1843);
@@ -192,7 +192,6 @@ L(680,601);
 ctx.closePath();
 ctx.stroke();
 T(2729,3800,10.0,"Center","X-ray energy in eV");
-T(2729,301,10.0,"Center"," Anomalous scattering factors ");
 T(2729,401,10.0,"Center","X-ray wavelength in Å");
 if (typeof(gnuplot.hide_linkedaxes_1_plot_1) == "undefined"|| !gnuplot.hide_linkedaxes_1_plot_1) {
 ctx.lineWidth = 4.8;
@@ -811,6 +810,8 @@ L(4779,601);
 L(680,601);
 ctx.closePath();
 ctx.stroke();
+ctx.fillStyle = " rgb(000,000,000)";
+T(2729,301,10.0,"Center"," Anomalous scattering factors ");
 
 // plot boundaries and axis scaling information for mousing 
 gnuplot.plot_term_xmax = 600;

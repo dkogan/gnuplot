@@ -25,8 +25,7 @@
 enum color_models_id {
     C_MODEL_RGB = 'r',
     C_MODEL_HSV = 'h',
-    C_MODEL_CMY = 'c',
-    C_MODEL_XYZ = 'x'
+    C_MODEL_CMY = 'c'
 };
 
 
@@ -54,6 +53,9 @@ gradient_struct *approximate_palette( t_sm_palette *palette, int maxsamples, dou
 double GetColorValueFromFormula(int formula, double x);
 
 extern const char *ps_math_color_formulae[];
+
+/* use gray value to find index of corresponding segment in discrete gradient palette */
+int index_from_gray (double gray);
 
 #endif /* GETCOLOR_H */
 
