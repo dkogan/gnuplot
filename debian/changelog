@@ -1,3 +1,12 @@
+gnuplot (6.0.0+dfsg1-1) unstable; urgency=medium
+
+  * [c4752fd] New upstream version 6.0.0+dfsg1
+  * [dbf032e] Update patches
+  * [593d5f1] Use secure URI in Homepage field.
+  * [dc1938a] Update standards version to 4.6.2, no changes needed.
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 20 Feb 2024 21:13:03 +0100
+
 gnuplot (5.4.4+dfsg1-2) unstable; urgency=medium
 
   * Team upload.
