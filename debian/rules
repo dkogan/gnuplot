@@ -45,7 +45,7 @@ override_dh_auto_configure:
 	mkdir -p $(BUILDDIR_NOX)
 	cd $(BUILDDIR_NOX); CONFIG_SHELL=/bin/sh ./../../configure $(conf_opts) --with-qt=no --without-x --disable-wxwidgets
 	mkdir -p $(BUILDDIR_X11)
-	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no --with-tutorial
+	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no
 	mkdir -p $(BUILDDIR_QT)
 	cd $(BUILDDIR_QT); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts)  --enable-qt
 
@@ -55,10 +55,7 @@ override_dh_auto_build-arch:
 	dh_auto_build -a -- -C $(BUILDDIR_QT) pkglibexecdir='$$(libexecdir)'
 
 override_dh_auto_build-indep:
-	cd $(BUILDDIR_X11)/docs; $(MAKE) pdf; $(MAKE) ps; $(MAKE) html; $(MAKE) info; ls
-	cd $(BUILDDIR_X11)/tutorial; $(MAKE) pdf; $(MAKE) ps; ls
-	sed -i '/<ADDRESS>/,/<\/ADDRESS>/{//!d}' $(BUILDDIR_X11)/docs/htmldocs/index.html
-	sed -i '/<ADDRESS>/,/<\/ADDRESS>/{//!d}' $(BUILDDIR_X11)/docs/htmldocs/figures.html
+	cd $(BUILDDIR_X11)/docs; $(MAKE); $(MAKE) pdf; $(MAKE) html; $(MAKE) info; ls
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/internals.pl
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/labels.pl
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/images.log
@@ -91,6 +88,7 @@ execute_after_dh_installman:
 	rm -rf $(CURDIR)/debian/tmp/NOX/usr/local
 	rm -rf $(CURDIR)/debian/tmp/X11/usr/share
 	rm -rf $(CURDIR)/debian/tmp/NOX/usr/share
+	rm -rf $(CURDIR)/debian/tmp/QT/usr/share/man
 
 override_dh_installinfo:
 	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
