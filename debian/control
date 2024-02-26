@@ -33,6 +33,8 @@ Build-Depends-Indep: latex2html,
                      texlive-science,
                      texlive-xetex,
                      texlive-fonts-extra,
+                     fonts-freefont-ttf,
+                     fonts-freefont-otf,
                      emacs-nox
 Standards-Version: 4.6.2
 Vcs-Browser: https://salsa.debian.org/science-team/gnuplot
