@@ -1,3 +1,13 @@
+gnuplot (6.0.0+dfsg1-2) unstable; urgency=medium
+
+  [ Zixing Liu ]
+  * [b9f2408] Fix a memory error in doc2tex when generating PDF files
+
+  [ Anton Gladky ]
+  * [6a963da] Remove duplicated dependency
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 13 Mar 2024 21:48:47 +0100
+
 gnuplot (6.0.0+dfsg1-1) unstable; urgency=medium
 
   * [c4752fd] New upstream version 6.0.0+dfsg1
