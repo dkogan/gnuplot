@@ -54,8 +54,17 @@ override_dh_auto_build-arch:
 	dh_auto_build -a -- -C $(BUILDDIR_X11) pkglibexecdir='$$(libexecdir)'
 	dh_auto_build -a -- -C $(BUILDDIR_QT) pkglibexecdir='$$(libexecdir)'
 
+# the upstream build isn't set up properly: 'make -n' and 'make pdf' say stuff like
+#
+#   No rule to make target '../src/bf_test', needed by 'binary1'
+#
+# So I manually do a "make" and then "make" for the separate targets.
 override_dh_auto_build-indep:
-	cd $(BUILDDIR_X11)/docs; $(MAKE); $(MAKE) pdf; $(MAKE) html; $(MAKE) info; ls
+	$(MAKE) -C $(BUILDDIR_X11)/docs      && \
+	$(MAKE) -C $(BUILDDIR_X11)/docs pdf  && \
+	$(MAKE) -C $(BUILDDIR_X11)/docs html && \
+	$(MAKE) -C $(BUILDDIR_X11)/docs info
+
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/internals.pl
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/labels.pl
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/images.log
