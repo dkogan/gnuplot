@@ -8,3 +8,4 @@
 20_fix_pdf-compilation.patch
 30_use_xelatex.patch
 40_fix-doc2tex-oob-read.patch
+no-webp_figures-in-documentation.patch
