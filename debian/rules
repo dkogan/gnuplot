@@ -71,6 +71,15 @@ override_dh_auto_build-indep:
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/WARNINGS
 	rm -f $(BUILDDIR_X11)/docs/gpcard.ps
 
+override_dh_installinfo:
+	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
+
+override_installchangelogs:
+	dh_installchangelogs -pgnuplot-doc ChangeLog
+
+override_dh_compress-indep:
+	dh_compress -i -Xexamples -Xtutorial -Xhtmldocs -X.dvi -X.pdf -X.ps
+
 override_dh_auto_install:
 	$(MAKE) -C $(BUILDDIR_NOX) install DESTDIR=$(CURDIR)/debian/tmp/NOX/ \
 		pkglibexecdir='$$(libexecdir)'
@@ -87,23 +96,18 @@ override_dh_auto_install:
 	mv $(CURDIR)/debian/tmp/QT/usr/bin/gnuplot $(CURDIR)/debian/tmp/QT/usr/bin/gnuplot-qt
 	mv $(CURDIR)/debian/tmp/QT/usr/share/man/man1/gnuplot.1 $(CURDIR)/debian/tmp/QT/usr/share/man/man1/gnuplot-qt.1
 	mv $(CURDIR)/debian/tmp/QT/usr/share/gnuplot/gnuplot.gih $(CURDIR)/debian/tmp/QT/usr/share/gnuplot/gnuplot-qt.gih
-	rm -f $(CURDIR)/../demo/Makefile
-	rm -f $(CURDIR)/../demo/plugin/Makefile
 	rm -f $(BUILDDIR_X11)/demo/Makefil*
 	rm -f $(BUILDDIR_X11)/demo/plugin/Makefil*
+	rm -f $(CURDIR)/../demo/Makefile
+	rm -f $(CURDIR)/../demo/plugin/Makefile
 
 execute_after_dh_installman:
-	rm -rf $(CURDIR)/debian/tmp/X11/usr/local
 	rm -rf $(CURDIR)/debian/tmp/NOX/usr/local
-	rm -rf $(CURDIR)/debian/tmp/X11/usr/share
 	rm -rf $(CURDIR)/debian/tmp/NOX/usr/share
+	rm -rf $(CURDIR)/debian/tmp/X11/usr/local
+	rm -rf $(CURDIR)/debian/tmp/X11/usr/share
 	rm -rf $(CURDIR)/debian/tmp/QT/usr/share/man
 
-override_dh_installinfo:
-	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
-
-override_installchangelogs:
-	dh_installchangelogs -pgnuplot-doc ChangeLog
 
 execute_after_dh_installman-arch:
 	# Fix manpage for nox-version. (Closes: #744218)
@@ -116,5 +120,3 @@ execute_after_dh_auto_clean:
 	rm -rf $(BUILDDIR_X11)
 	rm -rf $(BUILDDIR_QT)
 
-override_dh_compress-indep:
-	dh_compress -i -Xexamples -Xtutorial -Xhtmldocs -X.dvi -X.pdf -X.ps
