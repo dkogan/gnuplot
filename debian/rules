@@ -87,6 +87,16 @@ override_installchangelogs:
 
 override_dh_compress-indep:
 	dh_compress -i -Xexamples -Xtutorial -Xhtmldocs -X.dvi -X.pdf -X.ps
+
+
+else
+
+override_dh_auto_build-indep:
+	@echo "ERROR! The 'nox-only' profile is meant for arch-any builds ONLY. Currently this profile would"
+	@echo "try to install some non-existing qt files into the gnuplot-data package, which would cause"
+	@echo "dh_install to fail. See https://bugs.debian.org/1067582"
+	false
+
 endif
 
 override_dh_auto_install:
