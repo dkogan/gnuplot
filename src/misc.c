@@ -159,8 +159,7 @@ prepare_call(int calltype, udvt_entry *functionblock)
 	    if (functionblock->udv_value.v.functionblock.parnames) {
 		char *name = functionblock->udv_value.v.functionblock.parnames[call_argc];
 		if (name) {
-		    struct udvt_entry *udv = add_udv_by_name(name);
-		    shadow_one_variable(udv);
+		    struct udvt_entry *udv = add_udv_local(0, name, lf_head->depth);
 		    udv->udv_value = eval_parameters[call_argc];
 		    if (udv->udv_value.type == STRING)
 			udv->udv_value.v.string_val = strdup(udv->udv_value.v.string_val);
@@ -395,9 +394,19 @@ load_file(FILE *fp, char *name, int calltype)
 		stop = TRUE;
 	}
 
-	/* If this line is part of a multiplot, save it for later replay */
-	if (multiplot && !multiplot_playback & !evaluate_inside_functionblock)
-	    append_multiplot_line(gp_input_line);
+	/* If this line is part of a multiplot, save it for later replay.
+	 * Note that the line has already been accepted and executed without error.
+	 */
+	if (multiplot && !multiplot_playback & !evaluate_inside_functionblock) {
+	    /* Replay would filter out datablock definitions anyway,
+	     * but saving the first line with no actual data would leave an
+	     * invalid command sequence in GPVAL_LAST_MULTIPLOT.
+	     */
+	    if (equals(num_tokens-2, "<<") && isletter(num_tokens-1))
+		; /* don't save this line */
+	    else
+		append_multiplot_line(gp_input_line);
+	}
     }
 
     /* pop state */
@@ -438,24 +447,29 @@ lf_pop()
 	}
 	call_argc = lf->call_argc;
 
-	/* Restore ARGC and ARG0 ... ARG9 */
+	/* Restore ARGC */
 	if ((udv = get_udv_by_name("ARGC"))) {
 	    Ginteger(&(udv->udv_value), call_argc);
 	}
 
-	if ((udv = get_udv_by_name("ARG0"))) {
-	    gpfree_string(&(udv->udv_value));
-	    Gstring(&(udv->udv_value),
-		(lf->prev && lf->prev->name) ? gp_strdup(lf->prev->name) : gp_strdup(""));
-	}
-
-	for (argindex = 1; argindex <= 9; argindex++) {
-	    if ((udv = get_udv_by_name(argname[argindex]))) {
+	/* function block calls do not touch ARG0..ARG9
+	 * so there is no point in restoring them
+	 */
+	if (!lf->shadow_at) {
+	    if ((udv = get_udv_by_name("ARG0"))) {
 		gpfree_string(&(udv->udv_value));
-		if (!call_args[argindex-1])
-		    udv->udv_value.type = NOTDEFINED;
-		else
-		    Gstring(&(udv->udv_value), gp_strdup(call_args[argindex-1]));
+		Gstring(&(udv->udv_value),
+		    (lf->prev && lf->prev->name) ? gp_strdup(lf->prev->name) : gp_strdup(""));
+	    }
+
+	    for (argindex = 1; argindex <= 9; argindex++) {
+		if ((udv = get_udv_by_name(argname[argindex]))) {
+		    gpfree_string(&(udv->udv_value));
+		    if (!call_args[argindex-1])
+			udv->udv_value.type = NOTDEFINED;
+		    else
+			Gstring(&(udv->udv_value), gp_strdup(call_args[argindex-1]));
+		}
 	    }
 	}
 
@@ -539,6 +553,18 @@ lf_push(FILE *fp, char *name, char *cmdline)
     lf->inline_num = inline_num;	/* save current line number */
     lf->call_argc = call_argc;
 
+    lf->depth = lf_head ? lf_head->depth+1 : 1;	/* recursion depth */
+    if (lf->depth > STACK_DEPTH)
+	int_error(NO_CARET, "load/eval nested too deeply");
+
+    /* call/load/functionblock all establish a new scope for local variables.
+     * do_string (bracketed clauses and single-line evaluate) does not.
+     */
+    if (cmdline == NULL)
+	lf->locality = lf->depth;
+    else
+	lf->locality = lf_head ? lf_head->locality : 0;
+
     /* Call arguments are irrelevant if invoked from do_string_and_free */
     if (cmdline == NULL) {
 	struct udvt_entry *udv;
@@ -566,9 +592,6 @@ lf_push(FILE *fp, char *name, char *cmdline)
 	    }
 	}
     }
-    lf->depth = lf_head ? lf_head->depth+1 : 0;	/* recursion depth */
-    if (lf->depth > STACK_DEPTH)
-	int_error(NO_CARET, "load/eval nested too deeply");
     lf->if_open_for_else = if_open_for_else;
     lf->local_variables = FALSE;
     lf->c_token = c_token;
@@ -619,37 +642,20 @@ lf_reset_after_error()
     while (lf_pop());
 }
 
-/* Restore any variables that were shadowed by a local variable */
+/* Delete any local variables declared at this depth.
+ * Any local variables declared at a deeper locality should already be gone
+ * but if we see one here then delete it silently.
+ */
 static void
 lf_exit_scope(int depth)
 {
-    struct udvt_entry *udv, *restored_udv;
+    struct udvt_entry *udv;
     struct udvt_entry *prev_udv = first_udv;
-    char prefix[13];
-    char *name;
-
-    snprintf(prefix, sizeof(prefix), "GPLOCAL_%03d_", depth);
-    FPRINTF((stderr, "Leaving scope of %s variables\n", prefix));
 
     for (prev_udv = first_udv, udv = prev_udv->next_udv;
 	 udv;  prev_udv = udv, udv = udv->next_udv) {
-	if (strncmp(udv->udv_name,prefix,12))
-	    continue;
-	name = &(udv->udv_name[12]);
-	restored_udv = get_udv_by_name(name);
-	if (restored_udv) {
-	    if (restored_udv->udv_value.type == ARRAY) {
-		int subtype = restored_udv->udv_value.v.value_array[0].type;
-		if (subtype != TEMP_ARRAY && subtype != LOCAL_ARRAY)
-		    /* prevents free_value from deleting permanent array content */
-		    restored_udv->udv_value.type = NOTDEFINED;
-	    }
-	    free_value(&restored_udv->udv_value);
-	    restored_udv->udv_value = udv->udv_value;
-	    /* It is not sufficient to mark the shadow copy NOTDEFINED because if
-	     * we see it later we would spuriously restore the original from it.
-	     * Instead delete it altogether.
-	     */
+	if (udv->locality >= depth) {
+	    free_value(&udv->udv_value);
 	    prev_udv->next_udv = udv->next_udv;
 	    free(udv->udv_name);
 	    free(udv);
@@ -995,7 +1001,14 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
     if ((destination_class == LP_ADHOC)
     && (almost_equals(c_token, "lines$tyle") || equals(c_token, "ls"))) {
 	c_token++;
-	lp_use_properties(lp, int_expression());
+	if (almost_equals(c_token, "var$iable")) {
+	    c_token++;
+	    newlp.l_type = LT_COLORFROMCOLUMN;
+	    newlp.pm3d_color.type = TC_LINESTYLE;
+	    newlp.pm3d_color.value = -1;
+	} else {
+	    lp_use_properties(lp, int_expression());
+	}
     }
 
     while (!END_OF_COMMAND) {
@@ -1027,7 +1040,7 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 			break;
 		    c_token--;
 		    parse_colorspec(&(newlp.pm3d_color), TC_Z);
-		} else if (equals(c_token,"bgnd")) {
+		} else if (equals(c_token,"bgnd") || equals(c_token,"background")) {
 		    *lp = background_lp;
 		    c_token++;
 		} else if (equals(c_token,"black")) {
@@ -1094,7 +1107,7 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 		    c_token--;
 		    parse_colorspec(&(newlp.pm3d_color), TC_Z);
 		}
-	    } else if (equals(c_token,"bgnd")) {
+	    } else if (equals(c_token,"bgnd") || equals(c_token,"background")) {
 		newlp.pm3d_color.type = TC_LT;
 		newlp.pm3d_color.lt = LT_BACKGROUND;
 		c_token++;
@@ -1106,6 +1119,7 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 		c_token++;
 		newlp.l_type = LT_COLORFROMCOLUMN;
 		newlp.pm3d_color.type = TC_LINESTYLE;
+		newlp.pm3d_color.value = 0;
 	    } else {
 		/* Pull the line colour from a default linetype, but */
 		/* only if we are not in the middle of defining one! */
@@ -1131,7 +1145,7 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 	    continue;
 	}
 
-	if (equals(c_token,"bgnd")) {
+	if (equals(c_token,"bgnd") || equals(c_token,"background")) {
 	    if (set_lt++)
 		break;;
 	    c_token++;
@@ -1266,8 +1280,13 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 	lp->p_number = newlp.p_number;
 	lp->p_interval = 0;
     }
-    if (newlp.l_type == LT_COLORFROMCOLUMN)
+    if (newlp.l_type == LT_COLORFROMCOLUMN) {
 	lp->l_type = LT_COLORFROMCOLUMN;
+	if (newlp.pm3d_color.type == TC_LINESTYLE) {
+	    lp->pm3d_color.type = TC_LINESTYLE;
+	    lp->pm3d_color.value = newlp.pm3d_color.value;
+	}
+    }
     if (set_dt) {
 	lp->d_type = newlp.d_type;
 	lp->custom_dash_pattern = newlp.custom_dash_pattern;
@@ -1404,7 +1423,7 @@ parse_colorspec(struct t_colorspec *tc, int options)
     if (almost_equals(c_token,"def$ault")) {
 	c_token++;
 	tc->type = TC_DEFAULT;
-    } else if (equals(c_token,"bgnd")) {
+    } else if (equals(c_token,"bgnd") || equals(c_token,"background")) {
 	c_token++;
 	tc->type = TC_LT;
 	tc->lt = LT_BACKGROUND;
@@ -1772,4 +1791,102 @@ pixmap_from_colormap(t_pixmap *pixmap)
 
     pixmap->ncols = 1;
     pixmap->nrows = size;
+}
+
+
+/*
+ * Parse hsteps/steps/fsteps/histeps/fillsteps plot options
+ */
+
+void
+parse_hsteps (enum PLOT_STYLE plot_style, hsteps_opts *hso, filledcurves_opts *fco)
+{
+    *fco = (filledcurves_opts) EMPTY_FILLEDCURVES_OPTS;
+    *hso = (hsteps_opts) DEFAULT_HSTEPS_OPTS;
+
+    /* Setting options for steps/fsteps/histeps/fillsteps emulation */
+    if (plot_style == STEPS) {
+	hso->direction = HSTEPS_DIR_FORWARD;
+	hso->baseline  = FALSE;
+	return;
+    } else if (plot_style == FSTEPS) {
+	hso->direction = HSTEPS_DIR_BACKWARD;
+	hso->baseline  = FALSE;
+	return;
+    } else if (plot_style == HISTEPS) {
+	return;
+    } else if (plot_style == FILLSTEPS) {
+	hso->direction = HSTEPS_DIR_FORWARD;
+	hso->baseline  = FALSE;
+	get_filledcurves_style_options(fco);
+	return;
+    }
+
+    /* Setting options for hsteps */
+
+    while (TRUE) {
+
+	get_filledcurves_style_options(fco);
+
+	/* direction */
+	if (almost_equals(c_token, "fo$rward")) {
+	    c_token++;
+	    hso->direction = HSTEPS_DIR_FORWARD;
+	    continue;
+	}
+
+	if (almost_equals(c_token, "ba$ckward")) {
+	    c_token++;
+	    hso->direction = HSTEPS_DIR_BACKWARD;
+	    continue;
+	}
+
+	/* connecting lines */
+	if (almost_equals(c_token, "base$line")) {
+	    c_token++;
+	    hso->baseline = TRUE;
+	    hso->link     = TRUE;
+	    hso->split    = FALSE;
+	    continue;
+	}
+
+	if (almost_equals(c_token, "pillar$s")) {
+	    c_token++;
+	    hso->baseline = TRUE;
+	    hso->link     = TRUE;
+	    hso->split    = TRUE;
+	    continue;
+	}
+
+	if (equals(c_token, "link")) {
+	    c_token++;
+	    hso->baseline = FALSE;
+	    hso->link     = TRUE;
+	    hso->split    = FALSE;
+	    continue;
+	}
+
+	if (equals(c_token, "nolink")) {
+	    c_token++;
+	    hso->baseline = FALSE;
+	    hso->link     = FALSE;
+	    hso->split    = FALSE;
+	    continue;
+	}
+
+	/* offset */
+	if (equals(c_token, "offset")) {
+	    c_token++;
+	    hso->offset = real_expression();
+	    continue;
+	}
+
+	break;
+    }
+
+    /* The 'link/nolink' should ignore the 'above/below' and 'y=<baseline>' */
+    if (!hso->baseline)
+	*fco = (filledcurves_opts) EMPTY_FILLEDCURVES_OPTS;
+
+    return;
 }

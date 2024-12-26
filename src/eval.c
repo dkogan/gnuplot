@@ -75,6 +75,13 @@ TBOOLEAN undefined;
 
 enum int64_overflow overflow_handling = INT64_OVERFLOW_TO_FLOAT;
 
+/* Normally an error such as an undefined variable encountered
+ * during expression evaluation causes an exit via int_error().
+ * In some contexts such a hard failure is undesireable.
+ * Setting this to TRUE causes such evaluations to return NaN instead.
+ */
+TBOOLEAN eval_fail_soft = FALSE;
+
 /* The stack this operates on */
 static struct value stack[STACK_DEPTH];
 static int s_p = -1;		/* stack pointer */
@@ -531,10 +538,11 @@ init_array( struct udvt_entry *array, int size )
 	A[i].type = NOTDEFINED;
 }
 
-/* some machines have trouble with exp(-x) for large x
- * if E_MINEXP is defined at compile time, use gp_exp(x) instead,
+/* Some machines have trouble with exp(-x) for large x.
+ * If E_MINEXP is defined at compile time, use gp_exp(x) instead,
  * which returns 0 for exp(x) with x < E_MINEXP
- * exp(x) will already have been defined as gp_exp(x) in plot.h
+ * If E_MINEXP is not difined, use gp_exp(x) anyway to avoid useless
+ * "errors" on floating underflow.
  */
 
 double
@@ -830,19 +838,27 @@ real_free_at(struct at_type *at_ptr)
     free(at_ptr);
 }
 
-/* EAM July 2003 - Return pointer to udv with this name; if the key does not
+/* Return pointer to udv with this name; if the key does not
  * match any existing udv names, create a new one and return a pointer to it.
+ * Local variables are not created here; they use add_udv_local().
  */
 struct udvt_entry *
 add_udv_by_name(char *key)
 {
     struct udvt_entry **udv_ptr = &first_udv;
+    int current_locality = lf_head ? lf_head->locality : 0;
 
     /* check if it's already in the table... */
 
     while (*udv_ptr) {
-	if (!strcmp(key, (*udv_ptr)->udv_name))
-	    return (*udv_ptr);
+	if (!strcmp(key, (*udv_ptr)->udv_name)) {
+	    /* This is a global variable; we must not have seen a relevant local definition */
+	    if ((*udv_ptr)->locality == 0)
+		return (*udv_ptr);
+	    /* This is a local variable referenced from a bracketed clause that follows it */
+	    if ((*udv_ptr)->locality >= current_locality)
+		return (*udv_ptr);
+	}
 	udv_ptr = &((*udv_ptr)->next_udv);
     }
 
@@ -851,6 +867,7 @@ add_udv_by_name(char *key)
     (*udv_ptr)->next_udv = NULL;
     (*udv_ptr)->udv_name = gp_strdup(key);
     (*udv_ptr)->udv_value.type = NOTDEFINED;
+    (*udv_ptr)->locality = 0;
     return (*udv_ptr);
 }
 

@@ -433,6 +433,15 @@ boundary(struct curve_points *plots, int count)
     setup_tics(&axis_array[FIRST_Y_AXIS], 20);
     setup_tics(&axis_array[SECOND_Y_AXIS], 20);
 
+    /* Sanity check for auto-generated tics on logscale axes.
+     * If fewer than 3 tics were generated we will switch to using
+     * linear increment tic intervals when they are drawn by place_grid().
+     */
+    sanity_check_log_tics(FIRST_X_AXIS);
+    sanity_check_log_tics(SECOND_X_AXIS);
+    sanity_check_log_tics(FIRST_Y_AXIS);
+    sanity_check_log_tics(SECOND_Y_AXIS);
+
     /* Adjust color axis limits if necessary. */
     if (is_plot_with_palette()) {
 	axis_checked_extend_empty_range(COLOR_AXIS, "All points of color axis undefined.");
@@ -1315,7 +1324,10 @@ do_key_sample(
             if (need_fill_border(fs)) {
                 do_sector(xl + key_point_offset, yl-key_sample_height, (3)*key_sample_height/4.0, (3+2)*key_sample_height/4.0, 120.0*DEG2RAD, 60.0*DEG2RAD, 1.0, 0, FALSE);
             }
-
+	} else if ((this_plot->plot_style == HSTEPS || this_plot->plot_style == HISTEPS)
+	       &&  (style == FS_EMPTY || (! this_plot->hsteps_options.baseline))
+	       &&  w > 0) {
+	    draw_clip_line(xl + key_sample_left, yl, xl + key_sample_right, yl);
 	} else if (w > 0) {    /* All other plot types with fill */
 	    if (style != FS_EMPTY)
 		(*t->fillbox)(style,x,y,w,h);

@@ -2144,9 +2144,8 @@ event_buttonpress(struct gp_event_t *ge)
 	    /* the following variables are used to check if the box
 	     * is big enough to be considered as zoom box.
 	     */
-	    int dist_x = setting_zoom_x - mouse_x;
-	    int dist_y = setting_zoom_y - mouse_y;
-	    int dist = sqrt((double)(dist_x * dist_x + dist_y * dist_y));
+	    int dist_x = abs(setting_zoom_x - mouse_x);
+	    int dist_y = abs(setting_zoom_y - mouse_y);
 
 	    if (1 == b || 2 == b) {
 		/* zoom region is finished by the `wrong' button.
@@ -2165,7 +2164,7 @@ event_buttonpress(struct gp_event_t *ge)
 		}
 	    }
 
-	    if (dist > 10 /* more ore less arbitrary */ ) {
+	    if ((dist_x > 2 * term->tscale) && (dist_y > 2 * term->tscale)) {
 
 		double xmin, ymin, x2min, y2min;
 		double xmax, ymax, x2max, y2max;
@@ -2188,9 +2187,10 @@ event_buttonpress(struct gp_event_t *ge)
 		    fprintf(stderr, "zoom region finished.\n");
 		}
 	    } else {
-		/* silently ignore a tiny zoom box. This might
-		 * happen, if the user starts and finishes the
-		 * zoom box at the same position. */
+		/* silently ignore a tiny zoom box */
+		if (display_ipc_commands()) {
+		    fprintf(stderr, "tiny zoom region ignored.\n");
+		}
 	    }
 	    setting_zoom_region = FALSE;
 	}
@@ -2476,9 +2476,11 @@ event_reset(struct gp_event_t *ge)
     /* This hack is necessary on some systems in order to prevent one
      * character of input from being swallowed when the plot window is
      * closed. But which systems, exactly, and in what circumstances?
+     * The test against (void *)1 is to catch a call from set_terminal()
      */
     if (paused_for_mouse || !interactive) {
 	if (term && term_initialised
+	&&  (ge != (void *)1)
 	&&  (   !strncmp("x11",term->name,3)
 	     || !strncmp("wxt",term->name,3)
 	     || !strncmp("qt",term->name,2)))
@@ -2493,8 +2495,10 @@ event_reset(struct gp_event_t *ge)
 #endif
     }
 
-    /* Dummy up a keystroke event so that we can conveniently check for a  */
-    /* binding to "Close". We only get these for the current window. */
+    /* Dummy up a keystroke event so that we can conveniently check for a
+     * binding to "Close". We only get these for the current window.
+     * The test against (void *)1 is to catch a call from set_terminal()
+     */
     if (ge != (void *)1) {
 	ge->par1 = GP_Cancel;	/* Dummy keystroke */
 	ge->par2 = 0;		/* Not used; could pass window id here? */
@@ -3301,6 +3305,13 @@ void get_last_mouse_xy( double *x, double *y )
 {
     *x = (x_axis == SECOND_X_AXIS) ? real_x2 : real_x;
     *y = (y_axis == SECOND_Y_AXIS) ? real_y2 : real_y;
+}
+
+void
+zoom_reset_after_error()
+{
+    inside_zoom = FALSE;
+    setting_zoom_region = FALSE;
 }
 
 #endif /* USE_MOUSE */

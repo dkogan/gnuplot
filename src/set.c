@@ -2949,6 +2949,7 @@ set_logscale()
 	    }
 	    do_string(command);
 	    axis_array[axis].ticdef.logscaling = TRUE;
+	    axis_array[axis].ticdef.force_linear_tics = FALSE;
 	    axis_array[axis].base = newbase;
 	    axis_array[axis].log_base = log(newbase);
 	    axis_array[axis].linked_to_primary->base = newbase;
@@ -3608,19 +3609,16 @@ set_colorbox()
 		continue;
 	    /* border of the color box */
 	    case S_COLORBOX_BORDER: /* "bo$rder" */
-
 		color_box.border = 1;
 		c_token++;
-
-		if (!END_OF_COMMAND) {
-		    /* expecting a border line type */
+		if (END_OF_COMMAND)
+		    color_box.border_lt_tag = -1;
+		if (equals(c_token,"-") || isanumber(c_token)) {
 		    color_box.border_lt_tag = int_expression();
-		    if (color_box.border_lt_tag <= 0) {
-			color_box.border_lt_tag = 0;
-			int_error(c_token, "tag must be strictly positive (see `help set style line')");
-		    }
-		    --c_token;
+		    if (color_box.border_lt_tag <= 0)
+			color_box.border_lt_tag = -1;
 		}
+		c_token--;
 		continue;
 	    case S_COLORBOX_BDEFAULT: /* "bd$efault" */
 		color_box.border_lt_tag = -1; /* use default border */
@@ -4109,6 +4107,7 @@ set_obj(int tag, int obj_type)
     TBOOLEAN got_corners = FALSE;
     TBOOLEAN got_center = FALSE;
     TBOOLEAN got_origin = FALSE;
+    lp_style_type lptmp;
 
     c_token++;
 
@@ -4418,11 +4417,8 @@ set_obj(int tag, int obj_type)
 	/* Line properties (will be used for the object border if the fillstyle has one. */
 	/* LP_NOFILL means don't eat fillcolor here since at is set separately with "fc". */
 	if (!got_lt) {
-	    lp_style_type lptmp = this_object->lp_properties;
+	    lptmp = this_object->lp_properties;
 	    lp_parse(&lptmp, LP_NOFILL, FALSE);
-	    if (this_object->fillstyle.fillstyle == FS_EMPTY) {
-		this_object->fillstyle.border_color = lptmp.pm3d_color;
-	    }
 	    if (c_token != save_token) {
 		this_object->lp_properties.l_width = lptmp.l_width;
 		this_object->lp_properties.d_type = lptmp.d_type;
@@ -4433,6 +4429,11 @@ set_obj(int tag, int obj_type)
 	}
 
 	int_error(c_token, "Unrecognized or duplicate option");
+    }
+
+    /* This handles the case "set obj N circle fs empty; set obj N lc "red" */
+    if (got_lt && !got_fill && !got_fc && this_object->fillstyle.fillstyle == FS_EMPTY)  {
+	    this_object->fillstyle.border_color = lptmp.pm3d_color;
     }
 
     if (got_center && got_corners)
@@ -5019,7 +5020,7 @@ static void
 set_tics()
 {
     int i;
-    int save_token = c_token;
+    int save_token = c_token++;
 
     /* On a bare "set tics" command, reset the default on/off/placement/mirror
      * state of the visible axes.
@@ -5086,13 +5087,13 @@ set_ticscale()
 	for (i = 0; i < NUMBER_OF_MAIN_VISIBLE_AXES; ++i) {
 	    axis_array[i].ticscale = lticscale;
 	    axis_array[i].miniticscale = lminiticscale;
-	    /* For backward compatibility, setting tic scale has the side
-	     * effect of reenabling display of tics that had been "unset".
-	     * This allows auto-extension of axes with tic scale 0.
-	     * NB: The old code also turned on mirroring; now we don't.
+	    /* Setting tic scale has the side effect of reenabling display of
+	     * tics that had been "unset".
+	     * FIXME: IMHO this is crazy, but apparently people are used to it
+	     *        and thus do "set tics scale 0" rather than just "set tics".
 	     */
 	    if (i != SECOND_X_AXIS && i != SECOND_Y_AXIS)
-		axis_array[i].ticmode = TICS_ON_BORDER;
+		axis_array[i].ticmode |= TICS_ON_BORDER;
 	}
 	ticlevel = 2;
 	while (equals(c_token, ",")) {
@@ -5656,6 +5657,7 @@ set_tic_prop(struct axis *this_axis)
 	    } else if (almost_equals(c_token, "log$scale")) {
 		++c_token;
 		this_axis->ticdef.logscaling = TRUE;
+		this_axis->ticdef.force_linear_tics = FALSE;
 	    } else if (almost_equals(c_token, "nolog$scale")) {
 		++c_token;
 		this_axis->ticdef.logscaling = FALSE;
