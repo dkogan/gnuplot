@@ -90,7 +90,7 @@ DOCHEADERS = doc2x.h xref.h
 EXTRA_DIST = Makefile.in doc2texi.el gnuplot.doc \
 titlepag.ipf titlepag.tex title-ja.tex \
 toc_entr.sty psdoc gnuplot-ja.doc README.ja \
-term-ja.diff plotstyles.gnu gnuplot.pdf \
+term-ja.diff plotstyles.gnu gnuplot.pdf webp_figures.gnu \
 windows/wgnuplot.hhk windows/wgnuplot.hhp windows/wgnuplot.stp windows/doc2html.c \
 html/gnuplot_docs.css
 
@@ -111,6 +111,8 @@ wxhelp_figures wxhelp/*.html wxhelp/wgnuplot.hhc wxhelp/wgnuplot.hhk	\
 wxhelp/wgnuplot.htc wxhelp/doc2html$(EXEEXT) windows/wgnuplot.htk	\
 svg_figures html/*.html html/*.svg html/*.hhc html/*.hhk                \
 webp_figures html/*.webp html/figure_mask.png                           \
+psdoc/*.aux psdoc/*.dvi psdoc/*.log                                     \
+psdoc/ps_fontfile_doc.pdf psdoc/ps_fontfile_doc.ps psdoc/ps_symbols.ps  \
 windows/*.png gnuplot.htb gnuplot.texi gnuplot-eldoc.el $(ELCS)
 
 DISTFILES = $(DIST_COMMON) $(SOURCES) $(DOCHEADERS) $(EXTRA_DIST)
@@ -244,7 +246,7 @@ allterm-ja.h: $(CORETERM) $(LUA_HELP)
 	$(AM_V_GEN) for e in `grep -E "^[ 	]*START_HELP" $(JATERM) |\
 	     LC_ALL=C sort -f -t':' -k2` ; do \
 	  f=`echo $$e |cut -d\: -f1` ; s=`echo $$e | cut -d\: -f2` ;\
-	  sed -n "/^[ 	]*$$s/,/^[ 	]*END_HELP/p" $$f ; \
+	  LC_ALL=C sed -n "/^[ 	]*$$s/,/^[ 	]*END_HELP/p" $$f ; \
 	done >allterm.tmp
 	iconv -f EUC-JP -t UTF-8 < allterm.tmp >$@
 	rm allterm.tmp

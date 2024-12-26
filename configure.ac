@@ -5,7 +5,7 @@ dnl NB: Change version/patchlevel immediately below
 dnl     and also in PATCHLEVEL and src/version.c
 dnl
 
-AC_INIT(gnuplot, 6.0.0)
+AC_INIT(gnuplot, 6.0.2)
 
 AC_CONFIG_SRCDIR(src/graphics.c)
 AC_PREREQ([2.69])
@@ -363,7 +363,7 @@ dnl Use builtin readline or GNU readline or NetBSD editline
 AC_ARG_WITH(readline,dnl
 [  --with-readline=builtin  use the built-in readline
   --with-readline=gnu      use the GNU readline library (default if present)
-  --with-readline=bsd      use the NetBSD editline library (NB: does not handle UTF-8!)
+  --with-readline=bsd      use the NetBSD editline library
   --with-readline=DIR      specify the location of readline/editline
   --without-readline       same as --with-readline=builtin], ,
   test -z "$with_readline" && with_readline=gnu)
@@ -1024,7 +1024,7 @@ AC_ARG_ENABLE(function-blocks,dnl
                [ Define to support defining a function as a here document])
    )
 
-Enable parsing of deprecated syntax
+dnl Enable parsing of deprecated syntax
 AC_ARG_ENABLE(backward-compatibility,dnl
 [  --enable-backward-compatibility       enable some deprecated syntax ],
   [if test "$enableval" = yes; then
@@ -1062,7 +1062,7 @@ if test "${enable_qt}" = yes ; then
     pkg_failed="not_tried"
     if test "x${with_qt}" != "xqt5"; then
       AC_MSG_CHECKING([Checking for Qt6 support libraries])
-      PKG_CHECK_MODULES_NOFAIL(QT, [Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6PrintSupport Qt6Core5Compat])
+      PKG_CHECK_MODULES_NOFAIL(QT, [Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6PrintSupport Qt6Widgets Qt6Core5Compat])
     fi
     if test $pkg_failed = no; then
       QT6LOC=`$PKG_CONFIG --variable=libexecdir Qt6Core`
@@ -1377,12 +1377,12 @@ fi
 if test "$enable_qt_ok" = yes; then
   if test "$QTVER" = 4; then
       AC_MSG_RESULT([  Qt                   : yes (qt4)])
-  fi
-  if test "$QTVER" = 5; then
+  elif test "$QTVER" = 5; then
       AC_MSG_RESULT([  Qt                   : yes (qt5)])
-  fi
-  if test "$QTVER" = 6; then
+  elif test "$QTVER" = 6; then
       AC_MSG_RESULT([  Qt                   : yes (qt6)])
+  else
+      AC_MSG_RESULT([  Qt                   : no (requires C++, Qt5 or Qt6 support libraries)])
   fi
 else
   AC_MSG_RESULT([  Qt                   : no (use --with-qt or --with-qt=qt4 or --with-qt=qt5 to enable])
@@ -1402,7 +1402,6 @@ fi
     else
       AC_MSG_RESULT([  Readline library: BSD editline library])
     fi
-    AC_MSG_RESULT(  [           WARNING:     editline cannot handle multi-byte characters!])
   else if test "$with_readline" != builtin; then
     if test -n "$gp_tcap"; then
       AC_MSG_RESULT([  Readline library: GNU readline library with $gp_tcap])

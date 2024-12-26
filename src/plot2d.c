@@ -534,9 +534,13 @@ get_data(struct curve_points *current_plot)
 	break;
 
     case BOXES:
+    case HSTEPS:
+	/* 1 column: y coordinate only */
+	/* 2 columns: x and y coordinates */
+	/* 3 columns: x and y coordinates and width */
+	/* extra columns allow variable colors */
 	min_cols = 1;
 	max_cols = 4;
-
 	break;
 
     case FILLEDCURVES:
@@ -546,6 +550,8 @@ get_data(struct curve_points *current_plot)
 	break;
 
     case IMPULSES:	/* 2 + possible variable color */
+    case HISTEPS:
+    case FILLSTEPS:
     case POLYGONS:
     case LINES:
     case DOTS:
@@ -1112,6 +1118,35 @@ get_data(struct curve_points *current_plot)
 	    break;
 	}
 
+	case HSTEPS:
+	{
+	   /* 2 columns: x y
+	    * 3 columns: x y width
+	    */
+	    coordval xlow  = v[0];
+	    coordval xhigh = v[0];
+	    coordval ylow  = v[1] + current_plot->hsteps_options.offset;
+	    coordval yhigh = v[1] + current_plot->hsteps_options.offset;
+	    coordval width = -1.0;
+	    if (j == 2) {
+		/* We cannot calculate xlow/xhigh yet since they
+		 * depend on both adjacent segments.
+		 */
+	    } else if ( j == 3 && v[2] >= 0 ) {
+		/* Setting: direction */
+		int hsteps_type = current_plot->hsteps_options.direction;
+		double anchor = ( hsteps_type == HSTEPS_DIR_FORWARD )  ? 0 :
+				( hsteps_type == HSTEPS_DIR_BACKWARD ) ? 1 :
+					                                0.5;
+		width = v[2];
+		xlow  = v[0] - anchor*width;
+		xhigh = v[0] + (1.0-anchor)*width;
+	    }
+	    store2d_point(current_plot, i++, v[0], v[1],
+			    xlow, xhigh, ylow, yhigh, width);
+	    break;
+	}
+
 	case FILLEDCURVES:
 	{   /* 2 columns:  x y
 	     * 3 columns:  x y1 y2
@@ -1162,8 +1197,8 @@ get_data(struct curve_points *current_plot)
 	}
 
 	case POLYGONS:
-	{   /* Nothing yet to distinguish this from filledcurves */
-	    store2d_point(current_plot, i++, v[0], v[1], v[0], v[0], v[1], v[1], 0);
+	{   /* Just like filledcurves except we carry along a z coordinate value */
+	    store2d_point(current_plot, i++, v[0], v[1], v[0], v[0], v[1], v[1], v[2]);
 	    break;
 	}
 
@@ -1400,7 +1435,8 @@ get_data(struct curve_points *current_plot)
 	i--;
 
     current_plot->p_count = i;
-    cp_extend(current_plot, i); /* shrink to fit */
+    if (i > 0)
+	cp_extend(current_plot, i); /* shrink to fit. FIXME: why bother? */
 
     df_close();
 
@@ -2673,14 +2709,21 @@ eval_plots()
 			int_error(c_token, "\"with\" allowed only after parametric function fully specified");
 		    this_plot->plot_style = get_style();
 
-		    if (this_plot->plot_style == FILLEDCURVES
-		    ||  this_plot->plot_style == FILLSTEPS) {
+		    if (this_plot->plot_style == FILLEDCURVES) {
 			/* read a possible option for 'with filledcurves' */
 			get_filledcurves_style_options(&this_plot->filledcurves_options);
 			if ((this_plot->plot_filter == FILTER_CONVEX_HULL)
 			||  (this_plot->plot_filter == FILTER_CONCAVE_HULL))
 			    this_plot->filledcurves_options.closeto = FILLEDCURVES_CLOSED;
 		    }
+
+		    if (this_plot->plot_style == HSTEPS
+		    ||  this_plot->plot_style == STEPS
+		    ||  this_plot->plot_style == FSTEPS
+		    ||  this_plot->plot_style == FILLSTEPS
+		    ||  this_plot->plot_style == HISTEPS)
+			parse_hsteps(this_plot->plot_style, &(this_plot->hsteps_options),
+					&(this_plot->filledcurves_options));
 
 		    if (this_plot->plot_style == IMAGE
 		    ||  this_plot->plot_style == RGBIMAGE
@@ -2886,6 +2929,10 @@ eval_plots()
 		    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
 			parse_colorspec(&fillcolor, TC_VARIABLE);
 			set_fillcolor = TRUE;
+			if (fillcolor.type == TC_VARIABLE) {
+			    this_plot->lp_properties.l_type = LT_COLORFROMCOLUMN;
+			    set_lpstyle = TRUE;
+			}
 		    }
 		    if (stored_token != c_token)
 			continue;
@@ -2903,12 +2950,27 @@ eval_plots()
 
 	    } /* while (!END_OF_COMMAND) */
 
+	    /* This allows substitution of HSTEPS for older step modes that
+	     * were set by default with "set style {data|func}"
+	     */
+	    if (!set_with) {
+		if (this_plot->plot_style == STEPS
+		||  this_plot->plot_style == FSTEPS
+		||  this_plot->plot_style == FILLSTEPS
+		||  this_plot->plot_style == HISTEPS)
+		    parse_hsteps(this_plot->plot_style, &(this_plot->hsteps_options),
+					&(this_plot->filledcurves_options));
+	    }
+
 	    if (duplication)
 		int_error(c_token, "duplicated or contradicting arguments in plot options");
 
 	    if (this_plot->plot_style == TABLESTYLE) {
 		if (!table_mode)
 		    int_error(NO_CARET, "'with table' requires a previous 'set table'");
+		if (this_plot->plot_smooth != SMOOTH_NONE
+		||  this_plot->plot_filter != FILTER_NONE)
+		    int_warn(NO_CARET, "'with table' ignores filter and smoothing options");
 		expect_string( -1 );
 		some_tables = TRUE;
 	    }
@@ -3247,15 +3309,22 @@ eval_plots()
 		/* Sep 2017 - Check for all points bad or out of range  */
 		/* (normally harmless but must not cause infinite loop) */
 		if (forever_iteration(plot_iterator)) {
-		    int n, ninrange = 0;
-		    for (n=0; n<this_plot->p_count; n++)
+		    int n, ninrange = 0, noutrange = 0;
+		    for (n=0; n<this_plot->p_count; n++) {
 			if (this_plot->points[n].type == INRANGE)
 			    ninrange++;
+			if (this_plot->points[n].type == OUTRANGE)
+			    noutrange++;
+		    }
 		    if (ninrange == 0) {
-			this_plot->plot_type = NODATA;
-			flag_iteration_nodata(plot_iterator);
-			line_num--;
-			goto SKIPPED_EMPTY_FILE;
+			if (noutrange > 1 && clip_lines2)
+			    int_warn(NO_CARET, "all points out of range");
+			else {
+			    this_plot->plot_type = NODATA;
+			    flag_iteration_nodata(plot_iterator);
+			    line_num--;
+			    goto SKIPPED_EMPTY_FILE;
+			}
 		    }
 		}
 
@@ -3919,21 +3988,37 @@ eval_plots()
     } else if (this_plot && this_plot->plot_style == PARALLELPLOT) {
 	/* we should maybe check one of the parallel axes? */
 	;
-    } else if (uses_axis[FIRST_Y_AXIS] && nonlinear(&axis_array[FIRST_Y_AXIS])) {
-	axis_checked_extend_empty_range(FIRST_Y_AXIS, "all points y value undefined!");
-	update_primary_axis_range(&axis_array[FIRST_Y_AXIS]);
-	extend_autoscaled_log_axis(&axis_array[FIRST_Y_AXIS]);
     } else if (uses_axis[FIRST_Y_AXIS]) {
-	axis_checked_extend_empty_range(FIRST_Y_AXIS, "all points y value undefined!");
-	axis_check_range(FIRST_Y_AXIS);
+	/* Autoscaling y to input data may have been fine initially but later zooming
+	 * to a region with no data points causes y autoscaling to become undefined
+	 * on refresh.  In this case we use the range requested by zoom.
+	 */
+	if (inside_zoom) {
+	    axis_array[FIRST_Y_AXIS].min = axis_array[FIRST_Y_AXIS].set_min;
+	    axis_array[FIRST_Y_AXIS].max = axis_array[FIRST_Y_AXIS].set_max;
+	}
+	if (nonlinear(&axis_array[FIRST_Y_AXIS])) {
+	    axis_checked_extend_empty_range(FIRST_Y_AXIS, "all points y value undefined!");
+	    update_primary_axis_range(&axis_array[FIRST_Y_AXIS]);
+	    extend_autoscaled_log_axis(&axis_array[FIRST_Y_AXIS]);
+	} else {
+	    axis_checked_extend_empty_range(FIRST_Y_AXIS, "all points y value undefined!");
+	    axis_check_range(FIRST_Y_AXIS);
+	}
     }
-    if (uses_axis[SECOND_Y_AXIS] && axis_array[SECOND_Y_AXIS].linked_to_primary) {
-	axis_checked_extend_empty_range(SECOND_Y_AXIS, "all points y2 value undefined!");
-	update_primary_axis_range(&axis_array[SECOND_Y_AXIS]);
-	extend_autoscaled_log_axis(&axis_array[SECOND_Y_AXIS]);
-    } else if (uses_axis[SECOND_Y_AXIS]) {
-	axis_checked_extend_empty_range(SECOND_Y_AXIS, "all points y2 value undefined!");
-	axis_check_range(SECOND_Y_AXIS);
+    if (uses_axis[SECOND_Y_AXIS]) {
+	if (inside_zoom) {
+	    axis_array[SECOND_Y_AXIS].min = axis_array[SECOND_Y_AXIS].set_min;
+	    axis_array[SECOND_Y_AXIS].max = axis_array[SECOND_Y_AXIS].set_max;
+	}
+	if (axis_array[SECOND_Y_AXIS].linked_to_primary) {
+	    axis_checked_extend_empty_range(SECOND_Y_AXIS, "all points y2 value undefined!");
+	    update_primary_axis_range(&axis_array[SECOND_Y_AXIS]);
+	    extend_autoscaled_log_axis(&axis_array[SECOND_Y_AXIS]);
+	} else {
+	    axis_checked_extend_empty_range(SECOND_Y_AXIS, "all points y2 value undefined!");
+	    axis_check_range(SECOND_Y_AXIS);
+	}
     } else {
 	assert(uses_axis[FIRST_Y_AXIS]);
     }

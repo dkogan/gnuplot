@@ -35,6 +35,7 @@
 #include "command.h"
 #include "contour.h"
 #include "datafile.h"
+#include "datablock.h"
 #include "eval.h"
 #include "filters.h"
 #include "fit.h"
@@ -106,11 +107,22 @@ save_all(FILE *fp)
 	save_variables__sub(fp);
 	save_colormaps(fp);
 	save_pixmaps(fp);
-	if (df_filename)
-	    fprintf(fp, "## Last datafile plotted: \"%s\"\n", df_filename);
-	fprintf(fp, "%s\n", replot_line);
 	if (last_fit_command)
 	    fprintf(fp, "## Last fit command: \"%s\"\n", last_fit_command);
+	if (df_filename)
+	    fprintf(fp, "## Last datafile plotted: \"%s\"\n", df_filename);
+	if (last_plot_was_multiplot) {
+	    char **line;
+	    fprintf(fp, "## Last plot was a multiplot\n");
+	    line = get_datablock("$GPVAL_LAST_MULTIPLOT");
+	    while (line && *line) {
+		fprintf(fp, "%s\n", *line);
+		line++;
+	    }
+	} else {
+	    fprintf(fp, "## Last plot command\n");
+	    fprintf(fp, "%s\n", replot_line);
+	}
 	fputs("#    EOF\n", fp);
 }
 
@@ -120,7 +132,8 @@ save_datablocks(FILE *fp)
     struct udvt_entry *udv = first_udv->next_udv;
 
     while (udv) {
-	if (udv->udv_value.type == DATABLOCK) {
+	if ((udv->udv_value.type == DATABLOCK)
+	&&  (strncmp(udv->udv_name, "$GPVAL", 6) != 0)) {
 	    char **line = udv->udv_value.v.data_array;
 	    fprintf(fp, "%s << EOD\n", udv->udv_name);
 	    while (line && *line) {
@@ -1132,6 +1145,22 @@ save_tics(FILE *fp, struct axis *this_axis)
 
 }
 
+void
+save_keytitle(FILE *fp)
+{
+    legend_key *key = &keyT;
+
+    fprintf(fp, "\"%s\" ", conv_text(key->title.text));
+    fprintf(fp, "%s ", key->title.noenhanced ? "noenhanced" : "enhanced");
+    if (key->title.font && *(key->title.font))
+	fprintf(fp,"font \"%s\" ", key->title.font);
+    if (key->title.textcolor.type != TC_LT || key->title.textcolor.lt != LT_BLACK)
+	save_textcolor(fp, &key->title.textcolor);
+    fputs(" ", fp);
+    save_justification(key->title.pos, fp);
+    fputs("\n", fp);
+}
+
 static void
 save_key(FILE *fp)
 {
@@ -1140,11 +1169,8 @@ save_key(FILE *fp)
     if (key->title.text == NULL)
 	fprintf(fp, "set key notitle\n");
     else {
-	fprintf(fp, "set key title \"%s\"", conv_text(key->title.text));
-	if (key->title.font)
-	    fprintf(fp, " font \"%s\" ", key->title.font);
-	save_justification(key->title.pos, fp);
-	fputs("\n", fp);
+	fprintf(fp, "set key title ");
+	save_keytitle(fp);
     }
 
     fputs("set key ", fp);

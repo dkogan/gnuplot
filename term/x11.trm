@@ -145,6 +145,10 @@ static int X11_Display = 0;
 /* Avoid unnecessary linetype changes */
 static int X11_linetype_last = LT_UNDEFINED;
 
+/* Terrible, horrible, no good, very bad hack for rotation of enhanced text */
+static double X11_textangle = 0.;
+static int X11_ycorrection;
+
 /* Fonts can have very long names */
 /* EAM FIXME - these should be dynamically allocated */
 #define X11_MAX_FONTNAME_LENGTH 255
@@ -928,7 +932,7 @@ X11_waitforinput(int options)
 	     */
             return 0;
         }
-        return getc(stdin);
+        read_and_return_character();
     }
 
     /* XXX:  if the input device it not a tty (e.g. /dev/null)
@@ -995,8 +999,10 @@ X11_waitforinput(int options)
         }
         l += n;
         if (l == sizeof(ge)) {
-            /* note: do_event() may not return (if an
-             * error occurs), so need to reset l first */
+            /* do_event() may not return (if an error occurs), so reset l first.
+	     * do_event() may clear paused_for_mouse, so save initial state.
+	     */
+	    TBOOLEAN was_paused_for_mouse = paused_for_mouse;
             l = 0;
             do_event(&ge);
 
@@ -1026,16 +1032,15 @@ X11_waitforinput(int options)
                     return '\0';
                 }
             }
-            if (ge.type == GE_reset) {
+            if (ge.type == GE_reset && was_paused_for_mouse) {
                 /* Error or window close */
-                paused_for_mouse = 0;
-                return '\0';
+		return '\n';
             }
         }
 
     } while(blocking_loop_reading_ipc_back_fd || have_any_ipc_back_fd_data);
 
-    return getc(stdin);
+    read_and_return_character();
 
 #endif /* PIPE_IPC */
 }
@@ -1507,6 +1512,31 @@ X11_graphics()
     X11_INVALIDATE_CURRENT_RGB;
 }
 
+/*
+ * Send over a snapshot of the final axis scaling.
+ * Jul 2024: Special case for logscale axes (log_base = axis->log_base)
+ *           Special case for other nonlinear axes (log_base = -1)
+ */
+#ifdef USE_MOUSE
+static void X11_send_axis_state(int axis_index)
+{
+    double log_base;
+    struct axis *mousing_axis = &axis_array[axis_index];
+
+    if (mousing_axis->log)
+	log_base = mousing_axis->log_base;
+    else if (nonlinear(mousing_axis))
+	log_base = -1;
+    else
+	log_base = 0;
+    if (mousing_axis->log && mousing_axis->linked_to_primary)
+	mousing_axis = mousing_axis->linked_to_primary;
+    PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", axis_index,
+	    mousing_axis->min, mousing_axis->term_lower,
+	    mousing_axis->term_scale, log_base);
+}
+#endif
+
 TERM_PUBLIC void
 X11_text()
 {
@@ -1514,9 +1544,9 @@ X11_text()
  	return;
 
 #ifdef USE_MOUSE
-    /* EAM July 2003:  send over a snapshot of the final axis scaling
-     * so that subsequent mouse events can be transformed into plot
-     * coordinates even though the plot is no longer active.
+    /* Send over a snapshot of the final axis scaling so that subsequent
+     * mouse events can be transformed into plot coordinates even though
+     * the plot is no longer active.
      */
 #ifdef PIPE_IPC
     if (ipc_back_fd >= 0)
@@ -1526,32 +1556,17 @@ X11_text()
 	int axis_mask = 0;
 	AXIS_INDEX i;
 
-	for (i = (AXIS_INDEX)0; i < NUMBER_OF_MAIN_VISIBLE_AXES; i++) {
+	for (i = 0; i < NUMBER_OF_MAIN_VISIBLE_AXES; i++) {
 	    if (axis_array[i].ticmode != NO_TICS)
 		axis_mask |= (1 << i);
 	}
 	PRINT2("S %2d %d\n", -2, ALMOST2D);
 	PRINT2("S %2d %d\n", -1, axis_mask);
-	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", FIRST_X_AXIS,
-		axis_array[FIRST_X_AXIS].min,
-		axis_array[FIRST_X_AXIS].term_lower,
-		axis_array[FIRST_X_AXIS].term_scale,
-		axis_array[FIRST_X_AXIS].log ? axis_array[FIRST_X_AXIS].log_base : 0);
-	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", FIRST_Y_AXIS,
-		axis_array[FIRST_Y_AXIS].min,
-		axis_array[FIRST_Y_AXIS].term_lower,
-		axis_array[FIRST_Y_AXIS].term_scale,
-		axis_array[FIRST_Y_AXIS].log ? axis_array[FIRST_Y_AXIS].log_base : 0);
-	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", SECOND_X_AXIS,
-		axis_array[SECOND_X_AXIS].min,
-		axis_array[SECOND_X_AXIS].term_lower,
-		axis_array[SECOND_X_AXIS].term_scale,
-		axis_array[SECOND_X_AXIS].log ? axis_array[SECOND_X_AXIS].log_base : 0);
-	PRINT5("S %2d %16.6g %14d %16.6g %16.6g\n", SECOND_Y_AXIS,
-		axis_array[SECOND_Y_AXIS].min,
-		axis_array[SECOND_Y_AXIS].term_lower,
-		axis_array[SECOND_Y_AXIS].term_scale,
-		axis_array[SECOND_Y_AXIS].log ? axis_array[SECOND_Y_AXIS].log_base : 0);
+
+	X11_send_axis_state(FIRST_X_AXIS);
+	X11_send_axis_state(FIRST_Y_AXIS);
+	X11_send_axis_state(SECOND_X_AXIS);
+	X11_send_axis_state(SECOND_Y_AXIS);
     }
 #endif
 
@@ -1664,6 +1679,7 @@ X11_put_text(unsigned int x, unsigned int y, const char str[])
 TERM_PUBLIC int
 X11_text_angle(float ang)
 {
+    X11_textangle = ang;
     PRINT1("A%.2f\n", ang);
     return TRUE;
 }
@@ -2035,7 +2051,7 @@ static TBOOLEAN ENHx11_show = TRUE;
 static int ENHx11_overprint = 0;
 static TBOOLEAN ENHx11_widthflag = TRUE;
 static double ENHx11_base;
-static double ENHx11_fontsize;
+static double ENHx11_fontsize = 12;
 static char  *ENHx11_font;
 
 TERM_PUBLIC void
@@ -2126,9 +2142,21 @@ ENHX11_put_text(unsigned int x, unsigned int y, const char *str)
     ENHx11_opened_string = FALSE;
     strncpy(enhanced_escape_format,"%c",sizeof(enhanced_escape_format));
 
+    /* Terrible, horrible, no good, very bad hack to fix wonky rotation of
+     * enhanced text. This should be done, and done better, in gnuplot_x11.
+     */
+    X11_ycorrection = 0;
+    if (X11_textangle != 0 && X11_last_justification != LEFT) {
+	int length = (estimate_strlen(str, NULL) - 1)
+		   * (double)term->h_char
+		   * (double)ENHx11_fontsize / firstpass_fontsize;
+	if (X11_last_justification == CENTRE)
+		length = length/2;
+	X11_ycorrection = length * sin(DEG2RAD * X11_textangle);
+    }
 
     /* Tell gnuplot_x11 to set the current position to (x,y) */
-	PRINT2("Tl%d %d\n", x, y);
+	PRINT2("Tl%d %d\n", x, y - X11_ycorrection);
 
     /* Text justification requires two passes. During the first pass we */
     /* don't draw anything, we just measure the space it will take.     */
@@ -2186,9 +2214,9 @@ PASS2:
 	ENHx11_sizeonly = FALSE;
 
 	if (X11_last_justification == RIGHT) {
-		PRINT2("Tj%d %d\n", x, y);
+		PRINT2("Tj%d %d\n", x, y - X11_ycorrection);
 	} else if (X11_last_justification == CENTRE) {
-		PRINT2("Tk%d %d\n", x, y);
+		PRINT2("Tk%d %d\n", x, y - X11_ycorrection);
 	}
 	str = original_string;
 	pass = 2;

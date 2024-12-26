@@ -114,6 +114,7 @@
 #include "gplocale.h"
 #include "graphics.h"
 #include "misc.h"
+#include "multiplot.h"
 #include "parse.h"
 #include "plot.h"
 #include "plot2d.h" /* For reevaluate_plot_title() */
@@ -338,6 +339,7 @@ static TBOOLEAN df_read_binary;
 static TBOOLEAN df_nonuniform_matrix;
 static TBOOLEAN df_matrix_columnheaders, df_matrix_rowheaders;
 static int df_plot_mode;
+static TBOOLEAN df_bin_blank_if_NaN;
 
 static int df_readascii(double [], int);
 static int df_readbinary(double [], int);
@@ -482,7 +484,7 @@ static int df_bin_filetype;
 static int df_bin_filetype_default;
 static df_endianess_type df_bin_file_endianess_default;
 /* Setting that is transferred to default upon reset. */
-static int df_bin_filetype_reset = -1;
+#define DF_BIN_FILETYPE_RESET -1
 #define DF_BIN_FILE_ENDIANESS_RESET THIS_COMPILER_ENDIAN
 /* This one is needed by breaders.c */
 df_endianess_type df_bin_file_endianess;
@@ -619,7 +621,7 @@ df_init()
 static char *
 df_gets()
 {
-    /* HBB 20000526: prompt user for inline data, if in interactive mode */
+    /* Prompt user for inline data, if in interactive mode */
     if (mixed_data_fp && interactive)
 	fputs("input data ('e' ends) > ", stderr);
 
@@ -632,6 +634,20 @@ df_gets()
 
     if (df_array)
 	return df_generate_ascii_array_entry();
+
+    if (mixed_data_fp && multiplot) {
+	/* Version 6: in-line data for '-' is not saved to $GPVAL_LAST_MULTIPLOT
+	 * so multiplot playback or mousing would fail badly.
+	 * Warn when the multiplot is first constructed; error out on playback.
+	 */
+	if (multiplot_playback) {
+	    multiplot_end();
+	    last_plot_was_multiplot = FALSE;
+	    int_error(NO_CARET, "Cannot read from '-' during multiplot playback");
+	}
+	int_warn(NO_CARET,
+	    "Reading from '-' inside a multiplot not supported; use a datablock instead");
+    }
 
     return df_fgets(data_fp);
 }
@@ -1121,6 +1137,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     lastpoint = lastline = MAXINT;
 
     df_binary_file = df_matrix_file = FALSE;
+    df_bin_filetype = DF_BIN_FILETYPE_RESET;
     df_pixeldata = NULL;
     df_num_bin_records = 0;
     df_matrix = FALSE;
@@ -1129,6 +1146,7 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     df_matrix_columnheaders = FALSE;
     df_matrix_rowheaders = FALSE;
     df_skip_at_front = 0;
+    df_bin_blank_if_NaN = FALSE;
 
     df_xpixels = 0;
     df_ypixels = 0;
@@ -1347,6 +1365,14 @@ df_open(const char *cmd_filename, int max_using, struct curve_points *plot)
     if (duplication)
 	int_error(c_token,
 		  "duplicated or contradicting arguments in datafile options");
+
+    /*	The image reading code overwrites the 'using' columns.  For example,
+     *	"binary filetype=png using 4" becomes "using (generated x):(generated y):4"
+     *	This mangles any attempt to refer to actual column numbers or file content.
+     */
+    if (set_using && df_bin_filetype != DF_BIN_FILETYPE_RESET)
+	int_warn(NO_CARET,
+		"combining 'using' with 'binary filetype' probably does not do what you want");
 
     /* Check for auto-generation of key title from column header  */
     if ((&keyT)->auto_titles == COLUMNHEAD_KEYTITLES) {
@@ -2169,11 +2195,12 @@ df_readascii(double v[], int max)
 		    int axis, axcol;
 		    double xpos;
 
-		    /* EAM FIXME - skip columnstacked histograms also */
-		    if (df_current_plot) {
-			if (df_current_plot->plot_style == BOXPLOT)
-				continue;
+		    if (df_current_plot
+		    &&  df_current_plot->plot_style == BOXPLOT) {
+			if (df_datum != 1) /* Only need to create the label once */
+			    continue;
 		    }
+
 		    axcol = axcol_for_ticlabel( use_spec[output].expected_type, &axis );
 		    /* Trap special case of only a single 'using' column */
 		    if (output == 1)
@@ -2182,7 +2209,7 @@ df_readascii(double v[], int max)
 			xpos = v[axcol];
 
 		    if (df_current_plot
-			&& df_current_plot->plot_style == HISTOGRAMS) {
+		    &&  df_current_plot->plot_style == HISTOGRAMS) {
 			if (output > 1) /* Can only happen for HT_ERRORBARS */
 			    xpos = (axcol == 0) ? df_datum : v[axcol-1];
 			xpos += df_current_plot->histogram->start;
@@ -2206,7 +2233,7 @@ df_readascii(double v[], int max)
 
 		} else if (use_spec[output].expected_type == CT_KEYLABEL) {
 		    char *temp_string = df_parse_string_field(df_tokens[output]);
-		    if (df_current_plot)
+		    if (df_current_plot && temp_string)
 			add_key_entry(temp_string, df_datum);
 		    free(temp_string);
 
@@ -3168,8 +3195,9 @@ df_parse_string_field(char *field)
     int length;
 
     if (!field) {
-	/* treat missing string as empty string */
-	return strdup("");
+	/* missing string */
+	/* FIXME: maybe for non-csv files we should return an empty string? */
+	return NULL;
     } else if (*field == '"') {
 	field++;
 	length = strcspn(field, "\"");
@@ -3308,7 +3336,7 @@ void
 df_unset_datafile_binary(void)
 {
     clear_binary_records(DF_DEFAULT_RECORDS);
-    df_bin_filetype_default = df_bin_filetype_reset;
+    df_bin_filetype_default = DF_BIN_FILETYPE_RESET;
     df_bin_file_endianess_default = DF_BIN_FILE_ENDIANESS_RESET;
 }
 
@@ -3327,7 +3355,7 @@ df_set_datafile_binary()
 	df_add_binary_records(df_num_bin_records_default, DF_CURRENT_RECORDS);
 	memcpy(df_bin_record, df_bin_record_default, df_num_bin_records*sizeof(df_binary_file_record_struct));
     } else {
-	df_bin_filetype = df_bin_filetype_reset;
+	df_bin_filetype = DF_BIN_FILETYPE_RESET;
 	df_bin_file_endianess = DF_BIN_FILE_ENDIANESS_RESET;
 	df_add_binary_records(1, DF_CURRENT_RECORDS);
     }
@@ -3441,7 +3469,7 @@ initialize_binary_vars()
 	df_add_binary_records(df_num_bin_records_default, DF_CURRENT_RECORDS);
 	memcpy(df_bin_record, df_bin_record_default, df_num_bin_records*sizeof(df_binary_file_record_struct));
     } else {
-	df_bin_filetype = df_bin_filetype_reset;
+	df_bin_filetype = DF_BIN_FILETYPE_RESET;
 	df_bin_file_endianess = DF_BIN_FILE_ENDIANESS_RESET;
 	df_add_binary_records(1, DF_CURRENT_RECORDS);
     }
@@ -3501,6 +3529,7 @@ df_bin_default_columns default_style_cols[] = {
     {FSTEPS, 1, 1},
     {FILLSTEPS, 1, 1},
     {HISTEPS, 1, 1},
+    {HSTEPS, 1, 1},
     {VECTOR, 2, 2},
     {CANDLESTICKS, 4, 1},
     {FINANCEBARS, 4, 1},
@@ -3982,7 +4011,7 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 	    continue;
 	}
 
-	/* deal with origin */
+	/* deal with center */
 	if (almost_equals(c_token, "cen$ter")) {
 	    if (set_origin)
 		int_error(c_token, origin_and_center_conflict_message);
@@ -4002,7 +4031,7 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 	    continue;
 	}
 
-	/* deal with rotation angle */
+	/* deal with perpendicular rotation */
 	if (almost_equals(c_token, "perp$endicular")) {
 	    if (df_plot_mode == MODE_PLOT)
 		int_error(c_token, "Key word `perpendicular` is not allowed with `plot` command");
@@ -4080,6 +4109,18 @@ plot_option_binary(TBOOLEAN set_matrix, TBOOLEAN set_default)
 		free(format_string);
 	    }
 	    set_format = TRUE;
+	    continue;
+	}
+
+	/* blank=NaN signals that a binary record with NaN in the first field
+	 * is to be treated as a blank line would be treated during text input.
+	 * This only affects general binary input.
+	 */
+	if (equals(c_token, "blank")) {
+	    c_token++;
+	    if (!equals(c_token++,"=") || !equals(c_token++,"NaN"))
+		int_error(c_token,"only 'blank=NaN' is supported");
+	    df_bin_blank_if_NaN = TRUE;
 	    continue;
 	}
 
@@ -5353,6 +5394,11 @@ df_readbinary(double v[], int max)
 	    }
 	} else { /* Not matrix file, general binary. */
 	    df_datum = point_count + 1;
+	    if (df_bin_blank_if_NaN && (i > 0) && isnan(df_column[0].datum)) {
+		/* User requested to treat record starting with NaN as if it were a blank line */
+		line_count++;
+		return DF_FIRST_BLANK;
+	    }
 	    if (i != df_no_bin_cols) {
 		if (feof(data_fp)) {
 		    if (i != 0)

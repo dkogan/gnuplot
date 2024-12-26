@@ -20,7 +20,7 @@ C
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2023 various authors</p>
+^     Copyright (C) 2004 - 2024 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
 ^   Gnuplot <a href="http://gnuplot.info"> home page </a><br>
 ^      Issue trackers: &nbsp;
@@ -32,7 +32,7 @@ C
 ?copyright
 ?license
      Copyright (C) 1986 - 1993, 1998, 2004, 2007  Thomas Williams, Colin Kelley
-     Copyright (C) 2004-2023  various authors
+     Copyright (C) 2004-2024  various authors
 
  Permission to use, copy, and distribute this software and its
  documentation for any purpose with or without fee is hereby granted,
@@ -293,6 +293,9 @@ C
 ## polar gridded surface.  For each input data point it generates a single
 ## annular wedge in a conceptual polar grid.  Unlike polar mode `with surface`
 ## it can be used in either a polar or cartesian coordinate graph.
+#b New 2D plot style `with hsteps` allows construction of step-like plots with
+## a variety of representations in addition to those offered by existing styles
+## `steps`, `histeps`, `fsteps`, and `fillsteps`.  See `hsteps`.
 #b Plot style `with lines` now has a filter option `sharpen`.  This filter
 ## detects spikes in a function plot that appear truncated in the output
 ## because the peak lies between two x-coordinates at which the function has
@@ -319,6 +322,9 @@ D sharpen 1
 D iris 2
 DB
 D contourfill 4
+DB
+D logic_timing 1
+D rank_sequence 1
 
 3 Hulls, masks, and smoothing
 ?new hulls
@@ -532,12 +538,17 @@ D epi_data 1
 #b `set isotropic` adjusts the axis scaling in both 2D and 3D plots such that
 ## the x, y, and z axes all have the same scale.
 #b Change: Text rotation angle is not limited to integral degrees.
-#b Special (non-numerical) linetypes `lt nodraw`, `lt black`, `lt bgnd`
+#b Special (non-numerical) linetypes `lt nodraw`, `lt black`, `lt background`
 ## See `special_linetypes`.
 #b Data-driven color assignments in histogram plots. See `histograms colors`.
 #b The position of the key box can be manually tweaked by specifying an
 ## offset to be added to whatever position the program would otherwise use.
 ## See `set key offset`.
+#b A keyentry with text but no plot style can be used to generate a secondary
+## title in the key spanning the entire width of the key.  For example
+##     `plot A, keyentry "left-justified text" left, B`
+## This can also be used to create a key with two columns of text by
+## providing both a text string and a title. See `keyentry`.
 #end
 
 3 Brief summary of features introduced in version 5
@@ -601,6 +612,20 @@ D epi_data 1
  for earlier versions of gnuplot to fail or to behave differently.
  There are very few such changes in version 6.
 
+3 Plot style details
+?v6_changes
+ Apart from adding entirely new plot styles, version 6 also makes a few
+ tweaks to existing plot styles.
+#start
+#b More terminals (png/jpeg/sixel/kitty) scale the size of a "dot" by the
+## current line width.  Some other terminals already did this.
+#b Plot styles that draw error bars place a gap at the position of the data
+## point.  The size of the gap is controlled by `set pointintervalbox`. 
+#b Multiplots can now be redrawn or rescaled (see `new multiplots`).
+## Because of this it is no longer possible to read in-line data from
+## pseudofile '-'.  Use a data block instead.
+#end
+
 3 Deprecated syntax
 ?deprecated syntax
  Deprecated in version 5.4, removed in 6.0
@@ -622,10 +647,18 @@ D epi_data 1
  Current equivalent
        set dgrid3d qnorm foo # (example only; qnorm is not the only option)
 
- Deprecated in version 5.0, removed in 6.0
+ Deprecated in version 5.0, not present in 6.0 unless built with configuration
+ optione --enable-backward-compatibility
        set style increment user
  Current equivalent
        use "set linetype" to redefine a convenient range of linetypes
+       explicit use of "linestyle N" or "linestyle variable"
+
+ Deprecated in version 5.0, removed in 6.0
+       set clabel
+ Current equivalent
+       `set clabel "format"` is replaced by `set cntrlabel format "format"`.
+       `unset clabel` is replaced by `set cntrlabel onecolor`.
 
  Deprecated in version 5.0, removed in 6.0
        show palette fit2rgbformulae
@@ -2535,7 +2568,7 @@ C 4 weekdata_cdc
 ?LambertW
  Lambert W function with complex domain and range.
  LambertW( z, k ) returns the kth branch of the function W defined by
- the equation W(z) * exp(z) = z.
+ the equation W(z) * exp(W(z)) = z.
  The complex value is obtained using Halley's method as described by
  Corless et al [1996], Adv. Comp. Math 5:329.
  The nominal precision is 1.E-13 but convergence can be poor very close to
@@ -3312,7 +3345,7 @@ C ... and restart the table:
  array are not limited to a single type of variable.  Arrays must be created
  explicitly before being referenced. The size of an array cannot be changed
  after creation.  Array elements are initially undefined unless they are
- provided in the array declaragion.
+ provided in the array declaration.
  In most places an array element can be used instead of a named user variable.
 
  The cardinality (number of elements) of array A is given by the expression |A|.
@@ -3682,7 +3715,7 @@ Ffigure_newsyntax
        palette z
        palette <colormap>      # use named colormap rather than current palette
        variable                # color index is read from input file
-       bgnd                    # background color
+       background or bgnd      # background color
        black
 
  The "<n>" is the linetype number the color of which is used, see `test`.
@@ -3718,29 +3751,34 @@ Ffigure_newsyntax
  from an extra column of data (not all 2D plot styles allow an extra column).
 =bgnd
 =black
- There are two special color specifiers: `bgnd` for background color and `black`.
+ There are two special color specifiers: `background` (short form `bgnd`)
+ for background color and `black`.
 4 background color
 ?background
 ?bgnd
  Most terminals allow you to set an explicit background color for the plot.
- The special linetype `bgnd` will draw in this color, and `bgnd` is also
- recognized as a color.
+ The special linetype `background` (short form `bgnd`) will draw in this color,
+ and is also recognized as a color name.
  Examples:
       # This will erase a section of the canvas by writing over it in the
       # background color
       set term wxt background rgb "gray75"
       set object 1 rectangle from x0,y0 to x1,y1 fillstyle solid fillcolor bgnd
       # Draw an "invisible" line at y=0, erasing whatever was underneath
-      plot 0 lt bgnd
+      plot 0 lt background
 4 linecolor variable
 ?linecolor variable
+?linestyle variable
 ?lc variable
+?ls variable
 ?textcolor variable
 ?tc variable
 ?variable linecolor
  `lc variable` tells the program to use the value read from one column of the
  input data as a linetype index, and use the color belonging to that linetype.
  This requires a corresponding additional column in the `using` specifier.
+ `ls variable` does the same except the value read from the input data stream
+ is interpreted as the index of a linestyle rather than a linetype.
  Text colors can be set similarly using `tc variable`.
 
  Examples:
@@ -3770,7 +3808,7 @@ Ffigure_newsyntax
 
  `palette` and `palette z` both map the z coordinate of the plot element being
  colored onto the current palette.  If z is outside cbrange it is by default
- mapped to palette fraction 0 or palette franction 1.  If the option
+ mapped to palette fraction 0 or palette fraction 1.  If the option
  `set pm3d noclipcb` is set, then quadrangles in a pm3d plot whose z values
  are out of range will not be drawn at all.
 
@@ -3872,8 +3910,8 @@ Ffigure_newsyntax
 
  `lt black` specifies a solid black line.
 
- `lt bgnd` specifies a solid line with the background color of the current
- terminal. See `background`.
+ `lt background` or `lt bgnd` specifies a solid line with the background color
+ of the current terminal. See `background`.
 
  `lt nodraw` skips drawing the line altogether.  This is useful in conjunction
  with plot style `linespoints`.  It allows you to suppress the line component
@@ -4843,53 +4881,77 @@ Ffigure_3Dboxes
 ?style boxplot
 ?with boxplot
 ?boxplot
-Ffigure_boxplot
  Boxplots are a common way to represent a statistical distribution of values.
- Quartile boundaries are determined such that 1/4 of the points have a value
- equal or less than the first quartile boundary, 1/2 of the points have a value
+ Gnuplot boxplots are always vertical, showing a distribution of values along y.
+ Quartile boundaries are determined such that 1/4 of the points have a y value
+ equal or less than the first quartile boundary, 1/2 of the points have y value
  equal or less than the second quartile (median) value, etc.  A box is drawn
- around the region between the first and third quartiles, with a horizontal line
+ around the region between the first and third quartiles with a horizontal line
  at the median value.  Whiskers extend from the box to user-specified limits.
- Points that lie outside these limits are drawn individually.
+ Points that lie outside these limits (outliers) are drawn individually.
+ The width of the boxplot can be controlled either by `set boxwidth` or by
+ providing it in a third field of the `using` specifier in the plot command.
+
+ Syntax
+
+      2 columns:   x-position        y-value
+      3 columns:   x-position        y-value  boxwidth
+      4 columns:   first-x-position  y-value  boxwidth  category
+
+Ffigure_boxplot
+ The horizontal position of a boxplot is usually given as a constant value
+ in the first field (x-position) of the `using` specifier in the plot command.
+ You can place an identifying label at this position under the boxplot by adding
+ an `xticlabel` specifier in the plot command (two or three column syntax) or
+ by providing it as a string in a separate data column (four column syntax).
+ Both examples below should produce a plot with layout similar to the one
+ in the boxplot example figure.
 
  Examples
 
-     # Place a boxplot at x coordinate 1.0 representing the y values in column 5
-     plot 'data' using (1.0):5
+      #
+      # Compare distribution of y-values from two different files.
+      set border 2                    # left-hand border only
+      set xtics nomirror scale 0      # no tickmarks; only labels
+      set ytics rangelimited nomirror
+      plot 'dataset_A' using (1.):2:xticlabel('A') with boxplot, \
+           'dataset_B' using (2.):2:xticlabel('B') with boxplot
+       
+      #
+      # Compare y-values from two categories of data in the same file.
+      # Each line contains a category string ("A" or "B") in column 1 and
+      # a data value in column 2.  Labels auto-generated from category string.
+      start_x = 1.0
+      boxwidth = 0.5
+      plot 'mixeddata' using (start_x):2:(boxwidth):1 with boxplot
 
-     # Same plot but suppress outliers and force the width of the boxplot to 0.3
-     set style boxplot nooutliers
-     plot 'data' using (1.0):5:(0.3)
+ By default a single boxplot is produced from all y values found in the column
+ specified by the second field of the using specification.
+ If a fourth field is given in the `using` specification the content of that
+ input column will be used as a string that identifies a discrete category.
+ A separate boxplot will be drawn for each category found in the input.
+ The horizontal separation between these boxplots is 1.0 by default;, it can be
+ changed by `set style boxplot separation`.  By default the category identifier
+ is shown as a tic label below each boxplot.  Note that if category column
+ contains numerical values they are nevertheless treated as strings and thus
+ do not usually correspond to the x coordinate of the boxplot.
 
- By default only one boxplot is produced that represents all y values from the
- second column of the using specification. However, an additional (fourth)
- column can be added to the specification. If present, the values of that
- column will be interpreted as the discrete levels of a factor variable.
- As many boxplots will be drawn as there are levels in the factor variable.
- The separation between these boxplots is 1.0 by default, but it can be changed
- by `set style boxplot separation`. By default, the value of the factor variable
- is shown as a tic label below (or above) each boxplot.
+ The order of data points in the input file is not important. If there are
+ multiple blocks of data in the input file separated by two blank lines,
+ individual blocks may be selected with the `index` keyword or by using the
+ the data block number (`column(-2)`) as a level value in the fourth column.
+ See `pseudocolumns`, `index`.
 
- Example
-
-     # Suppose that column 2 of 'data' contains either "control" or "treatment"
-     # The following example produces two boxplots, one for each level of the
-     # factor
-     plot 'data' using (1.0):5:(0):2
-
- The default width of the box can be set via `set boxwidth <width>` or may be
- specified as an optional 3rd column in the `using` clause of the plot command.
- The first and third columns (x coordinate and width) are normally provided as
- constants rather than as data columns.
-
- By default the whiskers extend from the ends of the box to the most distant
- point whose y value lies within 1.5 times the interquartile range. By default
- outliers are drawn as circles (point type 7).  The width of the bars at the
- end of the whiskers may be controlled using `set bars` or `set errorbars`.
+ By default the whiskers extend vertically from the ends of the box to the most
+ distant point whose y value lies within 1.5 times the interquartile range.
+ By default outliers are drawn as circles (point type 7).  The width of bars at
+ the end of the whiskers may be controlled using `set bars` or `set errorbars`.
+ Multiple outliers with the same y value are displaced horizontally by one
+ character width.  This spacing can be controlled by `set jitter`.
 
  These default properties may be changed using the `set style boxplot` command.
  See `set style boxplot`, `bars`, `boxwidth`, `fillstyle`, `candlesticks`.
-
+#TeX \newpage
 2 boxxyerror
 ?plotting styles boxxyerror
 ?style boxxyerror
@@ -5052,6 +5114,9 @@ Ffigure_piechart
 ?style contourfill
 ?with contourfill
 ?contourfill
+ Syntax:
+      splot f(x,y) with contourfill {at base} {fillstyle <style>}
+
 Ffigure_contourfill
  Contourfill is a 3D plotting style used to color a pm3d surface in slices
  along the z axis.  It can be used in 2D projection (`set view map`) to create
@@ -5061,7 +5126,7 @@ Ffigure_contourfill
 
  This style can be combined with `set contours` to superimpose contour
  lines that bound the slices.  Care must be taken that the slice boundaries
- from `set contourfill` match the contour bounaries from `set cntrparam`.
+ from `set contourfill` match the contour boundaries from `set cntrparam`.
  
       # slice boundaries determined by ztics
       # coloring set by palette mapping the slice midpoint z value
@@ -5097,7 +5162,9 @@ Ffigure_dots
 ?style ellipses
 ?with ellipses
 ?ellipses
-Ffigure_ellipses
+ Syntax:
+      plot <data> with ellipses {units [xx|xy|yy]}
+
  The `ellipses` style plots an ellipse at each data point.  This style is
  only relevant for 2D plotting.  Each ellipse is described in terms of its
  center, major and minor diameters, and the angle between its major diameter
@@ -5108,6 +5175,7 @@ Ffigure_ellipses
       4 columns: x y major_diam minor_diam
       5 columns: x y major_diam minor_diam angle
 
+Ffigure_ellipses
  If only two input columns are present, they are taken as the coordinates of
  the centers, and the ellipses will be drawn with the default extent
  (see `set style ellipse`).  The orientation of the ellipse, which is
@@ -5146,19 +5214,23 @@ Ffigure_ellipses
 
  See also `set object ellipse`, `set style ellipse` and `fillstyle`.
 
+#TeX \newpage
 2 filledcurves
 ?plotting styles filledcurves
 ?style filledcurves
 ?with filledcurves
 ?filledcurves
 Ffigure_filledcurves
- The `filledcurves` style is only used for 2D plotting. It has three variants.
- The first two variants require either a single function or two columns (x,y)
- of input data, and may be further modified by the options listed below.
+ The `filledcurves` style is available in both 2D and (since version 6.1) 3D.
 
- Syntax:
+ The 2D style has three variants.  The first two variants require either a
+ single function or two columns (x,y) of input data.
 
-     plot ... with filledcurves [option]
+ Syntax for 2D:
+
+     plot f(x) with filledcurves [option]
+     plot DATA using 1:2    with filledcurves [option]
+     plot DATA using 1:2:3  with filledcurves [option]
 
  where the option can be one of the following
 
@@ -5181,23 +5253,25 @@ Ffigure_filledcurves
      filledcurves xy=10,20 ... point 10,20 of x1,y1 axes (arc-like shape).
      filledcurves above r=1.5  the area of a polar plot outside radius 1.5
 
-Ffigure_yerrorfill
  The third variant fills the area between two curves sampled at the same set of
  x coordinates.  It requires three columns of input data (x, y1, y2).
  This is the default if there are three or more columns of input data.
+Ffigure_yerrorfill
  If you have a y value in column 2 and an associated error value in column 3
- the area of uncertainty can be represented by shading.
+ the three column variant can be used in combination with a solid line to show
+ the area of uncertainty on either side of that line.
  See also the similar 3D plot style `zerrorfill`.
-
-     3 columns:  x  y  yerror
 
      plot $DAT using 1:($2-$3):($2+$3) with filledcurves, \
           $DAT using 1:2 smooth mcs with lines
 
+3 above/below
+?filledcurves above
+?filledcurves below
  The `above` and `below` options apply both to commands of the form
-     ... filledcurves above {x1|x2|y|r}=<val>
+     plot f(x) with filledcurves {above|below} {y|r}=<val>
  and to commands of the form
-     ... using 1:2:3 with filledcurves below
+     plot DATA with filledcurves using 1:2:3 with filledcurves {above|below}
  In either case the option limits the filled area to one side of the bounding
  line or curve.
 
@@ -5207,6 +5281,27 @@ Ffigure_yerrorfill
  If the values <x>, <y>, or <a> are outside the drawing boundary they are
  moved to the graph boundary. Then the actual fill area in the case
  of option xy=<x>,<y> will depend on xrange and yrange.
+
+3 3D waterfall plots
+?filledcurves 3D
+?filledcurves waterfall
+?waterfallplots
+      set style fill solid border lc "black"
+      splot for [scan=N:1:-1] DATA index scan \
+            using x:y:z with filledcurves fc background
+
+ In gnuplot 6.1 the 3D `filledcurves` plot style is designed to display a
+ set of two-dimensional curves that are incrementally displaced along an
+ orthogonal axis.  Normally x or y is a fixed value for each curve so that
+ the lines either represent z=f(x) at sequential y values or z=f(y) at
+ sequential x values.  This is convenient for drawing waterfall plots.
+
+ In order to ensure that foreground curves occlude more distant ones it is
+ important to order the sequence of curves from back to front.
+
+ See also `fenceplots`.
+D waterfallplot 1
+
 3 fill properties
 ?filledcurves border
 =border
@@ -5258,6 +5353,8 @@ Ffigure_steps
  baseline.  Note that in moving from one data point to the next, both `steps`
  and `fillsteps` first trace the change in x coordinate and then the change
  in y coordinate.  See `steps`.
+    1 column:   y     # implicit x from line number (column 0)
+    2 columns:  x y
 2 fsteps
 ?plotting styles fsteps
 ?style fsteps
@@ -5275,6 +5372,8 @@ Ffigure_fsteps
 ^ <a href="http://www.gnuplot.info/demo/steps.html">
  steps demo.
 ^ </a>
+    1 column:   y     # implicit x from line number (column 0)
+    2 columns:  x y
 2 histeps
 ?plotting styles histeps
 ?style histeps
@@ -5295,6 +5394,8 @@ Ffigure_histeps
 ^ <a href="http://www.gnuplot.info/demo/steps.html">
  steps demo.
 ^ </a>
+    1 column:   y     # implicit x from line number (column 0)
+    2 columns:  x y
 
 #TeX \newpage
 2 heatmaps
@@ -5595,6 +5696,128 @@ Ffigure_newhist
  histogram_colors.dem
 ^ </a>
 D histogram_colors 1
+
+2 hsteps
+?plotting styles hsteps
+?style hsteps
+?with hsteps
+?hsteps
+ The 2D plotting style `with hsteps` renders a horizontal line segment ("step")
+ for each data point.  The step may extend to the left, to the right, or to
+ both sides of the point's x-coordinate.
+ Additional keywords control the lines connecting adjacent steps and option
+ area fill between the step and a baseline y value.
+
+ Syntax:
+      plot <data> with hsteps
+                          {forward|backward}
+                          {baseline|pillars|link|nolink}
+                          {{above|below} y=<baseline>}
+                          {offset <y-offset>}
+
+      2 columns:  x  y
+      3 columns:  x  y  width
+
+ This plot style requires 2 or 3 columns of data.  Additional input columns can
+ be used to provide variable line or fill colors (see `rgbcolor variable`).
+ The x values of the input data are assumed to be monotonic.
+
+ If the width of each step is not explicitly given through a third input
+ column, each segment’s width is calculated so that it abuts the adjacent
+ horizontal segments.  A negative value in column 3 will be treated as a
+ request for a full-width step.
+
+ The `forward` and `backward` keywords can be used to specify the direction
+ in which the horizontal segment extends from the given x coordinate.
+ If neither is specified, the horizontal segment extends on both sides
+ of the given x-value halfway to the x-value of the next adjacent point.
+ However, for the first and last points, where there are no corresponding outer
+ adjacent points, the horizontal segments are extrapolated using distances to
+ the adjacent inner points (see `histeps`, `boxes`).
+
+ The default (`baseline`) and `pillar` variants employ a baseline y value.
+ If not provided in the plot command, the baseline is taken to be y=0.
+ If the plot command uses a fill style, the baseline also serves to 
+ delimit one boundary of the fill area.
+ Four style variants are possible.
+
+Ffigure_hsteps_baseline
+ `baseline` (default): If there is no gap along x between adjacent steps,
+ they are connected by a vertical line segment between them.  This produces
+ a curve like the `steps`, `histeps`, or `fsteps` styles.  If there is a gap
+ between steps, usually because the width is less than the point spacing,
+ the connecting line drops to the baseline and continues along it before
+ rising again.  This produces a sequence of rectangular pulses.
+
+      set xzeroaxis
+      plot $data using 1:2 with hsteps
+      plot $data using 1:2:(0.5) with hsteps
+
+Ffigure_hsteps_pillar
+ `pillar`: At each end of each step a vertical line is drawn to the baseline.
+ Note that no horizontal line segments are drawn at the baseline.
+
+      plot $data using 1:2       with hsteps pillar
+      plot $data using 1:2:(0.5) with hsteps pillar
+      plot $data using 1:2:(0.5) \
+                 with hsteps pillar above fc "blue", \
+           $data using 1:2:(0.5) \
+                 with hsteps pillar below fc "red"
+
+#TeX \vspace{6ex}
+
+Ffigure_hsteps_nolink
+ `nolink`: No connecting line is drawn between adjacent steps.
+ Baseline and fill properties are not relevant to this variant.
+
+     plot $data using 1:2 with hsteps nolink, \
+          $data using 1:2 with hsteps nolink forward, \
+          $data using 1:2 with hsteps nolink backward, \
+          $data using 1:2 with points pt "|"
+
+#TeX \vspace{9ex}
+
+Ffigure_hsteps_link
+ `link`: Adjacent steps steps are connected by a single straight line segment.
+ Depending on the step widths, this line may be diagonal rather than vertical.
+
+ Example: The `link` variant can be superimposed onto the `pillar` variant to
+ produce a stacked histogram plot in which category boundaries are connected.
+
+      set style line 11 lw 2 lc "gray" dt "."
+      set style line 12 lw 2 lc variable
+      plot $data using 1:3:(0.5)   ls 11 with hsteps link, \
+           $data using 1:3:(0.5):1 ls 12 with hsteps pillar fs solid 0.7 border, \
+           $data using 1:4:(0.5)   ls 11 with hsteps link, \
+           $data using 1:4:(0.5):1 ls 12 with hsteps pillar fs transparent pattern 1 border
+
+3 offset
+Ffigure_hsteps_offset
+?with hsteps offset
+?hsteps offset
+ The offset value modifies any of the `with hsteps` variants by adding an
+ increment to the y value of both the data point itself (column 2) and the
+ baseline of the plot it appears in.  An example of use is to draw a logic
+ circuit timing chart in which pulse waveforms are aligned vertically.
+ In general the offset can be used to stack plots from multiple data sets
+ that share a common range of y values.
+
+      # bit(k,char) is a function that returns 0 or 1
+      # for the state of bit k in an ASCII character
+      set style fill solid 0.2 border
+      plot for [k=1:8] STR using 1:(bit(k,STR[$1])):(0.5) \
+           with hsteps fillcolor "black" offset k
+
+3 missing data
+?with hsteps missing-data
+?hsteps missing-data
+ In the hsteps style, empty lines, NaN values, and missing data have distinct
+ meanings.  If an empty line is present in the data, the data series is reset
+ at that point.  This is analogous to a blank line causing a break to start a
+ new curve in the case of `with lines`.  If an x-value contains NaN, it is
+ processed in the same manner as an empty line.  If the x-value is valid but
+ the y-value contains NaN, no horizontal line is drawn for that particular data
+ point but the x-value is still used if needed to estimate the step width.
 
 2 image
 ?plotting styles image
@@ -5898,6 +6121,7 @@ Ffigure_parallel
  By default gnuplot will automatically determine the range and scale of the
  individual axes from the input data, but the usual `set axis range` commands
  can be used to customize this.  See `set paxis`.
+#TeX \newpage
 2 Polar plots
 =polar
 Ffigure_polar
@@ -5954,7 +6178,7 @@ Ffigure_points
 ?variable
 ?pointtype variable
 ?pointsize variable
- Plot styles that contain a point symbol optionally accept addtional data
+ Plot styles that contain a point symbol optionally accept additional data
  columns in the `using` specifier to control the appearance of that point.
  This is indicated by modifying the keywords `pointtype`, `pointsize`, or
  `linecolor` in the plot command with the additional keyword `variable`
@@ -5991,9 +6215,9 @@ Ffigure_points
  each polygon's border is rendered as a closed curve even if its first and last
  points are not the same.  The border line type is taken from the fill style.
  The input data file may contain multiple polygons separated by single blank
- lines.  Each polygon can be assigned a separate color by providing a third
- using specifier and the keywords `lc variable` (value is interpreted as a
- linetype) or `lc rgb variable` (value is interpreted as a 24-bit RGB color).
+ lines.  Each polygon can be assigned a separate fill color by providing a third
+ using specifier and the keywords `fc variable` (value is interpreted as a
+ linetype) or `fc rgb variable` (value is interpreted as a 24-bit RGB color).
  Only the color value from the first vertex of the polygon is used.
 
  3D plots:
@@ -6011,11 +6235,12 @@ Ffigure_points
  The fill style and color may be specified in the splot command, otherwise the
  global fillstyle from `set style fill` is used.  Due to limitations in the
  pm3d code, a single border line style from `set pm3d border` is applied to all
- 3D polygons.  This restriction may be removed in a later gnuplot version.
+ 3D polygons.  This restriction may be removed in a later gnuplot version,
+ which will impose a distinction between the linecolor and fillcolor properties.
 
- Each polygon may be assigned a separate RGB color by providing a fourth using
- specifier and the keywords `lc variable` (value is interpreted as a linetype)
- or `lc rgb variable` (value is interpreted as a 24-bit RGB color).
+ Each polygon may be assigned a separate fill color by providing a fourth using
+ specifier and the keywords `fc variable` (value is interpreted as a linetype)
+ or `fc rgb variable` (value is interpreted as a 24-bit RGB color).
  Only the color value from the first vertex of the polygon is used.
 
  pm3d sort order and lighting are applied to the faces. It is probably always
@@ -6042,7 +6267,6 @@ Ffigure_polygons
 ?with rgbimage
  See `image`.
 
-#TeX \newpage
 2 sectors
 ?plotting styles sectors
 ?with sectors
@@ -6157,6 +6381,7 @@ Ffigure_spiderplot
       # Two polygons with 5 vertices
       plot for [i=1:5] 'A' using i, newspiderplot, for [j=1:5] 'B' using j
 
+#TeX \newpage
 2 steps
 ?plotting styles steps
 ?style steps
@@ -6174,6 +6399,8 @@ Ffigure_steps
 ^ <a href="http://www.gnuplot.info/demo/steps.html">
  steps demo.
 ^ </a>
+    1 column:   y     # implicit x from line number (column 0)
+    2 columns:  x y
 
 2 surface
 ?plotting styles surface
@@ -6234,7 +6461,6 @@ Ffigure_vectors
  See also the 2D plot style `with arrows` that is identical to `with vectors`
  except that each arrow is specified using x:y:length:angle.
 
-#TeX \newpage
 2 xerrorbars
 ?plotting styles xerrorbars
 ?style xerrorbars
@@ -6333,6 +6559,7 @@ Ffigure_xyerrorlines
  An additional input column (5th or 7th) may be used to provide variable color.
  This style does not permit variable point properties.
 
+#TeX \newpage
 2 yerrorbars
 ?plotting styles yerrorbars
 ?plotting styles errorbars
@@ -6495,11 +6722,12 @@ Ffigure_zerror
 
  If there are multiple curves in the splot command each new curve may occlude
  all previous curves.  To get proper depth sorting so that curves can only be
- occluded by curves closer to the viewer, use `set pm3d depthorder base`.
- Unfortunately this causes all the filled areas to be drawn after all of the
- corresponding lines of z values.  In order to see both the lines and the
- depth-sorted fill areas you probably will need to make the fill areas
- partially transparent or use pattern fill rather than solid fill.
+ occluded by curves closer to the viewer, it is best to order the curves from
+ back to front.  Alternatively you can use `set pm3d depthorder base` to sort
+ them automatically, but unfortunately this causes all the filled areas to be
+ drawn after all of the corresponding lines of z values. In order to see both
+ the lines and the depth-sorted fill areas you probably will need to make the
+ fill areas partially transparent.
 
  The fill area in the first two examples below is the same.
 
@@ -6509,6 +6737,7 @@ Ffigure_zerror
       splot for [k=1:5] datafile[k] with zerrorfill lt black fc lt (k+1)
 
  This plot style can also be used to create fence plots. See `fenceplots`.
+ See also `waterfallplots`.
 
 2 Animation
 ?animation
@@ -7813,7 +8042,10 @@ Ffigure_zerror
  was defined previously, or extracted from an array.  Multiple datafiles,
  data blocks, arrays, and/or functions may be plotted in a single plot command
  separated by commas.
- See `data`, `inline data`, `functions`.
+
+ Many additional keywords are specific to data plots.
+ See `plot datafile`.
+ Also see `data`, `inline data`, `functions`.
 
  A plot-element that contains the definition of a function or variable does not
  create any visible output, see third example below.
@@ -7843,7 +8075,7 @@ Ffigure_zerror
 ?binary
 ?data binary
 ?datafile binary
-?plot data binary
+?plot datafile binary
  BINARY DATA FILES:
 
  It is necessary to provide the keyword `binary` after the filename.
@@ -7929,6 +8161,7 @@ Ffigure_zerror
  has a default of `using 1:2:3`.
 4 array
 ?binary array
+?binary general array
  Describes the sampling array dimensions associated with the binary file.
  The coordinates will be generated by gnuplot.  A number must be specified
  for each dimension of the array.  For example, `array=(10,20)` means the
@@ -7941,10 +8174,23 @@ Ffigure_zerror
  the file.
 4 record
 ?binary record
+?binary general record
+
+ The `binary record` keyword provides array dimensions describing how data in
+ a binary file are to be arranged into an array.  A number must be specified
+ for each dimension of the array.  For example, `record=(10,20)` means the
+ underlying structure is two-dimensional with 10 points along the first (x)
+ dimension and 20 points along the second (y) dimension.  A negative number
+ indicates that data should be read until the end of file.
+
+ If there is only one dimension, the parentheses may be omitted.
+ A colon can be used to separate the dimensions for multiple records.
+ E.g. `record=25:35` describes a file containing two one-dimensional records.
+
  This keyword serves the same function as `array` and has the same syntax.
- However, `record` causes gnuplot to not generate coordinate information.
- This is for the case where such information may be included in one of the
- columns of the binary data file.
+ However, `array` causes gnuplot to generate coordinate information while
+ `record` does not.  Use `record` when the coordinates are to be read from
+ columns of the binary data file records.
 4 skip
 ?binary skip
  This keyword allows you to skip sections of a binary file. For instance, if the
@@ -7957,6 +8203,7 @@ Ffigure_zerror
        plot '<file_name> binary record=356:356:356 skip=512:256:256 ...
 4 format
 ?binary format
+?binary general format
  The default binary format is a float.  For more flexibility, the format can
  include details about variable sizes.  For example, `format="%uchar%int%float"`
  associates an unsigned character with the first using column, an int with the
@@ -7971,6 +8218,21 @@ Ffigure_zerror
  `show datafile binary datasizes`.  There are a group of names that are machine
  dependent along with their sizes in bytes for the particular compilation.
  There is also a group of names which attempt to be machine independent.
+4 blank
+?binary blank
+?binary general blank
+ Some plot styles expect a blank line to separate groups of data points read
+ from a text input file.  For instance the vertices of one polygon in an input
+ text data stream are separated from those of the next polygon by a blank line.
+ Since there are no actual blank lines in a binary file, this option allows
+ a special record in a general binary file to be interpreted as if it were a
+ blank line.  The only option currently supported is `blank=NaN`, which
+ means that a value of NaN in the first field of a record causes the entire
+ record to be treated as if it were a blank line.
+
+ Example:
+      plot DATA binary format="%2float" blank=NAN using 1:2 with polygons
+
 4 endian
 ?binary endian
  Often the endianess of binary data in the file does not agree with the
@@ -9946,7 +10208,7 @@ Ffigure_smooth_path
  multiplot.  See `new multiplots`.
 
  EXPERIMENTAL: `remultiplot` is invoked implicitly from `replot` if the
- immediately preceeding plot command was part of a completed multiplot.
+ immediately preceding plot command was part of a completed multiplot.
  `remultiplot` is also invoked by hot keys and  mouse operations pan/zoom etc.
  while a multiplot is displayed.
 
@@ -9987,7 +10249,7 @@ Ffigure_smooth_path
  EXPERIMENTAL (details may change in a subsequent gnuplot version):
  If the previously drawn plot was part of a multiplot, the `replot` command
  is now automatically treated as `remultiplot`.  Several caveats apply.
- See `new multiplots`, `remultiplot`, `set mouse multiplot`.
+ See `new multiplots`, `remultiplot`.
 
 2 reread
 ?commands reread
@@ -12435,8 +12697,8 @@ D hidden 6
  offset to the coordinates of these superimposed points that spreads them into a
  cluster.  The threshold value for treating the points as being overlapped may
  be specified in character widths or any of the usual coordinate options.
- See `coordinates`.  Jitter affects 2D plot styles `with points` and
- `with impulses`.  It also affects 3D plotting of voxel grids.
+ See `coordinates`.  Jitter affects 2D plot styles `with points`,
+ `with impulses` and `with boxplot`. It also affects 3D plotting of voxel grids.
 
  The default jittering operation displaces points only along x.
  This produces a distinctive pattern sometimes called a "bee swarm plot".
@@ -15641,25 +15903,25 @@ Ffigure_polar_grid
  If you want no median line, set this to 0.
 
  If the using specification for a boxplot contains a fourth column, the values
- in that column will be interpreted as the discrete leveles of a factor
- variable.  In this case more than one boxplots may be drawn, as many as the
- number of levels of the factor variable.  These boxplots will be drawn next to
- each other, the distance between them is 1.0 by default (in x-axis units).
- This distance can be changed by the option `separation`.
+ in that column will be interpreted as a discrete category to which this data
+ point belongs.  In this case one boxplot is drawn for each category found in
+ the input.  These boxplots will be drawn next to each other spaced by 1.0
+ along x (in x-axis units).  This spacing can be changed by the option
+ `set style boxplot separation`.
 
  The `labels` option governs how and where these boxplots (each representing a
- part of the dataset) are labeled.  By default the value of the factor is put
+ part of the dataset) are labeled.  By default the category identifier is used
  as a tick label on the horizontal axis -- x or x2, depending on which one is
  used for the plot itself.  This setting corresponds to option `labels auto`.
  The labels can be forced to use either of the x or x2 axes -- options
  `labels x` and `labels x2`, respectively --, or they can be turned off
  altogether with the option `labels off`.
 
- By default the boxplots corresponding to different levels of the factor
- variable are not sorted; they will be drawn in the same order the levels are
- encountered in the data file. This behavior corresponds to the `unsorted`
- option. If the `sorted` option is active, the levels are first sorted
- alphabetically, and the boxplots are drawn in the sorted order.
+ By default the boxplots corresponding to different categories will be drawn
+ in the same order the levels are encountered in the data file. This behavior
+ corresponds to the `unsorted` option. If the `sorted` option is active, the
+ category identifiers are first sorted alphabetically, and the boxplots are
+ drawn in the sorted order.
 
  The `separation`, `labels`, `sorted` and `unsorted` option only have an effect
  if a fourth column is given the plot specification.
@@ -15787,8 +16049,10 @@ Ffigure_polar_grid
  linetypes.  `set style increment userstyles` changed this to step through
  successive user-defined line styles instead.
 
- DEPRECATED.  Instead use `set linetype` to redefine a convenient range of
- linetypes for the program to use.  See `set linetype`.
+ DEPRECATED.  This command is present in gnuplot version 6.0 only if your
+ copy was built with configuration option --enable-backward-compatibility.
+ Instead use `set linetype` to redefine a convenient range of linetypes
+ for the program to use.  See `set linetype`.
 4 set style line
 ?commands set style line
 ?commands unset style line
@@ -15944,7 +16208,7 @@ Ffigure_polar_grid
 
  Examples:
      set style rectangle back fc rgb "white" fs solid 1.0 border lt -1
-     set style rectangle fc linsestyle 3 fs pattern 2 noborder
+     set style rectangle fc linestyle 3 fs pattern 2 noborder
 
  The default values correspond to solid fill with the background color and a
  black border.

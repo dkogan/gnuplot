@@ -129,6 +129,10 @@ extern "C" {
 #ifdef HAVE_SYS_SELECT_H
 # include <sys/select.h>
 #endif
+#ifdef HAVE_WORKING_FORK
+# include <pango/pangocairo.h> // for pango_cairo_font_map_set_default()
+#endif
+
 }
 
 /* Interactive toggle control variables
@@ -2237,7 +2241,8 @@ void wxt_text()
 
 #ifdef USE_MOUSE
 	/* Save a snapshot of the axis state so that we can continue
-	 * to update mouse cursor coordinates even though the plot is not active */
+	 * to update mouse cursor coordinates even though the plot is not active
+	 */
 	wxt_current_window->axis_mask = wxt_axis_mask;
 	memcpy( wxt_current_window->axis_state,
 	 	wxt_axis_state, sizeof(wxt_axis_state) );
@@ -3547,6 +3552,8 @@ static double mouse_to_axis(int mouse_coord, wxt_axis_state_t *axis)
 	    return 0;
 	axis_coord = axis->min
 	           + ((double)mouse_coord - axis->term_lower) / axis->term_scale;
+	if (axis->logbase < 0)
+		axis_coord = NAN;
 	if (axis->logbase > 0)
 		axis_coord = exp(axis_coord * axis->logbase);
 
@@ -3563,29 +3570,17 @@ static void wxt_update_mousecoords_in_window(int number, int mx, int my)
 	if ((window = wxt_findwindowbyid(number))) {
 
 		/* TODO: rescale mx and my using stored per-plot scale info */
-		char mouse_format[66];
+		char mouse_format[67]; // %10g may use at most 13 chars
 		char *m = mouse_format;
-		double x, y, x2, y2;
-
-		if (window->axis_mask & (1<<0)) {
-			x = mouse_to_axis(mx, &window->axis_state[0]);
-			sprintf(m, "x=  %10g   %c", x, '\0');
-			m += 17;
-		}
-		if (window->axis_mask & (1<<1)) {
-			y = mouse_to_axis(my, &window->axis_state[1]);
-			sprintf(m, "y=  %10g   %c", y, '\0');
-			m += 17;
-		}
-		if (window->axis_mask & (1<<2)) {
-			x2 = mouse_to_axis(mx, &window->axis_state[2]);
-			sprintf(m, "x2=  %10g   %c", x2, '\0');
-			m += 17;
-		}
-		if (window->axis_mask & (1<<3)) {
-			y2 = mouse_to_axis(my, &window->axis_state[3]);
-			sprintf(m, "y2=  %10g %c", y2, '\0');
-			m += 15;
+		int left = sizeof(mouse_format);
+		const char *name[4] = { "x", "y", "x2", "y2" };
+		for (int i=0; i<4 && left > 0; ++i) {
+			if (window->axis_mask & (1<<i)) {
+				int n = snprintf(m, left, "%s=% -10g ", name[i],
+							mouse_to_axis(mx, &window->axis_state[i]));
+				m += n;
+				left -= n;      // left<=0 if truncated (should not happen)
+			}
 		}
 
 		FPRINTF((stderr,"wxt : update mouse coords in window %d\n",number));
@@ -3885,11 +3880,50 @@ void wxtPanel::wxt_cairo_free_platform_context()
 # define FPRINTF2(a)
 #endif
 
+#if defined (HAVE_GTK)
+/* -------------------------------------------------------------------- */
+/* Attempt to trap int_error() called from inside wxt event processing.	*/
+/* Normally int_error() would LONGJMP back to the command line but this	*/
+/* causes wxgtk to segfault if the event processing context is not 	*/
+/* unwound cleanly.   So we try to do that unwinding here.		*/
+/* -------------------------------------------------------------------- */
+JMP_BUF *wxt_env = NULL;
+#endif
+
 #ifdef USE_MOUSE
+
 /* process one event, returns true if it ends the pause */
 bool wxt_process_one_event(struct gp_event_t *event)
 {
+
+#if defined (HAVE_GTK)
+	/* Set up exception handler for int_error() called
+	 * during event processing.
+	 */
+	int save_interactive = interactive;
+	static JMP_BUF wxt_jumppoint;
+	wxt_env = &wxt_jumppoint;
+	if (SETJMP(*wxt_env,1)) {
+		fprintf(stderr,
+		    "*** error during wxt event processing - trying to recover ***\n");
+		/* Is there anything else that needs cleanup? */
+		wxt_env = NULL;
+		wxt_event_processing = FALSE;
+		paused_for_mouse = 0;
+		interactive = save_interactive;
+		return false;
+	}
+	wxt_event_processing = TRUE;
+
 	do_event( event );
+
+	/* Cancel exception handling */
+	wxt_event_processing = FALSE;
+	wxt_env = NULL;
+#else
+	do_event( event );
+#endif
+
 	if (event->type == GE_buttonrelease && (paused_for_mouse & PAUSE_CLICK)) {
 		int button = event->par1;
 		if (button == 1 && (paused_for_mouse & PAUSE_BUTTON1))
@@ -4062,7 +4096,8 @@ int wxt_waitforinput(int options)
 }
 #else /* WXT_MONOTHREADED */
 /* Implements waitforinput used in wxt.trm
- * the terminal events are directly processed when they are received */
+ * the terminal events are directly processed when they are received
+ */
 int wxt_waitforinput(int options)
 {
 #ifdef _WIN32
@@ -4087,6 +4122,7 @@ int wxt_waitforinput(int options)
 		return getch();
 
 #else /* !_WIN32 */
+
 	/* Generic hybrid GUI & console message loop */
 	/* (used mainly on MacOSX - still single threaded) */
 	if (wxt_yield)
@@ -4122,7 +4158,8 @@ int wxt_waitforinput(int options)
 		FD_SET(0, &read_fd);
 		retval = select(1, &read_fd, NULL, NULL, &tv);
 		if (retval == -1)
-			int_error(NO_CARET, "input select error");
+			/* select error or ^C */
+			return '\0';
 		else if (was_paused_for_mouse && !paused_for_mouse)
 			/* The wxTheApp event loop caught a signal */
 			return '\0';
@@ -4131,9 +4168,9 @@ int wxt_waitforinput(int options)
 			usleep(50000);
 		else if (retval)
 			/* select indicated something to read on stdin */
-			return getchar();
+			read_and_return_character();
 	}
-	return getchar();
+	read_and_return_character();
 #endif
 }
 #endif /* WXT_MONOTHREADED || WXT_MULTITHREADED */
@@ -4277,9 +4314,11 @@ void wxt_atexit()
 	/* fork */
 	pid_t pid;
 
-	if (openwindows > 0)
+	if (openwindows > 0) {
+		/* per-thread font memory structures must be released before a fork */
+		pango_cairo_font_map_set_default(NULL);
 		pid = fork();
-	else
+	} else
 		pid = -1;
 
 	/* the parent just exits, the child keeps going */
@@ -4382,7 +4421,8 @@ void wxt_MutexGuiLeave()
 /* our custom SIGINT handler, that just sets a flag */
 void wxt_sigint_handler(int WXUNUSED(sig))
 {
-	FPRINTF((stderr,"custom interrupt handler called\n"));
+	FPRINTF((stderr,"\nwxt custom interrupt handler called %s\n",
+		wxt_event_processing ? "from inside event" : "outside event processing"));
 	signal(SIGINT, wxt_sigint_handler);
 
 	/* If this happens, it's bad.  We already flagged that we want	*/

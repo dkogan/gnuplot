@@ -20,11 +20,13 @@ reset
 
 print "******************** file fillstyle.dem ********************"
 load "fillstyle.dem"
+load "fs_empty.dem"
 reset
 
 print "******************** file fillcvrs.dem ********************"
 load "fillcrvs.dem"
 load "fillbetween.dem"
+load "waterfallplot.dem"
 reset
 
 print "******************** file candlesticks.dem ********************"
@@ -202,12 +204,16 @@ print "******************** file sharpen.dem ********************"
 load "sharpen.dem"
 reset
 
-print "******************** file binary.dem ********************"
+print "******************** binary data ********************"
 load "binary.dem"
+load "binary_polygon.dem"
 reset
 
-print "******************** file steps.dem ********************"
+print "******************** hsteps demos ********************"
 load "steps.dem"
+load "hsteps.dem"
+load "rank_sequence.dem"
+load "logic_timing.dem"
 reset
 
 print "******************** file scatter.dem ********************"
@@ -440,9 +446,9 @@ load "imageNaN.dem"
 load "barchart_art.dem"
 reset
 
-print "********************** file stringvar.dem *********************"
-load "stringvar.dem"
-reset
+# print "********************** file stringvar.dem *********************"
+# load "stringvar.dem"
+# reset
 
 print "********************** file running_avg.dem *********************"
 load "running_avg.dem"
@@ -524,7 +530,8 @@ reset
 print "********************** linked axes **************************"
 load "linked_autoscale.dem"
 
-
+print "********************** tics on logscale axes **************************"
+load "log_tics.dem"
 
 print "********************** file map_projection.dem *********************"
 load "map_projection.dem"
@@ -559,9 +566,9 @@ load "vplot.dem"
 print "********************** file isosurface.dem *********************"
 load "isosurface.dem"
 
-#print "********************** file voxel.dem *********************"
-#load "voxel.dem"
-#
+# print "********************** file voxel.dem *********************"
+# load "voxel.dem"
+
 print "*********************** file watchpoints.dem *********************"
 load "watchpoints.dem"
 

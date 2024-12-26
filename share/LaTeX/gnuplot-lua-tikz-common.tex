@@ -272,6 +272,10 @@
   \tikzset{tight background,background rectangle/.style={fill=gpbgfillcolor},show background rectangle}%
 }
 
+% This controls what criterion is used to determine the interior of filled areas.
+% The default is \pgfsetnonzerorule but we request an even/odd test instead.
+\pgfseteorule
+
 % this should reverse the normal text node presets, for the
 % later referencing as described below
 \tikzset{gp refnode/.style={coordinate,yshift=.12ex}}
