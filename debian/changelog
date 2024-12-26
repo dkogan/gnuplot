@@ -1,3 +1,10 @@
+gnuplot (6.0.2+dfsg1-1) unstable; urgency=medium
+
+  * [5f60ec1] New upstream version 6.0.2+dfsg1. (Closes: #1064982).
+  * [abe98eb] Refresh patches.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 26 Dec 2024 22:06:51 +0100
+
 gnuplot (6.0.0+dfsg1-3) unstable; urgency=medium
 
   * Team upload
