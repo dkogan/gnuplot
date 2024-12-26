@@ -5,51 +5,51 @@ Description: temporarily disable demo plugin
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot/demo/Makefile.in
+Index: gnuplot-6.0.2/demo/Makefile.in
 ===================================================================
---- gnuplot.orig/demo/Makefile.in
-+++ gnuplot/demo/Makefile.in
-@@ -340,7 +340,6 @@ latex_demo.log latex_demo.aux latex_cair
- DISTCLEANFILES = Makefile.am Makefile.in
- BINARY_FILES = binary1 binary2 binary3
+--- gnuplot-6.0.2.orig/demo/Makefile.in
++++ gnuplot-6.0.2/demo/Makefile.in
+@@ -342,7 +342,6 @@ latex_demo.log latex_demo.aux latex_cair
+ 
+ BINARY_FILES = binary1 binary2 binary3 dodecahedron.bin
  SUBDIRS = $(PLUGIN_DIR)
 -DIST_SUBDIRS = plugin
  DEMO = all.dem
  GNUPLOT = gnuplot
- EXTRA_DIST = Makefile.am.in scatter2.bin sine.bin using.bin gnuplot.cfg \
-@@ -404,7 +403,6 @@ gen-random.inc stat.inc GM1_sugar.pdb ar
- icon64x64.png GM1_bonds.r3d blutux.rgb sound.par sound2.par start.par \
- gnuplot.rot gnu-valley random-points gpdemos.tcl html 
+ EXTRA_DIST = Makefile.am.in dodecahedron.bin scatter2.bin sine.bin \
+@@ -409,7 +408,6 @@ stat.inc GM1_sugar.pdb aries.png bldg.pn
+ GM1_bonds.r3d blutux.rgb sound.par sound2.par start.par gnuplot.rot \
+ gnu-valley random-points gpdemos.tcl html 
  
 -@BUILD_PLUGIN_TRUE@PLUGIN_DIR = plugin
  all: all-recursive
  
  .SUFFIXES:
-Index: gnuplot/demo/Makefile.am
+Index: gnuplot-6.0.2/demo/Makefile.am
 ===================================================================
---- gnuplot.orig/demo/Makefile.am
-+++ gnuplot/demo/Makefile.am
-@@ -13,7 +13,6 @@ DISTCLEANFILES = Makefile.am Makefile.in
- BINARY_FILES = binary1 binary2 binary3
+--- gnuplot-6.0.2.orig/demo/Makefile.am
++++ gnuplot-6.0.2/demo/Makefile.am
+@@ -12,7 +12,6 @@ latex_demo.log latex_demo.aux latex_cair
+ BINARY_FILES = binary1 binary2 binary3 dodecahedron.bin
  
  SUBDIRS = $(PLUGIN_DIR)
 -DIST_SUBDIRS = plugin
  
  DEMO = all.dem
  
-@@ -155,6 +154,3 @@ Makefile.am: Makefile.am.in
+@@ -159,6 +158,3 @@ Makefile.am: Makefile.am.in
  	echo endif >> $@t
  	chmod og-w $@t
  	mv $@t $@
 -if BUILD_PLUGIN
 -PLUGIN_DIR = plugin
 -endif
-Index: gnuplot/demo/Makefile.am.in
+Index: gnuplot-6.0.2/demo/Makefile.am.in
 ===================================================================
---- gnuplot.orig/demo/Makefile.am.in
-+++ gnuplot/demo/Makefile.am.in
-@@ -13,7 +13,6 @@ DISTCLEANFILES = Makefile.am Makefile.in
- BINARY_FILES = binary1 binary2 binary3
+--- gnuplot-6.0.2.orig/demo/Makefile.am.in
++++ gnuplot-6.0.2/demo/Makefile.am.in
+@@ -12,7 +12,6 @@ latex_demo.log latex_demo.aux latex_cair
+ BINARY_FILES = binary1 binary2 binary3 dodecahedron.bin
  
  SUBDIRS = $(PLUGIN_DIR)
 -DIST_SUBDIRS = plugin

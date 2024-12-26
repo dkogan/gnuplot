@@ -4,11 +4,11 @@ Description: Honour SOURCE_DATE_EPOCH
  See https://reproducible-builds.org/specs/source-date-epoch/
 Author: Alexis Bienvenüe <pado@passoire.fr>
 
-Index: gnuplot/term/post.trm
+Index: gnuplot-6.0.2/term/post.trm
 ===================================================================
---- gnuplot.orig/term/post.trm
-+++ gnuplot/term/post.trm
-@@ -1672,15 +1672,45 @@ end\n\
+--- gnuplot-6.0.2.orig/term/post.trm
++++ gnuplot-6.0.2/term/post.trm
+@@ -1671,15 +1671,45 @@ end\n\
      int i;
      time_t now;
      char *timedate;

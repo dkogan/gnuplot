@@ -2,10 +2,10 @@ Description: remove beos-specific code
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot/src/Makefile.am
+Index: gnuplot-6.0.2/src/Makefile.am
 ===================================================================
---- gnuplot.orig/src/Makefile.am
-+++ gnuplot/src/Makefile.am
+--- gnuplot-6.0.2.orig/src/Makefile.am
++++ gnuplot-6.0.2/src/Makefile.am
 @@ -83,11 +83,7 @@ getcolor_x11.o: getcolor.c
  bf_test_SOURCES = bf_test.c
  bf_test_LIBS = -lm
@@ -19,10 +19,10 @@ Index: gnuplot/src/Makefile.am
  
  EXTRA_gnuplot_SOURCES = vms.c vms.h
  
-Index: gnuplot/configure.ac
+Index: gnuplot-6.0.2/configure.ac
 ===================================================================
---- gnuplot.orig/configure.ac
-+++ gnuplot/configure.ac
+--- gnuplot-6.0.2.orig/configure.ac
++++ gnuplot-6.0.2/configure.ac
 @@ -215,7 +215,6 @@ GP_MSDOS
  GP_APPLE
  GP_BEOS
