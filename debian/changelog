@@ -1,3 +1,13 @@
+gnuplot (6.0.2+dfsg1-2) unstable; urgency=medium
+
+  * Team upload
+  * The emacs dependency can be provided by both emacs-nox and emacs
+
+    emacs-nox is the default, but any other flavor would work too.
+    (Closes: #1024630)
+
+ -- Dima Kogan <dkogan@debian.org>  Sat, 07 Jun 2025 00:39:00 -0700
+
 gnuplot (6.0.2+dfsg1-1) unstable; urgency=medium
 
   * [5f60ec1] New upstream version 6.0.2+dfsg1. (Closes: #1064982).
