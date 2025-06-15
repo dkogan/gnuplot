@@ -3,6 +3,7 @@ gnuplot (6.0.3+dfsg1-1~exp1) experimental; urgency=medium
   * [ecbec40] New upstream version 6.0.3+dfsg1
   * [96e10da] chore: Update patches for gnuplot 6.0.3
   * [b8c4381] chore: Bump Standards-Version to 4.7.2
+  * [56d5a8b] chore: Rename build profile nox-only -> nodoc
 
  -- Anton Gladky <gladk@debian.org>  Sun, 15 Jun 2025 13:19:26 +0200
 
