@@ -5,30 +5,30 @@ Description: temporarily disable demo plugin
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-6.0.2/demo/Makefile.in
+Index: gnuplot-6.0.3/demo/Makefile.in
 ===================================================================
---- gnuplot-6.0.2.orig/demo/Makefile.in
-+++ gnuplot-6.0.2/demo/Makefile.in
-@@ -342,7 +342,6 @@ latex_demo.log latex_demo.aux latex_cair
+--- gnuplot-6.0.3.orig/demo/Makefile.in
++++ gnuplot-6.0.3/demo/Makefile.in
+@@ -340,7 +340,6 @@ latex_demo.log latex_demo.aux latex_cair
  
  BINARY_FILES = binary1 binary2 binary3 dodecahedron.bin
  SUBDIRS = $(PLUGIN_DIR)
 -DIST_SUBDIRS = plugin
  DEMO = all.dem
  GNUPLOT = gnuplot
- EXTRA_DIST = Makefile.am.in dodecahedron.bin scatter2.bin sine.bin \
-@@ -409,7 +408,6 @@ stat.inc GM1_sugar.pdb aries.png bldg.pn
- GM1_bonds.r3d blutux.rgb sound.par sound2.par start.par gnuplot.rot \
- gnu-valley random-points gpdemos.tcl html 
+ EXTRA_DIST = Makefile.am.in scatter2.bin sine.bin using.bin gnuplot.cfg \
+@@ -406,7 +405,6 @@ line.fnc reflect.fnc gen-random.inc stat
+ bldg.png gradient.png icon64x64.png GM1_bonds.r3d blutux.rgb sound.par \
+ sound2.par start.par gnuplot.rot gnu-valley random-points gpdemos.tcl html 
  
 -@BUILD_PLUGIN_TRUE@PLUGIN_DIR = plugin
  all: all-recursive
  
  .SUFFIXES:
-Index: gnuplot-6.0.2/demo/Makefile.am
+Index: gnuplot-6.0.3/demo/Makefile.am
 ===================================================================
---- gnuplot-6.0.2.orig/demo/Makefile.am
-+++ gnuplot-6.0.2/demo/Makefile.am
+--- gnuplot-6.0.3.orig/demo/Makefile.am
++++ gnuplot-6.0.3/demo/Makefile.am
 @@ -12,7 +12,6 @@ latex_demo.log latex_demo.aux latex_cair
  BINARY_FILES = binary1 binary2 binary3 dodecahedron.bin
  
@@ -37,17 +37,17 @@ Index: gnuplot-6.0.2/demo/Makefile.am
  
  DEMO = all.dem
  
-@@ -159,6 +158,3 @@ Makefile.am: Makefile.am.in
+@@ -158,6 +157,3 @@ Makefile.am: Makefile.am.in
  	echo endif >> $@t
  	chmod og-w $@t
  	mv $@t $@
 -if BUILD_PLUGIN
 -PLUGIN_DIR = plugin
 -endif
-Index: gnuplot-6.0.2/demo/Makefile.am.in
+Index: gnuplot-6.0.3/demo/Makefile.am.in
 ===================================================================
---- gnuplot-6.0.2.orig/demo/Makefile.am.in
-+++ gnuplot-6.0.2/demo/Makefile.am.in
+--- gnuplot-6.0.3.orig/demo/Makefile.am.in
++++ gnuplot-6.0.3/demo/Makefile.am.in
 @@ -12,7 +12,6 @@ latex_demo.log latex_demo.aux latex_cair
  BINARY_FILES = binary1 binary2 binary3 dodecahedron.bin
  

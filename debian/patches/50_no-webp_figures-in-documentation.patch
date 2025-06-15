@@ -1,7 +1,7 @@
-Index: gnuplot-6.0.2/docs/Makefile.am
+Index: gnuplot-6.0.3/docs/Makefile.am
 ===================================================================
---- gnuplot-6.0.2.orig/docs/Makefile.am
-+++ gnuplot-6.0.2/docs/Makefile.am
+--- gnuplot-6.0.3.orig/docs/Makefile.am
++++ gnuplot-6.0.3/docs/Makefile.am
 @@ -110,7 +110,7 @@ gnuplot-ja.log gnuplot-ja.idx gnuplot-ja
  wxhelp_figures wxhelp/*.html wxhelp/wgnuplot.hhc wxhelp/wgnuplot.hhk	\
  wxhelp/wgnuplot.htc wxhelp/doc2html$(EXEEXT) windows/wgnuplot.htk	\

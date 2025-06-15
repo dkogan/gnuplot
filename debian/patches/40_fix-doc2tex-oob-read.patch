@@ -4,10 +4,10 @@ Author: Zixing Liu <zixing.liu@canonical.com>
 Forwarded: no
 Last-Update: 2024-03-12
 
-Index: gnuplot-6.0.2/docs/doc2tex.c
+Index: gnuplot-6.0.3/docs/doc2tex.c
 ===================================================================
---- gnuplot-6.0.2.orig/docs/doc2tex.c
-+++ gnuplot-6.0.2/docs/doc2tex.c
+--- gnuplot-6.0.3.orig/docs/doc2tex.c
++++ gnuplot-6.0.3/docs/doc2tex.c
 @@ -549,7 +549,7 @@ puttex( char *str, FILE *file)
  		inquote = FALSE;
  	    } else {
