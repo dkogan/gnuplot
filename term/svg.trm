@@ -1143,6 +1143,7 @@ SVG_text ()
 	fprintf(gpoutfile, "gnuplot_svg.plot_ytop = %.1f;\n", (double)(term->ymax-plot_bounds.ytop) / SVG_SCALE);
 	fprintf(gpoutfile, "gnuplot_svg.plot_width = %.1f;\n", (double)(plot_bounds.xright - plot_bounds.xleft) / SVG_SCALE);
 	fprintf(gpoutfile, "gnuplot_svg.plot_height = %.1f;\n", (double)(plot_bounds.ytop - plot_bounds.ybot) / SVG_SCALE);
+	fprintf(gpoutfile, "gnuplot_svg.plot_is_not_2D = %s;\n", ALMOST2D ? "false" : "true");
 
 	/* Get true axis ranges as used in the plot */
 	update_gpval_variables(1);
@@ -1817,7 +1818,7 @@ SVG_layer(t_termlayer syncpoint)
 		SVG_GroupClose();
 		++SVG_plotno;
 		name = (SVG_name) ? SVG_name : "gnuplot";
-		if (multiplot && multiplot_current_panel() < 26)
+		if (in_multiplot && multiplot_current_panel() < 26)
 		    panel[0] = 'a' + multiplot_current_panel();
 
 		fprintf(gpoutfile, "\t<g id=\"%s_plot_%d%s\" ", name,SVG_plotno,panel);
@@ -1851,7 +1852,7 @@ SVG_layer(t_termlayer syncpoint)
 		    SVG_PathClose();
 		    SVG_GroupFilledClose();
 		    name = (SVG_name) ? SVG_name : "gnuplot";
-		    if (multiplot && multiplot_current_panel() < 26)
+		    if (in_multiplot && multiplot_current_panel() < 26)
 			panel[0] = 'a' + multiplot_current_panel();
 
 		    fprintf(gpoutfile, "\t<g id=\"%s_plot_%d%s_keyentry\" visibility=\"visible\" ",

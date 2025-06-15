@@ -490,6 +490,7 @@ D viridis 1
 #b Find and notate where a dependent variable (y or z) or function f(x,y)
 ## crosses a threshold value
 #b Use the mouse to track values along multiple plots simultaneously
+#b Control placement of labels on contour lines
 #end
 D watchpoints 2
 
@@ -549,6 +550,8 @@ D epi_data 1
 ##     `plot A, keyentry "left-justified text" left, B`
 ## This can also be used to create a key with two columns of text by
 ## providing both a text string and a title. See `keyentry`.
+#b `plot .. if (<expression>)` New filter for plot and splot commands to select
+## only those input lines that match a target expression.  See `filters if`.
 #end
 
 3 Brief summary of features introduced in version 5
@@ -4578,10 +4581,10 @@ Ffigure_newsyntax
 ?watch
  Support for watchpoints is present only if your copy of gnuplot was built
  with configuration option --enable-watchpoints. This feature is EXPERIMENTAL
- [details may change in a subsequent release version].
+ [details may change in subsequent versions].
 
  Syntax:
-       plot FOO watch {x|y|z|F(x,y)} = <value>
+       plot FOO watch {x|y|z|F(...)} = <value> {label <string-valued function>}
        plot FOO watch mouse
 
        set style watchpoints nolabels
@@ -4592,12 +4595,11 @@ Ffigure_newsyntax
        show watchpoints    # summarizes all watches from previous plot command
 
  A watchpoint is a target value for the x, y, or z coordinate or for a function
- f(x,y).  Each watchpoint is attached to a single plot within a `plot` command.
- Watchpoints are tracked only for styles `with lines` and `with linespoints`.
- Every component line segment of that plot is checked against all watchpoints
- attached the plot to see whether one or more of the watchpoint targets is
- satisfied at a point along that line segment. A list of points that satisfy the
- the target condition ("hits") is accumulated as the plot is drawn.
+ f(a,...).  Each watchpoint is attached to a single plot within a `plot` or
+ `splot` command.  Every component line segment of that plot is checked against
+ all watchpoints attached the plot to see whether one or more of the watchpoint
+ targets is satisfied at a point along that line segment. A list of points that
+ satisfy the the target condition ("hits") is accumulated as the plot is drawn.
 
  For example, if there is a watchpoint with a target y=100, each line segment
  is checked to see if the y coordinates of the two endpoints bracket the target
@@ -4609,6 +4611,10 @@ Ffigure_newsyntax
  More than one watchpoint per plot component may be specified.
  Example:
       plot DATA using 1:2 smooth cnormal watch y=0.25 watch y=0.5 watch y=0.75
+
+ Watchpoints are tracked only for plot styles `with lines` and
+ `with linespoints`. Watchpoints are also possible for `splot with lines` in 2D
+ xy projection (`set view map`).
 
 Ffigure_watchpoints
  Watchpoint hits for each target in the previous plot command are stored in
@@ -4636,6 +4642,95 @@ Ffigure_watchpoints
  Otherwise the coordinates [x,y] are approximated by linear interpolation
  along the line segment.
 
+3 watch labels
+?watchpoint labels
+?watch labels
+ By default, labels are always generated for the target "watch mouse".
+ You can turn labels on for other watch targets using the command
+ `set style watchpoint labels` or by specifying a label as part of the
+ watchpoint target in a plot command.
+
+ The default label text is "x : y", where x and y are the coordinates of the
+ point, formatted using the current settings for the corresponding axes.
+
+ Example:
+      set y2tics format "%.2f°"
+      set style watchpoint labels point pt 6
+      plot FOO axes x1y2 watch mouse
+D watchpoints 2
+
+ You can provide a customized label for each watch target, either as a string
+ constant or via function that returns a string.
+
+ Examples:
+      set style data lines
+      plot FOO watch y=50 label "50" watch y=100 label "100"
+      f(x,y) = 2*x - y      # f(x,y) = 0 defines a sloping line
+      plot $CONTOURS using 1:2:3 watch f(x,y) = 0 label sprintf("%.2f",z)
+
+ Each watchpoint label is placed in a textbox.  See `set style textbox`.
+
+3 watchpoint function target
+?watchpoints function target
+?watch function target
+
+ A watchpoint can be set for the target value of a function.  The function is
+ evaluated at the beginning and end of each line segment in the plot. If the
+ endpoint values span the target value, the [x,y] hit coordinates are reported
+ after linear interpolation.
+
+      plot FOO watch func(...)=targetvalue
+
+ The trivial example below sets a watchpoint target that will place a label
+ where the curve crosses the line y = ax + b.  When evaluated at [x,y] the
+ function Line(a,b) returns the deviation of the current y coordinate from
+ the value ax + b.  Thus when evaluated at an intersection of the plotted
+ curve with the line ax+b, the function returns zero.  We set this as
+ the watch target.
+
+      Line(x,y) = (a*x + b) - y
+      plot cos(x) watch Line(x,y)=0,   a*x + b
+
+ During evaluation the corresponding values of x, y, and z at that point are
+ available to the function whether or not they are named parameters.
+ So the variant below achieves the same result as the previous example.
+
+      Line(dummy1,dummy1) = dummy1*x + dummy2 - y
+      plot cos(x) watch Line(a,b)=0,   a*x + b
+
+ The same again, using a function block instead of an in-line function.
+
+     function $Line() << EOF
+        return (a*x + b) - y
+     EOF
+     plot cos(x) watch $Line()=0,   a*x + b
+
+Ffigure_watch_contours
+ A more interesting use is to constrain the placement of contour labels on a
+ contour plot.  Gnuplot has several options to modify the automatic placement
+ of contour labels see `set cntrlabel`) but these may not be satisfactory
+ for labelling crowded plots.  You can instead place labels only at positions
+ where a watchpoint function target is satisfied.
+
+ Here is an example where a straight line across the area of the plot is chosen
+ and contour labels are placed only where a contour crosses one that line.
+ For the complete worked example see demo `watch_contours.dem`.
+
+      set style watchpoint labels center nopoint font ",9"
+      set style textbox noborder opaque margins 0.5, 0.5
+      line(a,b) = a*x+b - y
+      a = 0.6; b = 0.5
+
+      set contours
+      set cntrparam levels incr 0, .2, 4
+      set view map
+
+      splot f(x,y) with lines nosurface watch line(a,b)=0 label sprintf("%.1f",z)
+
+ Each label is generated using the z value of that contour.
+ The default watchpoint labels " x : y " would not be useful for this plot so
+ we provide a formatting function that prints the z value of the contour.
+
 3 watch mouse
 ?watchpoints mouse
 ?watch mouse
@@ -4652,21 +4747,6 @@ Ffigure_watchpoints
       set style watchpoint labels point pt 6 ps 2 boxstyle 1
       set style textbox 1 lw 0.5 opaque
       plot for [i=1:N] "file.dat" using 1:(column(i)) watch mouse
-
-3 watch labels
-?watchpoint labels
-?watch labels
- By default, labels are always generated for the target "watch mouse".
- You can turn labels on for other watch targets using the command
- `set style watchpoint labels`.  The label text is "x : y", where x and
- y are the coordinates of the point, formatted using the current settings
- for the corresponding axes.
-
- Example:
-      set y2tics format "%.2f°"
-      set style watchpoint labels point pt 6
-      plot FOO axes x1y2 watch mouse
-D watchpoints 2
 
 1 Plotting styles
 ?plotting styles
@@ -5118,11 +5198,17 @@ Ffigure_piechart
       splot f(x,y) with contourfill {at base} {fillstyle <style>}
 
 Ffigure_contourfill
+ Syntax:
+      splot f(x,y) with contourfill {at base} {fillstyle <style>}
+
  Contourfill is a 3D plotting style used to color a pm3d surface in slices
- along the z axis.  It can be used in 2D projection (`set view map`) to create
- 2D contour plots with solid color between contour lines.
- The slice boundaries and the assigned colors are both controlled using
- `set contourfill`.  See also `pm3d`, `zclip`.
+ along the z axis.  It can be used in 2D projection (`set view map` or
+ `with contourfill at base`) to create 2D contour plots with solid color
+ between contour lines.  The slice boundaries and the assigned colors are both
+ controlled using `set contourfill`.  See also `pm3d`, `zclip`.
+
+ The default fill properties are taken from `set pm3d` but may be modified
+ by providing a different fillstyle in the splot command.
 
  This style can be combined with `set contours` to superimpose contour
  lines that bound the slices.  Care must be taken that the slice boundaries
@@ -5138,6 +5224,12 @@ Ffigure_contourfill
       set cntrlabel onecolor
       set view map
       splot g(x,y) with contourfill, g(x,y) with lines nosurface
+
+ By default the contours are rendered onto the original 3D surface.
+ Plotting `with contourfill at base` instead projects the colored surface onto
+ the base plane.  To draw both a surface and its projected contour coloring
+      set hidden3d front
+      splot f(x,y) using lines, f(x,y) using contourfill at base
 
 2 dots
 ?plotting styles dots
@@ -6235,8 +6327,8 @@ Ffigure_points
  The fill style and color may be specified in the splot command, otherwise the
  global fillstyle from `set style fill` is used.  Due to limitations in the
  pm3d code, a single border line style from `set pm3d border` is applied to all
- 3D polygons.  This restriction may be removed in a later gnuplot version,
- which will impose a distinction between the linecolor and fillcolor properties.
+ polygons from `splot with polygons`. This restriction may be relaxed in a later
+ gnuplot version.
 
  Each polygon may be assigned a separate fill color by providing a fourth using
  specifier and the keywords `fc variable` (value is interpreted as a linetype)
@@ -6360,6 +6452,7 @@ Ffigure_spiderplot
       George  15     75     20     43     90     50
       Harriet 40     40     40     60     30     50
       EOD
+      set datafile columnheader
       set spiderplot
       set style spiderplot fs transparent solid 0.2 border
       set for [p=1:5] paxis p range [0:100]
@@ -6367,7 +6460,7 @@ Ffigure_spiderplot
       set             paxis 1 tics font ",9"
       set for [p=1:5] paxis p label sprintf("Score %d",p)
       set grid spiderplot
-      plot for [i=1:5] $DATA using i:key(1)
+      plot for [i=2:6] $DATA using i:key(1)
 
 3 newspiderplot
 ?newspiderplot
@@ -8433,31 +8526,36 @@ Ffigure_zerror
                           {bins <options>}
                           {mask}
                           {volatile} {zsort} {noautoscale}
+                          {if (<expression>)}
 
  The modifiers `binary`, `index`, `every`, `skip`, `using`, `smooth`, `bins`,
- `mask`, `convexhull`, `concavehull`, and `zsort` are discussed separately.
- In brief
+ `mask`, `convexhull`, `concavehull`, `zsort`, and `if` are discussed
+ separately.
+ In brief:
 #start
 #b `skip N` tells the program to ignore N lines at the start of the input file
 #b `binary` indicates that the file contains binary data rather than text
-#b `index` selects which data sets in a multi-data-set file are to be plotted
-#b `every` specifies which points within a single data set are to be plotted
-#b `using` specifies which columns in the file are to be used in which order
-#b `smooth` performs simple filtering, interpolation, or curve-fitting of the
-## data prior to plotting
-#b `convexhull` either alone or in combination with `smooth` replaces the
-## points in the input data set with a new set of points that constitute the
-## vertices of a bounding polygon.
 #b `bins` sorts individual input points into equal-sized intervals along x and
 ## plots a single accumulated value per interval
+#b `every` specifies which points within a single data set are to be plotted
+#b `if (<expression>)` filters the input data to accept only lines that
+## satisfy a certain condition.
+#b `index` selects which data sets in a multi-data-set file are to be plotted
+#b `smooth` performs simple filtering, interpolation, or curve-fitting of the
+## data prior to plotting
+#b `convexhull` and `concavehull`, either alone or in combination with `smooth`,
+## replaces the points in the input data set with a new set of points that
+## constitute the vertices of a bounding polygon.
 #b `mask` filters the data through a previously defined mask to plot only a
 ## selected subset of pixels in an image or a selected region of a pm3d surface.
+#b `using` specifies which columns in the file are to be used in which order
 #b `volatile` indicates that the content of the file may not be available to
 ## reread later and therefore it should be retained internally for re-use.
+#b `zsort` sorts each block of input data on z
 #end
 
- `splot` has a similar syntax but does not support `bins` and supports only a
- few `smooth` options.
+ `splot` has a similar syntax but supports only some of the filter and smoothing
+ options.
 
  The `noautoscale` keyword means that the points making up this plot will be
  ignored when automatically determining axis range limits.
@@ -8664,7 +8762,7 @@ Ffigure_zerror
  In general the purpose of a filter is to replace the original full set of 
  input points with a selected subset of points, possibly modified, regrouped,
  or reordered,
- The filters currently supported are `bins`, `convexhull`, `concavehull`,
+ The filters currently supported are `bins`, `convexhull`, `concavehull`, `if`,
  `mask`, `sharpen`, and `zsort`.
 5 bins
 ?commands plot datafile filters bins
@@ -8843,6 +8941,41 @@ Ffigure_concave_hull_2
  Adding the "sharpen" keyword produces instead a correct representation of
  the function with periodic sharp minima that reach y=0.
 D sharpen 1
+
+5 if
+?commands plot datafile filters if
+?plot datafile filters if
+?plot filters if
+?data-file if
+?datafile if
+?filters if
+      plot ... if (<expression>)
+      splot ... if (<expression>)
+ For each line of input data the expression in the `if` filter is evaluated
+ and the line is accepted only if the resulting value is true (non-zero).
+ Any function or variable that would be valid inside a `using` specifier is
+ also valid in the filter expression, including data columns that are not
+ otherwise used for plotting.
+
+ Data lines for which the expression evaluates to false (zero) are treated
+ as if they were not present in the file (see `missing`). This provides a
+ more readable equivalent to the previously supported method that inserted
+ a logical test inside one of the `using` specifiers.
+
+ Old syntax (still accepted):
+      set datafile missing NaN
+      plot FOO using (strcol(1) eq "ABC" ? $2 : NaN):3 with linespoints
+      plot $DATA using 1:($2 < 999. ? $2 : NaN)
+ New syntax:
+      plot FOO using 2:3 with linespoints if (strcol(1) eq "ABC")
+      plot $DATA using 1:2 if ($2 < 999.)
+ Both the old and new examples select only the lines in input file FOO
+ that have `ABC` in the first column, and only lines in $DATA where the
+ value in column 2 is less than 999.
+
+ This filter is also accepted for splot commands, with the slight difference
+ that when the filter expression returns 0 (false) the point is treated as
+ undefined rather than missing.
 
 5 zsort
 ?commands plot datafile filters zsort
@@ -10326,12 +10459,20 @@ Ffigure_smooth_path
        save  {functions | variables | terminal | set | fit | datablocks}
              '<filename>' {append}
 
+       save changes '<filename>' {append}
+
  If no option is specified, `gnuplot` saves functions, user variables,
  `set` options and the most recent `plot` or `splot` command.
  The current status of `set term` and `set output` is written as a comment.
+ The saved file contains a series of gnuplot commands in plain text that
+ can be used as input to the `load` command.
 
- Saved files are written in text format and may be read by the
- `load` command.
+ `save changes "savefile.gp"` writes out only those functions, variables,
+ and settings that are different from the program state at the start of the
+ gnuplot session.  This makes for a much shorter output file that should still
+ be sufficient to allow `reset session; load "savefile.gp"` to recreate the
+ current plot and program state.  This command is not supported on all systems;
+ it may not be available in your copy of gnuplot.
 
  `save terminal` will write out just the `terminal` status, without
  the comment marker in front of it. This is mainly useful for
@@ -11383,8 +11524,8 @@ Ffigure_colornames
       set contourfill {palette | firstlinetype N}
 
  The default is `set contourfill auto 5 palette`, which splits the current
- z range into five equal slices (6 bounding planes) and assigns each slice
- the palette mapped color of its midpoint z value.
+ z range into five equal slices (6 bounding planes) and colors each slice
+ of the surface with the palette-mapped color of its midpoint z value.
 
  The options `ztics` or `cbtics` place split zrange by slicing at major ticks
  along that axis.  For example to slice specifically at z=2.5, z=7 and z=10
@@ -11398,6 +11539,7 @@ Ffigure_colornames
       set for [i=101:110] linetype i lc mycolor[i]
       set contourfill firstlinetype 101
  `set contourfill palette` restores palette coloring.
+
 D contourfill 3
 
 3 dashtype
@@ -16337,9 +16479,10 @@ Ffigure_polar_grid
  textcolor, point type and size of a point marking the exact x,y coordinates.
  See `set label`.
 
- Currently the text of the label is always autogenerated by the program
- using the axis tic formats for the current plot to produce the string
- " x-coordinate : y-coordinate".
+ If no label string or label function is given in the plot command, the program
+ autogenerates labels using the axis tic formats for the current plot to
+ produce the string " x-coordinate : y-coordinate".
+ See `watchpoint labels`.
 
  Examples:
       set style watchpoint labels point pt 4 ps 2
@@ -16440,10 +16583,10 @@ Ffigure_polar_grid
       set table "tab.csv" separator comma
       plot <foo> using 1:2:3:4 with table
 
- [EXPERIMENTAL] To select only a subset of the data points for tabulation you
- can provide an input filter condition (`if <expression>`) at the end of the
- command.  Note that the input filter may reference data columns that are not
- part of the output.  Details of this feature may change in a future version.
+ To select only a subset of the data points for tabulation you can provide an
+ input filter condition (`if <expression>`) at the end of the command.
+ Note that the input filter may reference data columns that are not
+ part of the output.
 
       plot <file> using 1:2:($4+$5) with table if (strcol(3) eq "Red")
       plot <file> using 1:2:($4+$5) with table if (10. < $1 && $1 < 100.)
@@ -16470,30 +16613,49 @@ Ffigure_polar_grid
  that output to a file or device.
 
  Syntax:
-       set terminal {<terminal-type> | push | pop}
+       set terminal <terminal-type> <options>
+       set terminal push
+       set terminal pop
        show terminal
 
- If <terminal-type> is omitted, `gnuplot` will list the available terminal
- types.  <terminal-type> may be abbreviated.
+ If <terminal-type> is omitted, `gnuplot` will list all available terminal
+ types.  There are many terminal-specific options that may be specified
+ when the terminal is set.  See also `termoption`.
 
  If both `set terminal` and `set output` are used together, it is safest to
- give `set terminal` first, because some terminals set a flag which is needed
- in some operating systems.
+ give `set terminal` first, because in some cases correct initialization of
+ the output stream may require knowledge of the terminal type.
 
- Some terminals have many additional options.
- The options used by a previous invocation `set term <term> <options>` of a
- given `<term>` are remembered, thus subsequent `set term <term>` does
- not reset them.  This helps in printing, for instance, when switching
- among different terminals---previous options don't have to be repeated.
+ Example:
+       set terminal pdf font "Times,11" size 5in, 3in
+       set output "figure_1.pdf"
+       plot FILE1 with lines
+       set output "figure_2.pdf"
+       plot FILE2 with points
+       unset output
+
+ Caution: If the same terminal type is requested more than once in a session,
+ some terminal-specific options given in previous requests may need to be
+ respecified.
 
  The command `set term push` remembers the current terminal including its
- settings while `set term pop` restores it. This is equivalent to `save term`
- and `load term`, but without accessing the filesystem. Therefore they can be
- used to achieve platform independent restoring of the terminal after printing,
- for instance. After gnuplot's startup, the default terminal or that from
- `startup` file is pushed automatically. Therefore portable scripts can rely
- that `set term pop` restores the default terminal on a given platform unless
+ settings while `set term pop` restores it together with all its previously
+ selected options.  This helps in printing, for instance, when switching
+ among different terminals---previous options don't have to be repeated.
+ When gnuplot is started, the default terminal or that from a from `startup`
+ file is pushed automatically. Therefore portable scripts can rely on
+ `set term pop` to restore the default terminal on a given platform unless
  another terminal has been pushed explicitly.
+
+ Example:
+       set terminal kitty anchor fontscale 0.5 size 700,500
+       load "myplot.gp"
+       set terminal push
+       set terminal pdf font "Times,11" size 5in, 3in
+       set output "myplot.pdf"
+       replot
+       unset output     # Required!  Must not write kitty output to a pdf file
+       set term pop     # restore terminal kitty and options
 
  For more information, see the `complete list of terminals`.
 
@@ -17644,12 +17806,12 @@ Ffigure_walls
 
  This will automatically generate tic marks every 0.5 along x, but will
  also add an explicit labeled tic mark at pi.
-4 xtics timedata
-?set xtics timedata
-?xtics timedata tics
+4 xtics time
+?set xtics timedate
+?xtics timedate tics
 ?set xtics time
 ?xtics time
-?timedata tics
+?timedate tics
  Times and dates are stored internally as a number of seconds.
 
  Input: Non-numeric time and date values are converted to seconds on input using
@@ -18304,11 +18466,10 @@ Ffigure_walls
  `Splot`, like `plot`, can display from a file.
 
  Syntax:
-       splot '<file_name>' {binary <binary list>}
-                           {{nonuniform|sparse} matrix}
-                           {index <index list>}
-                           {every <every list>}
+       splot '<file_name>' {binary <binary list>} {{nonuniform|sparse} matrix}
+                           {index <index list>} {every <every list>}
                            {using <using list>}
+                           {smooth <option>} {if (<expression>)}
 
  The special filenames `""` and `"-"` are permitted, as in `plot`.
  See `special-filenames`.

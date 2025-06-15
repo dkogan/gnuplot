@@ -55,6 +55,7 @@ enum operators {
     CONCATENATE, EQS, NES, RANGE, INDEX, CARDINALITY,
     ASSIGN,
     EVAL,
+    SERIAL_COMMA,
     /* only jump operators go between jump and sf_start, for is_jump() */
     JUMP, JUMPZ, JUMPNZ, JTERN, SF_START,
 
@@ -125,7 +126,9 @@ struct at_entry {
 struct at_type {
     /* count of entries in .actions[] */
     int a_count;
-    /* will usually be less than MAX_AT_LEN is malloc()'d copy */
+    /* only used to prevent freeing the function at depth > 0 */
+    int recursion_depth;
+    /* will usually be less than MAX_AT_LEN when alloc()ed */
     struct at_entry actions[MAX_AT_LEN];
 };
 
@@ -174,6 +177,7 @@ void push(struct value *x);
 void int_check(struct value * v);
 
 void f_bool(union argument *x);
+void f_serial_comma(union argument *x);
 void f_jump(union argument *x);
 void f_jumpz(union argument *x);
 void f_jumpnz(union argument *x);

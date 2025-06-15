@@ -22,7 +22,7 @@ if ((typeof(gnuplot.active_plot) == "undefined" || gnuplot.active_plot != linked
   gnuplot.polar_sense = 1;
   ctx.clearRect(0,0,600,400);
 }
-// Gnuplot version 6.0.0alpha
+// Gnuplot version 6.0.3.3
 // short forms of commands provided by gnuplot_common.js
 function DT  (dt)  {gnuplot.dashtype(dt);};
 function DS  (x,y) {gnuplot.dashstart(x,y);};
@@ -60,7 +60,7 @@ L(4679,3500);
 ctx.stroke();
 ctx.closePath();
 ctx.fillStyle = " rgb(000,000,000)";
-T(600,3550,10.0,"Right","−20.0e");
+T(600,3550,10.0,"Right","-20.0e");
 ctx.beginPath();
 M(680,3086);
 L(780,3086);
@@ -68,7 +68,7 @@ M(4779,3086);
 L(4679,3086);
 ctx.stroke();
 ctx.closePath();
-T(600,3136,10.0,"Right","−15.0e");
+T(600,3136,10.0,"Right","-15.0e");
 ctx.beginPath();
 M(680,2672);
 L(780,2672);
@@ -76,7 +76,7 @@ M(4779,2672);
 L(4679,2672);
 ctx.stroke();
 ctx.closePath();
-T(600,2722,10.0,"Right","−10.0e");
+T(600,2722,10.0,"Right","-10.0e");
 ctx.beginPath();
 M(680,2258);
 L(780,2258);
@@ -84,7 +84,7 @@ M(4779,2258);
 L(4679,2258);
 ctx.stroke();
 ctx.closePath();
-T(600,2308,10.0,"Right"," −5.0e");
+T(600,2308,10.0,"Right"," -5.0e");
 ctx.beginPath();
 M(680,1843);
 L(780,1843);
@@ -822,6 +822,7 @@ gnuplot.plot_ybot = 350.0;
 gnuplot.plot_ytop = 60.1;
 gnuplot.plot_width = 409.9;
 gnuplot.plot_height = 289.9;
+gnuplot.plot_is_not_2D = false;
 gnuplot.plot_axis_xmin = 9000;
 gnuplot.plot_axis_xmax = 14400;
 gnuplot.plot_axis_ymin = -20;

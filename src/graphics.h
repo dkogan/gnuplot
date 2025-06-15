@@ -64,17 +64,18 @@ typedef struct curve_points {
     struct udvt_entry *sample_var;	/* used by '+' if plot has private sampling range */
     struct udvt_entry *sample_var2;	/* used by '++'if plot has private sampling range */
     struct udft_entry plot_function;	/* action table and dummy variables for function plot */
+    enum PLOT_FILTER plot_filter;	/* which filter was specified? */
+    enum PLOT_SMOOTH plot_smooth;	/* which "smooth" method to be used? */
+    struct at_type *if_filter_at;   	/* plot ... if (<expression>) */
+    struct watch_t *watchlist;	/* only used if watch conditions are active */
 
     /* 2D and 3D plot structure fields overlay only to this point */
     filledcurves_opts filledcurves_options;
     int base_linetype;		/* before any calls to load_linetype(), lc variable */
 				/* analogous to hidden3d_top_linetype in graph3d.h  */
-    struct watch_t *watchlist;	/* only used if watch conditions are active */
     int ellipseaxes_units;              /* Only used if plot_style == ELLIPSES */    
     struct histogram_style *histogram;	/* Only used if plot_style == HISTOGRAM */
     int histogram_sequence;	/* Ordering of this dataset within the histogram */
-    enum PLOT_FILTER plot_filter; /* which filter was specified? */
-    enum PLOT_SMOOTH plot_smooth; /* which "smooth" method to be used? */
     double smooth_parameter;	/* e.g. optional bandwidth for smooth kdensity */
     double smooth_period;	/* e.g. 2pi for a circular function */
     int boxplot_factors;	/* Only used if plot_style == BOXPLOT */
@@ -113,6 +114,9 @@ void map_position_r(struct position* pos, double* x, double* y, const char* what
 void init_histogram(struct histogram_style *hist, text_label *title);
 void free_histlist(struct histogram_style *hist);
 
+TBOOLEAN check_for_variable_color(struct curve_points *plot, int datum);
+TBOOLEAN apply_variable_color(struct curve_points *plot, double *colorvalue);
+
 typedef enum en_procimg_action {
     IMG_PLOT,
     IMG_UPDATE_AXES,
@@ -120,7 +124,6 @@ typedef enum en_procimg_action {
 } t_procimg_action;
 
 void process_image(void *plot, t_procimg_action action);
-TBOOLEAN check_for_variable_color(struct curve_points *plot, double *colorvalue);
 void autoscale_boxplot(struct curve_points *plot);
 
 void place_objects(struct object *listhead, int layer, int dimensions);

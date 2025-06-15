@@ -153,6 +153,8 @@ static void load_or_call_command( TBOOLEAN call );
 
 static int expand_1level_macros(void);
 
+static void check_for_multiplot_save(TBOOLEAN *interlock);
+
 struct lexical_unit *token;
 int token_table_size;
 
@@ -387,7 +389,7 @@ com_line()
 {
     int return_value = 0;
 
-    if (multiplot) {
+    if (in_multiplot) {
 	/* calls int_error() if it is not happy */
 	term_check_multiplot_okay(interactive);
 
@@ -428,16 +430,21 @@ com_line()
     screen_ok = interactive;
     return_value = do_line();
 
-    /* If this line is part of a multiplot, save it for later replay */
-    if (multiplot && !multiplot_playback)
-	append_multiplot_line(gp_input_line);
-
     return return_value;
 }
 
-
+/* Dec 2024 - split do_line() into two sequential steps */
 int
 do_line()
+{
+    if (preprocess_line() < 0)
+	return 0;
+
+    return step_through_line();
+}
+
+int
+preprocess_line()
 {
     /* Line continuation has already been handled by read_line().
      * Expand any string variables in the current input line.
@@ -463,7 +470,7 @@ do_line()
 	if (evaluate_inside_functionblock)
 	    int_error(NO_CARET, "bare shell commands not accepted in a function block");
 	do_system(gp_input_line + 1);
-	return (0);
+	return (-1);
     }
 
     /* Strip off trailing comment */
@@ -490,7 +497,8 @@ do_line()
 	     */
 	    int_error(NO_CARET, "Syntax error: missing block terminator }");
 	}
-	else if (interactive || noinputfiles) {
+
+	if (interactive || noinputfiles || reading_from_dash) {
 	    /* If we are really in interactive mode and there are unterminated blocks,
 	     * then we want to display a "more>" prompt to get the rest of the block.
 	     * However, there are two more cases that must be dealt here:
@@ -510,8 +518,8 @@ do_line()
 	    num_tokens = scanner(&gp_input_line, &gp_input_line_len);
 	    if (gp_input_line[token[num_tokens].start_index] == '#')
 		gp_input_line[token[num_tokens].start_index] = NUL;
-	}
-	else {
+
+	} else {
 	    /* Non-interactive mode here means that we got a string from -e.
 	     * Having curly_brace_count > 0 means that there are at least one
 	     * unterminated blocks in the string.
@@ -519,10 +527,27 @@ do_line()
 	    int_error(NO_CARET, "Syntax error: missing block terminator }");
 	}
     }
+    return 0;
+}
+
+int
+step_through_line()
+{
+    TBOOLEAN interlock = FALSE;	/* protect against recursion via command() */
 
     c_token = 0;
     while (c_token < num_tokens) {
+
+	/* Commands in multiplot mode are saved for use in replot or mousing */
+	if (in_multiplot)
+	    check_for_multiplot_save(&interlock);
+
+	/* Execute the next command, advancing c_token as it is parsed */
 	command();
+
+	if (interlock)
+	    suppress_multiplot_save = FALSE;
+
 	if (command_exit_requested) {
 	    command_exit_requested = 0;	/* yes this is necessary */
 	    return 1;
@@ -549,6 +574,40 @@ do_line()
     return (0);
 }
 
+static void
+check_for_multiplot_save(TBOOLEAN *interlock)
+{
+    /* When saving commands for multiplot replay we choose to save an
+     * entire for/while/do loop rather than the sequence of individual
+     * commands that result from executing it.  Suppress redundant
+     * saving of the individual component commands while it executes.
+     * Suppression lasts until both suppress_multiplot_save and interlock
+     * are reset.
+     */
+    TBOOLEAN unnested = !lf_head || (lf_head && lf_head->depth < in_multiplot);
+    if (!multiplot_playback && unnested) {
+	if (equals(c_token, "do") || equals(c_token, "while")
+	||  equals(c_token, "if") || equals(c_token, "else")) {
+	    /* Only save up to an embedded "end multiplot", if there is one */
+	    char *truncated = NULL;
+	    for (int unset_token = c_token; unset_token < num_tokens; unset_token++) {
+		if (almost_equals(unset_token, "un$set")
+		&&  almost_equals(unset_token+1, "multi$plot")) {
+		    size_t len = token[unset_token].start_index - token[c_token].start_index;
+		    truncated = strndup(&(gp_input_line[token[c_token].start_index]), len);
+		    append_multiplot_line(truncated);
+		    free(truncated);
+		    break;
+		}
+	    }
+	    if (!truncated)
+		append_multiplot_line(&(gp_input_line[token[c_token].start_index]));
+
+	    suppress_multiplot_save = TRUE;
+	    *interlock = TRUE;
+	}
+    }
+}
 
 void
 do_string(const char *s)
@@ -608,8 +667,7 @@ do_string_replot(const char *s)
 {
     do_string(s);
 
-    /* EXPERIMENTAL */
-    if (last_plot_was_multiplot && !multiplot && !replot_disabled) {
+    if (last_plot_was_multiplot && !in_multiplot && !replot_disabled) {
 	replay_multiplot();
 	return;
     }
@@ -670,7 +728,13 @@ define()
 	c_token += 3;		/* skip (, dummy, ) and = */
 	if (END_OF_COMMAND)
 	    int_error(c_token, "function definition expected");
-	udf = dummy_func = add_udf(start_token);
+	udf = add_udf(start_token);
+	/* catch the weird case of a function that calls a function block that
+	 * redefines the calling function
+	 */ 
+	if (udf->at && udf->at->recursion_depth > 0)
+	    int_error(NO_CARET, "attempt to redefine %s while executing it", udf->udf_name);
+	dummy_func = udf;
 	udf->dummy_num = dummy_num;
 	if ((at_tmp = perm_at()) == (struct at_type *) NULL)
 	    int_error(start_token, "not enough memory for function");
@@ -759,9 +823,31 @@ undefine_command()
 static void
 command()
 {
-    int i;
+    /* Support for multiplot replay */
+    /* The basic goal is to save the commands used to create a multiplot.
+     * - Simple commands can be saved one command at a time after execution.
+     * - Complex commands (if/else/while/do for) are read in until the final }
+     *   is encounted and then saved as a single line by step_through_line().
+     *   In this case the flag suppress_multiplot_save has been set so that the
+     *   constituent commands are not redundantly saved again here.
+     * - load/call commands are treated analogously to if/while/do, except that
+     *   save is suppressed by the test (lf_head->depth < in_multiplot).
+     */
+    char *one_command = NULL;
+    if (!suppress_multiplot_save)
+    if (!multiplot_playback && !evaluate_inside_functionblock) {
+	    char *command_start = &gp_input_line[token[c_token].start_index];
+	    size_t len = strlen(command_start);
+	    for (int semicolon = c_token; semicolon <= num_tokens; semicolon++) {
+		if (equals(semicolon, ";")) {
+		    len = &gp_input_line[token[semicolon].start_index] - command_start;
+		    break;
+		}
+	    }
+	    one_command = strndup(command_start, len);
+    }
 
-    for (i = 0; i < MAX_NUM_VAR; i++)
+    for (int i = 0; i < MAX_NUM_VAR; i++)
 	c_dummy_var[i][0] = NUL;	/* no dummy variables */
 
     if (is_definition(c_token))
@@ -770,6 +856,15 @@ command()
 	;
     else
 	(*lookup_ftable(&command_ftbl[0],c_token))();
+
+    /* Support for multiplot replay */
+    if (in_multiplot && !multiplot_playback && !suppress_multiplot_save
+    &&  !evaluate_inside_functionblock) {
+	/* NB: should we also allow (lf_head->name == NULL)? */
+	if (!lf_head || lf_head->depth < in_multiplot)
+	    append_multiplot_line(one_command); 
+    }
+    free(one_command);
 
     return;
 }
@@ -1046,6 +1141,8 @@ is_array_assignment()
 	newvalue.type = NOTDEFINED;
 	int_error(c_token, "Cannot nest arrays");
     }
+    if (udv->udv_value.type != ARRAY)
+	int_error(NO_CARET, "array %s was corrupted", udv->udv_name);
     gpfree_string(&udv->udv_value.v.value_array[index]);
     udv->udv_value.v.value_array[index] = newvalue;
 
@@ -1178,7 +1275,7 @@ clear_command()
 
     term_start_plot();
 
-    if (multiplot && term->fillbox) {
+    if (in_multiplot && term->fillbox) {
 	int xx1 = xoffset * term->xmax;
 	int yy1 = yoffset * term->ymax;
 	unsigned int width = xsize * term->xmax;
@@ -1228,8 +1325,10 @@ exit_command()
 
     /* exit error 'error message'  returns to the top command line */
     if (equals(c_token+1,"error")) {
+	char *message;
 	c_token += 2;
-	int_error(NO_CARET, try_to_get_string());
+	message = try_to_get_string();
+	int_error(NO_CARET, "%s", message ? message : "");
     }
 
     /* else graphics will be tidied up in main */
@@ -2121,6 +2220,10 @@ plot_command()
     add_udv_by_name("MOUSE_SHIFT")->udv_value.type = NOTDEFINED;
     add_udv_by_name("MOUSE_ALT")->udv_value.type = NOTDEFINED;
     add_udv_by_name("MOUSE_CTRL")->udv_value.type = NOTDEFINED;
+    if (multiplot_playback) {
+	/* This will only get applied to a multiplot panel with active mousing */
+	apply_saved_zoom();
+    }
 #endif
     if (evaluate_inside_functionblock && inside_plot_command)
 	int_error(NO_CARET, "plot command not available in this context");
@@ -2471,6 +2574,13 @@ refresh_request()
     inside_plot_command = FALSE;
 }
 
+void
+remultiplot_command()
+{
+    c_token++;
+    replay_multiplot();
+}
+
 /* process the 'replot' command */
 void
 replot_command()
@@ -2484,6 +2594,10 @@ replot_command()
 	refresh_command();
 	return;
     }
+
+    /* Protects against recursive call of df_open from plot/splot/stats */
+    if (evaluate_inside_functionblock && inside_plot_command)
+	int_error(NO_CARET, "replot command not available in this context");
 
     /* Disable replot for some reason; currently used by the mouse/hotkey
        capable terminals to avoid replotting when some data come from stdin,
@@ -2501,10 +2615,16 @@ replot_command()
     if (term->flags & TERM_INIT_ON_REPLOT)
 	term->init();
 
-    /* EXPERIMENTAL */
-    if (last_plot_was_multiplot && !multiplot)
-	replay_multiplot();
-    else
+    if (last_plot_was_multiplot && !in_multiplot) {
+	struct udvt_entry *datablock = get_udv_by_name("$GPVAL_LAST_MULTIPLOT");
+	if (!datablock || datablock->udv_value.type != DATABLOCK
+	||  datablock->udv_value.v.data_array == NULL) {
+	    last_plot_was_multiplot = FALSE;
+	    replotrequest();
+	} else {
+	    replay_multiplot();
+	}
+    } else
 	replotrequest();
 
     SET_CURSOR_ARROW;
@@ -2559,6 +2679,7 @@ save_command()
     FILE *fp;
     char *save_file = NULL;
     TBOOLEAN append = FALSE;
+    TBOOLEAN ispipe = FALSE;
     int what;
 
     c_token++;
@@ -2571,6 +2692,7 @@ save_command()
 	case SAVE_VARS:
 	case SAVE_FIT:
 	case SAVE_DATABLOCKS:
+	case SAVE_CHANGES:
 	    c_token++;
 	    break;
 	default:
@@ -2588,6 +2710,7 @@ save_command()
     if (save_file[0]=='|') {
 	restrict_popen();
 	fp = popen(save_file+1,"w");
+	ispipe = TRUE;
     } else
 #endif
     {
@@ -2622,6 +2745,9 @@ save_command()
 	break;
     case SAVE_DATABLOCKS:
 	    save_datablocks(fp);
+	break;
+    case SAVE_CHANGES:
+	    save_changes(fp, ispipe);
 	break;
     default:
 	    save_all(fp);
