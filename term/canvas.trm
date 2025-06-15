@@ -615,6 +615,7 @@ CANVAS_text()
 	fprintf(gpoutfile, "gnuplot.plot_ytop = %.1f;\n", (double)(term->ymax-plot_bounds.ytop) / CANVAS_OVERSAMPLE);
 	fprintf(gpoutfile, "gnuplot.plot_width = %.1f;\n", (double)(plot_bounds.xright - plot_bounds.xleft) / CANVAS_OVERSAMPLE);
 	fprintf(gpoutfile, "gnuplot.plot_height = %.1f;\n", (double)(plot_bounds.ytop - plot_bounds.ybot) / CANVAS_OVERSAMPLE);
+	fprintf(gpoutfile, "gnuplot.plot_is_not_2D = %s;\n", ALMOST2D ? "false" : "true");
 
 	/* Get true axis ranges as used in the plot */
 	update_gpval_variables(1);
@@ -646,7 +647,7 @@ CANVAS_text()
 	} else
 	    fprintf(gpoutfile, "gnuplot.plot_axis_x2min = \"none\"\n");
 	if (axis_array[SECOND_X_AXIS].linked_to_primary
-	&&  axis_array[FIRST_X_AXIS].link_udf->at) {
+	&&  axis_array[FIRST_X_AXIS].link_udf && axis_array[FIRST_X_AXIS].link_udf->at) {
 	    fprintf(gpoutfile, "gnuplot.x2_mapping = function(x) { return x; };");
 	    fprintf(gpoutfile, "  // replace returned value with %s\n",
 			axis_array[FIRST_X_AXIS].link_udf->definition);
@@ -657,7 +658,7 @@ CANVAS_text()
 	} else
 	    fprintf(gpoutfile, "gnuplot.plot_axis_y2min = \"none\"\n");
 	if (axis_array[SECOND_Y_AXIS].linked_to_primary
-	&&  axis_array[FIRST_Y_AXIS].link_udf->at) {
+	&&  axis_array[FIRST_Y_AXIS].link_udf && axis_array[FIRST_Y_AXIS].link_udf->at) {
 	    fprintf(gpoutfile, "gnuplot.y2_mapping = function(y) { return y; };");
 	    fprintf(gpoutfile, "  // replace returned value with %s\n",
 			axis_array[FIRST_Y_AXIS].link_udf->definition);

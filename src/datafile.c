@@ -635,7 +635,7 @@ df_gets()
     if (df_array)
 	return df_generate_ascii_array_entry();
 
-    if (mixed_data_fp && multiplot) {
+    if (mixed_data_fp && in_multiplot) {
 	/* Version 6: in-line data for '-' is not saved to $GPVAL_LAST_MULTIPLOT
 	 * so multiplot playback or mousing would fail badly.
 	 * Warn when the multiplot is first constructed; error out on playback.
@@ -2772,10 +2772,10 @@ f_column(union argument *arg)
     else if (column == -1)
 	push(Ginteger(&a, line_count));
     else if (column == 0)       /* $0 = df_datum */
-	push(Gcomplex(&a, (double) df_datum, 0.0));
+	push(Ginteger(&a, df_datum));
     else if (column == DOLLAR_NCOLUMNS)	{
 	/* $# returns actual number of columns in this line */
-	push(Gcomplex(&a, (double)df_no_cols, 0.0));
+	push(Ginteger(&a, df_no_cols));
     } else if (column < 1 || column > df_no_cols) {
 	undefined = TRUE;
 	push(Gcomplex(&a, not_a_number(), 0.0));
@@ -3078,7 +3078,12 @@ expect_string(const signed char column)
 	return -1;
     }
 
+    /* We already know both that it's a string and what to do with it */
+    if (use_spec[column-1].expected_type >= CT_XTICLABEL)
+	return -1;
+
     use_spec[column-1].expected_type = CT_STRING;
+
     /* Nasty hack to make 'plot "file" using "A":"B":"C" with labels' work.
      * The case of named columns is handled by create_call_column_at(),
      * which fakes an action table as if '(column("string"))' was written
@@ -5960,6 +5965,10 @@ populate_sparse_matrix(struct coordinate **points, int *p_count)
 	    *p_count-noutside, df_xpixels, df_ypixels);
     if (noutside > 0)
 	fprintf(stderr, "       %d points outside defined matrix extent\n", noutside);
+
+    /* UNDEFINED corner points would cause rendering in process_image() to fail. */
+    matrix[0].type = INRANGE;
+    matrix[msize-1].type = INRANGE;
 
     /* Replace the original data with the full sparse matrix */
     free(*points);

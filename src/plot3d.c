@@ -48,6 +48,7 @@
 #include "hidden3d.h"
 #include "interpol.h"
 #include "misc.h"
+#include "mouse.h"	/* for inside_zoom() */
 #include "parse.h"
 #include "pm3d.h"
 #include "setshow.h"
@@ -55,6 +56,7 @@
 #include "tabulate.h"
 #include "util.h"
 #include "voxelgrid.h"
+#include "watch.h"
 
 #include "plot2d.h" /* Only for store_label() */
 
@@ -232,6 +234,8 @@ sp_free(struct surface_points *sp)
 	}
 
 	free_at(sp->plot_function.at);
+	free_at(sp->if_filter_at);
+	free_watchlist(sp->watchlist);
 	free(sp->zclip);
 
 	free(sp);
@@ -411,9 +415,9 @@ plot3drequest()
  * axis limits and try to approximate the full auto-scaling behaviour.
  */
 void
-refresh_3dbounds(struct surface_points *first_plot, int nplots)
+refresh_3dbounds(struct surface_points *first_3dplot, int nplots)
 {
-    struct surface_points *this_plot = first_plot;
+    struct surface_points *this_plot = first_3dplot;
     int iplot;		/* plot index */
 
     for (iplot = 0;  iplot < nplots; iplot++, this_plot = this_plot->next_sp) {
@@ -1000,13 +1004,22 @@ get_3ddata(struct surface_points *this_plot)
 		n_complex_values++;
 		goto come_here_if_undefined;
 	    }
-	    cp->type = INRANGE;	/* unless we find out different */
 
-	    /* EAM Oct 2004 - Substantially rework this section */
-	    /* now that there are many more plot types.         */
+	    /* EXPERIMENTAL "splot .. if (<expr>)" */
+	    if (this_plot->if_filter_at) {
+		struct value keep;
+		evaluate_inside_using = TRUE;
+		evaluate_at(this_plot->if_filter_at, &keep);
+		evaluate_inside_using = FALSE;
+		if (undefined || isnan(real(&keep)) || real(&keep) == 0) {
+		    cp->type = UNDEFINED;
+		    goto come_here_if_undefined;
+		}
+	    }
 
 	    x = y = z = 0.0;
 	    xtail = ytail = ztail = 0.0;
+	    cp->type = INRANGE;	/* unless we find out otherwise */
 
 	    /* The x, y, z coordinates depend on the mapping type */
 	    switch (mapping3d) {
@@ -1985,13 +1998,9 @@ eval_3dplots()
 			    get_image_options(&this_plot->image_properties);
 		    }
 
-		    if ((this_plot->plot_style | data_style) & PM3DSURFACE) {
-			if (equals(c_token, "at")) {
-			/* option 'with pm3d [at ...]' is explicitly specified */
-			c_token++;
-			if (get_pm3d_at_option(&this_plot->pm3d_where[0]))
-			    return; /* error */
-			}
+		    if (this_plot->plot_style == PM3DSURFACE) {
+			if (equals(c_token, "at"))
+			    get_pm3d_at_option(&this_plot->pm3d_where[0]);
 		    }
 
 		    if ((this_plot->plot_type == VOXELDATA)
@@ -2089,6 +2098,15 @@ eval_3dplots()
 		    }
 		}
 
+		if (this_plot->plot_style == CONTOURFILL) {
+		    /* "contourfill at base" uses different mechanism than "pm3d at b" */
+		    if (equals(c_token, "at") && almost_equals(++c_token, "b$ase")) {
+			this_plot->contourz_at_base = TRUE;
+			c_token ++;
+			continue;
+		    }
+		}
+
 		if (this_plot->plot_style != LABELPOINTS) {
 		    int stored_token = c_token;
 		    struct lp_style_type lp = DEFAULT_LP_STYLE_TYPE;
@@ -2161,10 +2179,23 @@ eval_3dplots()
 		/* Some plots have a fill style as well */
 		if ((this_plot->plot_style & PLOT_STYLE_HAS_FILL) && !set_fillstyle){
 		    int stored_token = c_token;
-		    if (equals(c_token,"fs") || almost_equals(c_token,"fill$style")) {
+
+		    if (this_plot->plot_style == CONTOURFILL) {
+			this_plot->fill_properties.fillstyle = FS_SOLID;
+			this_plot->fill_properties.filldensity = 100;
+			if (!set_lpstyle) {
+			    /* TC_DEFAULT indicates "retrace", TC_LT would give "noborder" */
+			    this_plot->fill_properties.border_color.type = TC_DEFAULT;
+			    this_plot->fill_properties.border_color.lt = LT_NODRAW;
+			}
+		    } else {
 			this_plot->fill_properties.fillstyle = default_fillstyle.fillstyle;
 			this_plot->fill_properties.filldensity = default_fillstyle.filldensity;
 			this_plot->fill_properties.fillpattern = 1;
+			if (this_plot->fill_properties.fillstyle == FS_EMPTY)
+			    this_plot->fill_properties.fillstyle = FS_SOLID;
+		    }
+		    if (equals(c_token,"fs") || almost_equals(c_token,"fill$style")) {
 			parse_fillstyle(&this_plot->fill_properties);
 			set_fillstyle = TRUE;
 		    }
@@ -2177,6 +2208,29 @@ eval_3dplots()
 		    }
 		    if (stored_token != c_token)
 			continue;
+		}
+
+#ifdef USE_WATCHPOINTS
+		/* EXPERIMENTAL watchpoints for "splot with lines" */
+		if (equals(c_token, "watch")) {
+		    if (this_plot->plot_style != LINES || !splot_map)
+			int_error(c_token, "3D watchpoints only possible for splot with lines, and only if 'set view map'");
+		    parse_watch( (struct curve_points *)(this_plot) );
+		    continue;
+		}
+#endif
+
+		/* EXPERIMENTAL filter splot ... if (<expression>) */
+		if (equals(c_token,"if")) {
+		    if (this_plot->plot_type != DATA3D)
+			int_error(c_token, "'if' restriction not possible here");
+		    if (this_plot->if_filter_at) {
+			duplication = TRUE;
+			break;
+		    }
+		    c_token++;
+		    this_plot->if_filter_at = perm_at();
+		    continue;
 		}
 
 		break; /* unknown option */
@@ -2265,11 +2319,12 @@ eval_3dplots()
 	    /* If this plot style uses a fillstyle and we saw an explicit
 	     * fill color, save it in lp_properties now.
 	     * FIXME: make other plot styles work like BOXES.
-	     *        ZERRORFILL is weird.
+	     *        ZERRORFILL and CONTOURFILL are weird.
 	     */
 	    if ((this_plot->plot_style & PLOT_STYLE_HAS_FILL) && set_fillcolor) {
 		if (this_plot->plot_style == ZERRORFILL
-		||  this_plot->plot_style == FILLEDCURVES) { 
+		||  this_plot->plot_style == FILLEDCURVES
+		||  this_plot->plot_style == CONTOURFILL) { 
 		    this_plot->fill_properties.border_color = this_plot->lp_properties.pm3d_color;
 		    this_plot->lp_properties.pm3d_color = fillcolor;
 		} else if (this_plot->plot_style == BOXES) {
@@ -2795,7 +2850,7 @@ eval_3dplots()
      * In either case apply_zoom() has loaded the requested plot limits
      * into (axis)-> set_min and set_max.
      */
-    if (inside_zoom) {
+    if (inside_zoom()) {
 	axis_array[FIRST_X_AXIS].min = axis_array[FIRST_X_AXIS].set_min;
 	axis_array[FIRST_X_AXIS].max = axis_array[FIRST_X_AXIS].set_max;
 	axis_array[FIRST_Y_AXIS].min = axis_array[FIRST_Y_AXIS].set_min;
@@ -3077,7 +3132,7 @@ parametric_3dfixup(struct surface_points *start_plot, int *plot_num)
 	}
     }
 
-    /* Ok, append free list and write first_plot */
+    /* Ok, append free list and write first_3dplot */
     *last_pointer = free_list;
     first_3dplot = new_list;
 }

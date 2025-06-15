@@ -46,6 +46,7 @@
 #include "graphics.h"
 #include "interpol.h"
 #include "misc.h"
+#include "mouse.h"	/* for inside_zoom() */
 #include "parse.h"
 #include "pm3d.h"	/* for is_plot_with_palette */
 #include "setshow.h"
@@ -200,6 +201,7 @@ cp_free(struct curve_points *cp)
 	    free_labels(cp->labels);
 	cp->labels = NULL;
 	free_at(cp->plot_function.at);
+	free_at(cp->if_filter_at);
 	free_watchlist(cp->watchlist);
 	cp->watchlist = NULL;
 
@@ -263,7 +265,7 @@ plotrequest()
 
     /* If we are called from a mouse zoom operation we should ignore	*/
     /* any range limits because otherwise the zoom won't zoom.		*/
-    if (inside_zoom) {
+    if (inside_zoom()) {
 	while (equals(c_token,"["))
 	    parse_skip_range();
     }
@@ -733,10 +735,6 @@ get_data(struct curve_points *current_plot)
 		current_plot->points[i].type = UNDEFINED;
 		i++;
 	    }
-	    if (current_plot->plot_style == TABLESTYLE) {
-		j = df_no_use_specs;
-		break;
-	    }
 	    continue;
 
 	case DF_FIRST_BLANK:
@@ -784,12 +782,26 @@ get_data(struct curve_points *current_plot)
 	    break;	/* Not continue!! */
 	}
 
-	/* We now know that j > 0, i.e. there is some data on this input line */
+	/* We now know that j > 0, i.e. there is some data on this input line.
+	 * However it is still possible that the user wants to skip this line
+	 * because it fails to satisfy the "plot .. if (<expr>)" condition.
+	 * FIXME: This treats filtered points as if they were missing;
+	 *        alternatively we could keep them but mark as undefined.
+	 */
+	if (current_plot->if_filter_at) {
+	    struct value keep;
+	    evaluate_inside_using = TRUE;
+	    evaluate_at(current_plot->if_filter_at, &keep);
+	    evaluate_inside_using = FALSE;
+	    if (undefined || isnan(real(&keep)) || real(&keep) == 0)
+		continue;
+	}
+
 	ngood++;
 
 	/* "plot ... with table" bypasses all the column interpretation */
 	if (current_plot->plot_style == TABLESTYLE) {
-	    tabulate_one_line(v, df_strings, j);
+	    tabulate_one_line(current_plot, v, df_strings, j);
 	    continue;
 	}
 
@@ -1556,10 +1568,13 @@ store2d_point(
     case YERRORLINES:		/* auto-scale ylow yhigh */
 	cp->xlow = xlow;	/* really theta if polar; CRD_PTSIZE otherwise */
 	cp->xhigh = xhigh;	/* really theta if polar; CRD_PTTYPE otherwise */
+	/* autoscale to ymin and ymax but do not mark point itself as outrange */
+	dummy_type = cp->type;
 	STORE_AND_UPDATE_RANGE(cp->ylow, ylow, cp->type, current_plot->y_axis,
 				current_plot->noautoscale, cp->ylow = -VERYLARGE);
 	STORE_AND_UPDATE_RANGE(cp->yhigh, yhigh, cp->type, current_plot->y_axis,
 				current_plot->noautoscale, cp->yhigh = -VERYLARGE);
+	cp->type = dummy_type;
 	break;
     case BOXES:			/* auto-scale to xlow xhigh */
     case BOXPLOT:		/* auto-scale to xlow xhigh, factor is already in z */
@@ -1706,7 +1721,7 @@ check_or_add_boxplot_factor(struct curve_points *plot, char* string, double x)
 	    new_label->next = label;
 	    new_label->tag = plot->boxplot_factors++;
 	    new_label->text = gp_strdup(trimmed_string);
-	    new_label->place.x = plot->points[0].x;
+	    new_label->place.x = x;
 	    prev_label->next = new_label;
 	    label = new_label;
 	}
@@ -1724,6 +1739,7 @@ add_tics_boxplot_factors(struct curve_points *plot)
 {
     AXIS_INDEX boxplot_labels_axis;
     text_label *this_label;
+    double first_x_position = plot->labels->next->place.x;
     int i = 0;
 
     boxplot_labels_axis = 
@@ -1733,7 +1749,7 @@ add_tics_boxplot_factors(struct curve_points *plot)
     for (this_label = plot->labels->next; this_label;
 	 this_label = this_label->next) {
 	    add_tic_user( &axis_array[boxplot_labels_axis], this_label->text,
-		plot->points->x + i * boxplot_opts.separation, -1);
+		first_x_position + i * boxplot_opts.separation, -1);
 	    i++;
     }
 }
@@ -2199,14 +2215,6 @@ eval_plots()
 	uses_axis[SECOND_X_AXIS] =
 	uses_axis[SECOND_Y_AXIS] = 0;
 
-    /* Original Comment follows: */
-    /* Reset first_plot. This is usually done at the end of this function.
-     * If there is an error within this function, the memory is left allocated,
-     * since we cannot call cp_free if the list is incomplete. Making sure that
-     * the list structure is always valid requires some rewriting */
-    /* EAM Apr 2007 - but we need to keep the previous structures around in 
-     * order to be able to refresh/zoom them without re-reading all the data.
-     */
     if (first_plot)
 	cp_free(first_plot);
     first_plot = NULL;
@@ -2400,10 +2408,6 @@ eval_plots()
 		this_plot->plot_smooth = SMOOTH_NONE;
 		this_plot->plot_filter = FILTER_NONE;
 		this_plot->filledcurves_options = filledcurves_opts_data;
-
-		/* Only relevant to "with table" */
-		free_at(table_filter_at);
-		table_filter_at = NULL;
 
 		/* Mechanism for deferred evaluation of plot title */
 		free_at(df_plot_title_at);
@@ -2749,18 +2753,6 @@ eval_plots()
 		    continue;
 		}
 
-		if (this_plot->plot_style == TABLESTYLE) {
-		    if (equals(c_token,"if")) {
-			if (table_filter_at) {
-			    duplication = TRUE;
-			    break;
-			}
-			c_token++;
-			table_filter_at = perm_at();
-			continue;
-		    }
-		}
-
 		/* pick up line/point specs and other style-specific keywords
 		 * - point spec allowed if style uses points, ie style&2 != 0
 		 * - keywords for lt and pt are optional
@@ -2945,6 +2937,19 @@ eval_plots()
 		    continue;
 		}
 #endif
+
+		/* EXPERIMENTAL filter plot ... if (<expression>) */
+		if (equals(c_token,"if")) {
+		    if (this_plot->plot_type != DATA)
+			int_error(c_token, "'if' restriction not possible here");
+		    if (this_plot->if_filter_at) {
+			duplication = TRUE;
+			break;
+		    }
+		    c_token++;
+		    this_plot->if_filter_at = perm_at();
+		    continue;
+		}
 
 		break; /* unknown option */
 
@@ -3993,7 +3998,7 @@ eval_plots()
 	 * to a region with no data points causes y autoscaling to become undefined
 	 * on refresh.  In this case we use the range requested by zoom.
 	 */
-	if (inside_zoom) {
+	if (inside_zoom()) {
 	    axis_array[FIRST_Y_AXIS].min = axis_array[FIRST_Y_AXIS].set_min;
 	    axis_array[FIRST_Y_AXIS].max = axis_array[FIRST_Y_AXIS].set_max;
 	}
@@ -4007,7 +4012,7 @@ eval_plots()
 	}
     }
     if (uses_axis[SECOND_Y_AXIS]) {
-	if (inside_zoom) {
+	if (inside_zoom()) {
 	    axis_array[SECOND_Y_AXIS].min = axis_array[SECOND_Y_AXIS].set_min;
 	    axis_array[SECOND_Y_AXIS].max = axis_array[SECOND_Y_AXIS].set_max;
 	}

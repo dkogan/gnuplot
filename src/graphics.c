@@ -45,6 +45,7 @@
 #include "axis.h"
 #include "command.h"
 #include "misc.h"
+#include "mouse.h"	/* for inside_zoom() */
 #include "gadgets.h"
 #include "jitter.h"
 #include "plot2d.h"		/* for boxwidth */
@@ -871,7 +872,7 @@ do_plot(struct curve_points *plots, int pcount)
 	 * whether their points are INRANGE or not.  The same is true if the
 	 * plots are being redrawn as part of an interactive pan or zoom.
 	 */
-	if ((this_plot->noautoscale || inside_zoom)  &&  !key_pass)
+	if ((this_plot->noautoscale || inside_zoom())  &&  !key_pass)
 	    recheck_ranges(this_plot);
 
 	/* and now the curves, plus any special key requirements */
@@ -1253,7 +1254,7 @@ plot_impulses(struct curve_points *plot, int yaxis_x, int xaxis_y)
 	if (invalid_coordinate(x,y))
 	    continue;
 
-	check_for_variable_color(plot, &plot->varcolor[i]);
+	check_for_variable_color(plot, i);
 
 	if (polar)
 	    draw_clip_line(yaxis_x, xaxis_y, x, y);
@@ -1308,10 +1309,10 @@ plot_lines(struct curve_points *plot)
 	 *	the color has already been set to the border color.
 	 */
 	if (plot->plot_style != FILLEDCURVES && plot->plot_style != POLYGONS)
-	    check_for_variable_color(plot, &plot->varcolor[i]);
+	    check_for_variable_color(plot, i);
 
 	if (plot->plot_style == POLYGONS && i == polygon_start)
-	    check_for_variable_color(plot, &plot->varcolor[i]);
+	    check_for_variable_color(plot, i);
 
 	/* Only map and plot the point if it is well-behaved (not UNDEFINED).
 	 * Note that map_x or map_y can hit NaN during eval_link_function(),
@@ -1321,6 +1322,9 @@ plot_lines(struct curve_points *plot)
 	    x = map_x(xnow);
 	    y = map_ysharp(ynow);
 	    if (invalid_coordinate(x,y))
+		plot->points[i].type = UNDEFINED;
+	    if (plot->varcolor && plot->lp_properties.pm3d_color.type == TC_Z
+	    &&  isnan(plot->varcolor[i]))
 		plot->points[i].type = UNDEFINED;
 	}
 
@@ -1601,7 +1605,7 @@ plot_filledcurves(struct curve_points *plot)
 		corners[points].x = x;
 		corners[points].y = y;
 		if (points == 0)
-		    check_for_variable_color(plot, &plot->varcolor[i]);
+		    check_for_variable_color(plot, i);
 		points++;
 		break;
 	case UNDEFINED:
@@ -2029,6 +2033,7 @@ plot_hsteps (struct curve_points *plot)
     TBOOLEAN opt_split	  = plot->hsteps_options.split;     /* flag for splitting */
     TBOOLEAN opt_above	  = (plot->filledcurves_options.oneside > 0) ? TRUE : FALSE;
     TBOOLEAN opt_below	  = (plot->filledcurves_options.oneside < 0) ? TRUE : FALSE;
+    TBOOLEAN filter_bins  = (plot->plot_filter == FILTER_BINS) ? TRUE : FALSE;
     int fill_style	  = 0;		    /* fill style */
     TBOOLEAN has_border   = FALSE;
     gpiPoint *nodes	  = NULL;	    /* node data of polygon */
@@ -2106,8 +2111,16 @@ plot_hsteps (struct curve_points *plot)
     /* Setting xlow/xhigh member of 'points' array according to anchor value */
     /* For variable width (3rd column), xlow/xhigh is already set in plot2d.c:get_data() */
     for (i=0; i<np; i++) {
-        if (points[i].z >= 0.0)
+	/* z holds variable boxwidth */
+        if (!filter_bins && points[i].z >= 0.0)
 	    continue;
+	/* 'boxwidth absolute' for hsteps */
+        if (plot->plot_style == HSTEPS && boxwidth > 0 && boxwidth_is_absolute) {
+	    points[i].z = boxwidth;
+	    points[i].xlow  = points[i].x - anchor*boxwidth;
+	    points[i].xhigh = points[i].x + (1.0-anchor)*boxwidth;
+	    continue;
+	}
 	/* anchor */
 	/*	  0 : xl = x - 0.0*w, xr = x + 1.0*w */
 	/*	0.5 : xl = x - 0.5*w, xr = x + 0.5*w */
@@ -2132,7 +2145,7 @@ plot_hsteps (struct curve_points *plot)
 
     for (i=1; i<np-1; i++) {
 
-	if (points[i].z >= 0)                           /* skip if variable width */
+	if (!filter_bins && points[i].z >= 0)                           /* skip if variable width */
 	    continue;
 
 	if (state[i] == HSTEPS_POINT_UNDEFINED)        /* skip if UNDEFINED */
@@ -2153,6 +2166,18 @@ plot_hsteps (struct curve_points *plot)
     /* last point: UNDEFINED if previous point is UNDEFINED */
     if (points[np-1].z < 0.0 && state[np-2] == HSTEPS_POINT_UNDEFINED)
 	state[np-1] = HSTEPS_POINT_UNDEFINED;
+
+    /* 'boxwidth relative' for hsteps */
+    if (plot->plot_style == HSTEPS && boxwidth > 0 && ! boxwidth_is_absolute) {
+	for (i=0; i<np; i++) {
+	    /* z holds variable boxwidth */
+	    if (!filter_bins && points[i].z >= 0)
+		continue;
+	    points[i].z = boxwidth;
+	    points[i].xlow  = (1.0-boxwidth)*points[i].x + boxwidth*points[i].xlow;
+	    points[i].xhigh = (1.0-boxwidth)*points[i].x + boxwidth*points[i].xhigh;
+	}
+    }
 
     /* Emulation of steps/fsteps/fillsteps */
 
@@ -2214,7 +2239,7 @@ plot_hsteps (struct curve_points *plot)
 		    nodes[0].x = xl;
 		    nodes[0].y = ybase;
 		    if (varcolor)
-			check_for_variable_color(plot, &varcolor[i]);
+			check_for_variable_color(plot, i);
 		} else if (points[i].z >= 0 && (gap[i-1] & HSTEPS_GAP_POINT)) {
 		    nodes[2*k+1].x = nodes[2*k].x;	/* bottom line in pulse */
 		    nodes[2*k+1].y = ybase;
@@ -2279,7 +2304,7 @@ plot_hsteps (struct curve_points *plot)
 		    nodes[0].x = xl;
 		    nodes[0].y = (has_baseline) ? ybase : yc;
 		    if (varcolor)
-			check_for_variable_color(plot, &varcolor[i]);
+			check_for_variable_color(plot, i);
 		    if (has_border)
 			need_fill_border(&plot->fill_properties);
 		} else if (has_baseline && has_link && (gap[i-1] & HSTEPS_GAP_POINT)) {
@@ -2418,7 +2443,7 @@ plot_bars(struct curve_points *plot)
 	    if ((plot->plot_style != HISTOGRAMS)
 		&& (plot->plot_style != FILLEDCURVES)
 		) {
-		check_for_variable_color(plot, &plot->varcolor[i]);
+		check_for_variable_color(plot, i);
 	    }
 
 	    /* Error bars can now have a separate line style */
@@ -2513,8 +2538,7 @@ plot_bars(struct curve_points *plot)
 	    if (plot->points[i].xlow == -VERYLARGE)
 		xlowM = map_x(GPMIN(X_AXIS.min, X_AXIS.max));
 
-	    /* Check for variable color - June 2010 */
-	    check_for_variable_color(plot, &plot->varcolor[i]);
+	    check_for_variable_color(plot, i);
 
 	    /* Error bars can now have their own line style */
 	    if ((bar_lp.flags & LP_ERRORBAR_SET) != 0)
@@ -2732,7 +2756,7 @@ plot_boxes(struct curve_points *plot, int xaxis_y)
 		if (plot->plot_style == BOXES || plot->plot_style == BOXXYERROR
 		    || plot->plot_style == HISTOGRAMS
 		    || plot->plot_style == BOXERROR) {
-		    check_for_variable_color(plot, &plot->varcolor[i]);
+		    check_for_variable_color(plot, i);
 		}
 
 		if ((plot->fill_properties.fillstyle != FS_EMPTY) && t->fillbox) {
@@ -2826,7 +2850,7 @@ plot_points(struct curve_points *plot)
     /* Set whatever we can that applies to every point in the loop */
     if (plot->lp_properties.p_type == PT_CHARACTER) {
 	ignore_enhanced(TRUE);
-	if (plot->labels->font && plot->labels->font[0])
+	if (plot->labels && plot->labels->font && plot->labels->font[0])
 	    (*t->set_font) (plot->labels->font);
 	(*t->justify_text) (CENTRE);
     }
@@ -2925,7 +2949,7 @@ plot_points(struct curve_points *plot)
 		    (*t->pointsize)(pointsize * plot->points[i].CRD_PTSIZE);
 
 		/* rgb variable  -  color read from data column */
-		if (check_for_variable_color(plot, &plot->varcolor[i])
+		if (check_for_variable_color(plot, i)
 		&&  isnan(plot->varcolor[i]))
 		    continue;
 
@@ -2958,7 +2982,7 @@ plot_points(struct curve_points *plot)
 
     /* Return to initial state */
     if (plot->lp_properties.p_type == PT_CHARACTER) {
-	if (plot->labels->font && plot->labels->font[0])
+	if (plot->labels && plot->labels->font && plot->labels->font[0])
 	    (*t->set_font) ("");
 	ignore_enhanced(FALSE);
     }
@@ -2999,7 +3023,7 @@ plot_circles(struct curve_points *plot)
 	    arc_end = plot->points[i].xhigh;
 
 	    /* rgb variable  -  color read from data column */
-	    if (!check_for_variable_color(plot, &plot->varcolor[i]) && withborder)
+	    if (!check_for_variable_color(plot, i) && withborder)
 		term_apply_lp_properties(&plot->lp_properties);
 	    if (style != FS_EMPTY)
 		do_arc(x,y, radius, arc_begin, arc_end, style, FALSE);
@@ -3098,7 +3122,9 @@ plot_sectors(struct curve_points *plot)
             /* check of 4-corners */
             for (k=0; k<5; k++) {
 		polar_to_xy(aa[k], rr[k], &xp, &yp, FALSE);
-                if ( inrange(xp+center_x, xmin, xmax) && inrange(yp+center_y, ymin, ymax) ) {
+                if ((plot->ellipseaxes_units == ELLIPSEAXES_XX && inrange(xp+center_x, xmin, xmax))
+                ||  (plot->ellipseaxes_units == ELLIPSEAXES_YY && inrange(yp+center_y, ymin, ymax))
+                ||  (inrange(xp+center_x, xmin, xmax) && inrange(yp+center_y, ymin, ymax))) {
                     is_inrange = TRUE;
                     break;
                 }
@@ -3107,7 +3133,9 @@ plot_sectors(struct curve_points *plot)
 		for (k=0; k<2; k++) {
 	            for (angle = arc_begin+delta_angle; angle<arc_end; angle += delta_angle) {
 	               polar_to_xy(angle, r2[k], &xp, &yp, FALSE);
-	               if ( inrange(xp+center_x, xmin, xmax) && inrange(yp+center_y, ymin, ymax) ) {
+                       if ((plot->ellipseaxes_units == ELLIPSEAXES_XX && inrange(xp+center_x, xmin, xmax))
+                       ||  (plot->ellipseaxes_units == ELLIPSEAXES_YY && inrange(yp+center_y, ymin, ymax))
+                       ||  (inrange(xp+center_x, xmin, xmax) && inrange(yp+center_y, ymin, ymax))) {
 	                   is_inrange = TRUE;
 	                   break;
 	               }
@@ -3147,7 +3175,7 @@ plot_sectors(struct curve_points *plot)
 	arc_end   = (arc_end * theta_direction)*ang2rad + theta_origin*DEG2RAD;
 
 	/* rgb variable  -  color read from data column */
-	if (!check_for_variable_color(plot, &plot->varcolor[i]) && withborder)
+	if (!check_for_variable_color(plot, i) && withborder)
 	    term_apply_lp_properties(&plot->lp_properties);
 
 	if (style != FS_EMPTY)
@@ -3233,7 +3261,7 @@ plot_ellipses(struct curve_points *plot)
 	    }
 
 	    /* rgb variable  -  color read from data column */
-	    if (!check_for_variable_color(plot, &plot->varcolor[i]) && withborder)
+	    if (!check_for_variable_color(plot, i) && withborder)
 		term_apply_lp_properties(&plot->lp_properties);
 	    do_ellipse(2, e, style, FALSE);
 	    if (withborder) {
@@ -3263,7 +3291,7 @@ plot_dots(struct curve_points *plot)
 	    if (invalid_coordinate(x,y))
 		continue;
 	    /* rgb variable  -  color read from data column */
-	    check_for_variable_color(plot, &plot->varcolor[i]);
+	    check_for_variable_color(plot, i);
 	    /* point type -1 is a dot */
 	    (*t->point) (x, y, -1);
 	}
@@ -3333,7 +3361,7 @@ plot_vectors(struct curve_points *plot)
 	}
 
 	/* variable color read from extra data column. */
-	check_for_variable_color(plot, &plot->varcolor[i]);
+	check_for_variable_color(plot, i);
 
 	/* draw_clip_arrow does the hard work for us */
 	draw_clip_arrow(x0, y0, x1, y1, ap.head);
@@ -3403,7 +3431,7 @@ plot_f_bars(struct curve_points *plot)
 	    continue;
 
 	/* variable color read from extra data column. June 2010 */
-	check_for_variable_color(plot, &plot->varcolor[i]);
+	check_for_variable_color(plot, i);
 
 	yopenM = map_y(yopen);
 	ycloseM = map_y(yclose);
@@ -3572,8 +3600,8 @@ plot_c_bars(struct curve_points *plot)
 		term_apply_lp_properties(&plot->lp_properties);
 	}
 
-	/* variable color read from extra data column. June 2010 */
-	check_for_variable_color(plot, &plot->varcolor[i]);
+	/* variable color read from extra data column */
+	check_for_variable_color(plot, i);
 
 	/* Boxes are always filled if an explicit non-empty fillstyle is set. */
 	/* If the fillstyle is FS_EMPTY, fill to indicate (open > close).     */
@@ -3676,7 +3704,7 @@ plot_parallel(struct curve_points *plot)
 	TBOOLEAN prev_NaN = FALSE;
 
 	/* rgb variable  -  color read from data column */
-	check_for_variable_color(plot, &plot->varcolor[i]);
+	check_for_variable_color(plot, i);
 
 	x0 = map_x(plot->points[i].x);
 	y0 = axis_map(this_axis, plot->points[i].y);
@@ -3843,7 +3871,7 @@ plot_spiderplot(struct curve_points *plot)
 	clpcorn[0].style = style_from_fill(&plot->fill_properties);
 
 	/* rgb variable  -  color read from data column */
-	if (!check_for_variable_color(plot, &plot->varcolor[i])
+	if (!check_for_variable_color(plot, i)
 	&&   plot->lp_properties.pm3d_color.type == TC_DEFAULT) {
 	    lp_style_type lptmp;
 	    load_linetype(&lptmp, i+1);
@@ -4108,8 +4136,8 @@ plot_boxplot(struct curve_points *plot, TBOOLEAN only_autoscale)
 	outliers:
 	if (boxplot_opts.outliers) {
 	    int i,j,x,y;
-	    int p_width = abs(term->h_tic * plot->lp_properties.p_size);
-	    int p_height = abs(term->v_tic * plot->lp_properties.p_size)/2;
+	    int p_width = fabs(term->h_tic * plot->lp_properties.p_size);
+	    int p_height = fabs(term->v_tic * plot->lp_properties.p_size / 2.);
 
 	    if (jitter.spread > 0)
 		p_width *= jitter.spread;
@@ -5276,7 +5304,7 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 	clpcorn[0].style = style;
 
 	if ((this_object->layer == LAYER_DEPTHORDER) && (vertices < 12)) {
-	    /* FIXME - size arbitrary limit */
+	    /* NB: the size limit of 12 vertices is arbitrarty */
 	    gpdPoint quad[12];
 	    for (nv=0; nv < vertices; nv++) {
 		quad[nv].x = p->vertex[nv].x;
@@ -5305,8 +5333,19 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 		quad[0].c = face.pm3d_color.lt;
 	    }
 
-	    /* FIXME: could we pass through a per-quadrangle border style also? */
-	    quad[1].c = style;
+	    /* NB: This is the only call site where pm3d_add_polygon() is called with
+	     * plot == NULL to indicate it is from an object rather than a plot component.
+	     * As of now there is no provision to pass in a pointer to the object instead,
+	     * so we smuggle in fillstyle and border properties via quad[n].c.
+	     */
+	    if (1) {
+		t_colorspec *border = &this_object->fillstyle.border_color;
+		quad[1].c = style;
+		quad[2].c = (  (border->type == TC_LT && border->lt == LT_NODRAW)
+			    || (border->type == TC_DEFAULT))
+			? LT_NODRAW : border->lt;
+		quad[3].c = this_object->lp_properties.l_width;
+	    }
 	    pm3d_add_polygon( NULL, quad, vertices );
 
 	} else { /* Not depth-sorted; draw it now */
@@ -5323,11 +5362,17 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 }
 
 TBOOLEAN
-check_for_variable_color(struct curve_points *plot, double *colorvalue)
+check_for_variable_color(struct curve_points *plot, int datum)
 {
     if (!plot->varcolor)
 	return FALSE;
 
+    return apply_variable_color(plot, &(plot->varcolor[datum]));
+}
+
+TBOOLEAN
+apply_variable_color(struct curve_points *plot, double *colorvalue)
+{
     if ((plot->lp_properties.pm3d_color.value < 0.0)
     &&  (plot->lp_properties.pm3d_color.type == TC_RGB)) {
 	set_rgbcolor_var(*colorvalue);

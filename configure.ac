@@ -5,7 +5,7 @@ dnl NB: Change version/patchlevel immediately below
 dnl     and also in PATCHLEVEL and src/version.c
 dnl
 
-AC_INIT(gnuplot, 6.0.2)
+AC_INIT(gnuplot, 6.0.3)
 
 AC_CONFIG_SRCDIR(src/graphics.c)
 AC_PREREQ([2.69])
@@ -870,10 +870,10 @@ if test "${enable_wxwidgets_ok}" = yes ; then
   fi
 
   dnl Default to single-threaded
-  AC_ARG_WITH(wx-multithreaded, dnl
-  [--with-wx-multithreaded  use multithreaded wxgtk (known problems, not recommended)],
-  , WX_CXXFLAGS="$WX_CXXFLAGS -DWXT_MONOTHREADED"
-  )
+  dnl  AC_ARG_WITH(wx-multithreaded, dnl
+  dnl  [--with-wx-multithreaded  use multithreaded wxgtk (known problems, not recommended)],
+  dnl  , WX_CXXFLAGS="$WX_CXXFLAGS -DWXT_MONOTHREADED"
+  dnl  )
 
   CPPFLAGS="$CPPFLAGS $CAIROPANGO_CFLAGS"
   CXXFLAGS="$CXXFLAGS $WX_CXXFLAGS"

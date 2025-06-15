@@ -65,6 +65,7 @@
 #include "color.h"
 
 #include "plot.h"
+#include "watch.h"
 
 static int key_entry_height;	/* bigger of t->v_char, pointsize*t->v_tick */
 static int key_title_height;
@@ -146,7 +147,8 @@ static void plot3d_lines_pm3d(struct surface_points * plot);
 static void plot3d_contourfill(struct surface_points * plot);
 static void get_surface_cbminmax(struct surface_points *plot, double *cbmin, double *cbmax);
 static void cntr3d_impulses(struct gnuplot_contours * cntr, struct lp_style_type * lp);
-static void cntr3d_lines(struct gnuplot_contours * cntr, struct lp_style_type * lp);
+static void cntr3d_lines(struct surface_points * plot,
+		         struct gnuplot_contours * cntr, struct lp_style_type * lp);
 static void cntr3d_points(struct gnuplot_contours * cntr, struct lp_style_type * lp);
 static void cntr3d_labels(struct gnuplot_contours * cntr, char * leveltext,
 				   struct text_label * label);
@@ -1077,12 +1079,15 @@ do_3dplot(
 	}
     }
 
-
     /* DRAW SURFACES AND CONTOURS */
 
     if (!key_pass)
-    if (hidden3d && (hidden3d_layer == LAYER_BACK) && draw_surface
-    && (replot_mode != AXIS_ONLY_ROTATE)) {
+    if (hidden3d && draw_surface && (replot_mode != AXIS_ONLY_ROTATE)
+    &&  (hidden3d_layer == LAYER_BACK || hidden3d_layer == LAYER_DEPTHORDER)) {
+#ifdef HIDDEN3D_CACHE
+	if (pm3d.direction == PM3D_DEPTH)
+	    hidden3d_layer = LAYER_DEPTHORDER;
+#endif
 	(term->layer)(TERM_LAYER_BEFORE_PLOT);
 	plot3d_hidden(plots, pcount);
 	(term->layer)(TERM_LAYER_AFTER_PLOT);
@@ -1266,9 +1271,7 @@ do_3dplot(
 		if (draw_this_surface) {
 		    if (can_pm3d && pm3d.implicit != PM3D_IMPLICIT) {
 			pm3d_draw_one(this_plot);
-			/* Conditions under which we draw the surface immediately */
-			if (!pm3d_order_depth
-			||  ((draw_contour == CONTOUR_SRF) && !(this_plot->zclip)))
+			if (!pm3d_order_depth)
 			    pm3d_depth_queue_flush();
 		    }
 		}
@@ -1488,6 +1491,9 @@ do_3dplot(
 		thiscontour_lp_properties = this_plot->lp_properties;
 		term_apply_lp_properties(&(thiscontour_lp_properties));
 
+		if (this_plot->plot_style == LINES && this_plot->watchlist)
+		    init_watch( (struct curve_points *)(this_plot) );
+
 		while (cntrs) {
 		    if (!clabel_onecolor && cntrs->isNewLevel) {
 
@@ -1587,12 +1593,12 @@ do_3dplot(
 			save_hidden3d = hidden3d;
 			if (this_plot->opt_out_of_hidden3d)
 			    hidden3d = FALSE;
-			cntr3d_lines(cntrs, &thiscontour_lp_properties);
+			cntr3d_lines(this_plot, cntrs, &thiscontour_lp_properties);
 			hidden3d = save_hidden3d;
 			break;
 
 		    case LINESPOINTS:
-			cntr3d_lines(cntrs, &thiscontour_lp_properties);
+			cntr3d_lines(this_plot, cntrs, &thiscontour_lp_properties);
 			/* Fall through to draw the points */
 		    case DOTS:
 		    case POINTSTYLE:
@@ -1622,17 +1628,22 @@ do_3dplot(
 	} /* loop over surfaces */
 
     if (!key_pass) {
-	/* draw pending plots */
-	if (pm3d_order_depth || track_pm3d_quadrangles)
+	/* draw pending depth-sorted pm3d plots */
+	if (pm3d_order_depth || track_pm3d_quadrangles) {
 	    pm3d_depth_queue_flush();
+#ifdef HIDDEN3D_CACHE
+	    if (hidden3d)
+		flush_hidden3d_cache();
+#endif
+	}
     }
 
-    if (!key_pass)
-    if (hidden3d && (hidden3d_layer == LAYER_FRONT) && draw_surface
-    &&  (replot_mode != AXIS_ONLY_ROTATE)) {
-	(term->layer)(TERM_LAYER_BEFORE_PLOT);
-	plot3d_hidden(plots, pcount);
-	(term->layer)(TERM_LAYER_AFTER_PLOT);
+    if (!key_pass && (replot_mode != AXIS_ONLY_ROTATE)) {
+	if (hidden3d && draw_surface && hidden3d_layer == LAYER_FRONT) {
+	    (term->layer)(TERM_LAYER_BEFORE_PLOT);
+	    plot3d_hidden(plots, pcount);
+	    (term->layer)(TERM_LAYER_AFTER_PLOT);
+	}
     }
 
     /* Add labels that were defered until after depth-sorted pm3d surfaces */
@@ -1645,6 +1656,18 @@ do_3dplot(
 		    place_labels3d(this_plot->labels->next, LAYER_PLOTLABELS);
 	}
     }
+#ifdef USE_WATCHPOINTS
+    /* Add labels that were deferred until after all plots have been drawn */
+    if (!key_pass) {
+	this_plot = plots;
+	for (surface = 0; surface < pcount; this_plot = this_plot->next_sp, surface++) {
+	    if (this_plot->watchlist
+	    &&  this_plot->plot_style == LINES && this_plot->labels) {
+		place_labels3d(this_plot->labels, LAYER_PLOTLABELS);
+	    }
+	}
+    }
+#endif
 
     /* Draw grid and border.
      * The 1st case allows "set border behind" to override hidden3d processing.
@@ -1657,8 +1680,17 @@ do_3dplot(
 	/* draw_3d_graphbox(plots, pcount, FRONTGRID, LAYER_FRONT) */
 	;
 
-    else if (hidden3d || grid_layer == LAYER_FRONT)
+    else if (hidden3d || grid_layer == LAYER_FRONT) {
+#ifdef HIDDEN3D_CACHE
+	int save_hidden3d_layer = hidden3d_layer;
+	if (hidden3d_layer == LAYER_DEPTHORDER)
+	    hidden3d_layer = LAYER_BACK;
 	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_FRONT);
+	hidden3d_layer = save_hidden3d_layer;
+#else
+	draw_3d_graphbox(plots, pcount, ALLGRID, LAYER_FRONT);
+#endif
+    }
 
     else if (grid_layer == LAYER_BEHIND)
 	draw_3d_graphbox(plots, pcount, FRONTGRID, LAYER_FRONT);
@@ -1822,14 +1854,20 @@ plot3d_lines(struct surface_points *plot)
     struct iso_curve *icrvs = plot->iso_crvs;
     struct coordinate *points;
     TBOOLEAN rgb_from_column;
+    double xprev, yprev, zprev;		/* used only for watchpoints */
+    double xnow, ynow, znow;		/* used only for watchpoints */
 
     /* These are handled elsewhere.  */
     if (plot->has_grid_topology && hidden3d)
 	return;
 
     /* These don't need to be drawn at all */
-    if (plot->lp_properties.l_type == LT_NODRAW)
+    if (plot->lp_properties.l_type == LT_NODRAW && !(plot->watchlist))
 	return;
+
+    /* Clear status of watch events */
+    if (plot->watchlist)
+        init_watch( (struct curve_points *)(plot) );
 
     rgb_from_column = plot->pm3d_color_from_column
 			&& plot->lp_properties.pm3d_color.type == TC_RGB
@@ -1837,8 +1875,13 @@ plot3d_lines(struct surface_points *plot)
 
     while (icrvs) {
 	enum coord_type prev = UNDEFINED;	/* type of previous plot */
+	xprev = yprev = zprev = 0.0;
 
 	for (i = 0, points = icrvs->points; i < icrvs->p_count; i++) {
+
+	    xnow = points[i].x;
+	    ynow = points[i].y;
+	    znow = points[i].z;
 
 	    if (rgb_from_column)
 		set_rgbcolor_var((unsigned int)points[i].CRD_COLOR);
@@ -1853,6 +1896,9 @@ plot3d_lines(struct surface_points *plot)
 
 		    if (prev == INRANGE) {
 			clip_vector(x, y);
+			if (plot->watchlist)
+			    watch_line( (struct curve_points *)(plot),
+					xprev, yprev, zprev, xnow, ynow, znow);
 		    } else {
 			if (prev == OUTRANGE) {
 			    /* from outrange to inrange */
@@ -1869,6 +1915,9 @@ plot3d_lines(struct surface_points *plot)
 
 				clip_move(xx0, yy0);
 				clip_vector(x, y);
+				if (plot->watchlist)
+				    watch_line( (struct curve_points *)(plot),
+						clip_x, clip_y, clip_z, xnow, ynow, znow);
 			    }
 			} else {
 			    clip_move(x, y);
@@ -1906,6 +1955,9 @@ plot3d_lines(struct surface_points *plot)
 			    }
 			}
 		    }
+		    if (plot->watchlist)
+			watch_line( (struct curve_points *)(plot),
+				    xprev, yprev, zprev, xnow, ynow, znow);
 		    break;
 		}
 	    case UNDEFINED:{
@@ -1916,6 +1968,9 @@ plot3d_lines(struct surface_points *plot)
 	    }
 
 	    prev = points[i].type;
+	    xprev = xnow;
+	    yprev = ynow;
+	    zprev = znow;
 	}
 
 	icrvs = icrvs->next;
@@ -2108,7 +2163,7 @@ plot3d_points(struct surface_points *plot)
     /* Set whatever we can that applies to every point in the loop */
     if (plot->lp_properties.p_type == PT_CHARACTER) {
 	ignore_enhanced(TRUE);
-	if (plot->labels->font && plot->labels->font[0])
+	if (plot->labels && plot->labels->font && plot->labels->font[0])
 	    (*t->set_font) (plot->labels->font);
 	(*t->justify_text) (CENTRE);
     }
@@ -2203,7 +2258,7 @@ plot3d_points(struct surface_points *plot)
 
     /* Return to initial state */
     if (plot->lp_properties.p_type == PT_CHARACTER) {
-	if (plot->labels->font && plot->labels->font[0])
+	if (plot->labels && plot->labels->font && plot->labels->font[0])
 	    (*t->set_font) ("");
 	ignore_enhanced(FALSE);
     }
@@ -2239,7 +2294,8 @@ cntr3d_impulses(struct gnuplot_contours *cntr, struct lp_style_type *lp)
  * Plot a surface contour in LINES style
  */
 static void
-cntr3d_lines(struct gnuplot_contours *cntr, struct lp_style_type *lp)
+cntr3d_lines(struct surface_points *plot, 
+             struct gnuplot_contours *cntr, struct lp_style_type *lp)
 {
     int i;			/* point index */
     vertex this_vertex;
@@ -2285,6 +2341,17 @@ cntr3d_lines(struct gnuplot_contours *cntr, struct lp_style_type *lp)
 	    polyline3d_next(&this_vertex, lp);
 	}
     }
+
+#ifdef USE_WATCHPOINTS
+    if (plot->plot_style == LINES && plot->watchlist) {
+	for (i = 1; i < cntr->num_pts; i++) {
+	    struct coordinate *prev = &cntr->coords[i-1];
+	    struct coordinate *this = &cntr->coords[i];
+	    watch_line((struct curve_points *) (plot),
+			prev->x, prev->y, prev->z, this->x, this->y, this->z);
+	}
+    }
+#endif
 
     if (splot_map)
 	clip_area = clip_save;
@@ -2450,10 +2517,6 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
     int x, y;		/* point in terminal coordinates */
     struct termentry *t = term;
     BoundingBox *clip_save = clip_area;
-
-    FPRINTF((stderr,
-	"draw_3d_graphbox: whichgrid = %d current_layer = %d border_layer = %d\n",
-	whichgrid,current_layer,border_layer));
 
     clip_area = &canvas;
     if (draw_border && splot_map) {
@@ -3908,7 +3971,11 @@ key_sample_point_pm3d(
     while (i <= steps) {
 	/* if (i>0) set_color( i==steps ? gray_to : (i-0.5)/steps ); ... range [0:1] */
 	gray = (i==steps) ? gray_to : gray_from+i*gray_step;
-	set_color(gray);
+	if (plot->lp_properties.colormap) {
+	    double colormap_gray = map2gray(gray, plot->lp_properties.colormap);
+	    set_rgbcolor_var( rgb_from_colormap(colormap_gray, plot->lp_properties.colormap) );
+	} else
+	    set_color(gray);
 	x2 = i==0 ? x1 : (i==steps ? x_to : x1 + (int)(i*step+0.5));
 	/* x2 += key_point_offset; ... that's if there is only 1 point */
 	if (!clip_point(x2, yl))
@@ -4347,7 +4414,6 @@ plot3d_contourfill(struct surface_points *plot)
 	if (zmax < slice[level].zlow && zmax < slice[level].zhigh)
 	    continue;
 	plot->zclip_index = level;
-	plot->fill_properties.border_color = slice[level].color;
 	pm3d_draw_one(plot);
     }
 }
@@ -4394,8 +4460,7 @@ check3d_for_variable_color(struct surface_points *plot, struct coordinate *point
 	    set_rgbcolor_var( (unsigned int)point->CRD_COLOR );
 	break;
     case TC_Z:
-	set_color( cb2gray(point->z) );
-	break;
+	/* Fall through */
     case TC_DEFAULT:   /* pm3d mode assumes this is default */
 	if (plot->pm3d_color_from_column)
 	    set_color( cb2gray(point->CRD_COLOR) );

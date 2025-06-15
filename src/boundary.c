@@ -1172,8 +1172,8 @@ find_maxl_keys(struct curve_points *plots, int count, int *kcnt)
 	if (this_plot->title && !this_plot->title_is_suppressed
 	&&  !this_plot->title_position) {
 	    if (this_plot->plot_style == SPIDERPLOT && this_plot->plot_type != KEYENTRY)
-		; /* Nothing */
-	    if (this_plot->plot_style == HISTOGRAMS && this_plot->histogram->type == HT_STACKED_IN_TOWERS)
+		; /* These title are used as axis labels rather than in the key */
+	    else if (this_plot->plot_style == HISTOGRAMS && this_plot->histogram->type == HT_STACKED_IN_TOWERS)
 		; /* These titles are placed as xtics rather than in the key */
 	    else {
 		ignore_enhanced(this_plot->title_no_enhanced);
@@ -1280,7 +1280,7 @@ do_key_sample(
 
     /* Draw sample in same style and color as the corresponding plot  */
     /* The variable color case uses the color of the first data point */
-    if (!check_for_variable_color(this_plot, &var_color))
+    if (!check_for_variable_color(this_plot, 0))
 	term_apply_lp_properties(&this_plot->lp_properties);
 
     /* draw sample depending on bits set in plot_style */
@@ -1458,7 +1458,7 @@ do_key_sample_point(
 	    (*t->pointsize)(pointsize);
 	if (on_page(xl + key_point_offset, yl)) {
 	    if (this_plot->lp_properties.p_type == PT_CHARACTER) {
-		if (this_plot->labels->textcolor.type != TC_DEFAULT)
+		if (this_plot->labels && this_plot->labels->textcolor.type != TC_DEFAULT)
 		    apply_pm3dcolor(&(this_plot->labels->textcolor));
 		(*t->put_text) (xl + key_point_offset, yl, 
 				this_plot->lp_properties.p_char);
@@ -1501,6 +1501,13 @@ draw_key(legend_key *key, TBOOLEAN key_pass)
     struct termentry *t = term;
 
     (t->layer)(TERM_LAYER_KEYBOX);
+
+    /* FIXME  I do not understand this at all (Bug 2761)	*/
+    /* The qt terminal mis-numbers the final plot without this.	*/
+    if (key_pass && !strncmp("qt", term->name, 2)) {
+	term->layer(TERM_LAYER_BEFORE_PLOT);
+	term->layer(TERM_LAYER_AFTER_PLOT);
+    }
 
     /* In two-pass mode (set key opaque) we blank out the key box after	*/
     /* the graph is drawn and then redo the key in the blank area.	*/

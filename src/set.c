@@ -1424,39 +1424,35 @@ set_contour()
 }
 
 /* Determine criteria for choosing zslice boundaries
- * during "splot with contourfill"
+ * used by "splot with contourfill"
  */
 void
 set_contourfill(void)
 {
-    int temp;
-
     c_token++;
-    if (equals(c_token, "auto")) {
-	c_token++;
-	contourfill.mode = CFILL_AUTO;
-	temp = int_expression();
-	cliptorange(temp,1,MAX_ZSLICES);
-	contourfill.nslices = temp;
-
-    } else if (equals(c_token, "ztics")) {
-	c_token++;
-	contourfill.mode = CFILL_ZTICS;
-
-    } else if (equals(c_token, "cbtics")) {
-	c_token++;
-	contourfill.mode = CFILL_CBTICS;
-
-    } else if (almost_equals(c_token, "pal$ette")) {
-	c_token++;
-	contourfill.firstlinetype = -1;
-
-    } else if (almost_equals(c_token, "first$linetype")) {
-	c_token++;
-	contourfill.firstlinetype = int_expression();
-
-    } else
-	int_error(c_token, "Unrecognized option");
+    while (!END_OF_COMMAND) {
+	if (equals(c_token, "auto")) {
+	    int temp;
+	    c_token++;
+	    contourfill.mode = CFILL_AUTO;
+	    temp = int_expression();
+	    cliptorange(temp,1,MAX_ZSLICES);
+	    contourfill.nslices = temp;
+	} else if (equals(c_token, "ztics")) {
+	    c_token++;
+	    contourfill.mode = CFILL_ZTICS;
+	} else if (equals(c_token, "cbtics")) {
+	    c_token++;
+	    contourfill.mode = CFILL_CBTICS;
+	} else if (almost_equals(c_token, "pal$ette")) {
+	    c_token++;
+	    contourfill.firstlinetype = -1;
+	} else if (almost_equals(c_token, "first$linetype")) {
+	    c_token++;
+	    contourfill.firstlinetype = int_expression();
+	} else
+	    int_error(c_token, "Unrecognized option");
+    }
 }
 
 /* process 'set colorsequence command */
@@ -3349,7 +3345,7 @@ set_output()
     char *testfile;
 
     c_token++;
-    if (multiplot)
+    if (in_multiplot)
 	int_error(c_token, "you can't change the output in multiplot mode");
 
     if (END_OF_COMMAND) {	/* no file specified */
@@ -3678,9 +3674,7 @@ set_pm3d()
 	    switch (lookup_table(&set_pm3d_tbl[0],c_token)) {
 	    /* where to plot */
 	    case S_PM3D_AT: /* "at" */
-		c_token++;
-		if (get_pm3d_at_option(&pm3d.where[0]))
-		    return; /* error */
+		get_pm3d_at_option(&pm3d.where[0]);
 		c_token--;
 #if 1
 		if (c_token == c_token0+1)
@@ -3766,7 +3760,6 @@ set_pm3d()
 		pm3d.ftriangles = 0;
 		continue;
 	    case S_PM3D_HIDDEN:
-#ifdef BACKWARD_COMPATIBILITY
 	    /* deprecated pm3d "hidden3d" option, now used for borders */
 		if (isanumber(c_token+1)) {
 		    c_token++;
@@ -3774,7 +3767,6 @@ set_pm3d()
 		    c_token--;
 		    continue;
 		}
-#endif
 		/* fall through */
 	    case S_PM3D_BORDER: /* border {linespec} */
 		pm3d.border = default_pm3d_border;
@@ -4872,7 +4864,7 @@ set_terminal()
 {
     c_token++;
 
-    if (multiplot)
+    if (in_multiplot)
 	int_error(c_token, "You can't change the terminal in multiplot mode");
 
     if (END_OF_COMMAND) {

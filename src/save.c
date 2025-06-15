@@ -53,6 +53,7 @@
 #include "util.h"
 #include "pm3d.h"
 #include "getcolor.h"
+#include "watch.h"
 
 static void save_functions__sub(FILE *);
 static void save_variables__sub(FILE *);
@@ -578,6 +579,8 @@ save_set_all(FILE *fp)
     save_walls(fp);
 
     save_style_textbox(fp);
+
+    save_style_watchpoint(fp);
 
     save_offsets(fp, "set offsets");
 
@@ -1484,6 +1487,15 @@ save_prange(FILE *fp, struct axis *this_axis)
     } else
 	putc('\n', fp);
 
+    if (fp == stderr && this_axis->index < PARALLEL_AXES) {
+	fprintf(stderr,"\t\t\t\t\t# data [ ");
+	save_num_or_time_input(stderr, this_axis->data_min, this_axis);
+	putc(':', stderr);
+	fputs(" : ", stderr);
+	save_num_or_time_input(stderr, this_axis->data_max, this_axis);
+	fputs(" ]\n", stderr);
+    }
+
     if (!noextend && (fp != stderr)) {
 	if (this_axis->set_autoscale & (AUTOSCALE_FIXMIN))
 	    fprintf(fp, "set autoscale %sfixmin\n", axis_name(this_axis->index));
@@ -1608,11 +1620,11 @@ save_pm3dcolor(FILE *fp, const struct t_colorspec *tc)
 		      if (tc->value < 0)
 		  	fprintf(fp," rgb variable ");
 		      else if (*color)
-	    		fprintf(fp," rgb \"%s\" ", color);
+			fprintf(fp," rgb \"%s\" ", color);
 		      else
-	    		fprintf(fp," rgb \"#%6.6x\" ", tc->lt);
+			fprintf(fp," rgb \"#%6.6x\" ", tc->lt);
 		      break;
-	    	      }
+		      }
 	default:      break;
 	}
     }
@@ -1914,7 +1926,7 @@ save_walls(FILE *fp)
     int i;
 
     for (i = 0; i < 5; i++) {
-    	this_object = &grid_wall[i];
+	this_object = &grid_wall[i];
 	if (this_object->layer == LAYER_FRONTBACK) {
 	    fprintf(fp, "set wall %s ", wall_name[i]);
 	    fprintf(fp, " fc ");
@@ -2012,3 +2024,55 @@ save_contourfill(FILE *fp)
     else
 	fprintf(fp, "set contourfill palette\n");
 }
+
+/* Internal implementation of contributed script "gpsavediff".
+ * Not supported on Windows because it shuffles output via
+ * /dev/fd/ a.k.a. /proc/self/fd
+ * to access the initial state that was saved to stream savefp=tmpfile()
+ * when the program was started and another tmpfile opened here.
+ * Also we depend on shell access to standard utilities diff and sed.
+ */
+FILE *savefp = NULL;	/* tmpfile used by "save changes" */
+
+void
+save_changes(FILE *outfp, TBOOLEAN ispipe)
+{
+#if !defined(WIN32) && !defined(OS2) && !defined(MSDOS)
+    FILE *currentfp;
+    char command[1024];
+    char *output;	/* text returned by do_system_func() */
+
+    /* Original state was saved to tmpfile savefp */
+    if (!savefp)
+	int_error(NO_CARET, "No reference file was saved at start of session");
+    rewind(savefp);
+
+    /* Save current state to tmpfile currentfp */
+    currentfp = tmpfile();
+    save_all(currentfp);
+    fflush(currentfp);
+    rewind(currentfp);
+
+    /* Compare current state to saved state */
+    if (ispipe)
+	sprintf(command,
+	    "/usr/bin/diff -w /dev/fd/%d /dev/fd/%d | "
+	    "/usr/bin/sed \"/^[^>]/d;s/^> //\"",
+	    fileno(savefp), fileno(currentfp));
+    else
+	sprintf(command,
+	    "/usr/bin/diff -w /dev/fd/%d /dev/fd/%d | "
+	    "/usr/bin/sed \"/^[^>]/d;s/^> //\" >> /dev/fd/%d",
+	    fileno(savefp), fileno(currentfp), fileno(outfp));
+    do_system_func(command, &output);
+
+    if (ispipe)
+	fputs(output, outfp);
+
+    /* Clean up */
+    fclose(currentfp);
+#else
+    int_warn(c_token, "This copy of gnuplot does not support 'save changes'");
+#endif
+}
+

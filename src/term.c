@@ -137,8 +137,8 @@ void *term_interlock = NULL;
 /* true if "set monochrome" */
 TBOOLEAN monochrome = FALSE;
 
-/* true if in multiplot mode */
-TBOOLEAN multiplot = FALSE;
+/* 1 + stack depth at which "set multiplot" occurred" */
+int in_multiplot = 0;
 int multiplot_count = 0;
 
 /* text output encoding, for terminals that support it */
@@ -224,12 +224,6 @@ static void do_point(unsigned int x, unsigned int y, int number);
 static void do_pointsize(double size);
 static void do_arrow(unsigned int sx, unsigned int sy, unsigned int ex, unsigned int ey, int headstyle);
 static void null_dashtype(int type, t_dashtype *custom_dash_pattern);
-#ifdef USE_MOUSE
-static void null_tmptext(int i, const char *s);
-static void null_set_ruler(int x, int y);
-static void null_set_cursor(int c, int x, int y);
-static void null_set_clipboard(const char *s);
-#endif
 
 static int null_text_angle(float ang);
 static int null_justify_text(enum JUSTIFY just);
@@ -347,7 +341,7 @@ term_set_output(char *dest)
     FPRINTF((stderr, "term_set_output\n"));
     assert(dest == NULL || dest != outstr);
 
-    if (multiplot) {
+    if (in_multiplot > 0) {
 	fputs("In multiplot mode you can't change the output\n", stderr);
 	return;
     }
@@ -514,7 +508,7 @@ term_start_plot()
     if (!term_graphics) {
 	(*term->graphics) ();
 	term_graphics = TRUE;
-    } else if (multiplot && term_suspended) {
+    } else if (in_multiplot && term_suspended) {
 	if (term->resume)
 	    (*term->resume) ();
 	term_suspended = FALSE;
@@ -522,7 +516,7 @@ term_start_plot()
 
     sanity_check_font_size();
 
-    if (multiplot)
+    if (in_multiplot)
 	multiplot_count++;
 
     /* Sync point for epslatex text positioning */
@@ -552,7 +546,7 @@ term_end_plot()
     /* Sync point for epslatex text positioning */
     (*term->layer)(TERM_LAYER_END_TEXT);
 
-    if (!multiplot) {
+    if (in_multiplot == 0) {
 	FPRINTF((stderr, "- calling term->text()\n"));
 	(*term->text) ();
 	term_graphics = FALSE;
@@ -711,7 +705,7 @@ void
 term_end_multiplot()
 {
     FPRINTF((stderr, "term_end_multiplot()\n"));
-    if (!multiplot)
+    if (in_multiplot == 0)
 	return;
 
     if (term_suspended) {
@@ -1418,21 +1412,6 @@ term_waitforinput(int options)
     }
 }
 
-static void
-null_tmptext(int i, const char *s)
-{}
-
-static void
-null_set_ruler(int x, int y)
-{}
-
-static void
-null_set_cursor(int c, int x, int y)
-{}
-
-static void
-null_set_clipboard(const char *s)
-{}
 #endif
 
 /* setup the magic macros to compile in the right parts of the
@@ -1643,17 +1622,6 @@ change_term(const char *origname, int length)
     }
     if (term->dashtype == 0)
 	term->dashtype = null_dashtype;
-
-#ifdef USE_MOUSE
-    if (term->put_tmptext == NULL)
-	term->put_tmptext = null_tmptext;
-    if (term->set_ruler == NULL)
-	term->set_ruler = null_set_ruler;
-    if (term->set_cursor == NULL)
-	term->set_cursor = null_set_cursor;
-    if (term->set_clipboard == NULL)
-	term->set_clipboard = null_set_clipboard;
-#endif
 
     if (interactive && !term_on_entry)
 	fprintf(stderr, "\nTerminal type is now '%s'\n", term->name);

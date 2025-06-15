@@ -859,8 +859,9 @@ X11_atexit()
 	/* dont wait(), since they might be -persist */
 	X11_ipc = NULL;
 #ifdef PIPE_IPC
-	close(ipc_back_fd);
-	ipc_back_fd = -1;
+	if (ipc_back_fd >= 0)
+	    close(ipc_back_fd);
+	ipc_back_fd = IPC_BACK_CLOSED;
 #endif
     }
 }
@@ -1426,7 +1427,8 @@ X11_graphics()
 #ifdef PIPE_IPC
     /* if we know the outboard driver has stopped, restart it */
     if (ipc_back_fd == IPC_BACK_CLOSED) {
-	fclose(X11_ipc);
+	if (X11_ipc > 0)
+	    fclose(X11_ipc);
 	X11_ipc = NULL;
 	X11_init();
     }
@@ -1450,17 +1452,6 @@ X11_graphics()
     }
 
 #if defined(USE_MOUSE)
-    /* EAM Jan 2013 - multiplot is incompatible with replot_on_resize.	*/
-    /* FIXME: This disables replot_on_resize until the next 'set term'.	*/
-    /* A cleaner solution would be to have gnuplot_x11 itself track 	*/
-    /* whether the current window contains a multiplot, and not	send	*/
-    /* replot requests if it does.					*/
-    if (multiplot) {
-	fprintf(X11_ipc, "X %d %d %d %d %d\n",
-		do_raise, x11_persist, dashedlines, ctrlq, no);
-	fflush(X11_ipc);
-    }
-
     /* EAM June 2003 - Flush the set font command through the pipe */
     /* to gnuplot_x11, then wait for it to return the resulting    */
     /* font size information (v_char and h_char). The feedback is  */
@@ -2234,7 +2225,7 @@ X11_layer(t_termlayer syncpoint)
 	{
 	case TERM_LAYER_RESET:
 	case TERM_LAYER_RESET_PLOTNO:
-		if (multiplot)
+		if (in_multiplot)
 			break;
 	case TERM_LAYER_BEFORE_PLOT:
 	case TERM_LAYER_AFTER_PLOT:
