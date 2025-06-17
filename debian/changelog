@@ -1,3 +1,9 @@
+gnuplot (6.0.3+dfsg1-1~exp2) experimental; urgency=medium
+
+  * [44ffae7] Revert "chore: Rename build profile nox-only -> nodoc"
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 17 Jun 2025 06:43:16 +0200
+
 gnuplot (6.0.3+dfsg1-1~exp1) experimental; urgency=medium
 
   * [ecbec40] New upstream version 6.0.3+dfsg1
