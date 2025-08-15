@@ -1,3 +1,9 @@
+gnuplot (6.0.3+dfsg1-1) unstable; urgency=medium
+
+  * Upload into unstable.
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 15 Aug 2025 21:51:57 +0200
+
 gnuplot (6.0.3+dfsg1-1~exp2) experimental; urgency=medium
 
   * [44ffae7] Revert "chore: Rename build profile nox-only -> nodoc"
