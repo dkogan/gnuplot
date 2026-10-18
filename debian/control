@@ -19,7 +19,7 @@ Build-Depends: autoconf,
                libqt5svg5-dev <!nox-only>,
                libx11-dev <!nox-only>,
                libxt-dev <!nox-only>,
-               pkg-config,
+               pkgconf,
                libwxgtk3.2-dev <!nox-only>,
                zlib1g-dev
 Build-Depends-Indep: latex2html <!nox-only>,
