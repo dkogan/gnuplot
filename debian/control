@@ -2,7 +2,6 @@ Source: gnuplot
 Maintainer: Debian Science Maintainers <debian-science-maintainers@lists.alioth.debian.org>
 Uploaders: Anton Gladky <gladk@debian.org>
 Section: math
-Priority: optional
 Build-Depends: autoconf,
                automake,
                debhelper-compat (= 13),
@@ -35,7 +34,7 @@ Build-Depends-Indep: latex2html <!nox-only>,
                      fonts-freefont-ttf <!nox-only>,
                      fonts-freefont-otf <!nox-only>,
                      emacs-nox <!nox-only> | emacs <!nox-only>
-Standards-Version: 4.7.2
+Standards-Version: 4.7.4
 Vcs-Browser: https://salsa.debian.org/science-team/gnuplot
 Vcs-Git: https://salsa.debian.org/science-team/gnuplot.git
 Homepage: https://gnuplot.sourceforge.net/
