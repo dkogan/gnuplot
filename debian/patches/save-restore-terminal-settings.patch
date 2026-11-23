@@ -1,0 +1,87 @@
+diff --git a/src/plot.c b/src/plot.c
+index d64fc4350..8edc518f7 100644
+--- a/src/plot.c
++++ b/src/plot.c
+@@ -50,12 +50,15 @@
+ #include "encoding.h"
+ #include "save.h"
+ #include "xdg.h"
+ 
+ #include <signal.h>
+ #include <setjmp.h>
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++# include <termios.h>
++#endif
+ 
+ #ifdef OS2
+ # define INCL_REXXSAA
+ # include <os2.h>
+ #endif /* OS2 */
+ 
+@@ -135,12 +138,29 @@ static JMP_BUF command_line_env;
+ static void load_rcfile(int where);
+ static RETSIGTYPE inter(int anint);
+ static void init_memory(void);
+ 
+ static int exit_status = EXIT_SUCCESS;
+ 
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++/* libedit's tty_init() unconditionally sets ECHO on the terminal,
++ * clobbering the settings of the parent process (e.g. emacs shell-mode
++ * uses -echo).  We save the terminal state before libedit touches it
++ * and restore on exit.
++ */
++static struct termios startup_termio;
++static int have_startup_termio = 0;
++
++static void
++restore_terminal_on_exit(void)
++{
++    if (have_startup_termio)
++	tcsetattr(fileno(stdin), TCSADRAIN, &startup_termio);
++}
++#endif
++
+ /* Flag for asynchronous handling of Ctrl-C. Used by fit.c and Windows */
+ TBOOLEAN ctrlc_flag = FALSE;
+ /* Flag for (asynchronous) term signal on Windows. */
+ TBOOLEAN terminate_flag = FALSE;
+ 
+ #ifdef OS2
+@@ -227,12 +247,17 @@ main(int argc_orig, char **argv)
+      * Why do we not have to do the same for argv?   I don't know.
+      * But the test cases that broke with generic argc seem fine with generic argv.
+      */
+     static volatile int argc;
+     argc = argc_orig;
+ 
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++    /* Save terminal state before libedit's el_init/tty_init clobbers it */
++    have_startup_termio = (tcgetattr(fileno(stdin), &startup_termio) == 0);
++#endif
++
+ /* make sure that we really have revoked root access, this might happen if
+    gnuplot is compiled without vga support but is installed suid by mistake */
+ #ifdef __linux__
+     if (setuid(getuid()) != 0) {
+ 	fprintf(stderr,"gnuplot: refusing to run at elevated privilege\n");
+ 	exit(EXIT_FAILURE);
+@@ -471,12 +496,18 @@ main(int argc_orig, char **argv)
+ 	push_terminal(0);	/* remember the initial terminal */
+ 
+ 	/* atexit processing is done in reverse order. We want
+ 	 * the generic terminal shutdown in term_reset to be executed before
+ 	 * any terminal specific cleanup requested by individual terminals.
+ 	 */
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++	/* Registered first so it runs last: restore terminal state that
++	 * libedit clobbered (e.g. ECHO flag for emacs shell-mode).
++	 */
++	gp_atexit(restore_terminal_on_exit);
++#endif
+ 	gp_atexit(term_reset);
+ 
+ #ifdef X11
+ 	/* the X11 terminal removes tokens that it recognizes from argv. */
+ 	if (term && !strcmp(term->name, "x11")) {
+ 	    int n = X11_args(argc, argv);

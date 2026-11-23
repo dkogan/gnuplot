@@ -1,0 +1,48 @@
+From 34559c5db1f50e3caf2d9a1b2d004e3ddd4bd673 Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dima@secretsauce.net>
+Date: Sun, 22 Nov 2026 09:18:16 -0800
+Subject: [PATCH] x11 terminal produces correct plot sizes more consistently
+
+This fixes a case where both:
+
+- we are using an external container window (set terminal x11 window XXXX)
+
+- we are using a tiling WM, which resizes the window immediately after it pops
+  up
+
+Prior to this, a stale size would be used for the initial plot
+---
+ src/gplt_x11.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/src/gplt_x11.c b/src/gplt_x11.c
+index 9c4ba910c..4b7c9a856 100644
+--- a/src/gplt_x11.c
++++ b/src/gplt_x11.c
+@@ -819,7 +819,7 @@ mainloop()
+ 	 * already sitting in a buffer.  Also don't wait for
+ 	 * input to become available.
+ 	 */
+-	if (buffered_input_available) {
++	if (buffered_input_available || XPending(dpy)) {
+ 	    timeout.tv_sec = 0;
+ 	    timeout.tv_usec = 0;
+ 	    timer = &timeout;
+@@ -1711,6 +1711,14 @@ record()
+ 			     default_font, scaled_hchar, scaled_vchar));
+ 		    gp_exec_event(GE_fontprops, plot->width, plot->gheight,
+ 				  scaled_hchar, scaled_vchar, 0);
++		    /* Set gW/gH to match the actual window, as the Qg
++		     * handler already does for replots. Without this,
++		     * gW/gH stay at the 640x450 defaults, and display()
++		     * scales the plot to preserve that aspect ratio,
++		     * leaving blank areas when the window has a different
++		     * aspect ratio (e.g. an external container window). */
++		    gW   = plot->width;
++		    gH   = plot->gheight;
+ 		    ymax = 4096.0 * (double)plot->gheight / (double)plot->width;
+ 		}
+ 		return 1;
+-- 
+2.55.0
+

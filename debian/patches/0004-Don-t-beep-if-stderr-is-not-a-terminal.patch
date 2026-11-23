@@ -1,0 +1,30 @@
+From 3e3b1c5415ac66b50778b725a5e8b4f879183c5c Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dima@secretsauce.net>
+Date: Sun, 22 Nov 2026 12:39:17 -0800
+Subject: [PATCH 4/6] Don't beep if stderr is not a terminal
+
+Beep characters on a pipe corrupt the communication protocol when gnuplot is
+controlled by an external application (like gnuplotlib for instance)
+---
+ src/mouse.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/mouse.c b/src/mouse.c
+index 97a2e417b..411704e55 100644
+--- a/src/mouse.c
++++ b/src/mouse.c
+@@ -380,6 +380,11 @@ static void put_label(char *label, double x, double y);
+ static void
+ alert()
+ {
++    /* Don't beep if stderr is not a terminal (e.g. redirected to a pipe).
++     * Beep characters on a pipe corrupt the communication protocol when
++     * gnuplot is controlled by an external application like gnuplotlib. */
++    if (!isatty(fileno(stderr)))
++	return;
+ # ifdef OS2
+     DosBeep(444, 111);
+ # else
+-- 
+2.55.0
+

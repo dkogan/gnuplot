@@ -1,0 +1,169 @@
+From 55a292c897e8e810820e022de942c83057c9f38b Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dkogan@debian.org>
+Date: Thu, 26 Nov 2026 23:34:06 -0800
+Subject: [PATCH] persistent ruler
+
+---
+ src/gplt_x11.c | 59 +++++++++++++++++++++++++++++++++++++++-----------
+ src/mouse.c    |  8 +++++++
+ 2 files changed, 54 insertions(+), 13 deletions(-)
+
+diff --git a/src/gplt_x11.c b/src/gplt_x11.c
+index e717748b9..1b9ff0e8d 100644
+--- a/src/gplt_x11.c
++++ b/src/gplt_x11.c
+@@ -269,7 +269,8 @@ typedef struct plot_struct {
+ #ifdef USE_MOUSE
+     TBOOLEAN mouse_on;		/* is mouse bar on? */
+     TBOOLEAN ruler_on;		/* is ruler on? */
+-    TBOOLEAN ruler_lineto_on;	/* is line between ruler and mouse cursor on? */
++    TBOOLEAN ruler_lineto_on;	/* is line between ruler and mouse cursor currently drawn? */
++    TBOOLEAN ruler_lineto_wanted; /* user wants ruler-to-cursor line; persists through zoom replots */
+     int ruler_x, ruler_y;	/* coordinates of ruler */
+     int ruler_lineto_x, ruler_lineto_y;	/* draw line from ruler to current mouse pos */
+     TBOOLEAN zoombox_on;	/* is zoombox on? */
+@@ -1509,14 +1510,16 @@ record()
+ 		    case -4:	/* switch off line between ruler and mouse cursor */
+ 			DrawLineToRuler(plot);
+ 			plot->ruler_lineto_on = FALSE;
++			plot->ruler_lineto_wanted = FALSE;
+ 			break;
+-		    case -3:	/* switch on line between ruler and mouse cursor */
+-			if (plot->ruler_on && plot->ruler_lineto_on)
+-			    break;
++		    case -3:	/* switch on / update line between ruler and mouse cursor */
++			plot->ruler_lineto_wanted = TRUE;
++			if (plot->ruler_lineto_on)
++			    DrawLineToRuler(plot);	/* erase at old position */
+ 			plot->ruler_lineto_x = X(x);
+ 			plot->ruler_lineto_y = Y(y);
+ 			plot->ruler_lineto_on = TRUE;
+-			DrawLineToRuler(plot);
++			DrawLineToRuler(plot);		/* draw at new position */
+ 			break;
+ 		    case -2:	/* warp pointer */
+ 			XWarpPointer(dpy, None /* src_w */ ,
+@@ -1554,6 +1557,16 @@ record()
+ 			DrawLineToRuler(plot);
+ 			plot->ruler_lineto_on = FALSE;
+ 		    }
++		    /* On return to normal cursor (c==0), restore the ruler-to-cursor
++		     * line if the user had it on.  This handles the tiny-zoom case
++		     * where the zoom box is too small to trigger a replot, so
++		     * EventuallyDrawMouseAddOns never runs.  For a real zoom, the
++		     * replot will clear this via XClearWindow and EventuallyDrawMouseAddOns
++		     * will redraw it cleanly. */
++		    if (c == 0 && plot->ruler_lineto_wanted) {
++			plot->ruler_lineto_on = TRUE;
++			DrawLineToRuler(plot);
++		    }
+ 		}
+ 	    }
+ 	    return 1;
+@@ -1633,16 +1646,32 @@ record()
+ 		    int x, y;
+ 		    DrawRuler(plot);	/* erase previous ruler */
+ 		    sscanf(buf, "r%d %d", &x, &y);
+-		    if (x < 0) {
+-			DrawLineToRuler(plot);
++		    /* Erase line at old ruler position before moving it */
++		    DrawLineToRuler(plot);
++		    if (x == -1 && y == -1) {
++			/* Sentinel: ruler is being repositioned or turned off.
++			 * Stop drawing the line; ruler_lineto_wanted is preserved
++			 * so the line is restored when the ruler reappears after a
++			 * zoom/unzoom.  turn_ruler_off() sends u-4 to clear it
++			 * when the ruler is truly turned off by the user. */
+ 			plot->ruler_on = FALSE;
++			plot->ruler_lineto_on = FALSE;
++		    } else if (x < 0) {
++			/* Ruler is off-screen; store canvas coords so XDrawLine
++			 * can clip the line to the visible window area */
++			plot->ruler_on = FALSE;
++			plot->ruler_x = x;
++			plot->ruler_y = y;
++			plot->ruler_lineto_on = plot->ruler_lineto_wanted;
++			DrawLineToRuler(plot);  /* redraw from off-screen ruler */
+ 		    } else {
+ 			plot->ruler_on = TRUE;
+ 			plot->ruler_x = x;
+ 			plot->ruler_y = y;
+ 			plot->ruler_lineto_x = X(x);
+ 			plot->ruler_lineto_y = Y(y);
+-			DrawLineToRuler(plot);
++			plot->ruler_lineto_on = plot->ruler_lineto_wanted;
++			DrawLineToRuler(plot);  /* redraw from new ruler position */
+ 		    }
+ 		    DrawRuler(plot);	/* draw new one */
+ 		}
+@@ -3865,6 +3894,12 @@ static void
+ EventuallyDrawMouseAddOns(plot_struct * plot)
+ {
+     DrawRuler(plot);
++    /* After a replot (e.g. zoom), ruler_lineto_on may have been cleared to
++     * erase the XOR line before the window was redrawn.  Since we just
++     * cleared the window, restore it from the user's intent flag so the
++     * line is redrawn in the correct position. */
++    if (!plot->ruler_lineto_on && plot->ruler_lineto_wanted)
++	plot->ruler_lineto_on = TRUE;
+     DrawLineToRuler(plot);
+     if (plot->zoombox_on)
+ 	DrawBox(plot);
+@@ -3883,9 +3918,7 @@ EventuallyDrawMouseAddOns(plot_struct * plot)
+ static void
+ DrawLineToRuler(plot_struct * plot)
+ {
+-    if (plot->ruler_on == FALSE || plot->ruler_lineto_on == FALSE)
+-	return;
+-    if (plot->ruler_lineto_x < 0)
++    if (plot->ruler_lineto_on == FALSE)
+ 	return;
+     if (!gc_xor) {
+ 	GetGCXor(plot, &gc_xor);
+@@ -4826,7 +4859,7 @@ process_event(XEvent *event)
+ 	    plot->zoombox_y2 = event->xcrossing.y;
+ 	    DrawBox(plot);
+ 	}
+-	if (plot->ruler_on) {
++	if (plot->ruler_lineto_on) {
+ 	    DrawLineToRuler(plot);
+ 	    plot->ruler_lineto_x = event->xcrossing.x;
+ 	    plot->ruler_lineto_y = event->xcrossing.y;
+@@ -4889,7 +4922,7 @@ process_event(XEvent *event)
+ 		plot->zoombox_y2 = pos_y;
+ 		DrawBox(plot);
+ 	    }
+-	    if (plot->ruler_on && plot->ruler_lineto_on) {
++	    if (plot->ruler_lineto_on) {
+ 		DrawLineToRuler(plot);
+ 		plot->ruler_lineto_x = event->xcrossing.x;
+ 		plot->ruler_lineto_y = event->xcrossing.y;
+diff --git a/src/mouse.c b/src/mouse.c
+index b129c3e7a..bfc849705 100644
+--- a/src/mouse.c
++++ b/src/mouse.c
+@@ -984,6 +984,11 @@ apply_zoom(struct t_zoom *z)
+ 
+     do_string_replot("");
+     inside_zoom_flag = FALSE;
++    /* After the replot, the terminal erased the ruler-to-cursor line as
++     * part of cursor reset before zooming.  Re-enable it if the user had
++     * it on (polardistance != 0) and the ruler is still active. */
++    if (ruler.on && mouse_setting.polardistance && term->set_cursor)
++	term->set_cursor(-3, mouse_x, mouse_y);
+ }
+ 
+ /*
+@@ -3640,6 +3645,9 @@ turn_ruler_off()
+ 	if (term && term->set_ruler) {
+ 	    (*term->set_ruler) (-1, -1);
+ 	}
++	/* Clear the ruler-to-cursor line in the terminal */
++	if (term && term->set_cursor)
++	    (*term->set_cursor) (-4, 0, 0);
+ 	if ((u = add_udv_by_name("MOUSE_RULER_X")))
+ 	    u->udv_value.type = NOTDEFINED;
+ 	if ((u = add_udv_by_name("MOUSE_RULER_Y")))
+-- 
+2.55.0
+
