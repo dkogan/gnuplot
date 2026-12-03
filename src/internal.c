@@ -43,6 +43,7 @@
 #include "encoding.h"	/* for advance_one_utf8_char */
 #include "parse.h"	/* for string_result_only */
 #include "datafile.h"	/* for evaluate_inside_using */
+#include "overflow.h"	/* for gp_ckd_{add,sub,mul}_intgr() */
 
 #include <math.h>
 
@@ -334,7 +335,7 @@ f_sum(union argument *arg)
 
     udf = arg->udf_arg;
     if (!udf)
-	int_error(NO_CARET, "internal error: lost expression to be evaluated during summation");
+	int_error(NO_CARET, "internal error: lost the expression being evaluated");
 
     for (intgr_t i = beg.v.int_val; i <= end.v.int_val; ++i) {
 	double x, y;
@@ -353,14 +354,15 @@ f_sum(union argument *arg)
 	if (!integer_terms)
 	    continue;
 
-	/* So long as the individual terms are integral */
-	/* keep an integer sum as well.			*/
+	/* So long as the individual terms are integral,
+	 * keep an integer sum as well.
+	 * Check for integer overflow
+	 */
+	if (overflow_handling == INT64_OVERFLOW_IGNORE) {
 	llsum += f_i.v.int_val;
-
-	/* Check for integer overflow */
-	if (overflow_handling == INT64_OVERFLOW_IGNORE)
 	    continue;
-	if (sgn(result.v.cmplx_val.real) != sgn(llsum))  {
+	}
+	if (gp_ckd_add_intgr(&llsum, llsum, f_i.v.int_val)) {
 	    integer_terms = FALSE;
 	    if (overflow_handling == INT64_OVERFLOW_TO_FLOAT)
 		continue;
@@ -374,6 +376,84 @@ f_sum(union argument *arg)
 
     if (integer_terms)
 	push(Ginteger(&result, llsum));
+    else
+	push(&result);
+
+    /* restore original value of iteration variable */
+    udv->udv_value = save_i;
+}
+
+/* shige */
+void
+f_prod(union argument *arg)
+{
+    struct value beg, end, varname; /* [<var> = <start>:<end>] */
+    udft_entry *udf;                /* function to evaluate */
+    udvt_entry *udv;                /* iteration variable */
+    struct value result;            /* accummulated product */
+    struct value f_i;
+    struct value save_i;	    /* previous value of iteration variable */
+    intgr_t llprod;		    /* integer product */
+    TBOOLEAN integer_terms = TRUE;
+
+    (void) pop(&end);
+    (void) pop(&beg);
+    (void) pop(&varname);
+
+    /* Initialize product to 1 */
+    Gcomplex(&result, 1, 0);
+    llprod = 1;
+
+    if (beg.type != INTGR || end.type != INTGR)
+	int_error(NO_CARET, "range specifiers of prod must have integer values");
+
+    udv = add_udv_by_name(varname.v.string_val);
+    gpfree_string(&varname);
+    save_i = udv->udv_value;
+
+    udf = arg->udf_arg;
+    if (!udf)
+	int_error(NO_CARET, "internal error: lost the expression being evaluated");
+
+    for (intgr_t i = beg.v.int_val; i <= end.v.int_val; ++i) {
+	double x, y;
+
+	/* calculate f_i = f() with user defined variable i */
+	Ginteger(&udv->udv_value, i);
+	execute_at(udf->at);
+	pop(&f_i);
+
+	x = real(&result)*real(&f_i) - imag(&result)*imag(&f_i);
+	y = real(&result)*imag(&f_i) + imag(&result)*real(&f_i);
+	Gcomplex(&result, x, y);
+
+	if (f_i.type != INTGR)
+	    integer_terms = FALSE;
+	if (!integer_terms)
+	    continue;
+
+	/* So long as the individual terms are integral,
+	 * keep an integer product as well.
+	 * Check for integer overflow
+	 */
+	if (overflow_handling == INT64_OVERFLOW_IGNORE) {
+	llprod *= f_i.v.int_val;
+	    continue;
+	}
+	if (gp_ckd_mul_intgr(&llprod, llprod, f_i.v.int_val)) {
+	    integer_terms = FALSE;
+	    if (overflow_handling == INT64_OVERFLOW_TO_FLOAT)
+		continue;
+	    if (overflow_handling == INT64_OVERFLOW_UNDEFINED)
+		undefined = TRUE;
+	    if (overflow_handling == INT64_OVERFLOW_NAN)
+		Gcomplex(&result, not_a_number(), 0.0);
+	    break;
+	}
+    }
+
+    if (integer_terms)
+	push(Ginteger(&result, llprod));
     else
 	push(&result);
 
@@ -829,7 +909,7 @@ void
 f_plus(union argument *arg)
 {
     struct value a, b, result;
-    double temp;
+    intgr_t int_sum;
 
     (void) arg;			/* avoid -Wunused warning */
     (void) pop(&b);
@@ -838,17 +918,19 @@ f_plus(union argument *arg)
     case INTGR:
 	switch (b.type) {
 	case INTGR:
-	    (void) Ginteger(&result, a.v.int_val +
-			    b.v.int_val);
 	    /* Check for overflow */
-	    if (overflow_handling == INT64_OVERFLOW_IGNORE)
+	    if (overflow_handling == INT64_OVERFLOW_IGNORE) {
+		int_sum = a.v.int_val + b.v.int_val;
+		(void) Ginteger(&result, int_sum);
 		break;
-	    temp = (double)(a.v.int_val) + (double)(b.v.int_val);
-	    if (sgn(temp) != sgn(result.v.int_val))
+	    }
+	    if (gp_ckd_add_intgr(&int_sum, a.v.int_val, b.v.int_val)) {
 		switch (overflow_handling) {
-		    case INT64_OVERFLOW_TO_FLOAT:
-			    Gcomplex(&result, temp, 0.0);
+		    case INT64_OVERFLOW_TO_FLOAT: {
+			double float_sum = (double)(a.v.int_val) + (double)(b.v.int_val);
+			Gcomplex(&result, float_sum, 0.0);
 			break;
+		    }
 		    case INT64_OVERFLOW_UNDEFINED:
 			undefined = TRUE;
 		    case INT64_OVERFLOW_NAN:
@@ -857,6 +939,10 @@ f_plus(union argument *arg)
 		    default:
 			break;
 		}
+	    } else {
+		/* The simple case (no overflow) */
+		(void) Ginteger(&result, int_sum);
+	    }
 	    break;
 	case CMPLX:
 	    (void) Gcomplex(&result, a.v.int_val +
@@ -895,7 +981,7 @@ void
 f_minus(union argument *arg)
 {
     struct value a, b, result;
-    double temp;
+    intgr_t int_diff;
 
     (void) arg;			/* avoid -Wunused warning */
     (void) pop(&b);
@@ -904,17 +990,19 @@ f_minus(union argument *arg)
     case INTGR:
 	switch (b.type) {
 	case INTGR:
-	    (void) Ginteger(&result, a.v.int_val -
-			    b.v.int_val);
 	    /* Check for overflow */
-	    if (overflow_handling == INT64_OVERFLOW_IGNORE)
+	    if (overflow_handling == INT64_OVERFLOW_IGNORE) {
+		int_diff = a.v.int_val - b.v.int_val;
+		(void) Ginteger(&result, int_diff);
 		break;
-	    temp = (double)(a.v.int_val) - (double)(b.v.int_val);
-	    if (sgn(temp) != sgn(result.v.int_val))
+	    }
+	    if (gp_ckd_sub_intgr(&int_diff, a.v.int_val, b.v.int_val)) {
 		switch (overflow_handling) {
-		    case INT64_OVERFLOW_TO_FLOAT:
-			    Gcomplex(&result, temp, 0.0);
+		    case INT64_OVERFLOW_TO_FLOAT: {
+			double float_diff = (double)(a.v.int_val) - (double)(b.v.int_val);
+			Gcomplex(&result, float_diff, 0.0);
 			break;
+		    }
 		    case INT64_OVERFLOW_UNDEFINED:
 			undefined = TRUE;
 		    case INT64_OVERFLOW_NAN:
@@ -923,6 +1011,10 @@ f_minus(union argument *arg)
 		    default:
 			break;
 		}
+	    } else {
+		/* The simple case (no overflow) */
+		(void) Ginteger(&result, int_diff);
+	    }
 	    break;
 	case CMPLX:
 	    (void) Gcomplex(&result, a.v.int_val -
@@ -961,7 +1053,6 @@ void
 f_mult(union argument *arg)
 {
     struct value a, b, result;
-    double float_product;
     intgr_t int_product;
 
     (void) arg;			/* avoid -Wunused warning */
@@ -972,24 +1063,18 @@ f_mult(union argument *arg)
     case INTGR:
 	switch (b.type) {
 	case INTGR:
-	    /* The test for overflow is complicated because (double)
-	     * does not have enough precision to simply compare against
-	     * 64-bit INTGR_MAX.
-	     */
-	    int_product = a.v.int_val * b.v.int_val;
-	    float_product = (double)a.v.int_val * (double)b.v.int_val;
-	    if ((fabs(float_product) > 2*LARGEST_GUARANTEED_NONOVERFLOW)
-		|| ((fabs(float_product) > LARGEST_GUARANTEED_NONOVERFLOW)
-		    && (sgn(float_product) != sgn(int_product)))) {
+	    /* Check for integer overflow */
+	    if (gp_ckd_mul_intgr(&int_product, a.v.int_val, b.v.int_val)) {
+		double float_product = (double)a.v.int_val * (double)b.v.int_val;
 		if (overflow_handling == INT64_OVERFLOW_UNDEFINED)
 		    undefined = TRUE;
 		if (overflow_handling == INT64_OVERFLOW_NAN)
 		    float_product = not_a_number();
 		(void) Gcomplex(&result, float_product, 0.0);
-		break;
-	    }
+	    } else {
 	    /* The simple case (no overflow) */
 	    (void) Ginteger(&result, int_product);
+	    }
 	    break;
 	case CMPLX:
 	    (void) Gcomplex(&result, a.v.int_val *
@@ -1169,14 +1254,10 @@ f_power(union argument *arg)
 		(void) Ginteger(&result, 1);
 		break;
 	    } else if (b.v.int_val > 0) {
-		/* deal with overflow by empirical check */
-		intgr_t tprev, t;
-		intgr_t tmag = labs(a.v.int_val);
-		tprev = t = 1;
+		intgr_t t = 1;
+		intgr_t tmag = (a.v.int_val < 0) ? -a.v.int_val : a.v.int_val;
 		for (i = 0; i < b.v.int_val; i++) {
-		    tprev = t;
-		    t *= tmag;
-		    if (t < tprev)
+		    if (gp_ckd_mul_intgr(&t, t, tmag))
 			goto integer_power_overflow;
 		}
 		if (a.v.int_val < 0) {
@@ -1184,6 +1265,11 @@ f_power(union argument *arg)
 			t = -t;
 		}
 		(void) Ginteger(&result, t);
+		break;
+	    } else {
+		/* a**b where b is negative */
+		double mag = pow((double)a.v.int_val,(double)b.v.int_val);
+		Gcomplex(&result, mag, 0.0);
 		break;
 	    }
 	integer_power_overflow:
@@ -1402,6 +1488,7 @@ void
 f_strlen(union argument *arg)
 {
     struct value a, result;
+    char *expanded_string;
 
     (void) arg;
     (void) pop(&a);
@@ -1409,8 +1496,10 @@ f_strlen(union argument *arg)
     if (a.type != STRING)
 	int_error(NO_CARET, "internal error : strlen of non-STRING argument");
 
-    (void) Ginteger(&result, (int)gp_strlen(a.v.string_val));
+    expanded_string = expand_unicode_escapes(a.v.string_val, FALSE);
+    Ginteger(&result, (int)gp_strlen(expanded_string));
     gpfree_string(&a);
+    free(expanded_string);
     push(&result);
 }
 
@@ -1419,6 +1508,7 @@ f_strstrt(union argument *arg)
 {
     struct value needle, haystack, result;
     char *start;
+    char *expanded_string;
     int hit = 0;
 
     (void) arg;
@@ -1427,6 +1517,14 @@ f_strstrt(union argument *arg)
 
     if (needle.type != STRING || haystack.type != STRING)
 	int_error(NO_CARET, "internal error : non-STRING argument to strstrt");
+
+    /* Convert escape sequences in both needle and haystack */
+    expanded_string = expand_unicode_escapes(needle.v.string_val, FALSE);
+    free(needle.v.string_val);
+    needle.v.string_val = expanded_string;
+    expanded_string = expand_unicode_escapes(haystack.v.string_val, FALSE);
+    free(haystack.v.string_val);
+    haystack.v.string_val = expanded_string;
 
     start = strstr(haystack.v.string_val, needle.v.string_val);
     if (start == 0) {
@@ -1457,6 +1555,7 @@ f_range(union argument *arg)
 {
     struct value beg, end, full;
     struct value result;
+    char *expanded_string;
     int ibeg, iend;
 
     (void) arg;			/* avoid -Wunused warning */
@@ -1489,19 +1588,22 @@ f_range(union argument *arg)
     if (full.type != STRING)
 	int_error(NO_CARET, "internal error: substring range operator applied to non-STRING type");
 
-    if (iend > gp_strlen(full.v.string_val))
-	iend = gp_strlen(full.v.string_val);
+    expanded_string = expand_unicode_escapes(full.v.string_val, FALSE);
+
+    if (iend > gp_strlen(expanded_string))
+	iend = gp_strlen(expanded_string);
     if (ibeg < 1)
 	ibeg = 1;
 
     if (ibeg > iend) {
 	push(Gstring(&result, ""));
     } else {
-	char *begp = gp_strchrn(full.v.string_val,ibeg-1);
-	char *endp = gp_strchrn(full.v.string_val,iend);
+	char *begp = gp_strchrn(expanded_string,ibeg-1);
+	char *endp = gp_strchrn(expanded_string,iend);
 	*endp = '\0';
 	push(Gstring(&result, begp));
     }
+    free(expanded_string);
     gpfree_string(&full);
 }
 
@@ -1521,14 +1623,26 @@ f_index(union argument *arg)
 
     if (index.type == INTGR)
 	i = index.v.int_val;
-    else if (index.type == CMPLX)
+    else if (index.type == CMPLX && !isnan(index.v.cmplx_val.real))
 	i = floor(index.v.cmplx_val.real);
     else
-	int_error(NO_CARET, "non-numeric array index");
+	int_error(NO_CARET, "non-numeric array or substring index");
+
+    if (array.type == STRING) {
+	/* It's not really a request for an array element;
+	 * it's a request for one character in a string.
+	 */
+	push(&array);
+	push(&index);
+	push(&index);
+	f_range(arg);
+	return;
+    }
 
     if (array.type == ARRAY) {
 	if (i <= 0 || i > array.v.value_array[0].v.int_val)
-	    int_error(NO_CARET, "array index out of range");
+	    int_error(NO_CARET, "attempt to access element %d of array whose size is %d",
+			i, array.v.value_array[0].v.int_val);
 	push( &array.v.value_array[i] );
 	if (array.v.value_array[0].type == TEMP_ARRAY)
 	    gpfree_array(&array);
@@ -1537,7 +1651,7 @@ f_index(union argument *arg)
 	i--;	/* line numbers run from 1 to nlines */
 	if (i < 0 || i >= datablock_size(&array))
 	    int_error(NO_CARET, "datablock index out of range");
-	push( Gstring(&array, array.v.data_array[i]) );
+	push( Gstring(&array, array.v.blockdata->data[i]) );
     }
 
     else
@@ -2164,12 +2278,13 @@ f_assign(union argument *arg)
 	pop(&index);
 	if (index.type == INTGR)
 	    i = index.v.int_val;
-	else if (index.type == CMPLX)
+	else if (index.type == CMPLX && !isnan(index.v.cmplx_val.real))
 	    i = floor(index.v.cmplx_val.real);
 	else
 	    int_error(NO_CARET, "non-numeric array index");
 	if (i <= 0 || i > dest->v.value_array[0].v.int_val)
-	    int_error(NO_CARET, "array index out of range");
+	    int_error(NO_CARET, "attempt to access element %d of array whose size is %d",
+			i, dest->v.value_array[0].v.int_val);
 	gpfree_string(&dest->v.value_array[i]);
 	dest->v.value_array[i] = b;
 

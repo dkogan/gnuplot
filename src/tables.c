@@ -50,9 +50,7 @@ const struct gen_ftable command_ftbl[] =
 {
     { "ra$ise", raise_command },
     { "low$er", lower_command },
-#ifdef USE_MOUSE
     { "bi$nd", bind_command },
-#endif
     { "array", array_command },
     { "break", break_command },
     { "ca$ll", call_command },
@@ -214,6 +212,7 @@ const struct gen_table set_tbl[] =
     { "historysize", S_HISTORYSIZE },	/* Deprecated */
     { "his$tory", S_HISTORY },
     { "pixmap$s", S_PIXMAP },
+    { "imaginary$_i", S_I_SYMBOL },
     { "isosurf$ace", S_ISOSURFACE },
     { "iso$samples", S_ISOSAMPLES },
     { "isotropic", S_ISOTROPIC },

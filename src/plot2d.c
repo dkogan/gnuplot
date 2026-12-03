@@ -46,6 +46,7 @@
 #include "graphics.h"
 #include "interpol.h"
 #include "misc.h"
+#include "multiplot.h"	/* for multiplot_playback */
 #include "mouse.h"	/* for inside_zoom() */
 #include "parse.h"
 #include "pm3d.h"	/* for is_plot_with_palette */
@@ -129,6 +130,9 @@ cp_alloc(int num)
 
     cp = (struct curve_points *) gp_alloc(sizeof(struct curve_points), "curve");
     memset(cp, 0, sizeof(struct curve_points));
+
+    free_at(df_plot_title_at);
+    df_plot_title_at = NULL;
 
     cp->p_max = (num >= 0 ? num : 0);
     if (num > 0) {
@@ -225,15 +229,21 @@ plotrequest()
 	int_error(c_token, "use 'set term' to set terminal type first");
 
     is_3d_plot = FALSE;
+    reset_since_last_plot = FALSE;
 
     if (parametric && strcmp(set_dummy_var[0], "u") == 0)
 	strcpy(set_dummy_var[0], "t");
 
     /* initialize the arrays from the 'set' scalars */
     axis_init(&axis_array[FIRST_X_AXIS], FALSE);
-    axis_init(&axis_array[FIRST_Y_AXIS], TRUE);
     axis_init(&axis_array[SECOND_X_AXIS], FALSE);
-    axis_init(&axis_array[SECOND_Y_AXIS], TRUE);
+    if (multiplot_playback) {
+	axis_array[FIRST_Y_AXIS].autoscale = AUTOSCALE_NONE;
+	axis_array[SECOND_Y_AXIS].autoscale = AUTOSCALE_NONE;
+    } else {
+	axis_init(&axis_array[FIRST_Y_AXIS], TRUE);
+	axis_init(&axis_array[SECOND_Y_AXIS], TRUE);
+    }
     axis_init(&axis_array[T_AXIS], FALSE);
     axis_init(&axis_array[U_AXIS], FALSE);
     axis_init(&axis_array[V_AXIS], FALSE);
@@ -263,26 +273,52 @@ plotrequest()
 	}
     }
 
-    /* If we are called from a mouse zoom operation we should ignore	*/
-    /* any range limits because otherwise the zoom won't zoom.		*/
+    /* If we are called from a mouse zoom operation we should ignore
+     * any range limits because otherwise the zoom won't zoom.
+     */
     if (inside_zoom()) {
-	while (equals(c_token,"["))
-	    parse_skip_range();
+	while (equals(c_token,"[") && (parse_skip_range() == TRUE))
+	    /* consume multiple range specifiers */
+	    ;
     }
 
-    /* Range limits for the entire plot are optional but must be given	*/
-    /* in a fixed order. The keyword 'sample' terminates range parsing.	*/
-    if (parametric || polar) {
-	dummy_token = parse_range(T_AXIS);
-	parse_range(FIRST_X_AXIS);
-    } else {
-	dummy_token = parse_range(FIRST_X_AXIS);
+    /* Axis range limits for the entire plot are optional but must be given
+     * in the fixed order x y x2 y2.
+     * A sampling range [var=start:end:increment] terminates parsing of axis
+     * range limits.  The keyword 'sample' also terminates axis range parsing.
+     * NB: Parametric mode is an exception. Sampling is not supported.
+     */
+    #define SAMPLING_RANGE -2
+    if (!parametric) {
+	if (polar)
+	    dummy_token = parse_range(T_AXIS);
+	else
+	    dummy_token = parse_range(FIRST_X_AXIS);
+	if (dummy_token == SAMPLING_RANGE)
+	    dummy_token = 0;
+	else if ((parse_range(FIRST_Y_AXIS) != SAMPLING_RANGE)
+	     &&  (parse_range(SECOND_X_AXIS) != SAMPLING_RANGE)
+	     &&  (parse_range(SECOND_Y_AXIS) != SAMPLING_RANGE))
+		    ; /* Nothing to do */
+	/* FIXME: would like to deprecate the "sample" keyword altogether */
+	if (equals(c_token,"sample"))
+	    c_token++;
     }
-    parse_range(FIRST_Y_AXIS);
-    parse_range(SECOND_X_AXIS);
-    parse_range(SECOND_Y_AXIS);
-    if (equals(c_token,"sample") && equals(c_token+1,"["))
-	c_token++;
+    /* Parametric mode
+     * Not necessary since introduction of pseudofile '+' but kept for
+     * backwards compatibility.
+     */
+    else {
+	dummy_token = parse_range(T_AXIS);
+	if ((dummy_token == SAMPLING_RANGE)
+	||  (parse_range(FIRST_X_AXIS) == SAMPLING_RANGE)
+	||  (parse_range(FIRST_Y_AXIS) == SAMPLING_RANGE)
+	||  (parse_range(SECOND_X_AXIS) == SAMPLING_RANGE)
+	||  (parse_range(SECOND_Y_AXIS) == SAMPLING_RANGE)
+	||  equals(c_token, "sample"))
+	    int_error(c_token, "parametric mode does not support axis sampling");
+    }
+    #undef SAMPLING_RANGE
 
     /* Clear out any tick labels read from data files in previous plot */
     for (axis=0; axis<AXIS_ARRAY_SIZE; axis++) {
@@ -750,13 +786,19 @@ get_data(struct curve_points *current_plot)
 	    ||  current_plot->plot_style == RGBA_IMAGE)
 		continue;
 
+	    /* Preserve blank lines in tabular output (ncols = 0) */
+	    if (current_plot->plot_style == TABLESTYLE)
+		tabulate_one_line(current_plot, v, df_strings, 0);
+
 	    /* make type of next point undefined, but recognizable */
 	    current_plot->points[i] = blank_data_line;
 	    i++;
 	    continue;
 
 	case DF_SECOND_BLANK:
-	    /* second blank line. We dont do anything
+	    if (current_plot->plot_style == TABLESTYLE)
+		tabulate_one_line(current_plot, v, df_strings, 0);
+	    /* second blank line. We don't do anything
 	     * (we did everything when we got FIRST one)
 	     */
 	    continue;
@@ -1192,12 +1234,13 @@ get_data(struct curve_points *current_plot)
 			case SMOOTH_NONE:
 			case SMOOTH_CSPLINES:
 			case SMOOTH_SBEZIER:
+			case SMOOTH_BEZIER:
 			    break;
 			case SMOOTH_ACSPLINES:
 			    w = (j > 3) ? v[3] : 1.0;
 			    break;
 			default:
-			    int_warn(NO_CARET, "use csplines, acsplines or sbezier to smooth non-closed filledcurves");
+			    int_warn(NO_CARET, "use csplines, acsplines, bezier or sbezier to smooth non-closed filledcurves");
 			    current_plot->plot_smooth = SMOOTH_NONE;
 			    break;
 		    }
@@ -2920,6 +2963,8 @@ eval_plots()
 		    }
 		    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
 			parse_colorspec(&fillcolor, TC_VARIABLE);
+			if (fillcolor.type == TC_COLORMAP)
+			    this_plot->lp_properties.colormap = get_colormap(c_token++);
 			set_fillcolor = TRUE;
 			if (fillcolor.type == TC_VARIABLE) {
 			    this_plot->lp_properties.l_type = LT_COLORFROMCOLUMN;
@@ -3707,7 +3752,13 @@ eval_plots()
 		    for (i = 0; i < samples_1; i++) {
 			double x, temp;
 			struct value a;
-			double t = t_min + i * t_step;
+			double t;
+
+			/* Guarantee that we hit t_max exactly */
+			if (i == samples_1 - 1)
+			    t = t_max;
+			else
+			    t = t_min + i * t_step;
 
 			if (parametric) {
 			    /* SAMPLE_AXIS is not relevant in parametric mode */
@@ -4016,7 +4067,8 @@ eval_plots()
 	    axis_array[SECOND_Y_AXIS].min = axis_array[SECOND_Y_AXIS].set_min;
 	    axis_array[SECOND_Y_AXIS].max = axis_array[SECOND_Y_AXIS].set_max;
 	}
-	if (axis_array[SECOND_Y_AXIS].linked_to_primary) {
+	if (axis_array[SECOND_Y_AXIS].linked_to_primary
+	||  axis_array[SECOND_Y_AXIS].forced_log_link) {
 	    axis_checked_extend_empty_range(SECOND_Y_AXIS, "all points y2 value undefined!");
 	    update_primary_axis_range(&axis_array[SECOND_Y_AXIS]);
 	    extend_autoscaled_log_axis(&axis_array[SECOND_Y_AXIS]);
@@ -4266,93 +4318,94 @@ parse_plot_title(struct curve_points *this_plot, char *xtitle, char *ytitle, TBO
 {
     legend_key *key = &keyT;
 
-    if (almost_equals(c_token, "t$itle") || almost_equals(c_token, "not$itle")) {
-	if (*set_title)
-	    int_error(c_token, "duplicate title");
-	*set_title = TRUE;
+    if (!(almost_equals(c_token, "t$itle") || almost_equals(c_token, "not$itle")))
+	return;
 
-	/* title can be enhanced if not explicitly disabled */
-	this_plot->title_no_enhanced = !key->enhanced;
+    if (*set_title)
+	int_error(c_token, "duplicate title");
+    *set_title = TRUE;
 
-	if (almost_equals(c_token++, "not$itle"))
-	    this_plot->title_is_suppressed = TRUE;
+    /* title can be enhanced if not explicitly disabled */
+    this_plot->title_no_enhanced = !key->enhanced;
 
-	if (parametric || this_plot->title_is_suppressed) {
-	    if (in_parametric)
-		int_error(c_token, "title allowed only after parametric function fully specified");
-	    if (xtitle != NULL)
-		xtitle[0] = '\0';       /* Remove default title . */
-	    if (ytitle != NULL)
-		ytitle[0] = '\0';       /* Remove default title . */
-	    if (equals(c_token,","))
-		return;
+    if (almost_equals(c_token++, "not$itle"))
+	this_plot->title_is_suppressed = TRUE;
+
+    if (parametric || this_plot->title_is_suppressed) {
+	if (in_parametric)
+	    int_error(c_token, "title allowed only after parametric function fully specified");
+	if (xtitle != NULL)
+	    xtitle[0] = '\0';       /* Remove default title . */
+	if (ytitle != NULL)
+	    ytitle[0] = '\0';       /* Remove default title . */
+	if (equals(c_token,","))
+	    return;
+    }
+
+    /* This catches both "title columnheader" and "title columnhead(foo)" */
+    /* FIXME:  but it doesn't catch "title sprintf( f(columnhead(foo)) )" */
+    if (almost_equals(c_token,"col$umnheader")) {
+	parse_1st_row_as_headers = TRUE;
+    }
+
+    /* This ugliness is because columnheader can be either a keyword */
+    /* or a function name.  Yes, the design could have been better. */
+    if (almost_equals(c_token,"col$umnheader")
+    && !(almost_equals(c_token,"columnhead$er") && equals(c_token+1,"(")) ) {
+	df_set_key_title_columnhead(this_plot);
+    } else if (equals(c_token,"at")) {
+	*set_title = FALSE;
+    } else {
+	/* If the command is "plot ... notitle <optional title text>" */
+	/* we can throw the result away now that we have stepped over it  */
+	if (this_plot->title_is_suppressed) {
+	    char *skip = try_to_get_string();
+	    free(skip);
+
+	/* In the very common case of a string constant, use it as-is. */
+	/* This guarantees that the title is only entered in the key once per
+	 * data file rather than once per data set within the file.
+	 */
+	} else if (isstring(c_token) && !equals(c_token+1,".")) {
+	    char *tmp = try_to_get_string();
+	    free_at(df_plot_title_at);
+	    df_plot_title_at = NULL;
+	    free(this_plot->title);
+	    this_plot->title = tmp;
+
+	/* Create an action table that can generate the title later */
+	} else { 
+	    free_at(df_plot_title_at);
+	    df_plot_title_at = perm_at();
 	}
-
-	/* This catches both "title columnheader" and "title columnhead(foo)" */
-	/* FIXME:  but it doesn't catch "title sprintf( f(columnhead(foo)) )" */
-	if (almost_equals(c_token,"col$umnheader")) {
-	    parse_1st_row_as_headers = TRUE;
-	}
-
-	/* This ugliness is because columnheader can be either a keyword */
-	/* or a function name.  Yes, the design could have been better. */
-	if (almost_equals(c_token,"col$umnheader")
-	&& !(almost_equals(c_token,"columnhead$er") && equals(c_token+1,"(")) ) {
-	    df_set_key_title_columnhead(this_plot);
-	} else if (equals(c_token,"at")) {
-	    *set_title = FALSE;
+    }
+    if (equals(c_token,"at")) {
+	int save_token = ++c_token;
+	this_plot->title_position = gp_alloc(sizeof(t_position), NULL);
+	if (equals(c_token,"end")) {
+	    this_plot->title_position->scalex = character;
+	    this_plot->title_position->x = 1;
+	    this_plot->title_position->y = LEFT;
+	    c_token++;
+	} else if (almost_equals(c_token,"beg$inning")) {
+	    this_plot->title_position->scalex = character;
+	    this_plot->title_position->x = -1;
+	    this_plot->title_position->y = RIGHT;
+	    c_token++;
 	} else {
-	    /* If the command is "plot ... notitle <optional title text>" */
-	    /* we can throw the result away now that we have stepped over it  */
-	    if (this_plot->title_is_suppressed) {
-		char *skip = try_to_get_string();
-		free(skip);
-
-	    /* In the very common case of a string constant, use it as-is. */
-	    /* This guarantees that the title is only entered in the key once per
-	     * data file rather than once per data set within the file.
-	     */
-	    } else if (isstring(c_token) && !equals(c_token+1,".")) {
-		char *tmp = try_to_get_string();
-		free_at(df_plot_title_at);
-		df_plot_title_at = NULL;
-		free(this_plot->title);
-		this_plot->title = tmp;
-
-	    /* Create an action table that can generate the title later */
-	    } else { 
-		free_at(df_plot_title_at);
-		df_plot_title_at = perm_at();
-	    }
+	    get_position_default(this_plot->title_position, screen, TRUE, 2);
 	}
-	if (equals(c_token,"at")) {
-	    int save_token = ++c_token;
-	    this_plot->title_position = gp_alloc(sizeof(t_position), NULL);
-	    if (equals(c_token,"end")) {
-		this_plot->title_position->scalex = character;
-		this_plot->title_position->x = 1;
-		this_plot->title_position->y = LEFT;
-		c_token++;
-	    } else if (almost_equals(c_token,"beg$inning")) {
-		this_plot->title_position->scalex = character;
-		this_plot->title_position->x = -1;
+	if (save_token == c_token)
+	    int_error(c_token, "expecting \"at {beginning|end|<xpos>,<ypos>}\"");
+	if (equals(c_token,"right")) {
+	    if (this_plot->title_position->scalex == character)
 		this_plot->title_position->y = RIGHT;
-		c_token++;
-	    } else {
-		get_position_default(this_plot->title_position, screen, TRUE, 2);
-	    }
-	    if (save_token == c_token)
-		int_error(c_token, "expecting \"at {beginning|end|<xpos>,<ypos>}\"");
-	    if (equals(c_token,"right")) {
-		if (this_plot->title_position->scalex == character)
-		    this_plot->title_position->y = RIGHT;
-		c_token++;
-	    }
-	    if (equals(c_token,"left")) {
-		if (this_plot->title_position->scalex == character)
-		    this_plot->title_position->y = LEFT;
-		c_token++;
-	    }
+	    c_token++;
+	}
+	if (equals(c_token,"left")) {
+	    if (this_plot->title_position->scalex == character)
+		this_plot->title_position->y = LEFT;
+	    c_token++;
 	}
     }
 
@@ -4363,7 +4416,6 @@ parse_plot_title(struct curve_points *this_plot, char *xtitle, char *ytitle, TBO
 	c_token++;
 	this_plot->title_no_enhanced = TRUE;
     }
-
 }
 
 /*

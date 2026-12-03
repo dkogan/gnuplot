@@ -243,24 +243,30 @@ prepare_call(int calltype, udvt_entry *functionblock)
 void
 load_file(FILE *fp, char *name, int calltype)
 {
-    int len;
-
     int start, left;
     int more;
     int stop = FALSE;
     udvt_entry *gpval_lineno = NULL;
     char **datablock_input_line = NULL;
     udvt_entry *functionblock = NULL;
+    TBOOLEAN playback_state_on_entry = multiplot_playback;
 
     /* Support for "load $datablock" */
-    if (calltype == 6 || calltype == 7)
-	datablock_input_line = get_datablock(name);
+    if (calltype == 6 || calltype == 7) {
+	datablock_input_line = get_datablock(name)->data;
+	/* Prevent attempt to recursively load $GPVAL_LAST_MULTIPLOT */
+	if (!strcmp(name, "$GPVAL_LAST_MULTIPLOT")) {
+	    if (in_multiplot)
+		return;
+	    multiplot_playback = TRUE;
+	}
+    }
 
 #ifdef USE_FUNCTIONBLOCKS
     /* Support for function blocks */
     if (calltype == 8) {
 	functionblock = (udvt_entry *)(name);
-	datablock_input_line = functionblock->udv_value.v.functionblock.data_array;
+	datablock_input_line = functionblock->udv_value.v.functionblock.blockdata->data;
 	name = strdup(functionblock->udv_name);
     }
 #endif
@@ -316,36 +322,58 @@ load_file(FILE *fp, char *name, int calltype)
 		 * Either way we have to process line-ending '\' as a 
 		 * continuation request.
 		 */
-		if (!fp && datablock_input_line) {
-		    strncpy(&(gp_input_line[start]), *datablock_input_line, left);
+		int len = strlen(gp_input_line);
+		if (fp) {
+		    left = gp_input_line_len - len;
+		    if (left <= MAX_LINE_LEN) {
+			extend_input_line();
+			left = gp_input_line_len - len;
+		    }
+		} else if (datablock_input_line) {
+		    int chunk_len = strlen(*datablock_input_line);
+		    while (left <= chunk_len) {
+			extend_input_line();
+			left = gp_input_line_len - (start + chunk_len);
+		    }
+		    safe_strncpy(&(gp_input_line[start]), *datablock_input_line, left);
+		    len = strlen(gp_input_line);
+		    /* strip trailing whitespace */
+		    while (len > 0 && isblank(gp_input_line[len-1]))
+			gp_input_line[--len] = '\0';
+		    left = gp_input_line_len - len;
 		    datablock_input_line++;
 		}
+
 		inline_num++;
 		gpval_lineno->udv_value.v.int_val = inline_num;	/* User visible copy */
-		if ((len = strlen(gp_input_line)) == 0)
+
+		/* nothing added to command line */
+		if (len == 0)
 		    continue;
+
+		/* point to last character in gp_input_line */
 		--len;
 		if (gp_input_line[len] == '\n') {	/* remove any newline */
-		    gp_input_line[len] = '\0';
-		    /* Look, len was 1-1 = 0 before, take care here! */
-		    if (len > 0)
-			--len;
+		    gp_input_line[len--] = '\0';
+		    if (len <= 0)
+			continue;
 		    if (gp_input_line[len] == '\r') {	/* remove any carriage return */
-			gp_input_line[len] = NUL;
-			if (len > 0)
-			    --len;
+			gp_input_line[len--] = '\0';
 		    }
-		} else if (len + 2 >= left) {
-		    extend_input_line();
-		    left = gp_input_line_len - len - 1;
-		    start = len + 1;
-		    continue;	/* don't check for '\' */
+		    /* Remove trailing whitespace leading up to the newline */
+		    while (len > 0 && isblank(gp_input_line[len]))
+			gp_input_line[len--] = '\0';
 		}
+		start = len+1;
+		left = gp_input_line_len - start;
+
 		if (gp_input_line[len] == '\\') {
 		    /* line continuation */
 		    start = len;
 		    left = gp_input_line_len - start;
-		} else {
+		}
+
+		else {
 		    /* EAM May 2011 - handle multi-line bracketed clauses {...}.
 		     * Introduces a requirement for scanner.c and scanner.h
 		     * This code is redundant with part of do_line(),
@@ -369,19 +397,17 @@ load_file(FILE *fp, char *name, int calltype)
 		    if (curly_brace_count < 0)
 			int_error(NO_CARET, "Unexpected }");
 		    if (curly_brace_count > 0) {
-			if ((len + 4) > gp_input_line_len)
+			if ((strlen(gp_input_line) + 4) > gp_input_line_len)
 			    extend_input_line();
 			strcat(gp_input_line,";\n");
 			start = strlen(gp_input_line);
 			left = gp_input_line_len - start;
 			continue;
 		    }
-
 		    more = FALSE;
 		}
-
 	    }
-	}
+	}   /* end while (more) */
 
 	/* If we hit a 'break' or 'continue' statement in the lines just processed */
 	if (iteration_early_exit())
@@ -396,7 +422,8 @@ load_file(FILE *fp, char *name, int calltype)
     }
 
     /* pop state */
-    (void) lf_pop();		/* also closes file fp */
+    lf_pop();		/* also closes file fp */
+    multiplot_playback = playback_state_on_entry;
 }
 
 /* pop from load_file state stack
@@ -884,8 +911,13 @@ parse_dashtype(struct t_dashtype *dt)
 		int_error(c_token, "too many pattern elements");
 	    }
 	    dt->pattern[j++] = real_expression();	/* The solid portion */
+	    if (equals(c_token, ")") && (j == 1) && ((res=dt->pattern[j-1]) > 0)) {
+		/* this ugly test allows 'plot foo dashtype (k+1)' */
+		c_token++;
+		return res-1;
+	    }
 	    if (!equals(c_token++, ","))
-		int_error(c_token, "expecting comma");
+		int_error(c_token, "not a valid dashtype");
 	    dt->pattern[j++] = real_expression();	/* The empty portion */
 	    if (equals(c_token, ")"))
 		break;
@@ -961,9 +993,11 @@ parse_dashtype(struct t_dashtype *dt)
 }
 
 /*
- * destination_class tells us whether we are filling in a line style ('set style line'),
- * a persistent linetype ('set linetype') or an ad hoc set of properties for a single
- * use ('plot ... lc foo lw baz').
+ * destination_class tells the purpose of this call
+ *  LP_TYPE   - a persistent linetype ('set linetype')
+ *  LP_STYLE  - ('set style line')
+ *  LP_ADHOC  - properties for a single use ('plot ... lc foo lw baz').
+ *  LP_NOFILL - caller is expecting a line color, so ignore "fc" or "fillcolor"
  * allow_point controls whether we accept a point attribute in this lp_style.
  */
 int
@@ -1064,7 +1098,7 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 	if ((destination_class == LP_NOFILL || destination_class == LP_ADHOC)
 	&&  (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor"))
 	&&  (!almost_equals(c_token+1, "pal$ette"))
-	&&  (!almost_equals(c_token+1, "var$iable")) ) {
+	&&  (!almost_equals(c_token+1, "var$iable"))) {
 	    FPRINTF((stderr, "ignoring 'fc' request\n"));
 	    break;
 	}
@@ -1080,18 +1114,11 @@ lp_parse(struct lp_style_type *lp, lp_class destination_class, TBOOLEAN allow_po
 		c_token--;
 		parse_colorspec(&(newlp.pm3d_color), TC_RGB);
 	    } else if (almost_equals(c_token, "pal$ette")) {
-		/* The next word could be any of {z|cb|frac|<colormap-name>}.
-		 * Check first for a colormap name.
-		 */
-		udvt_entry *colormap = get_colormap(c_token+1);
-		if (colormap) {
-		    newlp.pm3d_color.type = TC_COLORMAP;
-		    newlp.colormap = colormap;
+		c_token--;
+		parse_colorspec(&(newlp.pm3d_color), TC_Z);
+		if (newlp.pm3d_color.type == TC_COLORMAP) {
+		    newlp.colormap = get_colormap(c_token++);
 		    set_colormap++;
-		    c_token += 2;
-		} else {
-		    c_token--;
-		    parse_colorspec(&(newlp.pm3d_color), TC_Z);
 		}
 	    } else if (equals(c_token,"bgnd") || equals(c_token,"background")) {
 		newlp.pm3d_color.type = TC_LT;
@@ -1454,7 +1481,16 @@ parse_colorspec(struct t_colorspec *tc, int options)
 	    tc->lt = parse_color_name();
 	}
     } else if (almost_equals(c_token,"pal$ette")) {
+	/* The next word could be any of {z|cb|frac|<colormap-name>}.
+	 * Check first for a colormap name.
+	 * Caveat: we only set the type here; the caller will have to
+	 * re-read the colormap name.
+	 */
 	c_token++;
+	if (get_colormap(c_token)) {
+	    tc->type = TC_COLORMAP;
+	    return;
+	}
 	if (equals(c_token,"z")) {
 	    /* The actual z value is not yet known, fill it in later */
 	    if (options >= TC_Z) {

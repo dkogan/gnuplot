@@ -5,7 +5,7 @@ dnl NB: Change version/patchlevel immediately below
 dnl     and also in PATCHLEVEL and src/version.c
 dnl
 
-AC_INIT(gnuplot, 6.0.3)
+AC_INIT(gnuplot, 6.0.6)
 
 AC_CONFIG_SRCDIR(src/graphics.c)
 AC_PREREQ([2.69])
@@ -133,13 +133,20 @@ if test "${with_amos}" != no ; then
       [AC_DEFINE([HAVE_AMOS], 1, [define if you have a library of Amos special functions])
       have_amoslibrary=yes]
   )
-  dnl The Amos routine cexint (Complex exponential integral) is not in the general
-  dnl collection of Bessel functions so it may or may not be present in the same
-  dnl library as the others.
-  AC_SEARCH_LIBS([cexint_], [amos openspecfun],
-      [AC_DEFINE([HAVE_CEXINT], 1, [define if you have Amos function cexint])
-      have_cexint=yes && LIBS="$LIBS -L/home/local/lib64"]
+  dnl The Amos routines cexint and zexint (Complex exponential integral) are not
+  dnl in the general collection of Bessel functions so may or may not be present
+  dnl in the same library as the others.
+  dnl Search first for zexint and if not found search again for cexint
+  AC_SEARCH_LIBS([zexint_], [amos openspecfun],
+      [AC_DEFINE([HAVE_ZEXINT], 1, [define if you have Amos function zexint])
+      have_zexint=yes]
   )
+  if test "$have_zexint" != yes; then
+    AC_SEARCH_LIBS([cexint_], [amos openspecfun],
+        [AC_DEFINE([HAVE_CEXINT], 1, [define if you have Amos function cexint])
+        have_cexint=yes]
+    )
+  fi
 fi
 
 dnl Various programs
@@ -152,7 +159,7 @@ AC_ARG_WITH(latex,[  --without-latex         disable installation of latex suppo
 if test "$with_latex" = yes; then
   AC_CHECK_PROGS(PLAINTEX, tex, no)
   AC_CHECK_PROGS(LATEX, latex latex2e, no)
-  AC_CHECK_PROGS(PDFLATEX, pdflatex, no)
+  AC_CHECK_PROGS(PDFLATEX, lualatex pdflatex, no)
   test "$PLAINTEX" = "no" -o "$LATEX" = no -o "$PDFLATEX" = "no" && with_latex="no"
 else
     PLAINTEX="no"
@@ -227,11 +234,12 @@ AC_CHECK_HEADERS(dirent.h errno.h float.h langinfo.h limits.h locale.h math.h \
   sys/bsdtypes.h sys/ioctl.h sys/param.h sys/select.h sys/socket.h \
   sys/stat.h sys/systeminfo.h sys/timeb.h sys/utsname.h \
   libc.h malloc.h poll.h sgtty.h termios.h values.h dirent.h \
-  inttypes.h \
+  inttypes.h stdckdint.h \
   dlfcn.h dl.h
 )
 
-AC_HEADER_STDBOOL
+dnl obsolete in c99
+dnl AC_HEADER_STDBOOL
 
 if test "$ac_cv_header_sys_stat_h" = yes; then
   AC_HEADER_STAT
@@ -927,6 +935,7 @@ AC_ARG_WITH(metapost,dnl
 AS_IF([test "x${with_metapost}" = "xyes"],
   AC_DEFINE(HAVE_METAPOST,1,
           [ Define to include support for metapost terminal ],))
+AM_CONDITIONAL(DOC_METAPOST, test "x${with_metapost}" = "xyes")
 
 dnl ReGIS terminal
 AC_ARG_WITH(regis,dnl
@@ -1099,6 +1108,8 @@ if test "${enable_qt}" = yes ; then
         CXXFLAGS="$CXXFLAGS -fPIC"
         AC_MSG_RESULT([The Qt terminal will use Qt5.])
         QTVER="5"
+      else
+        enable_qt_ok=no
       fi
     fi 
   fi
@@ -1451,12 +1462,14 @@ fi
 if test "$have_amoslibrary" = yes; then
   AC_MSG_RESULT([  Complex Airy and Bessel functions:               yes])
 else
-  AC_MSG_RESULT([  Complex Airy and Bessel functions:               no (requires libopenspec or libamos])
+  AC_MSG_RESULT([  Complex Airy and Bessel functions:               no (requires libopenspec or libamos)])
 fi
-if test "$have_cexint" = yes; then
+if test "$have_zexint" = yes; then
+  AC_MSG_RESULT([  Complex exponential integral zexint (libamos):   yes])
+elif test "$have_cexint" = yes; then
   AC_MSG_RESULT([  Complex exponential integral cexint (libamos):   yes])
 else
-  AC_MSG_RESULT([  Complex exponential integral cexint (libamos):   no])
+  AC_MSG_RESULT([  Complex exponential integral (libamos):          no])
 fi
 
 if test "$have_external_functions" = yes; then

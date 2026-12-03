@@ -61,7 +61,6 @@ static void save_key(FILE *);
 static void save_tics(FILE *, struct axis *);
 static void save_mtics(FILE *, struct axis *);
 static void save_zeroaxis(FILE *,AXIS_INDEX);
-static void save_set_all(FILE *);
 static void save_justification(int just, FILE *fp);
 static void save_pointstyle(FILE *fp, lp_style_type *lp);
 static void save_contours(FILE *fp);
@@ -115,7 +114,7 @@ save_all(FILE *fp)
 	if (last_plot_was_multiplot) {
 	    char **line;
 	    fprintf(fp, "## Last plot was a multiplot\n");
-	    line = get_datablock("$GPVAL_LAST_MULTIPLOT");
+	    line = get_datablock("$GPVAL_LAST_MULTIPLOT")->data;
 	    while (line && *line) {
 		fprintf(fp, "%s\n", *line);
 		line++;
@@ -135,7 +134,7 @@ save_datablocks(FILE *fp)
     while (udv) {
 	if ((udv->udv_value.type == DATABLOCK)
 	&&  (strncmp(udv->udv_name, "$GPVAL", 6) != 0)) {
-	    char **line = udv->udv_value.v.data_array;
+	    char **line = udv->udv_value.v.blockdata->data;
 	    fprintf(fp, "%s << EOD\n", udv->udv_name);
 	    while (line && *line) {
 		fprintf(fp, "%s\n", *line);
@@ -184,6 +183,7 @@ save_variables__sub(FILE *fp)
 		 && strncmp(udv->udv_name,"MOUSE_",6)
 		 && strncmp(udv->udv_name,"$",1)
 		 && (strncmp(udv->udv_name,"ARG",3) || (strlen(udv->udv_name) != 4))
+		 && strncmp(udv->udv_name,"Inf",4)
 		 && strncmp(udv->udv_name,"NaN",4)) {
 		    fprintf(fp, "%s = ", udv->udv_name);
 		    disp_value(fp, &(udv->udv_value), TRUE);
@@ -268,8 +268,8 @@ void
 save_axis_label_or_title(FILE *fp, char *name, char *suffix,
 			struct text_label *label, TBOOLEAN savejust)
 {
-    fprintf(fp, "set %s%s \"%s\" ",
-	    name, suffix, label->text ? conv_text(label->text) : "");
+    if (label->text)
+	fprintf(fp, "set %s%s \"%s\" ", name, suffix, conv_text(label->text));
     fprintf(fp, "\nset %s%s ", name, suffix);
     save_position(fp, &(label->offset), 3, TRUE);
     fprintf(fp, " font \"%s\"", label->font ? conv_text(label->font) : "");
@@ -290,6 +290,8 @@ save_axis_label_or_title(FILE *fp, char *name, char *suffix,
 	    fprintf(fp,"bs %d ",label->boxed);
     }
     fprintf(fp, "%s\n", (label->noenhanced) ? " noenhanced" : "");
+    if (!label->text)
+	fprintf(fp, "unset %s%s\n", name, suffix);
 }
 
 static void
@@ -308,7 +310,7 @@ save_justification(int just, FILE *fp)
     }
 }
 
-static void
+void
 save_set_all(FILE *fp)
 {
     struct text_label *this_label;
@@ -627,8 +629,15 @@ set encoding %s\n\
     if (!numeric_locale && !decimalsign)
 	fprintf(fp, "unset decimalsign\n");
 
-    fprintf(fp, "%sset micro\n", use_micro ? "" : "un");
     fprintf(fp, "%sset minussign\n", use_minus_sign ? "" : "un");
+    if (use_micro && micro_user)
+	fprintf(fp, "set micro \"%s\"\n", micro_user);
+    else
+	fprintf(fp, "%sset micro\n", use_micro ? "" : "un");
+    if (imaginary_user)
+	fprintf(fp, "set imaginary_i \"%s\"\n", imaginary_user);
+    else
+	fprintf(fp, "set imaginary_i\n");
 
     fputs("set view ", fp);
     if (splot_map == TRUE)
@@ -1516,6 +1525,8 @@ save_link(FILE *fp, AXIS *this_axis)
 	    fprintf(fp, "inverse %s ", this_axis->linked_to_primary->link_udf->definition);
 	fputs("\n", fp);
     }
+    if (this_axis->forced_log_link)
+	fprintf(fp, "set link %s # forced log link\n", axis_name(this_axis->index));
 }
 
 void
@@ -2013,6 +2024,16 @@ void
 save_contourfill(FILE *fp)
 {
     fprintf(fp, "set contourfill ");
+    if (contourfill.mode == CFILL_LIST) {
+	fprintf(fp, "defined ");
+	for (int i = 0; i < contourfill.nslices; i++) {
+	    fprintf(fp, "[%.2g:%.2g] \"0x%06x\"",
+			contourfill.slices[i].zlow, contourfill.slices[i].zhigh,
+			contourfill.slices[i].color.lt);
+	    fprintf(fp, (i == contourfill.nslices-1) ? "\n" : ", ");
+	}
+	return;
+    }
     if (contourfill.mode == CFILL_AUTO)
 	fprintf(fp, "auto %d\n", contourfill.nslices);
     else if (contourfill.mode == CFILL_ZTICS)

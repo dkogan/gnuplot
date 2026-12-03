@@ -58,6 +58,7 @@ static RETSIGTYPE fpe(int an_int);
 /* Global variables exported by this module */
 struct udvt_entry udv_pi = { NULL, "pi", {INTGR, {0} } };
 struct udvt_entry *udv_I;
+struct udvt_entry *udv_Inf;
 struct udvt_entry *udv_NaN;
 /* first in linked list */
 struct udvt_entry *first_udv = &udv_pi;
@@ -103,6 +104,7 @@ const struct ft_entry ft[] =
     {"call",  f_call},
     {"calln",  f_calln},
     {"sum", f_sum},
+    {"prod", f_prod},
     {"lnot",  f_lnot},
     {"bnot",  f_bnot},
     {"uminus",  f_uminus},
@@ -227,8 +229,8 @@ const struct ft_entry ft[] =
     {"Hankel1", f_Hankel1},	/* Amos version from libopenspecfun */
     {"Hankel2", f_Hankel2},	/* Amos version from libopenspecfun */
 #endif
-#ifdef HAVE_CEXINT
-    {"expint",  f_amos_cexint},	/* Amos algorithm 683 from libamos */
+#if defined(HAVE_ZEXINT) || defined(HAVE_CEXINT)
+    {"expint",  f_amos_expint},	/* Amos algorithm 683 from libamos */
 #else
     {"expint",  f_expint},	/* Jim Van Zandt, 20101010 */
 #endif
@@ -816,7 +818,7 @@ free_action_entry(struct at_entry *a)
     if ( a->index == PUSHC || a->index == DOLLARS )
 	gpfree_string(&(a->arg.v_arg));
     /* a summation contains its own action table wrapped in a private udf */
-    if (a->index == SUM) {
+    if (a->index == SUM || a->index == PROD) {
 	real_free_at(a->arg.udf_arg->at);
 	free(a->arg.udf_arg);
     }
@@ -1155,8 +1157,9 @@ update_gpval_variables(int context)
 
 	fill_gpval_string("GPVAL_ENCODING", encoding_names[encoding]);
 
-	/* Permanent copy of user-clobberable variables pi and NaN */
+	/* Permanent copy of user-clobberable variables pi, Inf, and NaN */
 	fill_gpval_float("GPVAL_pi", M_PI);
+	fill_gpval_float("GPVAL_Inf", INFINITY);
 	fill_gpval_float("GPVAL_NaN", not_a_number());
 
 	/* System information */
@@ -1228,6 +1231,12 @@ fill_gpval_sysinfo()
        break;
     case PROCESSOR_ARCHITECTURE_AMD64:
         fill_gpval_string("GPVAL_MACHINE", "x86_64");
+        break;
+    case PROCESSOR_ARCHITECTURE_ARM:
+        fill_gpval_string("GPVAL_MACHINE", "arm");
+        break;
+    case PROCESSOR_ARCHITECTURE_ARM64:
+        fill_gpval_string("GPVAL_MACHINE", "arm64");
         break;
     default:
         fill_gpval_string("GPVAL_MACHINE", "unknown");

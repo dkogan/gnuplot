@@ -623,7 +623,7 @@ void wxtFrame::OnExport( wxCommandEvent& WXUNUSED( event ) )
 
 		RECT rect;
 		rect.left = rect.top = 0;
-		unsigned dpi = GetDPI();
+		unsigned dpi = ::GetDPI();
 		rect.right  = MulDiv(panel->plot.device_xmax, dpi, 10);
 		rect.bottom = MulDiv(panel->plot.device_ymax, dpi, 10);
 		HDC hmf = CreateEnhMetaFileW(NULL, fullpathFilename.wc_str(), &rect, NULL);
@@ -693,7 +693,7 @@ void wxtFrame::OnPrint( wxCommandEvent& WXUNUSED( event ) )
 		wxSize ppi = wxdc->GetPPI();
 		unsigned dpi = 96;
 #ifdef _WIN32
-		dpi = GetDPI();
+		dpi = ::GetDPI();
 #endif
 		double scaleX = ppi.GetWidth() / (double) dpi;
 		double scaleY = ppi.GetHeight() / (double) dpi;
@@ -1010,6 +1010,14 @@ void wxtPanel::Draw()
 	wxBufferedDC buffered_dc(&dc, wxSize(plot.device_xmax, plot.device_ymax));
 	wxRegion region(0, 0, plot.device_xmax, plot.device_ymax);
 	DrawToDC(buffered_dc, region);
+#ifdef GDK_WINDOWING_WAYLAND
+	/* Refresh() is necessary with the gdk wayland backend (as opposed to x11).
+	 * Unfortunately this call is not sufficient to force drawing of temporary
+	 * elements such as the zoom box.
+	 */
+	if (wxGetDisplayInfo().type == wxDisplayWayland)
+		Refresh();
+#endif
 }
 
 /* copy the plot to the panel, draw zoombow and ruler needed */
@@ -1075,9 +1083,17 @@ void wxtPanel::DrawToDC(wxDC &dc, wxRegion &region)
 		dc.DrawLine( mouse_x, zoom_y1, mouse_x, mouse_y );
 		dc.DrawLine( mouse_x, mouse_y, zoom_x1, mouse_y );
 		dc.DrawLine( zoom_x1, mouse_y, zoom_x1, zoom_y1 );
+
+#ifdef HAVE_GTK
+		/* GTK does not support wxAND */
+		dc.SetPen( *wxTRANSPARENT_PEN );
+		dc.SetBrush( wxBrush( wxT("LIGHT BLUE"), wxBRUSHSTYLE_CROSSDIAG_HATCH ) );
+#else
 		dc.SetPen( *wxTRANSPARENT_PEN );
 		dc.SetBrush( wxBrush( wxT("LIGHT BLUE"), wxBRUSHSTYLE_SOLID ) );
 		dc.SetLogicalFunction( wxAND );
+#endif /* HAVE_GTK */
+
 		dc.DrawRectangle( zoom_x1, zoom_y1, mouse_x -zoom_x1, mouse_y -zoom_y1);
 		dc.SetLogicalFunction( wxCOPY );
 
@@ -1095,8 +1111,15 @@ void wxtPanel::DrawToDC(wxDC &dc, wxRegion &region)
 		dc.DrawText( zoom_string2.AfterFirst(wxT('\r')),
 			mouse_x, mouse_y);
 
-		/* if we have to redraw the zoombox, it is with another size,
-		 * so it will be issued later and we can disable it now */
+		/* If we have to redraw the zoombox, it is with another size,
+		 * so it will be issued later and we can disable it now.
+		 * This does not work under wayland, which requires a refresh every time.
+		 */
+#ifdef GDK_WINDOWING_WAYLAND
+		if (wxGetDisplayInfo().type == wxDisplayWayland) {
+			return;
+		} else
+#endif
 		wxt_zoombox = false;
 	}
 
@@ -1121,6 +1144,7 @@ void wxtPanel::DrawToDC(wxDC &dc, wxRegion &region)
 		dc.SetLogicalFunction( wxCOPY );
 	}
 #endif /*USE_MOUSE*/
+
 }
 
 /* avoid flickering under win32 */
@@ -2702,9 +2726,7 @@ void wxt_set_cursor(int c, int x, int y)
 		wxt_current_panel->SetCursor(wxt_cursor_cross);
 		break;
 	}
-
 }
-
 
 /* Draw a ruler (crosshairs) centered at the
  * indicated screen coordinates.  If x<0, switch ruler off. */
@@ -2771,7 +2793,10 @@ void wxt_modify_plots(unsigned int ops, int plotno)
 			wxt_key_boxes[i].hidden = TRUE;
 		}
 	}
-	wxt_current_panel->wxt_cairo_refresh();
+	// Suppressing the refresh reduces flicker during animation but may be
+	// counterproductive in the single-frame case
+	if (!in_multiplot)
+	    wxt_current_panel->wxt_cairo_refresh();
 	// Empirically, without this Update() the plots are toggled correctly but the
 	// change may not show on the screen until a mouse or other event next arrives
 	wxt_current_panel->Update();

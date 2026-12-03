@@ -35,7 +35,6 @@
 #include "command.h"
 #include "graph3d.h" /* for map3d_position_r() */
 #include "graphics.h"
-#include "multiplot.h" /* for multiplot_auto() */
 #include "plot3d.h" /* For is_plot_with_palette() */
 #include "axis.h" /* For CB_AXIS */
 
@@ -62,9 +61,6 @@ BoundingBox plot_bounds;
 
 /* The bounding box for 3D plots prior to applying view transformations */
 BoundingBox page_bounds;
-
-/* The region within a multiplot belonging to the current plot */
-BoundingBox active_bounds;
 
 /* The bounding box for the entire drawable area  of current terminal */
 BoundingBox canvas;
@@ -220,6 +216,9 @@ int current_x11_windowid = 0;
 
 textbox_style textbox_opts[NUM_TEXTBOX_STYLES];
 
+/* Some commands modify their behavior if a "reset" has been done */
+TBOOLEAN reset_since_last_plot = TRUE;
+
 /*
  * Image data or pm3d quadrangles can be masked by first loading a set
  * of masking polygons via dummy plotting style "with mask".
@@ -227,6 +226,8 @@ textbox_style textbox_opts[NUM_TEXTBOX_STYLES];
 struct iso_curve *mask_2Dpolygon_set = NULL;
 struct iso_curve *mask_3Dpolygon_set = NULL;
 static TBOOLEAN interior(double x, double y, struct coordinate *mask, int nv);
+
+/* local prototypes */
 
 /*****************************************************************/
 /* Routines that deal with global objects defined in this module */
@@ -1102,13 +1103,11 @@ do_timelabel(int x, int y)
 {
     struct text_label temp = timelabel;
     char str[MAX_LINE_LEN+1];
-    time_t now;
 
     if (timelabel.rotate == 0 && !timelabel_bottom)
 	y -= term->v_char;
 
-    time(&now);
-    strftime(str, MAX_LINE_LEN, timelabel.text, localtime(&now));
+    strftime(str, MAX_LINE_LEN, timelabel.text, gp_now_tm());
     temp.text = str;
 
     write_label(x, y, &temp);
@@ -1265,26 +1264,4 @@ construct_2D_mask_set( struct coordinate *points, int p_count )
 	if (polygon < end_of_list)
 	    polygon++;
     }
-}
-
-/* Calculate the region on the canvas used by the current plot.
- * This can be saved to guide subsequent mousing.
- */
-void
-update_active_region(void)
-{
-    if (in_multiplot && multiplot_auto()) {
-	active_bounds.xleft = plot_bounds.xleft;
-	active_bounds.xright = plot_bounds.xright;
-	active_bounds.ybot = plot_bounds.ybot;
-	active_bounds.ytop = plot_bounds.ytop;
-    } else {
-	active_bounds.xleft = term->xmax * xoffset;
-	active_bounds.xright = term->xmax * (xoffset + xsize);
-	active_bounds.ybot = term->ymax * yoffset;
-	active_bounds.ytop = term->ymax * (yoffset + ysize);
-    }
-    FPRINTF((stderr, "active region: %d %d %d %d\n",
-	    active_bounds.xleft, active_bounds.xright,
-	    active_bounds.ybot, active_bounds.ytop));
 }

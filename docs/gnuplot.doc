@@ -20,9 +20,9 @@ C
 ^  James R. Van Zandt, Alex Woo, Johannes Zellner<br>
 ^</p>
 ^<p align="center">  Copyright (C) 1986 - 1993, 1998 - 2004   Thomas Williams, Colin Kelley<br>
-^     Copyright (C) 2004 - 2024 various authors</p>
+^     Copyright (C) 2004 - 2025 various authors</p>
 ^<p align="center">   Mailing list for comments: <tt>gnuplot-info@lists.sourceforge.net</tt><br>
-^   Gnuplot <a href="http://gnuplot.info"> home page </a><br>
+^   Gnuplot <a href="http://www.gnuplot.info"> home page </a><br>
 ^      Issue trackers: &nbsp;
 ^<a href="https://sourceforge.net/p/gnuplot/bugs"> bugs </a> &nbsp;&nbsp;
 ^<a href="https://sourceforge.net/p/gnuplot/feature-requests"> feature requests </a>
@@ -32,7 +32,7 @@ C
 ?copyright
 ?license
      Copyright (C) 1986 - 1993, 1998, 2004, 2007  Thomas Williams, Colin Kelley
-     Copyright (C) 2004-2024  various authors
+     Copyright (C) 2004-2025  various authors
 
  Permission to use, copy, and distribute this software and its
  documentation for any purpose with or without fee is hereby granted,
@@ -103,13 +103,12 @@ C
        set title "My First Plot";  plot 'data';  print "all done!"
 
  Commands may extend over several input lines by ending each line but the last
- with a backslash (\).  The backslash must be the _last_ character on each
- line.  The effect is as if the backslash and newline were not there.  That
- is, no white space is implied, nor is a comment terminated.  Therefore,
- commenting out a continued line comments out the entire command
- (see `comments`).  But note that if an error occurs somewhere on a multi-line
- command, the parser may not be able to locate precisely where the error is
- and in that case will not necessarily point to the correct line.
+ with a backslash (\).  The backslash must be the last non-whitespace character
+ on each line.  The effect is as if the backslash and newline were not there.
+ A backslash does not terminate a comment. Therefore commenting out a continued
+ line comments out the entire command (see `comments`). Note that if an error
+ occurs from a multi-line command, the line number reported in the error
+ message may correspond to the initial line.
 
  In this document, curly braces ({}) denote optional arguments and a vertical
  bar (|) separates mutually exclusive choices.  `Gnuplot` keywords or `help`
@@ -118,9 +117,6 @@ C
  value of the token will be taken for optional arguments if the token is
  omitted, but these cases are not always denoted with braces around the angle
  brackets.
-
- For built-in help on any topic, type `help` followed by the name of the topic
- or `help ?` to get a menu of available topics.
 
  A large set of demo plots is available on the web page
 ^ <a href="http://www.gnuplot.info/demo/">
@@ -142,6 +138,10 @@ C
 
  In sessions with an interactive plot window you can hit 'h' anywhere on the
  plot for help about `hotkeys` and `mousing` features.
+
+ For built-in help on any topic, type `help` followed by the name of the topic
+ or `help ?` to get a menu of available topics.
+
 2 Seeking-assistance / Bugs
 ?help-desk
 ?faq
@@ -402,6 +402,8 @@ D viridis 1
 ## See `join`.
 #b `stats <non-existent file>` yields a testable value. See `stats test`.
 #b `stats $vgrid` finds min/max/mean/stddev of voxels in grid
+#b New numerical operation "prod" (cumulative product). See `product`.
+## Example:     N! == prod [i=1:N] i
 #end
 
 3 Program control flow
@@ -423,38 +425,75 @@ D viridis 1
 
 3 Multiplots
 ?new multiplots
- Commands executed during initial creation of a multiplot are now stored in a
- datablock $GPVAL_LAST_MULTIPLOT.  They can be replayed by the new command
- `remultiplot`.  Certain saved commands that would be problematic during replay
- are not reexecuted.  Note that the regenerated multiplot may not exactly
- match the original if graphics settings (axis ranges, logscale, etc)
- have changed in the interim.
-
- The following sequence of commands will save both the original graphics state
- and the multiplot commands to a script file that can be reloaded later.
-
-      save "my_multiplot.gp"
-      set multiplot
-      ... various commands to generate the component plots ...
-      unset multiplot
-      set print "my_multiplot.gp" append
-      print $GPVAL_LAST_MULTIPLOT
-      unset print
-
+ The multiplot mechanism is used to combine the output of several plot or splot
+ commands into a single page or screen view.  This mechanism has been reworked
+ extensively in gnuplot 6.  Starting with version 6.0.5 interactive mousing is
+ possible in each panel of the combined view and the full multiplot can be
+ replotted using either the existing `replot` command or the new `remultiplot`
+ command. Multiplot mode is initiated by the command `set multiplot` and
+ continues until a closing `unset multiplot`.
 #start
-#b The `replot` command will check to see if the most recent plot command
-## was part of a completed multiplot.  If so, it will execute `remultiplot`
-## instead of reexecuting that single plot command.
-#b EXPERIMENTAL. Replot requests generated by window events, mouse events,
-## or hot keys in a displayed multiplot will call `remultiplot` if appropriate.
-## This means, for example, that you can now resize a multiplot displayed on
-## the screen. However the mouse coordinate readout and thus zoom/pan operations
-## are still based solely on the axis settings for the final component plot,
-## as was the case in earlier gnuplot versions.  Because the commands stored
-## in $GPVAL_LAST_MULTIPLOT may not be sufficient to recreate the appropriate
-## graphics settings for each component plot, mousing in a multiplot may not
-## act as you would like.  This will be improved in the future.
+#b The `set multiplot` command saves the current graphics state into a new
+## datablock $GPVAL_PRE_MULTIPLOT and begins to record subsequent commands
+## in a new datablock $GPVAL_LAST_MULTIPLOT.
+#b Each `plot` or `splot` command creates a new panel within the multiplot.
+## The position, size, axis ranges, and various other properties of each panel
+## are saved for later use.
+#b After `unset multiplot` the two command datablocks and the per-panel data
+## are complete.  Their content is not affected by subsequent gnuplot commands.
+## At this point in an interactive session the full multiplot is showing on
+## the screen. Mouse tracking uses the saved data to report appropriate
+## coordinates and view angles for each panel if possible.
+#b The `replot` command will re-execute the commands in $GPVAL_LAST_MULTIPLOT.
+## It does `not` attempt to recreate the original graphics state, so the
+## result may not exactly replicate the original figure.  This is similar to
+## using `replot` for a single plot in that you can deliberately change for
+## example the fill style or starting axis ranges before issuing the `replot`
+## command and the new settings will affect the redrawn figure.
+#b The `remultiplot` command is different.  It first recreates the original
+## graphics state by loading the commands saved in $GPVAL_PRE_MULTIPLOT.
+## It then re-executes the saved multiplot commands.  This allows you to
+## reproduce the original figure, perhaps for output to a different terminal.
+## Unlike `replot`, any changes to the graphics settings made between the
+## original multiplot and the remultiplot will probably be lost.
+#b If neither `replot` nor `remultiplot` is exactly suited to your use,
+## a customized sequence of commands can be used as shown below.
 #end
+
+    load $GPVAL_PRE_MULTIPLOT    # restore original graphics settings
+    set style fill transparent   # change just one setting
+    load #GPVAL_LAST_MULTIPLOT   # re-execute the multiplot commands
+
+ [EXPERIMENTAL] Details may change.  At this time several limitations apply.
+ 
+#start
+#b Certain saved commands that would be problematic during replay
+## are not reexecuted.  These include `reset`, `pause`, and the definition
+## of new data blocks.
+#b The saved per-panel data is not sufficient to interpret linked or non-linear
+## axis mappings. The plot should display correctly but mouse tracking
+## is limited to the primary (linear) axis of the paired axes.
+#b Mouse interaction tracks a maximum of 16 panels in a single multiplot.
+## If the multiplot contains more than 16 panels the additional panels will
+## display correctly but are not mouseable.
+## This limit may be removed in the future.
+#b Toggle plot on/off from the command line does not work for plots
+## in a multiplot.
+#b The commands "set terminal" and "set output" are not accepted
+## inside a multiplot.
+#b Inline data from a plot command using '-' as an input file is not saved,
+## so replotting or mousing will fail. To plot and save inline data,
+## place the data in a named datablock. Example below.
+#end
+
+      $DATA << EOD
+      1 2 3
+      4 5 6
+      EOD
+      set multiplot
+        plot $DATA using 1:2 with points pt 5
+        plot $DATA using 1:3 with points pt 6
+      unset multiplot
 
 3 New terminals and terminal options
 ?new terminals
@@ -624,9 +663,8 @@ D epi_data 1
 ## current line width.  Some other terminals already did this.
 #b Plot styles that draw error bars place a gap at the position of the data
 ## point.  The size of the gap is controlled by `set pointintervalbox`. 
-#b Multiplots can now be redrawn or rescaled (see `new multiplots`).
-## Because of this it is no longer possible to read in-line data from
-## pseudofile '-'.  Use a data block instead.
+#b It is no longer possible to read in-line data from pseudofile '-' while
+## inside a multiplot.  Use a data block instead (see `new multiplots`).
 #end
 
 3 Deprecated syntax
@@ -673,8 +711,8 @@ D epi_data 1
  The `gnuplot` distribution contains a collection of examples in the `demo`
  directory. You can browse on-line versions of these examples produced by the
  png, svg, and canvas terminals at
-^ <a href="http://gnuplot.info/demos/">
-   http://gnuplot.info/demos
+^ <a href="http://www.gnuplot.info/demos/">
+   http://www.gnuplot.info/demos
 ^ </a>
  The commands that produced each demo plot are shown next to the plot, and
  the corresponding gnuplot script can be downloaded to serve as a model for
@@ -878,6 +916,12 @@ D epi_data 1
 ^<tr>    <td><tt>^R</tt></td>    <td>starts a backward-search.</td></tr>
 ^</tbody>
 ^</table>
+
+ When a command line to gnuplot is first read, i.e. before it is interpreted
+ or executed, two forms of lexical substitution are performed. Text to be
+ replaced is either placed in backquotes or preceded by @.
+ See `substitution`.
+
 2 Comments
 ?comments
  The comment character `#` may appear almost anywhere in a command line, and
@@ -1112,15 +1156,22 @@ C  need @ in table, so end and restart the table !
 ?escape sequences
 ?enhanced text escape sequences
 ?unicode
- The backslash character \ is used to escape single byte character codes or
- Unicode entry points.
+ The backslash character \ introduces an escape sequence representing a single
+ character.
 
- The form \ooo (where ooo is a 3 character octal value) can be used to index a
- known character code in a specific font encoding.  For example the Adobe Symbol
- font uses a custom encoding in which octal 245 represents the infinity symbol.
+ The form \X, where X is any single character, is handled differently in single-
+ and double- quoted strings.  See `quotes`. The "\X" is used verbatim in
+ single-quoted non-enhanced text. In double-quoted text "\X" becomes "X"
+ except for the special cases \n (newline) \r (return) and \t (tab).
+
+ The form \ooo, where ooo is a 3 digit octal value, can be used to index a
+ known character code in a specific font encoding.  This is mostly useful for
+ the PostScript terminal because it cannot easily handle UTF-8 encoding.
+ For example, PostScript output historically relied on the Adobe Symbol font,
+ which uses a custom encoding in which octal 245 represents the infinity symbol.
  You could embed this in an enhanced text string by giving the font name and the
- character code "{/Symbol \245}".  This is mostly useful for the PostScript
- terminal, which cannot easily handle UTF-8 encoding.
+ character code "{/Symbol \245}".  This mechanism may also remain useful to
+ access characters in non-UTF8 fonts or locales.
 
  You can specify a character by its Unicode code point as \U+hhhh, where hhhh
  is the 4 or 5 character hexadecimal code point. For example the code point for
@@ -1129,10 +1180,27 @@ C  need @ in table, so end and restart the table !
  is not needed for printable special characters since they are handled in a
  text string like any other character. However it is useful for combining forms
  or supplemental diacritical marks (e.g. an arrow over a letter to represent
- a vector).  See `set encoding`, `utf8`, and the
-^ <a href="http://www.gnuplot.info/demo_5.4/unicode.html">
+ a vector).  See `utf8`, `string encoding`, and the
+^ <a href="http://www.gnuplot.info/demo/unicode.html">
  online unicode demo.
 ^ </a>
+
+ Since Unicode codepoints may consist of either 4 or 5 characters, the syntax
+ would become ambiguous if a 4 character escape were immediately followed by
+ another character than might be misinterpreted as being part of a 5 digit code.
+ In such a case you must separate the escape sequence from the next character.
+      Example:  Create a label "α1 + α2"
+      enhanced text:      set label "{\U+03B1}1 + {\U+03B1}2"   enhanced
+      non-enhanced text:  set label "\U+03B1\1 + \U+03B1\2"   noenhanced
+
+ Note that Unicode escape sequences are stored in a string without
+ interpretation.  The escape sequence is replaced by the character it represents
+ when the string is printed or evaluated during substring processing.
+ Thus after defining a string S = "A + \U+03A3 B", S[5:5] evaluates to "Σ"
+ rather than "\", but (S eq S[1:*]) evaluates to FALSE because S holds the
+ unprocessed escape sequence while evaluation of S[1:*] replaces the escape
+ sequence with the UTF-8 byte sequence for Σ.
+ Both will display as "A + Σ B" when used in a plot.
 
 2 Environment
 ?environment
@@ -1180,6 +1248,15 @@ C  need @ in table, so end and restart the table !
  built-in copy of those files or a default hardcoded path. You can use this
  variable to have the postscript terminal use custom prologue files rather
  than the default prologue files. See `postscript prologue`.
+
+ SOURCE_DATE_EPOCH, if set to a decimal number of seconds since the epoch,
+ is used in place of the current time wherever gnuplot stamps a date into
+ the output it generates: the creation date written by the postscript,
+ pdfcairo, metapost and ConTeXt terminals, the label drawn by
+ `set timestamp`, and the header of the fit log.  The date is then reported
+ in UTC rather than in the local timezone.  This makes it possible to
+ reproduce the output of a plot byte for byte at a later time; see
+ https://reproducible-builds.org/specs/source-date-epoch/
 2 Expressions
 ?expressions
 ?division
@@ -1966,7 +2043,7 @@ C 4 zeta
 ?expressions functions erfi
 ?erfi
 %erfi(x)@real@imaginary error function erfi(x) = -i * erf(ix)
-#erfi(x)&real&~&imaginary error function $erf(x) = -i * erf(ix)$ \\
+#erfi(x)&real&~&imaginary error function $erfi(x) = -i * erf(ix)$ \\
  Imaginary error function erfi(x) = -i * erf(ix)
  Requires external library libcerf.
 ??
@@ -2041,8 +2118,8 @@ C 4 FresnelS
 %_
 4 gprintf
 ?expressions functions gprintf
-#gprintf("format",x,...) & any & string result from applying gnuplot's format parser \\
-%gprintf("format",x,...)@any@string result from applying gnuplot's format parser
+#gprintf("format",x) & any & string result from applying gnuplot's format parser \\
+%gprintf("format",x)@any@string result from applying gnuplot's format parser
  `gprintf("format",x)` applies gnuplot's own format specifiers to the single
  variable x and returns the resulting string. If you want standard C-language
  format specifiers, you must instead use `sprintf("format",x)`.
@@ -2302,7 +2379,7 @@ C 4 weekdata_cdc
 #palette(z) & real & 24 bit RGB palette color mapped to z. \\
 %palette(z)@real@24 bit RGB palette color mapped to z.
  `palette(z)` returns the 24 bit RGB representation of the palette color
-  mapped to z given the current extremes of cbrange.
+ mapped to z given the current extremes of cbrange.
 4 rgbcolor
 ?expressions functions rgbcolor
 ?rgbcolor
@@ -3214,10 +3291,17 @@ C ... and restart the table:
        plot 'file' using 1:( $4<0 ? 1/0 : ($2+$3)/2 )
 
  For an explanation of the `using` syntax, please see `plot datafile using`.
-3 summation
+3 summation and cumulative product
 ?expressions operators summation
 ?operators summation
 ?summation
+?expressions operators prod
+?operators prod
+?product
+ Gnuplot provides operators for iterative sum (Σ) and iterative product (Π).
+
+#TeX \hspace{2 cm} $\sum_{i=min}^{max} f(i)$ ~~~and~~~ $\prod_{i=min}^{max} f(i)$
+
  A summation expression has the form
        sum [<var> = <start> : <end>] <expression>
  <var> is treated as an integer variable that takes on successive integral
@@ -3234,6 +3318,15 @@ C ... and restart the table:
  their value cannot be changed dynamically as a side-effect of carrying
  out the summation. If <end> is less than <start> then the value of the
  summation is zero.
+
+ The equivalent expression for an iterative product has the form
+       prod [<var> = <start> : <end>] <expression>
+ Thus
+       N! == prod [i=1:N] i
+
+ If <end> is less than <start> then no iteration is performed and 
+ the value is returned as 1.0.
+
 3 Gnuplot-defined variables
 ?expressions gnuplot-defined
 ?gnuplot-defined
@@ -3280,6 +3373,9 @@ C ... and restart the table:
 ?user-defined variables
 ?user-defined
 ?variables
+?Inf
+?NaN
+?pi
  New user-defined variables and functions of one through twelve variables may
  be declared and used anywhere, including on the `plot` command itself.
 
@@ -3314,12 +3410,13 @@ C ... and restart the table:
 
 =NaN
 =pi
- Note that the variables `pi` (3.14159...) and `NaN` (IEEE "Not a Number") are
- already defined.  You can redefine these to something else if you really need
- to. The original values can be recovered by setting:
+=Inf
+ Variables `pi` (3.14159...), `Inf` (INFINITY), and `NaN` (IEEE "Not a Number")
+ are defined at program entry.  You can redefine these to something else if you
+ really need to. The original values can be recovered by `reset session` or by
+ setting:
 
-       NaN = GPVAL_NaN
-       pi  = GPVAL_pi
+       pi  = GPVAL_pi;  Inf = GPVAL_Inf;  NaN = GPVAL_NaN
 
  Other variables may be defined under various gnuplot operations like mousing in
  interactive terminals or fitting; see `gnuplot-defined variables` for details.
@@ -3471,9 +3568,9 @@ C ... and restart the table:
       set term pdfcairo font "Times-New-Roman,12"
 
 3 gd (png, gif, jpeg, sixel terminals)
-?gd
-?fonts gd
+?fonts libgd
 =fonts
+=libgd
 =png
 =jpeg
 =gif
@@ -3590,6 +3687,14 @@ C ... and restart the table:
  Data block names must begin with a $ character, which distinguishes them from
  other types of persistent variables.  The end-of-data delimiter (EOD in the
  example) may be any sequence of alphanumeric characters.
+
+ A data block acts like an array of strings.  Any single line can be accessed
+ or replaced.  For example to replace the first line of an existing data block
+ with a comment
+      $Mydata[1] = "# Last plotted " . time("%d-%m-%Y %H:%M:%S")
+
+ A data block definition cannot be placed inside the bracketed clause of an
+ iteration or an if/else/while condition.
 
  For a parallel mechanism that stores executable commands rather than data in
  a named block, see `function blocks`.
@@ -3909,7 +4014,20 @@ Ffigure_newsyntax
 =bgnd
 =background
 =black
- A few special (non-numerical) linetypes are recognized.
+ Two special numerical linetypes are worth mentioning. These cannot be modified
+ by "set linetype".
+
+ Linetype 0 is a terminal-dependent linetype used by the program as the default
+ for axis lines (see "zeroaxis") and grid lines (see "set grid").
+ It is always a dotted line if the terminal supports this.  For terminals that
+ do not support a separate dashtype property this may be the only way to get a
+ dotted line.
+
+ Linetype -1 is the basic linetype.  It corresponds to a solid line with
+ width 1.0 in foreground color (normally black).  The program uses this as the
+ default for many plot elements (plot borders, label text, arrows).
+
+ The program also recognizes a few non-numerical linetypes.
 
  `lt black` specifies a solid black line.
 
@@ -4226,11 +4344,6 @@ Ffigure_newsyntax
  If the name of a local variable duplicates the name of a global variable,
  the global variable is shadowed until exit from the local scope.
 #TeX \newline
- EXPERIMENTAL: As currently implemented the scope of a local variable
- extends into functions called from the code block it was declared in;
- this includes `call`, `load`, and function block invocation.
- This will probably change in the future so that the scope is strictly
- confined to the declaring code block.
 
 2 Start-up (initialization)
 ?startup
@@ -4475,33 +4588,26 @@ Ffigure_newsyntax
  Gnuplot uses three forms of quote marks for delimiting text strings,
  double-quote (ascii 34), single-quote (ascii 39), and backquote (ascii 96).
 
- Filenames may be entered with either single- or double-quotes.  In this
- manual the command examples generally single-quote filenames and double-quote
- other string tokens for clarity.
-
+ File names may be entered in either single or double quotes.
  String constants and text strings used for labels, titles, or other plot
- elements may be enclosed in either single quotes or double quotes. Further
- processing of the quoted text depends on the choice of quote marks.
+ elements may be enclosed in either single quotes or double quotes.
+ Further processing of the quoted text depends on the choice of quote marks.
 
- Backslash processing of special characters like \n (newline) and
- \345 (octal character code) is performed only for double-quoted strings.
- In single-quoted strings, backslashes are just ordinary characters.  To get
- a single-quote (ascii 39) in a single-quoted string, it must be doubled.
- Thus the strings "d\" s' b\\" and 'd" s'' b\' are completely equivalent.
-
- Text justification is the same for each line of a multi-line string.
- Thus the center-justified string
-       "This is the first line of text.\nThis is the second line."
- will produce
-                        This is the first line of text.
-                           This is the second line.
- but
-       'This is the first line of text.\nThis is the second line.'
- will produce
-           This is the first line of text.\nThis is the second line.
-
- Enhanced text processing is performed for both double-quoted text and
- single-quoted text.  See `enhanced text`.
+ Single and double quoted strings differ as follows
+#start
+#b Backslash processing of special characters \n (newline) \r (return) and
+## \t (tab) is performed only for double-quoted strings.
+#b In single-quoted strings, backslashes are just ordinary characters.
+## To get a single-quote in a single-quoted string, it must be doubled.
+## Thus the strings "d\" s' b\\" and 'd" s'' b\' are completely equivalent.
+#b Unicode escape sequences \U+xxxx are processed for both single-quoted and
+## double-quoted strings.
+#b Enhanced text processing can be used for both double-quoted text and
+## single-quoted text.
+#b Octal escape sequences \ooo are processed in single-quoted strings only
+## if enhanced text is enabled.  Octal escapes are always process in
+## double-quoted strings.
+#end
 
  Back-quotes are used to enclose system commands for substitution into the
  command line.  See `substitution`.
@@ -6180,8 +6286,6 @@ Ffigure_mask
  Although it is not shown here, a single mask can include multiple polygonal
  regions.
 
- The masking commands are EXPERIMENTAL. Details may change in a future release.
-
 2 parallelaxes
 Ffigure_parallel
 ?plotting styles parallelaxes
@@ -6931,8 +7035,8 @@ Ffigure_zerror
  special tokens $0, $1, ... $9 with the literal contents of <param-1> ...
  That older mechanism is no longer supported.
 
- EXPERIMENTAL:  Function blocks (new in this version) provide a more flexible
- alternative to `call`.  See `function blocks`.
+ Function blocks (new in this version) provide a more flexible alternative
+ to `call`.  See `function blocks`.
  
 3 ARGV[ ]
 ?argv
@@ -7816,9 +7920,6 @@ Ffigure_zerror
 #TeX }
 #TeX \end{minipage}
 #TeX \end{center}
-
- Use of function blocks is EXPERIMENTAL.
- Details may change before inclusion in a release version.
 #TeX \newpage
 2 help
 ?commands help
@@ -7972,11 +8073,10 @@ Ffigure_zerror
  arguments to `gnuplot`.  These are loaded in the order specified, and
  then `gnuplot` exits.
 
- EXPERIMENTAL:  It is also possible to execute commands from lines of text
- stored internally. See `function blocks`. A function block may be defined
- in-line or in an external file. Once the function block has been defined
- the commands may be executed repeatedly using `evaluate` on the internal
- copy rather than reloading the file.
+ It is also possible to execute commands from lines of text stored internally.
+ See `function blocks`. A function block may be defined in-line or read from a
+ file. The commands in a function block may be executed repeatedly by using
+ `evaluate` on the internal copy rather than reloading the file.
 
 2 local
 ?local
@@ -8116,7 +8216,7 @@ Ffigure_zerror
  `splot` draws 2D projections of 3D surfaces and data.
 
  Syntax:
-       plot {<ranges>} <plot-element> {, <plot-element>, <plot-element>}
+       plot {<axis-ranges>} <plot-element> {, <plot-element>, <plot-element>}
 
  Each plot element consists of a definition, a function, or a data source
  together with optional properties or modifiers:
@@ -8940,6 +9040,10 @@ Ffigure_concave_hull_2
  truncated to apparent minimal y values between 0.02 and 0.20. 
  Adding the "sharpen" keyword produces instead a correct representation of
  the function with periodic sharp minima that reach y=0.
+
+ The sharpen filter also looks for vertical discontinuities, such as the
+ vertical edges in a step function, and tries to place extra points immediately
+ to either side of the edge so that it is not misrepresented as a diagonal line.
 D sharpen 1
 
 5 if
@@ -9435,15 +9539,19 @@ Ffigure_smooth_path
 
  An independent sampling range can be provided immediately before the '+'. As
  in normal function plots, a name can be assigned to the independent variable.
- If given for the first plot element, the sampling range specifier has to be
- preceded by the `sample` keyword (see also `plot sampling`).
-
-       plot sample [beta=0:2*pi] '+' using (sin(beta)):(cos(beta)) with lines
-
  Here is an example where the sampling interval (1.5) is given as part of the
  sampling range.  Samples will be generated at -3, -1.5, 0, 1.5, ..., 24.
 
        plot $MYDATA, [t=-3:25:1.5] '+' using (t):(f(t))
+
+ A sampling range that immediately follows the `plot` or `splot` command might
+ be mistakenly parsed as an x-axis range.  To prevent this ambiguity you can
+ either precede it with the `sample` keyword or provide a sampling interval,
+ possibly empty to use the default, as a third field of the sampling range.
+ See the example of such ambiguity in `plot sampling`.
+
+       plot sample [beta=0:2*pi] '+' using (sin(beta)):(cos(beta)) with lines
+       plot        [beta=0:2*pi:] '+' using (sin(beta)):(cos(beta)) with lines
 
  The pseudo-file '++' returns 2 columns of data forming a regular grid of [u,v]
  coordinates with the number of points along u controlled by `set samples` and
@@ -9908,14 +10016,22 @@ Ffigure_smooth_path
        set xrange [0:50]
        plot [0:10] f(x), [10:20] g(x), [20:30] h(x)
 
- To remove the ambiguity in the previous example, insert the keyword `sample`
- to indicate that [0:10] is a sampling range applied to a single plot component
- rather than a global x-axis range that would apply to the entire plot.
-       plot sample [0:10] f(x), [10:20] g(x), [20:30] h(x)
+ To remove the ambiguity in the previous example, either insert the keyword
+ `sample` to indicate that [0:10] is a sampling range rather than an axis range
+ or add a sampling increment field (following a second colon) in the range
+ specifier.  This works because a full range specifier [min:max:increment]
+ cannot be mis-parsed as an axis range.  If the increment field is empty
+ then the increment defaults to (min-max/samples), so all three variants
+ below produce the same result.
+       set samples 100
+       plot sample [0:10]     f(x), [10:20] g(x), [20:30] h(x)
+       plot        [0:10:0.1] f(x), [10:20] g(x), [20:30] h(x)
+       plot        [0:10:]    f(x), [10:20] g(x), [20:30] h(x)
 
  This example shows one way of tracing out a helix in a 3D plot
        set xrange [-2:2]; set yrange [-2:2]
-       splot sample [h=1:10] '+' using (cos(h)):(sin(h)):(h)
+       set angle degrees
+       splot [phi=1:720:2] '+' using (cos(phi)):(sin(phi)):(phi)
 
 4 2D sampling (u and v axes)
 ?sampling 2D
@@ -9941,7 +10057,7 @@ Ffigure_smooth_path
 
  The range specifiers for sampling on u and v can include an explicit sampling
  interval to control the number and spacing of samples:
-      splot sample [u=30:70:1][v=0:50:5] '++' using 1:2:(func($1,$2))
+      splot [u=30:70:1][v=0:50:5] '++' using 1:2:(func($1,$2))
 
 3 for loops in plot command
 ?commands plot for
@@ -10336,14 +10452,12 @@ Ffigure_smooth_path
 2 remultiplot
 ?commands remultiplot
 ?remultiplot
- `remultiplot` replays a sequence of commands that were previously stored into
- the datablock named $GPVAL_LAST_MULTIPLOT during generation of the previous
- multiplot.  See `new multiplots`.
-
- EXPERIMENTAL: `remultiplot` is invoked implicitly from `replot` if the
- immediately preceding plot command was part of a completed multiplot.
- `remultiplot` is also invoked by hot keys and  mouse operations pan/zoom etc.
- while a multiplot is displayed.
+ `remultiplot` first restores the graphics state saved in $GPAVL_PRE_MULTIPLOT
+ at the start of the previous multiplot.  It then re-executes commands from
+ the datablock named $GPVAL_LAST_MULTIPLOT.  The result should reproduce the
+ figure generated by the original multiplot.
+ `Remultiplot` is different from `replot`, which does not start by restoring
+ the initial graphics state. See `new multiplots`.
 
 2 replot
 ?commands replot
@@ -10377,12 +10491,8 @@ Ffigure_smooth_path
  The `replot` command reproduced only the final component plot of the full set.
  In gnuplot version 6 the commands used to generate a multiplot are stored into
  a datablock $GPVAL_LAST_MULTIPLOT.  They can be replayed to regenerate the
- entire multiplot using the new command `remultiplot`.
-
- EXPERIMENTAL (details may change in a subsequent gnuplot version):
- If the previously drawn plot was part of a multiplot, the `replot` command
- is now automatically treated as `remultiplot`.  Several caveats apply.
- See `new multiplots`, `remultiplot`.
+ entire multiplot with `replot` or using the new command `remultiplot`.
+ Several caveats apply.  See `new multiplots`, `remultiplot`.
 
 2 reread
 ?commands reread
@@ -10409,7 +10519,7 @@ Ffigure_smooth_path
  The following are _not_ affected by `reset`:
       `set term` `set output` `set loadpath` `set linetype` `set fit`
       `set encoding` `set decimalsign` `set locale` `set psdir`
-      `set overflow` `set multiplot`
+      `set overflow` `set multiplot` `set minussign` `set micro`
 
  Note that `reset` does not necessarily return settings to the state they
  were in at program entry, because the default values may have been altered by
@@ -11020,9 +11130,9 @@ Ffigure_smooth_path
  `set boxdepth square` will try to choose a y extent that gives the appearance
  of a square cross section independent of the axis scales on x and y.
 3 chi_shapes
-?command set chi_shapes
+?commands set chi_shapes
 ?set chi_shapes
-?command unset chi_shapes
+?commands unset chi_shapes
 ?unset chi_shapes
 ?chi_shapes
       set chi_shapes fraction <value>
@@ -11406,9 +11516,9 @@ D discrete 3
  border line style for drawing the border of the color box.
 
  The axis of the color box is called `cb` and it is controlled by means of the
- usual axes commands, i.e. `set/unset/show` with `cbrange`, `[m]cbtics`,
- `format cb`, `grid [m]cb`, `cblabel`, and perhaps even `cbdata`, `[no]cbdtics`,
- `[no]cbmtics`.
+ usual axis commands, i.e. `set/unset/show` with target properties `cbrange`,
+ `[m]cbtics`, `format cb`, `grid [m]cb`, `cblabel`, and perhaps even `cbdata`,
+ `[no]cbdtics`, `[no]cbmtics`.
 
  `set colorbox` without any parameter switches the position to default.
  `unset colorbox` resets the default parameters for the colorbox and switches
@@ -11502,7 +11612,7 @@ Ffigure_colornames
  user defined contour levels (discrete.dem).
 ^ </a>
 3 cornerpoles
-?command set cornerpoles
+?commands set cornerpoles
 ?set cornerpoles
 ?cornerpoles
  By default splot draws a vertical line from each corner of a 3D surface to the
@@ -11522,6 +11632,7 @@ Ffigure_colornames
       set contourfill ztics           # slice at each z axis major tick
       set contourfill cbtics          # slice at each cb axis major tick
       set contourfill {palette | firstlinetype N}
+      set contourfill defined [zmin1:zmax1] color1, [zmin2:zmax2] color2, ...
 
  The default is `set contourfill auto 5 palette`, which splits the current
  z range into five equal slices (6 bounding planes) and colors each slice
@@ -11540,6 +11651,9 @@ Ffigure_colornames
       set contourfill firstlinetype 101
  `set contourfill palette` restores palette coloring.
 
+ You may alternatively provide a list of ranges on z together with a named
+ color or hexadecimal RGB color value for each range:
+      set contourfill defined [-10:-1] "blue", [-1:1] 0Xeeffee, [1:10] "red"
 D contourfill 3
 
 3 dashtype
@@ -12137,8 +12251,7 @@ D heatmap_points 3
 ?set format
 ?show format
 ?format
-?format cb
- The format of the tic-mark labels can be set with the `set format` command
+ The format of the axis tic-mark labels can be set with the `set format` command
  or with the `set tics format` or individual `set {axis}tics format` commands.
  For information on using an explicit format for input data see `using format`.
 
@@ -12152,10 +12265,17 @@ D heatmap_points 3
        set format y "%.2f"
        set ytics format "%.2f"
 
- The length of the string is restricted to 100 characters.  The default format
- is "% h", "$%h$" for LaTeX terminals. Other formats such as "%.2f" or "%3.0em"
- are often desirable. "set format" with no following string will restore the
- default.
+ The format type (numeric, timedate, or geographic) controls interpretation
+ of the format string.  Numeric formats are handled by gnuplot's `gprintf`
+ routine. See `format specifiers`.  This is the default unless the axis has
+ been marked as representing time or geographic coordinates.
+ See `set xdata time`, `set xdata geographic`.
+
+ The length of the format string is restricted to 100 characters.
+ The default format is "% h", except that LaTeX terminals use  "$%h$".
+ You can modify this to provide units or a different numeric format,
+ for example 'set xtics format "%.2f MHz"'.
+ "set format" with no following string will restore the default.
 
  If the empty string "" is given, tics will have no labels, although the tic
  mark will still be plotted.  To eliminate the tic marks, use `unset xtics` or
@@ -12197,6 +12317,7 @@ D heatmap_points 3
        %h or %H     like %g with "x10^{%S}" or "*10^{%S}" instead of "e%S"
        %x or %X     hex
        %o or %O     octal
+       %C or %Ci    complex value
        %t           mantissa to base 10
        %l           mantissa to base of current logscale
        %s           mantissa to base of current logscale; scientific power
@@ -12217,6 +12338,7 @@ D heatmap_points 3
 #\verb@%h@ or \verb@%H@ & like \verb@%g with "x10^{%S}" or "*10^{%S}" instead of "e%S"@ \\
 #\verb@%x@ or \verb@%X@ & hex \\
 #\verb@%o@ or \verb@%O@ & octal \\
+#\verb@%C@ or \verb@%Ci@ & complex value \\
 #\verb@%t@ & mantissa to base 10 \\
 #\verb@%l@ & mantissa to base of current logscale \\
 #\verb@%s@ & mantissa to base of current logscale; scientific power \\
@@ -12236,6 +12358,7 @@ D heatmap_points 3
 %%h or %H@like %g with "x10^{%S}" or "*10^{%S}" instead of "e%S"
 %%x or %X@hex
 %%o or %O@octal
+%%C or %Ci@complex value
 %%t@mantissa to base 10
 %%l@mantissa to base of current logscale
 %%s@mantissa to base of current logscale; scientific power
@@ -12263,6 +12386,7 @@ D heatmap_points 3
 ^<tr>    <td><tt>%h</tt> or <tt>%H</tt></td>    <td><tt>%g</tt> with "x10^{%S}" or "*10^{%S}" instead of "e%S"</td></tr>
 ^<tr>    <td><tt>%x</tt> or <tt>%X</tt></td>    <td>hex</td></tr>
 ^<tr>    <td><tt>%o</tt> or <tt>%O</tt></td>    <td>octal</td></tr>
+^<tr>    <td><tt>%C</tt> or <tt>%Ci</tt></td>    <td>complex value</td></tr>
 ^<tr>    <td><tt>%t</tt></td>    <td>mantissa to base 10</td></tr>
 ^<tr>    <td><tt>%l</tt></td>    <td>mantissa to base of current logscale</td></tr>
 ^<tr>    <td><tt>%s</tt></td>    <td>mantissa to base of current logscale; scientific power</td></tr>
@@ -12316,6 +12440,29 @@ D heatmap_points 3
  If the data type for the axis is time/date, the format string must contain
  valid codes for the 'strftime' function (outside of `gnuplot`, type "man
  strftime").  See `set timefmt` for a list of the allowed input format codes.
+4 Complex format specifiers
+?gprintf complex
+ gprintf offers two format specifiers, %C and %Ci, to print a complex value.
+ Both apply format %g separately to the real and imaginary components using
+ any optional field modifiers that were given.
+
+ Suppose complex Z = {1.2, -3.4}.
+      gprintf("%C", Z) produces the string "{1.2, -3.4}"
+      gprintf("%Ci", Z) produces the string "1.2 - 3.4i"
+
+ The output of "%Ci" can be further customized by the command `set imaginary_i`
+ to replace the character "i" that follows the imaginary component with a
+ different character or character sequence.
+ See `imaginary_i`.
+
+ Examples:
+      Z = {1.2222, 0.3333}
+      gprintf("%.2C", Z)            # {1.2, 0.33}
+      gprintf("%.3Ci", Z)           # 1.22 + 0.333i
+      set imaginary_i "{/Times*0.5 im}"
+      gprintf("[%Ci]", Z)           # [1.2222 + 0.3333im]
+      gprintf("[%.1Ci]", -Z)        # [-1 - 0.3im]
+
 4 time/date specifiers
 ?commands set format date_specifiers
 ?commands set format time_specifiers
@@ -12758,6 +12905,61 @@ D hidden 6
  by removing earlier instances of the current command.
 
  Default settings: `set history size 500 numbers trim`.
+3 imaginary_i
+?commands set imaginary_i
+?set imaginary_i
+?imaginary_i
+ Syntax:
+      set imaginary_i {"<character string>"}
+
+ The gprintf format specifier %Ci prints a complex value {A,B} as A + Bi
+ (see `gprintf complex`). The command `set imaginary_i "<character string>"`
+ modifies the action of %Ci by replacing the character "i" with the
+ character string requested. Common conventions for this string are shown in
+ the table below.  If no character string is given, the default is restored.
+
+@start table
+  character string          Result          Convention
+                            A + Bi          default
+  "\imath"                  A + Bi          may be necessary for LaTeX output
+  "{/:Italic i}"            A + Bi          gnuplot enhanced text markup
+  "\U+2148"                 A + Bⅈ          Unicode DOUBLE-STRUCK ITALIC SMALL I
+  "\U+1D456"                A + B𝑖          Unicode MATHEMATICAL ITALIC SMALL I
+  "im"                      A + Bim         Julia
+  "j"                       A + Bj          Numpy
+
+#\begin{tabular}{|lll|} \hline
+#character string & result & convention \\
+#\hline
+#\verb~   ~ & A+Bi & default \\
+#\verb~"\imath"~ & {$A+B\imath$} & may or may not be necessary for LaTeX output \\
+#\verb~"{/:Italic i}"~ & A + B{\emph i} & gnuplot enhanced text markup \\
+#\verb~"\U+1D456"~ & A + B$i$ & Unicode MATHEMATICAL ITALIC SMALL I \\
+#\verb~"im"~ & A + Bim & Julia \\
+#\verb~"j"~ & A + Bj & Numpy \\
+#
+@end table
+
+^<table align="center" border="1" rules="groups" frame="hsides" cellpadding="3">
+^<colgroup>
+^  <col align="left">
+^  <col align="left">
+^  <col align="left">
+^</colgroup>
+^<thead>
+^<tr>    <th>character string</th>  <th>result</th>  <th>convention</th> </tr>
+^</thead>
+^<tbody>
+^<tr>  <td></td>    <td>A+Bi</td>  <td>default</td> </tr>
+^<tr>  <td>"\imath"</td>    <td><em>A+Bi</em></td>  <td>may or may not be necessary for LaTeX</td> </tr>
+^<tr>  <td>"{/:Italic i}"</td>    <td>A+B<em>i</em></td>  <td>gnuplot enhanced text markup</td> </tr>
+^<tr>  <td>"\U+2148"</td>    <td>A+Bⅈ</td>  <td>Unicode DOUBLE-STRUCK ITALIC SMALL I</td> </tr>
+^<tr>  <td>"\U+1D456"</td>    <td>A+B������</td>  <td>Unicode MATHEMATICAL ITALIC SMALL I</td> </tr>
+^<tr>  <td>"im"</td>    <td>A+Bim</td>  <td>Julia</td> </tr>
+^<tr>  <td>"j"</td>    <td>A+Bj</td>  <td>Numpy</td> </tr>
+^</tbody>
+^</table>
+
 3 isosamples
 ?commands set isosamples
 ?commands show isosamples
@@ -13785,8 +13987,8 @@ Ffigure_multiple_keys
  but the data are suppressed.  This is useful for large data sets.
  Mouse button 3 controls the azimuth of the z axis (see `set view azimuth`).
 
- Mousing coordinate readout in multiplot mode is displayed only with for the
- most recent plot within the multiplot.  See `new multiplots`.
+ Starting with gnuplot version 6.0.5 mouse coordinate readout is possible in
+ all panels of a multiplot.  See `new multiplots`.
 
  Syntax:
        set mouse {doubleclick <ms>} {nodoubleclick}
@@ -14063,7 +14265,7 @@ Ffigure_multiple_keys
        plot cos(2*x)
        unset multiplot
 
- See also `remultiplot`, `new multiplots`,
+ See also `remultiplot`, `new multiplots`, and
 ^ <a href="http://www.gnuplot.info/demo/multiplt.html">
  multiplot demo (multiplt.dem)
 ^ </a>
@@ -15198,10 +15400,9 @@ Ffigure_gradient
  options are possible.  This allows you to use separate coloring schemes for
  different surfaces in the same plot.
  
- EXPERIMENTAL: This gnuplot version introduces an option `zclip` that
- clips the generated surface smoothly at a pair of limiting z values.
- The example below animates gradual removal of the top portion of a
- two-color 3D surface.
+ This gnuplot version introduces an option `zclip` that clips the generated
+ surface smoothly at a pair of limiting z values.  The example below animates
+ gradual removal of the top portion of a two-color 3D surface.
       set style line 101 lc "gray"
       set style line 102 lc "blue"
       set pm3d depthorder
@@ -16105,13 +16306,16 @@ Ffigure_polar_grid
 
  The default fillstyle is `empty`.
 
- The `solid` option causes filling with a solid color, if the terminal
- supports that. The <density> parameter specifies the intensity of the
- fill color. At a <density> of 0.0, the box is empty, at <density> of 1.0,
- the inner area is of the same color as the current linetype.
- Some terminal types can vary the density continuously; others implement
- only a few levels of partial fill.  If no <density> parameter is given,
- it defaults to 1.
+ The `solid` option causes filling with a solid color.
+ The <density> parameter specifies the saturation of the fill color.
+ At <density> 0.0 the box is white (or for some terminals background color).
+ At <density> 1.0 the filled area is the same color as the current line
+ or fill color.  Some terminal types can vary the saturation continuously;
+ others implement only a few levels of partial fill.
+ If no <density> parameter is given, it defaults to 1.
+
+ `transparent solid` works similarly except that <density> is interpreted as
+ an alpha value. Density 0.0 is fully transparent; density 1.0 is solid fill.
 
  The `pattern` option causes filling to be done with a fill pattern supplied
  by the terminal driver.  The kind and number of available fill patterns
@@ -17856,6 +18060,8 @@ Ffigure_walls
 4 geographic
 ?commands set xtics geographic
 ?set xtics geographic
+?set xdata geographic
+?set format geographic
 ?geographic
  `set xtics geographic` indicates that x-axis values are to be interpreted as
  a geographic coordinate measured in degrees.  Use `set xtics format` or

@@ -41,6 +41,7 @@
 #include "term_api.h"
 #include "gplocale.h"
 #include "mouse.h"	/* for inside_zoom() */
+#include "multiplot.h"	/* for multiplot_playback */
 
 /* HBB 20000725: gather all per-axis variables into a struct, and set
  * up a single large array of such structs. Next step might be to use
@@ -270,6 +271,9 @@ axis_name(AXIS_INDEX axis)
 void
 init_sample_range(AXIS *axis, enum PLOT_TYPE plot_type)
 {
+    /* Special case: x2 linked to logscale x1 */
+    if (axis->forced_log_link > 0)
+	axis -= (SECOND_X_AXIS - FIRST_X_AXIS);
     axis_array[SAMPLE_AXIS].range_flags = 0;
     axis_array[SAMPLE_AXIS].min = axis->min;
     axis_array[SAMPLE_AXIS].max = axis->max;
@@ -430,17 +434,14 @@ axis_checked_extend_empty_range(AXIS_INDEX axis, const char *mesg)
 	    double widen = (dmax == 0.0) ?
 		FIXUP_RANGE__WIDEN_ZERO_ABS
 		: FIXUP_RANGE__WIDEN_NONZERO_REL * fabs(dmax);
-	    if (!(axis == FIRST_Z_AXIS && !mesg)) /* set view map */
-		fprintf(stderr, "Warning: empty %s range [%g:%g], ",
-		    axis_name(axis), dmin, dmax);
 	    /* HBB 20010525: correctly handle single-ended autoscaling */
 	    if ((this_axis->autoscale & AUTOSCALE_MIN) || inside_zoom())
 		this_axis->min -= widen;
 	    if ((this_axis->autoscale & AUTOSCALE_MAX) || inside_zoom())
 		this_axis->max += widen;
 	    if (!(axis == FIRST_Z_AXIS && !mesg)) /* set view map */
-		fprintf(stderr, "adjusting to [%g:%g]\n",
-		    this_axis->min, this_axis->max);
+		int_warn(NO_CARET, "empty %s range [%g:%g], adjusting to [%g:%g]",
+		    axis_name(axis), dmin, dmax, this_axis->min, this_axis->max);
 	} else {
 	    /* user has explicitly set the range (to something empty) */
 	    int_error(NO_CARET, "Can't plot with an empty %s range!",
@@ -606,7 +607,7 @@ copy_or_invent_formatstring(struct axis *this_axis)
 	/* The simple case: formatstring is usable, so use it! */
 	strncpy(tempfmt, this_axis->formatstring, MAX_ID_LEN);
 	/* Ensure enough precision to distinguish tics */
-	if (!strcmp(tempfmt, DEF_FORMAT)) {
+	if (is_def_format(tempfmt)) {
 	    double axmin = this_axis->min;
 	    double axmax = this_axis->max;
 	    int precision = ceil(-log10(GPMIN(fabs(axmax-axmin),fabs(axmin))));
@@ -927,10 +928,12 @@ setup_tics(struct axis *this, int max)
 	}
     }
 
-    /* HBB 20000506: if no tics required for this axis, do
-     * nothing. This used to be done exactly before each call of
-     * setup_tics, anyway... */
-    if (! this->ticmode)
+    /* If no tics required for this axis, do nothing */
+    if (!this->ticmode)
+	return;
+
+    /* Special case: x2 linked to logscale x1 */
+    if (this->forced_log_link > 0)
 	return;
 
     if (ticdef->type == TIC_SERIES) {
@@ -948,6 +951,8 @@ setup_tics(struct axis *this, int max)
 
     /* It is disconcerting when the response to pan or zoom is asymmetric */
     if (inside_zoom())
+	autoextend_min = autoextend_max = FALSE;
+    if (multiplot_playback)
 	autoextend_min = autoextend_max = FALSE;
 
     /* If an explicit stepsize was set, axis->timelevel wasn't defined,
@@ -1128,10 +1133,21 @@ gen_tics(struct axis *this, tic_callback callback)
 	switch (def->type) {
 	case TIC_SERIES:
 	    if (this->log && this->index != POLAR_AXIS) {
+		struct axis *primary = this;
+		if (this->linked_to_primary)
+		    primary = this->linked_to_primary;
+		/* Special case: x2 linked to logscale x1 */
+		if (this->forced_log_link > 0) {
+		    this -= (SECOND_X_AXIS - FIRST_X_AXIS);
+		    primary = this->linked_to_primary;
+		    if (!primary)
+			int_error(NO_CARET, "log axis with broken link");
+		}
 		/* we can tolerate start <= 0 if step and end > 0 */
 		if (def->def.series.end <= 0 || def->def.series.incr <= 0)
 		    return;	/* just quietly ignore */
 		step = def->def.series.incr;
+
 		if (def->def.series.start <= 0)	/* includes case 'undefined, i.e. -VERYLARGE */
 		    start = step * floor(lmin / step);
 		else
@@ -1146,15 +1162,16 @@ gen_tics(struct axis *this, tic_callback callback)
 		     */
 		    if (start <= 0) {
 			start = step;
-			while (start > this->linked_to_primary->min)
+			while (start > primary->min)
 			    start -= step;
 		    } else {
-			start = eval_link_function(this->linked_to_primary, start);
+			start = eval_link_function(primary, start);
 		    }
-		    step  = eval_link_function(this->linked_to_primary, step);
-		    end   = eval_link_function(this->linked_to_primary, end);
-		    lmin = this->linked_to_primary->min;
-		    lmax = this->linked_to_primary->max;
+		    step  = eval_link_function(primary, step);
+		    end   = eval_link_function(primary, end);
+		    lmin = primary->min;
+		    lmax = primary->max;
+		    reorder_if_necessary(lmin, lmax);
 		}
 	    } else {
 		start = def->def.series.start;
@@ -1170,9 +1187,13 @@ gen_tics(struct axis *this, tic_callback callback)
 	    }
 	    break;
 	case TIC_COMPUTED:
+	    /* Special case: x2 linked to logscale x1 */
+	    if (this->forced_log_link > 0)
+		this -= (SECOND_X_AXIS - FIRST_X_AXIS);
 	    if (this->log
 	    && (!this->ticdef.logscaling || this->ticdef.force_linear_tics)) {
-		FPRINTF((stderr,"special case (log axis but linear tic intervals)\n"));
+		FPRINTF((stderr,"special case (log %s axis but linear tic intervals)\n",
+			axis_name(this->index)));
 	    } else if (nonlinear(this)) {
 		lmin = this->linked_to_primary->min;
 		lmax = this->linked_to_primary->max;
@@ -1441,6 +1462,9 @@ gen_tics(struct axis *this, tic_callback callback)
 			ministart = internal;
 			ministep = 1;
 			miniend = internal + step;
+			/* But don't go crazy with the minitics */
+			if ((miniend - ministart) > 10)
+			    continue;
 		    }
 		}
 
@@ -1836,10 +1860,12 @@ void
 set_explicit_range(struct axis *this_axis, double newmin, double newmax)
 {
     this_axis->set_min = newmin;
+    this_axis->min = newmin;
     this_axis->set_autoscale &= ~AUTOSCALE_MIN;
     this_axis->min_constraint = CONSTRAINT_NONE;
 
     this_axis->set_max = newmax;
+    this_axis->max = newmax;
     this_axis->set_autoscale &= ~AUTOSCALE_MAX;
     this_axis->max_constraint = CONSTRAINT_NONE;
 
@@ -2066,6 +2092,8 @@ void
 sanity_check_log_tics( int axis_index )
 {
     struct axis *axis = &axis_array[axis_index];
+    if (axis->ticmode == NO_TICS)
+	return;
     if (axis->log) {
 	axis->ticdef.force_linear_tics = FALSE;
 	axis_tic_count = 0;			/* reset counter for actual number of tics */
@@ -2078,14 +2106,18 @@ sanity_check_log_tics( int axis_index )
     }
 }
 
-/* this callback increments axis_tic_count for each tic placed */
+/* This callback increments axis_tic_count for each tic placed.
+ * It is called only for logscale axes, and only for the primary (linear)
+ * member of the axis pair.
+ */
 void
 tic_count_callback(struct axis *this_axis, double place, char *text,
     int ticlevel, struct lp_style_type grid, struct ticmark *userlabels)
 {
+    double eps = SIGNIF;
     if (ticlevel != 0)
 	return;
-    if (inrange(place, this_axis->min, this_axis->max))
+    if (inrange(place, this_axis->min - eps, this_axis->max + eps))
 	axis_tic_count++;
 }
 
@@ -2454,15 +2486,18 @@ char *c, *cfmt;
 /* Accepts a range of the form [MIN:MAX] or [var=MIN:MAX]
  * Loads new limiting values into axis->min axis->max
  * Returns
+ *	>0 = token indexing the leading variable name [foo=min:max]
  *	 0 = no range spec present
- *	-1 = range spec with no attached variable name
- *	>0 = token indexing the attached variable name
+ *	-1 = range spec with no leading variable name
+ *	-2 = found a second colon, so it must be a sampling range
  */
 int
 parse_range(AXIS_INDEX axis)
 {
     struct axis *this_axis = &axis_array[axis];
     int dummy_token = -1;
+    int starting_token = c_token;
+    struct axis saved_axis;
 
     /* No range present */
     if (!equals(c_token, "["))
@@ -2481,8 +2516,22 @@ parse_range(AXIS_INDEX axis)
 	c_token += 2;
     }
 
+    /* Save entire axis state before loading range, so we can back out if necessary */
+    memcpy(&saved_axis, this_axis, sizeof(struct axis));
+
     this_axis->autoscale = load_range(this_axis, &this_axis->min, &this_axis->max,
 					this_axis->autoscale);
+
+    /* A second colon is permitted only in a sampling range.
+     * If we see one now, back out from trying to interpret this as a primary axis.
+     */
+    if (equals(c_token, ":")
+    && !(axis == SAMPLE_AXIS || axis == T_AXIS || axis == U_AXIS || axis == V_AXIS)) {
+	c_token = starting_token;
+	/* restore original axis range */
+	memcpy(this_axis, &saved_axis, sizeof(struct axis));
+	return -2;
+    }
 
     /* Nonlinear axis - find the linear range equivalent */
     if (this_axis->linked_to_primary) {
@@ -2516,14 +2565,26 @@ parse_range(AXIS_INDEX axis)
     return dummy_token;
 }
 
-/* Called if an in-line range is encountered while inside a zoom command */
-void
+/* Called if an in-line range is encountered while inside a zoom command.
+ * On entry c_token indexes the opening '['.
+ */
+TBOOLEAN
 parse_skip_range()
 {
-    while (!equals(c_token++,"]"))
+    int start_token = c_token;
+    int ncolons = 0;
+
+    while (!equals(c_token++,"]")) {
+	if (equals(c_token,":"))
+	    ncolons++;
 	if (END_OF_COMMAND)
 	    break;
-    return;
+    }
+    if (ncolons >= 2) {
+	c_token = start_token;
+	return FALSE;
+    }
+    return TRUE;
 }
 
 /*
@@ -2625,6 +2686,7 @@ eval_link_function(struct axis *axis, double raw_coord)
      * v4.6 (old-style logscale)	42.7 u 42.7 total
      * v5.1 (generic nonlinear) 	57.5 u 66.2 total
      * v5.1 (optimized nonlinear)	42.1 u 42.2 total
+     * v6.1 microbenchmark - 25% cpu penalty for not precalculating log(base)
      */
     if (axis->log) {
 	if (axis->linked_to_secondary) {
@@ -2700,10 +2762,15 @@ get_shadow_axis(AXIS *axis)
 void
 extend_primary_ticrange(AXIS *axis)
 {
-    AXIS *primary = axis->linked_to_primary;
-    TBOOLEAN autoextend_min = (axis->autoscale & AUTOSCALE_MIN)
+    AXIS *primary;
+    TBOOLEAN autoextend_min, autoextend_max;
+   
+    primary = axis->linked_to_primary;
+    if (!primary)	/* Special case: x2 linked to logscale x1 */
+	return;
+    autoextend_min = (axis->autoscale & AUTOSCALE_MIN)
 	&& !(axis->autoscale & AUTOSCALE_FIXMIN);
-    TBOOLEAN autoextend_max = (axis->autoscale & AUTOSCALE_MAX)
+    autoextend_max = (axis->autoscale & AUTOSCALE_MAX)
 	&& !(axis->autoscale & AUTOSCALE_FIXMAX);
 
     if (axis->ticdef.logscaling) {
@@ -2739,6 +2806,25 @@ update_primary_axis_range(struct axis *secondary)
 	/* nonlinear axis (secondary is visible; primary is hidden) */
 	primary->min = eval_link_function(primary, secondary->min);
 	primary->max = eval_link_function(primary, secondary->max);
+    }
+
+    /* Special case: x2 linked to logscale x1 */
+    if (secondary->forced_log_link < 0) {
+	/* This is merging the user-visible limits from x1 into x2 */
+	struct axis *forced_link = secondary + (SECOND_X_AXIS - FIRST_X_AXIS);
+	if (forced_link->min > secondary->min)
+	    forced_link->min = secondary->min;
+	if (forced_link->max < secondary->max)
+	    forced_link->max = secondary->max;
+    }
+    if (secondary->forced_log_link > 0) {
+	/* This is merging the user-visible limits from x2 into x1 */ 
+	struct axis *forced_link = secondary - (SECOND_X_AXIS - FIRST_X_AXIS);
+	if (forced_link->min > secondary->min)
+	    forced_link->min = secondary->min;
+	if (forced_link->max < secondary->max)
+	    forced_link->max = secondary->max;
+	update_primary_axis_range(forced_link);
     }
 }
 
@@ -2806,8 +2892,14 @@ reconcile_linked_axes(AXIS *primary, AXIS *secondary)
 double
 map_x_double(double value)
 {
-    if (axis_array[x_axis].linked_to_primary) {
-	AXIS *primary = axis_array[x_axis].linked_to_primary;
+    AXIS *xaxis = &axis_array[x_axis];
+
+    /* Special case: x2 linked to logscale x1 */
+    if (xaxis->forced_log_link > 0)
+	xaxis = &axis_array[FIRST_X_AXIS];
+
+    if (xaxis->linked_to_primary) {
+	AXIS *primary = xaxis->linked_to_primary;
 	if (primary->link_udf->at) {
 	    value = eval_link_function(primary, value);
 	    if (undefined)
@@ -2830,8 +2922,14 @@ map_x(double value)
 double
 map_y_double(double value)
 {
-    if (axis_array[y_axis].linked_to_primary) {
-	AXIS *primary = axis_array[y_axis].linked_to_primary;
+    AXIS *yaxis = &axis_array[y_axis];
+
+    /* Special case: y2 linked to logscale y1 */
+    if (yaxis->forced_log_link > 0)
+	yaxis = &axis_array[FIRST_Y_AXIS];
+
+    if (yaxis->linked_to_primary) {
+	AXIS *primary = yaxis->linked_to_primary;
 	if (primary->link_udf->at) {
 	    value = eval_link_function(primary, value);
 	    if (undefined)

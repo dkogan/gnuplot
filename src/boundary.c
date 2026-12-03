@@ -845,9 +845,6 @@ boundary(struct curve_points *plots, int count)
     ||  plot_bounds.ytop   < plot_bounds.ybot)
 	int_warn(NO_CARET, "Terminal canvas area too small to hold plot."
 			"\n\t    Check plot boundary and font sizes.");
-
-    /* mark the entire region as available for mousing */
-    update_active_region();
 }
 
 /*}}} */
@@ -1442,7 +1439,10 @@ do_key_sample_point(
 	    (*t->set_color)(&background_fill);
 	    (*t->pointsize)(pointsize * pointintervalbox);
 	    (*t->point)(xl + key_point_offset, yl, 6);
-	    term_apply_lp_properties(&this_plot->lp_properties);
+	    if (this_plot->varcolor)
+		apply_variable_color(this_plot, &(this_plot->varcolor[0]));
+	    else
+		apply_pm3dcolor(&this_plot->lp_properties.pm3d_color);
 	}
     }
 

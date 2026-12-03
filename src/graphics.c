@@ -46,6 +46,7 @@
 #include "command.h"
 #include "misc.h"
 #include "mouse.h"	/* for inside_zoom() */
+#include "multiplot.h"
 #include "gadgets.h"
 #include "jitter.h"
 #include "plot2d.h"		/* for boxwidth */
@@ -706,6 +707,9 @@ do_plot(struct curve_points *plots, int pcount)
      *     the font dimensions are not known yet, so calculations are imperfect.
      */
     boundary(plots, pcount);
+    set_panel_flag(PANEL_2D);
+    if (polar)
+	set_panel_flag(PANEL_POLAR);
 
     /* Make palette */
     if (is_plot_with_palette())
@@ -1710,10 +1714,10 @@ plot_betweencurves(struct curve_points *plot)
 	if (polar) {
 	    double ox = map_x(0);
 	    double oy = map_y(0);
-	    double plx = map_x(plot->points[istart].x);
-	    double ply = map_y(plot->points[istart].y);
-	    double pux = map_x(plot->points[istart].xhigh);
-	    double puy = map_y(plot->points[istart].yhigh);
+	    double plx = map_x(plot->points[i].x);
+	    double ply = map_y(plot->points[i].y);
+	    double pux = map_x(plot->points[i].xhigh);
+	    double puy = map_y(plot->points[i].yhigh);
 	    double drl = (plx-ox)*(plx-ox) + (ply-oy)*(ply-oy);
 	    double dru = (pux-ox)*(pux-ox) + (puy-oy)*(puy-oy);
 
@@ -1723,7 +1727,7 @@ plot_betweencurves(struct curve_points *plot)
 	}
 
 	if (!finish) {
-	    /* EAM 19-July-2007  Special case for polar plots. */
+	    /* Special case for polar plots. */
 	    if (polar) {
 		/* Find intersection of the two lines.                   */
 		/* Probably could use this code in the general case too. */
@@ -1733,9 +1737,10 @@ plot_betweencurves(struct curve_points *plot)
 		double d = yu1 - xu1 * C;
 		xmid = (d-b) / (A-C);
 		ymid = A * xmid + b;
-
-		if ((x1-xmid)*(xmid-x2) > 0)
-		    finish=2;
+		if ((x1-xmid) == 0 && (xmid-x2) == 0)
+		    /* nothing */;
+		else if ((x1-xmid)*(xmid-x2) >= 0)
+		    finish = 2;
 	    } else if ((yu1-yl1) == 0 && (yu2-yl2) == 0) {
 		/* nothing */
 	    } else if ((yu1-yl1)*(yu2-yl2) <= 0) {
@@ -1744,7 +1749,7 @@ plot_betweencurves(struct curve_points *plot)
 		     / ((yu1-yl1) + (yl2-yu2));
 		ymid = yu1 + (yu2-yu1)*(xmid-x1)/(x2-x1);
 
-		finish=2;
+		finish = 2;
 	    }
 	}
 
@@ -4258,7 +4263,7 @@ xtick2d_callback(
     (*t->move) (x, tic_start);
     (*t->vector) (x, tic_start + ticsize);
 
-    if (tic_mirror >= 0) {
+    if ((tic_mirror >= 0) && (ticsize != 0)) {
 	(*t->move) (x, tic_mirror);
 	(*t->vector) (x, tic_mirror - ticsize);
     }
@@ -4341,12 +4346,13 @@ ytick2d_callback(
     }
 
     /* we precomputed tic posn and text posn */
-    (*t->move) (tic_start, y);
-    (*t->vector) (tic_start + ticsize, y);
-
-    if (tic_mirror >= 0) {
-	(*t->move) (tic_mirror, y);
-	(*t->vector) (tic_mirror - ticsize, y);
+    if (y >= plot_bounds.ybot && y <= plot_bounds.ytop) {
+	(*t->move) (tic_start, y);
+	(*t->vector) (tic_start + ticsize, y);
+	if ((tic_mirror >= 0) && (ticsize != 0)) { 
+	    (*t->move) (tic_mirror, y);
+	    (*t->vector) (tic_mirror - ticsize, y);
+	}
     }
 
     /* If grid_tics_in_front, defer tic labels until LAYER_FOREGROUND */
@@ -5312,10 +5318,10 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 		quad[nv].z = p->vertex[nv].z;
 	    }
 	    /* Allow 2-sided coloring */
-	    /* FIXME: this assumes pm3d_color.type == TC_RGB
-	     *        if type == TC_LT instead this will come out off-white
-	     */
-	    quad[0].c = this_object->lp_properties.pm3d_color.lt;
+	    if (this_object->lp_properties.pm3d_color.type == TC_RGB)
+		quad[0].c = (unsigned int) this_object->lp_properties.pm3d_color.lt;
+	    else
+		quad[0].c = this_object->lp_properties.pm3d_color.lt;
 	    if (this_object->lp_properties.pm3d_color.type == TC_LINESTYLE) {
 		int base_color = this_object->lp_properties.pm3d_color.lt;
 		struct coordinate triangle[3];
@@ -5330,7 +5336,7 @@ do_polygon( int dimensions, t_object *this_object, int style, int facing )
 		/* NB: This is sensitive to the order of the vertices */
 		side = pm3d_side( &(triangle[0]), &(triangle[1]), &(triangle[2]) );
 		lp_use_properties(&face, side < 0 ? base_color+1 : base_color);
-		quad[0].c = face.pm3d_color.lt;
+		quad[0].c = (unsigned int) face.pm3d_color.lt;
 	    }
 
 	    /* NB: This is the only call site where pm3d_add_polygon() is called with

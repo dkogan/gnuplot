@@ -1,5 +1,6 @@
 ## Process this file with automake to produce Makefile.in -*-Makefile-*-
 AUTOMAKE_OPTIONS = foreign
+AM_DISTCHECK_DVI_TARGET =
 
 SUBDIRS = config m4 term src docs man demo share
 
@@ -22,7 +23,7 @@ dist-hook:
 
 ReleaseNotes.html: RELEASE_NOTES
 	txt2html -pm --style_url ReleaseNotes.css RELEASE_NOTES \
-	         --bold_delimiter "" \
+	         --bold_delimiter "#" \
 	         --bullets "-=o*\\044" --outfile ReleaseNotes.html
 
 gnuplot:
