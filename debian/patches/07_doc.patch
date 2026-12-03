@@ -2,11 +2,11 @@ Description: Fix path in documentation generation
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-6.0.3/docs/Makefile.am
+Index: mod0/docs/Makefile.am
 ===================================================================
---- gnuplot-6.0.3.orig/docs/Makefile.am
-+++ gnuplot-6.0.3/docs/Makefile.am
-@@ -358,7 +358,7 @@ ${ELCS}: gnuplot-eldoc.el
+--- mod0.orig/docs/Makefile.am
++++ mod0/docs/Makefile.am
+@@ -367,7 +367,7 @@ ${ELCS}: gnuplot-eldoc.el
  # that only appears to work with a non-generated texi file for input.
  
  gnuplot.info: gnuplot.texi

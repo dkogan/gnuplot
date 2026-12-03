@@ -3,11 +3,11 @@ Author: Anton Gladky <gladk@debian.org>
 Bug-Debian: https://bugs.debian.org/1016323
 Last-Update: 2022-08-19
 
-Index: gnuplot-6.0.3/src/encoding.c
+Index: mod0/src/encoding.c
 ===================================================================
---- gnuplot-6.0.3.orig/src/encoding.c
-+++ gnuplot-6.0.3/src/encoding.c
-@@ -380,7 +380,7 @@ latex_input_encoding(enum set_encoding_i
+--- mod0.orig/src/encoding.c
++++ mod0/src/encoding.c
+@@ -393,7 +393,7 @@ latex_input_encoding(enum set_encoding_i
  	break;
      case S_ENC_UTF8:
  	/* utf8x (not utf8) is needed to pick up degree and micro signs */
@@ -16,11 +16,11 @@ Index: gnuplot-6.0.3/src/encoding.c
  	break;
      case S_ENC_INVALID:
  	int_error(NO_CARET, "invalid input encoding used");
-Index: gnuplot-6.0.3/docs/gnuplot.doc
+Index: mod0/docs/gnuplot.doc
 ===================================================================
---- gnuplot-6.0.3.orig/docs/gnuplot.doc
-+++ gnuplot-6.0.3/docs/gnuplot.doc
-@@ -6072,7 +6072,6 @@ Ffigure_labels2
+--- mod0.orig/docs/gnuplot.doc
++++ mod0/docs/gnuplot.doc
+@@ -6178,7 +6178,6 @@ Ffigure_labels2
   one of them to each point in a plot based on the value in data column 3:
  
     set encoding utf8
@@ -28,7 +28,7 @@ Index: gnuplot-6.0.3/docs/gnuplot.doc
     splot 'file' using 1:2:(symbol($3)) with labels
  
   This example shows use of labels with variable rotation angle in column 4 and
-@@ -13709,7 +13708,7 @@ Ffigure_multiple_keys
+@@ -13911,7 +13910,7 @@ Ffigure_multiple_keys
   generate axis tic labels. The C library routine always use a hyphen character
   (ascii \055) to indicate a negative number, as in -7.  Many people prefer a
   different typographic minus sign character (unicode U+2212) for this purpose,

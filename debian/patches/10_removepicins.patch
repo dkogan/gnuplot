@@ -2,11 +2,11 @@ Description: removes picins latex include
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-06-16
 
-Index: gnuplot-6.0.3/docs/Makefile.am
+Index: mod0/docs/Makefile.am
 ===================================================================
---- gnuplot-6.0.3.orig/docs/Makefile.am
-+++ gnuplot-6.0.3/docs/Makefile.am
-@@ -145,7 +145,6 @@ pdf_figures: $(GNUPLOT_EXE) $(srcdir)/pl
+--- mod0.orig/docs/Makefile.am
++++ mod0/docs/Makefile.am
+@@ -154,7 +154,6 @@ pdf_figures: $(GNUPLOT_EXE) $(srcdir)/pl
  	$(AM_V_at)GNUPLOT_LIB=$(top_srcdir)/demo $(GNUPLOT_EXE) $(srcdir)/plotstyles.gnu
  	rm -f gpinsetfigure.tex
  	printf '%s\n' '\usepackage{graphicx}' \
@@ -14,11 +14,11 @@ Index: gnuplot-6.0.3/docs/Makefile.am
  		'\newcommand{\gpinsetfigure}[1]{' \
  		'  \parpic[r][rt]{\includegraphics[width=3in,keepaspectratio]{#1}}' \
  		'}' > gpinsetfigure.tex
-Index: gnuplot-6.0.3/docs/doc2tex.c
+Index: mod0/docs/doc2tex.c
 ===================================================================
---- gnuplot-6.0.3.orig/docs/doc2tex.c
-+++ gnuplot-6.0.3/docs/doc2tex.c
-@@ -181,12 +181,7 @@ process_line( char *line, FILE *b)
+--- mod0.orig/docs/doc2tex.c
++++ mod0/docs/doc2tex.c
+@@ -182,12 +182,7 @@ process_line( char *line, FILE *b)
  	    break;
  
      case 'F':			/* embedded figure */

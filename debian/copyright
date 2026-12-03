@@ -1,5 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Source: http://gnuplot.sourceforge.net/
+Upstream-Name: gnuplot
+Source: https://gnuplot.sourceforge.net/
 Files-Excluded:
   FAQ.pdf
   docs/README.ja
@@ -8,11 +9,210 @@ Files-Excluded:
   win
   src/os2
   src/beos
-Upstream-Name: gnuplot
 
 Files: *
-Copyright: Copyright 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
-License: other
+Copyright: 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
+           1990-1993, 1998, 2004 Micah Beck, David Kotz
+           1991-1992 Jos van der Woude <jvdwoude@hut.nl>
+           1992 Alex Woo
+           1992 Robert K. Cunningham, MIT Lincoln Laboratory
+           1992, 1998, 2004 P. Klosowski at NIST
+           1992-1995, 1999, 2004 James Darrell McCauley
+           1999, 2004 Hans-Bernhard Broeker
+           1999, 2004 Lars Hecking
+           2004 Petr Mikulik
+           2008 Peter Hedwig <peter@affenbande.org>
+           2009 Jérôme Lodewyck
+           2012-2023 Ethan A Merritt
+License: gnuplot
+
+Files: aclocal.m4
+       Makefile.in
+       */Makefile.in
+Copyright: 1994-2025 Free Software Foundation, Inc.
+License: FSFULLR
+
+Files: src/bitmap.c
+       src/datablock.c
+       src/external.c
+       src/external.h
+       src/filters.c
+       src/jitter.c
+       src/voxelgrid.c
+       src/vplot.c
+       src/watch.c
+       term/webp.trm
+Copyright: 1987 Jyrki Yli-Nokari
+           2002 Stephan Boettcher
+           2012-2023 Ethan A Merritt
+License: gnuplot or BSD-2-clause
+
+Files: src/complexfun.c
+Copyright: 2019-2021 Ethan A Merritt
+License: BSD-2-clause
+
+Files: src/overflow.h
+Copyright: 2026 Zhichao Huang <hahv@msn.com>
+License: BSD-2-clause
+
+Files: term/block.trm
+Copyright: 2020-2022 Bastian Maerkisch
+License: BSD-2-clause
+
+Files: term/caca.trm
+Copyright: 2012-2014 Bastian Maerkisch
+           2002-2012 Sam Hocevar <sam@hocevar.net>
+License: BSD-2-clause and WTFPL-2
+Comment: The libcaca helper functions are derived from libcaca code by
+ Sam Hocevar, distributed under the WTFPL-2.
+
+Files: term/context.trm
+Copyright: 2006-2011 Mojca Miklavec
+License: BSD-2-clause
+
+Files: src/qtterminal/*
+Copyright: 2009-2011 Jérôme Lodewyck
+License: gnuplot or GPL-2+
+
+Files: src/wxterminal/*
+Copyright: 2005-2006 Timothee Lecomte
+License: gnuplot or GPL-2+
+
+Files: src/qtterminal/Makefile.in
+       src/wxterminal/Makefile.in
+Copyright: 1994-2025 Free Software Foundation, Inc.
+License: FSFULLR
+
+Files: src/specfun.c
+Copyright: 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
+           1984-1989, 1992, 1995, 2000 Stephen L. Moshier
+           2006 Xiaogang Zhang
+           2009 Pauli Virtanen
+           2010 James R. Van Zandt <jrvz@comcast.net>
+License: gnuplot and BSD-3-clause and BSL-1.0
+Comment: The cephes routines by Stephen L. Moshier carry no licence
+ statement; according to the file header the author agreed to their
+ distribution under the standard BSD licence. The iv() routine comes from
+ SciPy (BSD-3-clause, Pauli Virtanen) with parts under the Boost Software
+ License (Xiaogang Zhang).
+
+Files: term/fig.trm
+Copyright: 1990-1993, 1998, 2004 Micah Beck, David Kotz
+           1985 Supoj Sutanthavibul
+           1989-2002 Brian V. Smith
+           1991 Paul King
+           1995 C. Blanc and C. Schlick
+License: gnuplot and Xfig
+Comment: The Xfig notice covers the FIG format description quoted in a
+ comment block of this file.
+
+Files: term/impcodes.h
+Copyright: 1985 Regents of the University of California
+License: UCB-notice
+ All rights reserved.  The Berkeley software License Agreement
+ specifies the terms and conditions for redistribution.
+
+Files: term/js/canvastext.js
+       term/js/canvasmath.js
+Copyright: 2007 Jim Studt
+           2009 Ethan A Merritt
+License: public-domain
+ The canvastext.js code was released to the public domain by Jim Studt, 2007.
+
+Files: term/PostScript/aglfn.txt
+Copyright: 2003, 2005-2007 Adobe Systems Incorporated
+License: Adobe-Glyph
+ Permission is hereby granted, free of charge, to any person obtaining a
+ copy of this documentation file to use, copy, publish, distribute,
+ sublicense, and/or sell copies of the documentation, and to permit
+ others to do the same, provided that:
+ - No modification, editing or other alteration of this document is
+ allowed; and
+ - The above copyright notice and this permission notice shall be
+ included in all copies of the documentation.
+ .
+ Permission is hereby granted, free of charge, to any person obtaining a
+ copy of this documentation file, to create their own derivative works
+ from the content of this document to use, copy, publish, distribute,
+ sublicense, and/or sell the derivative works, and to permit others to do
+ the same, provided that the derived work is not represented as being a
+ copy or version of this document.
+ .
+ Adobe shall not be liable to any party for any loss of revenue or profit
+ or for indirect, incidental, special, consequential, or other similar
+ damages, whether based on tort (including without limitation negligence
+ or strict liability), contract or other legal or equitable grounds even
+ if Adobe has been advised or had reason to know of the possibility of
+ such damages. The Adobe materials are provided on an "AS IS" basis.
+ Adobe specifically disclaims all express, statutory, or implied
+ warranties relating to the Adobe materials, including but not limited to
+ those concerning merchantability or fitness for a particular purpose or
+ non-infringement of any third party rights regarding the Adobe
+ materials.
+
+Files: docs/doc2texi.el
+Copyright: 1999 Bruce Ravel
+License: permissive-doc2texi
+ Permission is granted to distribute copies of this lisp script
+ provided the copyright notice and this permission are preserved in
+ all copies.
+
+Files: configure
+Copyright: 1992-1996, 1998-2017, 2020-2023 Free Software Foundation, Inc.
+License: FSFUL
+ This configure script is free software; the Free Software Foundation
+ gives unlimited permission to copy, distribute and modify it.
+
+Files: INSTALL.gnu
+Copyright: 1994-1996, 1999-2002, 2004-2005 Free Software Foundation, Inc.
+License: FSFAP
+ This file is free documentation; the Free Software Foundation gives
+ unlimited permission to copy, distribute and modify it.
+
+Files: compile
+       depcomp
+       missing
+Copyright: 1996-2020 Free Software Foundation, Inc.
+License: GPL-2+ with Autoconf-data exception
+
+Files: m4/pkg.m4
+Copyright: 2004 Scott James Remnant <scott@netsplit.com>
+License: GPL-2+ with Autoconf-data exception
+
+Files: install-sh
+Copyright: 1994 X Consortium
+License: X11
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to
+ deal in the Software without restriction, including without limitation the
+ rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ sell copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in
+ all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+ X CONSORTIUM BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+ AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNEC-
+ TION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ .
+ Except as contained in this notice, the name of the X Consortium shall not
+ be used in advertising or otherwise to promote the sale, use or other deal-
+ ings in this Software without prior written authorization from the X Consor-
+ tium.
+
+Files: debian/*
+Copyright: 1996-1998 Joost Witteveen
+           1999-2004 Thimo Neubauer <thimo@debian.org>
+           2004-2010 Cyril Bouthors, Tibor Simko, Bradley Smith,
+                     Thierry Randrianiriana
+           2012-2026 Anton Gladky <gladk@debian.org>
+License: gnuplot
+
+License: gnuplot
  Permission to use, copy, and distribute this software and its
  documentation for any purpose with or without fee is hereby granted,
  .
@@ -38,109 +238,125 @@ License: other
  This software is provided "as is" without express or implied warranty to
  the extent permitted by applicable law.
 
-Files: src/wxterminal/*
-Copyright: Copyright 2005,2006   Timothee Lecomte
-License: BSD-4-clause or GPL-2
-
-Files: term/PostScript/aglfn.txt
-Copyright: 2003,2005,2006,2007 Adobe Systems Incorporated
-License: BSD-like-aglfn
- # Permission is hereby granted, free of charge, to any person obtaining a
- # copy of this documentation file to use, copy, publish, distribute,
- # sublicense, and/or sell copies of the documentation, and to permit
- # others to do the same, provided that:
- # - No modification, editing or other alteration of this document is
- # allowed; and
- # - The above copyright notice and this permission notice shall be
- # included in all copies of the documentation.
- # 
- # Permission is hereby granted, free of charge, to any person obtaining a
- # copy of this documentation file, to create their own derivative works
- # from the content of this document to use, copy, publish, distribute,
- # sublicense, and/or sell the derivative works, and to permit others to do
- # the same, provided that the derived work is not represented as being a
- # copy or version of this document.
- # 
- # Adobe shall not be liable to any party for any loss of revenue or profit
- # or for indirect, incidental, special, consequential, or other similar
- # damages, whether based on tort (including without limitation negligence
- # or strict liability), contract or other legal or equitable grounds even
- # if Adobe has been advised or had reason to know of the possibility of
- # such damages.Ê The Adobe materials are provided on an "AS IS" basis.Ê
- # Adobe specifically disclaims all express, statutory, or implied
- # warranties relating to the Adobe materials, including but not limited to
- # those concerning merchantability or fitness for a particular purpose or
- # non-infringement of any third party rights regarding the Adobe
- # materials.
- # ###################################################################################
-
-Files: term/object.h
-Copyright: 1985 by Supoj Sutanthavibul,
-           Parts Copyright (c) 1994 by Brian V. Smith,
-           Parts Copyright (c) 1991 by Paul King
-License: BSD-like-X
- * The X Consortium, and any party obtaining a copy of these files from
- * the X Consortium, directly or indirectly, is granted, free of charge, a
- * full and unrestricted irrevocable, world-wide, paid up, royalty-free,
- * nonexclusive right and license to deal in this software and
- * documentation files (the "Software"), including without limitation the
- * rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons who receive
- * copies from any such party to do so, with the only requirement being
- * that this copyright notice remain intact.  This license includes without
- * limitation a license to do the foregoing actions under any patents of
- * the party supplying this software to the X Consortium.
-
-Files: term/fig.trm
-Copyright: 1990 - 1993, 1998, 2004 Micah Beck, David Kotz
-License: BSD-4-clause
-
-Files: pm3d/contrib/pm3dConvertToImage.awk
-Copyright: 2002 Petr Mikulik, mikulik@physics.muni.cz
-License: public-domain
- Distribution policy: this script belongs to the distribution of pm3d and
- gnuplot programs.
+License: BSD-2-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
  .
- License: public domain.
+ 1. Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+ 2. Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
 
-License: BSD-4-clause
- * Permission to use, copy, and distribute this software and its
- * documentation for any purpose with or without fee is hereby granted,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.
- *
- * Permission to modify the software is granted, but not the right to
- * distribute the complete modified source code.  Modifications are to
- * be distributed as patches to the released version.  Permission to
- * distribute binaries produced by compiling modified sources is granted,
- * provided you
- *   1. distribute the corresponding source modifications from the
- *    released version in the form of a patch file along with the binaries,
- *   2. add special version identification to distinguish your version
- *    in addition to the base release version number,
- *   3. provide your name and address as the primary contact for the
- *    support of your modified version, and
- *   4. retain our contact information in regard to use of the base
- *    software.
- * Permission to distribute the released version of the source code along
- * with corresponding source modifications in the form of a patch file is
- * granted with same provisions 2 through 4 for binary distributions.
- *
- * This software is provided "as is" without express or implied warranty
- * to the extent permitted by applicable law.
+License: BSD-3-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
+ .
+ 1. Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+ 2. Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+ 3. Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
 
-License: GPL-2
- Alternatively, the contents of this file may be used under the terms of
- the GNU General Public License Version 2 or later (the "GPL"), in which
- case the provisions of GPL are applicable instead of those above. If you
- wish to allow use of your version of this file only under the terms of the
- GPL and not to allow others to use your version of this file under the
- above gnuplot license, indicate your decision by deleting the provisions
- above and replace them with the notice and other provisions required by
- the GPL. If you do not delete the provisions above, a recipient may use
- your version of this file under either the GPL or the gnuplot license.
+License: BSL-1.0
+ Permission is hereby granted, free of charge, to any person or
+ organization obtaining a copy of the software and accompanying
+ documentation covered by this license (the "Software") to use, reproduce,
+ display, distribute, execute, and transmit the Software, and to prepare
+ derivative works of the Software, and to permit third-parties to whom the
+ Software is furnished to do so, all subject to the following:
+ .
+ The copyright notices in the Software and this entire statement,
+ including the above license grant, this restriction and the following
+ disclaimer, must be included in all copies of the Software, in whole or
+ in part, and all derivative works of the Software, unless such copies or
+ derivative works are solely in the form of machine-executable object code
+ generated by a source language processor.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+ NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR ANYONE
+ DISTRIBUTING THE SOFTWARE BE LIABLE FOR ANY DAMAGES OR OTHER LIABILITY,
+ WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2 of the License, or
+ (at your option) any later version.
  .
  On Debian systems, the full text of the GNU General Public
  License version 2 can be found in the file
  `/usr/share/common-licenses/GPL-2'.
+
+License: GPL-2+ with Autoconf-data exception
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2 of the License, or
+ (at your option) any later version.
+ .
+ As a special exception to the GNU General Public License, if you
+ distribute this file as part of a program that contains a
+ configuration script generated by Autoconf, you may include it under
+ the same distribution terms that you use for the rest of that program.
+ .
+ On Debian systems, the full text of the GNU General Public
+ License version 2 can be found in the file
+ `/usr/share/common-licenses/GPL-2'.
+
+License: FSFULLR
+ This file is free software; the Free Software Foundation
+ gives unlimited permission to copy and/or distribute it,
+ with or without modifications, as long as this notice is preserved.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY, to the extent permitted by law; without
+ even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE.
+
+License: WTFPL-2
+ This library is free software. It comes without any warranty, to
+ the extent permitted by applicable law. You can redistribute it
+ and/or modify it under the terms of the Do What The Fuck You Want
+ To Public License, Version 2, as published by Sam Hocevar. See
+ http://sam.zoy.org/wtfpl/COPYING for more details.
+
+License: Xfig
+ Any party obtaining a copy of these files is granted, free of charge, a
+ full and unrestricted irrevocable, world-wide, paid up, royalty-free,
+ nonexclusive right and license to deal in this software and
+ documentation files (the "Software"), including without limitation the
+ rights to use, copy, modify, merge, publish and/or distribute copies of
+ the Software, and to permit persons who receive copies from any such
+ party to do so, with the only requirement being that this copyright
+ notice remain intact.

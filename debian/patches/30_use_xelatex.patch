@@ -2,11 +2,11 @@ Description: Use xelatex instead of pdflatex
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2024-02-25
 
-Index: gnuplot-6.0.3/docs/Makefile.am
+Index: mod0/docs/Makefile.am
 ===================================================================
---- gnuplot-6.0.3.orig/docs/Makefile.am
-+++ gnuplot-6.0.3/docs/Makefile.am
-@@ -186,11 +186,11 @@ pdf_nofig: no_figures gnuplot.pdf figure
+--- mod0.orig/docs/Makefile.am
++++ mod0/docs/Makefile.am
+@@ -195,11 +195,11 @@ pdf_nofig: no_figures gnuplot.pdf figure
  
  gnuplot.pdf: gnuplot.tex $(srcdir)/titlepag.tex $(srcdir)/toc_entr.sty pdf_figures
  	$(AM_V_GEN)if test $(PDFLATEX) != no ; then \

@@ -1,3 +1,9 @@
+gnuplot (6.0.6+dfsg1-1) unstable; urgency=medium
+
+  * New upstream version 6.0.6+dfsg1.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 03 Dec 2026 06:30:03 +0100
+
 gnuplot (6.0.3+dfsg1-1) unstable; urgency=medium
 
   * Upload into unstable.
