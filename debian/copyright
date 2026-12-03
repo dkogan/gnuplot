@@ -3,13 +3,11 @@ Source: http://gnuplot.sourceforge.net/
 Files-Excluded:
   FAQ.pdf
   docs/README.ja
-  docs/figure_missing.pdf
   docs/gnuplot.pdf
   src/win
   win
   src/os2
   src/beos
-  demo/lena*
 Upstream-Name: gnuplot
 
 Files: *
