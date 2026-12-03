@@ -47,10 +47,11 @@
 # include "config.h"
 #endif
 
-#ifdef WXHELP
+#if defined(WXHELP) || defined(FPC)
 /* The Microsoft help compiler splits topics and creates the index automatically.
-   To create help files for wxWidgets we need to do this manually.
-   Note that this might overwrite the stub index file from CVS. */
+   To create help files for wxWidgets or using the Free Pascal tool "chmcmd",
+   we need to do this manually.
+   Note that this will overwrite the stub index file from the repository. */
 #define SPLIT_FILES
 #define CREATE_INDEX
 #endif
@@ -142,7 +143,11 @@ header(FILE *a, char * title)
     fprintf(a, "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">\n");
     fprintf(a, "<html>\n");
     fprintf(a, "<head>\n");
+#ifndef JAPANESE_DOC
     fprintf(a, "<meta http-equiv=\"Content-type\" content=\"text/html; charset=utf-8\">\n");
+#else
+    fprintf(a, "<meta http-equiv=\"Content-type\" content=\"text/html; charset=shift-jis\">\n");
+#endif
     fprintf(a, "<title>%s</title>\n", title);
     fprintf(a, "</head>\n");
     fprintf(a, "<body>\n");

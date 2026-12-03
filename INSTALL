@@ -267,9 +267,29 @@ no longer require a special configuration option.
 Platform-specific tips
 ======================
 
+Version requirements
+--------------------
+  The code now uses some syntax from c99 that were not present in earlier
+  C standards.
+
+  Recent version of gcc (staring with gcc 15) default to -std=c23
+  Unfortunately some bits of the gnuplot code are not yet fully compliant
+  with c23.  You may need to force an earlier baseline standard by setting
+     CFLAGS = "-std=gnu17"  (the previous default for gcc)
+  before running ./configure
+
+  The Makefile in the demo directory may require gnu make version 4.3
+  or newer.
+
+  We continue to see reports of font problems that arise from version
+  mismatches among the cairo/pango/harfbuzz/fontconfig libraries.
+  Gnuplot is a victim here, not the cause of the problems.
+
+  More information may be found in the Release Notes for the current version.
+
 Linux
 -----
-	
+
   lua: ./configure may fail to find lua support if the package configuration
   tool is installed as "lua5.1" or "lua5.3" rather than "lua".  If necessary,
   you can fix this by adding a symlink prior to running ./configure
@@ -280,9 +300,6 @@ Linux
   fail to include "-lX11" in the string provided for auto-configuration.
   You may have to add this manually when configuring gnuplot:
       TERMLIBS="-lX11" ./configure
-  Note that some people have reported runtime problems with wxgtk 3.0.
-  If you have the option of linking to libraries for wxgtk 2.8 instead,
-  this may be preferable.  The -lX11 flag is not need in this case.
 
 Ubuntu
 ------

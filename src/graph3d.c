@@ -55,6 +55,7 @@
 #include "gadgets.h"
 #include "hidden3d.h"
 #include "misc.h"
+#include "multiplot.h"
 #include "term_api.h"
 #include "util3d.h"
 #include "util.h"
@@ -86,8 +87,8 @@ char *clabel_font = NULL;		/* default to current font */
 t_contourfill contourfill = {
     .mode = CFILL_AUTO,
     .nslices = 5,
-    .tic_level = 0,
-    .firstlinetype = -1
+    .firstlinetype = -1,
+    .slices = NULL
 };
 static zslice *zslice_array;		/* shared by plot3d_contourfill and zslice_callback */
 static int current_slice = 0;		/* shared index to zslice_array */
@@ -106,7 +107,6 @@ float surface_rot_z = 30.0;
 float surface_rot_x = 60.0;
 float surface_scale = 1.0;
 float surface_zscale = 1.0;
-float surface_lscale = 0.0;
 float mapview_scale = 1.0;
 float azimuth = 0.0;
 
@@ -508,9 +508,11 @@ boundary3d(struct surface_points *plots, int count)
      * but the user can adjust it with "offset" and "set rmargin".
      * Later we will adjust the colorbox position by the same amount.
      */
-    if (splot_map && axis_array[SECOND_X_AXIS].label.text)
+    if (splot_map && axis_array[SECOND_X_AXIS].label.text
+                  && *axis_array[SECOND_X_AXIS].label.text)
 	plot_bounds.ytop -= 1.5 * t->v_char;
-    if (splot_map && axis_array[SECOND_Y_AXIS].label.text)
+    if (splot_map && axis_array[SECOND_Y_AXIS].label.text
+                  && *axis_array[SECOND_Y_AXIS].label.text)
 	plot_bounds.xright -= 2.5 * t->h_char;
 
     if (!splot_map && aspect_ratio_3D > 0) {
@@ -592,8 +594,7 @@ boundary3d(struct surface_points *plots, int count)
     else
 	clip_area = &canvas;
 
-    /* mark the entire region as available for mousing */
-    update_active_region();
+    set_panel_flag(PANEL_3D);
 }
 
 static TBOOLEAN
@@ -876,7 +877,7 @@ do_3dplot(
     else
 	zcenter3d =  -(ceiling_z - floor_z) / 2.0 * zscale3d + 1;
 
-    /* Needed for mousing by outboard terminal drivers */
+    /* Needed for multiplot mousing and for outboard terminal drivers */
     if (splot_map) {
 	AXIS *X = &axis_array[FIRST_X_AXIS];
 	AXIS *Y = &axis_array[FIRST_Y_AXIS];
@@ -886,6 +887,7 @@ do_3dplot(
 	map3d_xy(X->max, Y->max, Z->min, &xr, &yt);
 	axis_set_scale_and_range(X, xl, xr);
 	axis_set_scale_and_range(Y, yb, yt);
+	set_panel_flag(PANEL_SPLOT);
     }
 
     /* Initialize palette */
@@ -971,7 +973,8 @@ do_3dplot(
 	    y = (map_y1 + tics_len + (titlelin + 0.5) * (t->v_char));
 	    if (splot_map && axis_array[SECOND_X_AXIS].ticmode)
 		y += 0.5 * t->v_char;
-	    if (splot_map && axis_array[SECOND_X_AXIS].label.text)
+	    if (splot_map && axis_array[SECOND_X_AXIS].label.text
+	                  && *axis_array[SECOND_X_AXIS].label.text)
 		y += 1.0 * t->v_char;
 	} else { /* usual 3d set view ... */
 	    x = (plot_bounds.xleft + plot_bounds.xright) / 2;
@@ -1460,6 +1463,16 @@ do_3dplot(
 		    key_sample_fill(xl, yl, this_plot);
 		    break;
 
+		case PM3DSURFACE: {
+			t_colorspec fillcolorspec = this_plot->fill_properties.border_color;
+			if ((fillcolorspec.type == TC_RGB && fillcolorspec.value >= 0 )
+			||  fillcolorspec.type == TC_LINESTYLE) {
+				apply_pm3dcolor(&this_plot->fill_properties.border_color);
+				key_sample_fill(xl, yl, this_plot);
+			}
+		    break;
+		}
+
 		case PLOT_STYLE_NONE:
 		    /* cannot happen */
 		default:
@@ -1629,13 +1642,12 @@ do_3dplot(
 
     if (!key_pass) {
 	/* draw pending depth-sorted pm3d plots */
-	if (pm3d_order_depth || track_pm3d_quadrangles) {
+	if (pm3d_order_depth || track_pm3d_quadrangles)
 	    pm3d_depth_queue_flush();
 #ifdef HIDDEN3D_CACHE
-	    if (hidden3d)
-		flush_hidden3d_cache();
+	if (hidden3d)
+	    flush_hidden3d_cache();
 #endif
-	}
     }
 
     if (!key_pass && (replot_mode != AXIS_ONLY_ROTATE)) {
@@ -1741,9 +1753,6 @@ do_3dplot(
     /* Release the palette if we have used one (PostScript only?) */
     if (is_plot_with_palette() && term->previous_palette)
 	term->previous_palette();
-
-    term_end_plot();
-
     if (hidden3d && draw_surface) {
 	term_hidden_line_removal();
     }
@@ -1754,6 +1763,10 @@ do_3dplot(
 	surface_scale = 1.0;
     else if (yz_projection)
 	flip_projection_axis(&axis_array[FIRST_Z_AXIS]);
+
+    /* term_end_plot will save the final axis mappings so it must come after any flips */
+    term_end_plot();
+
 }
 
 
@@ -2814,6 +2827,12 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	tic_unity = (v1.y - v0.y) / xyscaler;
 	tic_unitz = (v1.z - v0.z) / xyscaler;
 
+	/* prevents over-long tics if the plot is very much not a square */
+	if (splot_map && aspect_ratio == -1.0) {
+	    tic_unitx = (v1.x - v0.x) / GPMAX(xscaler,xyscaler);
+	    tic_unity = (v1.y - v0.y) / GPMAX(yscaler,xyscaler);
+	}
+
 	/* Don't output tics and grids if this is the front part of a
 	 * two-part grid drawing process: */
 	if ((surface_rot_x <= 90 && FRONTGRID != whichgrid) ||
@@ -2885,7 +2904,8 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	/* In "set view map" 2D projection there may also be x2 tics and label */
 	if (splot_map && axis_array[SECOND_X_AXIS].ticmode)
 	    gen_tics(&axis_array[SECOND_X_AXIS], xtick_callback);
-	if (splot_map && axis_array[SECOND_X_AXIS].label.text) {
+	if (splot_map && axis_array[SECOND_X_AXIS].label.text
+	              && *axis_array[SECOND_X_AXIS].label.text) {
 	    int x2 = (plot_bounds.xright + plot_bounds.xleft) / 2;
 	    int y2 = plot_bounds.ytop + 1.0 * t->v_char;
 	    if (axis_array[SECOND_X_AXIS].ticmode)
@@ -2918,6 +2938,12 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	tic_unitx = (v1.x - v0.x) / xyscaler;
 	tic_unity = (v1.y - v0.y) / xyscaler;
 	tic_unitz = (v1.z - v0.z) / xyscaler;
+
+	/* prevents over-long tics if the plot is very much not a square */
+	if (splot_map && aspect_ratio == -1.0) {
+	    tic_unitx = (v1.x - v0.x) / GPMAX(xscaler,xyscaler);
+	    tic_unity = (v1.y - v0.y) / GPMAX(yscaler,xyscaler);
+	}
 
 	/* Don't output tics and grids if this is the front part of a
 	 * two-part grid drawing process: */
@@ -3010,7 +3036,8 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 		gen_tics(&axis_array[SECOND_Y_AXIS], widest_tic_callback);
 		y2tic_textwidth = (1.5 + widest_tic_strlen) * t->h_char;
 	    }
-	    if (axis_array[SECOND_Y_AXIS].label.text) {
+	    if (axis_array[SECOND_Y_AXIS].label.text
+	    && *axis_array[SECOND_Y_AXIS].label.text) {
 		int y2 = (plot_bounds.ytop + plot_bounds.ybot) / 2;
 		int x2 = plot_bounds.xright;
 		y2label_width = 2.5 * t->h_char;
@@ -3038,6 +3065,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	gen_tics(&axis_array[FIRST_Z_AXIS], ztick_callback);
     }
     if ((Y_AXIS.zeroaxis)
+	&& (whichgrid != FRONTGRID)
 	&& !X_AXIS.log
 	&& inrange(0, X_AXIS.min, X_AXIS.max)
 	) {
@@ -3049,6 +3077,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	draw3d_line(&v1, &v2, Y_AXIS.zeroaxis);
     }
     if ((Z_AXIS.zeroaxis)
+	&& (whichgrid != FRONTGRID)
 	&& !X_AXIS.log
 	&& inrange(0, X_AXIS.min, X_AXIS.max)
 	) {
@@ -3060,6 +3089,7 @@ draw_3d_graphbox(struct surface_points *plot, int plot_num, WHICHGRID whichgrid,
 	draw3d_line(&v1, &v2, Z_AXIS.zeroaxis);
     }
     if ((X_AXIS.zeroaxis)
+	&& (whichgrid != FRONTGRID)
 	&& !Y_AXIS.log
 	&& inrange(0, Y_AXIS.min, Y_AXIS.max)
 	) {
@@ -3169,25 +3199,29 @@ xtick_callback(
     /* Draw bottom tic mark */
     if ((this_axis->index == FIRST_X_AXIS)
     ||  (this_axis->index == SECOND_X_AXIS && (this_axis->ticmode & TICS_MIRROR))) {
-	v2.x = v1.x + tic_unitx * scale * t->v_tic ;
-	v2.y = v1.y + tic_unity * scale * t->v_tic ;
-	v2.z = v1.z + tic_unitz * scale * t->v_tic ;
-	v2.real_z = v1.real_z;
-	draw3d_line(&v1, &v2, &border_lp);
+	if (scale != 0) {
+	    v2.x = v1.x + tic_unitx * scale * t->v_tic ;
+	    v2.y = v1.y + tic_unity * scale * t->v_tic ;
+	    v2.z = v1.z + tic_unitz * scale * t->v_tic ;
+	    v2.real_z = v1.real_z;
+	    draw3d_line(&v1, &v2, &border_lp);
+	}
     }
 
     /* Draw top tic mark */
     if ((this_axis->index == SECOND_X_AXIS)
     ||  (this_axis->index == FIRST_X_AXIS && (this_axis->ticmode & TICS_MIRROR))) {
-	if (xz_projection || zx_projection) {
-	    map3d_xyz(place, 0, Z_AXIS.max, &v3);
-	} else
-	    map3d_xyz(place, other_end, base_z, &v3);
-	v4.x = v3.x - tic_unitx * scale * t->v_tic;
-	v4.y = v3.y - tic_unity * scale * t->v_tic;
-	v4.z = v3.z - tic_unitz * scale * t->v_tic;
-	v4.real_z = v3.real_z;
-	draw3d_line(&v3, &v4, &border_lp);
+	if (scale != 0) {
+	    if (xz_projection || zx_projection) {
+		map3d_xyz(place, 0, Z_AXIS.max, &v3);
+	    } else
+		map3d_xyz(place, other_end, base_z, &v3);
+	    v4.x = v3.x - tic_unitx * scale * t->v_tic;
+	    v4.y = v3.y - tic_unity * scale * t->v_tic;
+	    v4.z = v3.z - tic_unitz * scale * t->v_tic;
+	    v4.real_z = v3.real_z;
+	    draw3d_line(&v3, &v4, &border_lp);
+	}
     }
 
     /* Draw tic label */
@@ -3304,25 +3338,29 @@ ytick_callback(
     /* Draw left tic mark */
     if ((this_axis->index == FIRST_Y_AXIS)
     ||  (this_axis->index == SECOND_Y_AXIS && (this_axis->ticmode & TICS_MIRROR))) {
-	v2.x = v1.x + tic_unitx * scale * t->h_tic;
-	v2.y = v1.y + tic_unity * scale * t->h_tic;
-	v2.z = v1.z + tic_unitz * scale * t->h_tic;
-	v2.real_z = v1.real_z;
-	draw3d_line(&v1, &v2, &border_lp);
+	if (scale != 0) {
+	    v2.x = v1.x + tic_unitx * scale * t->h_tic;
+	    v2.y = v1.y + tic_unity * scale * t->h_tic;
+	    v2.z = v1.z + tic_unitz * scale * t->h_tic;
+	    v2.real_z = v1.real_z;
+	    draw3d_line(&v1, &v2, &border_lp);
+	}
     }
 
     /* Draw right tic mark */
     if ((this_axis->index == SECOND_Y_AXIS)
     ||  (this_axis->index == FIRST_Y_AXIS && (this_axis->ticmode & TICS_MIRROR))) {
-	if (yz_projection)
-	    map3d_xyz(other_end, place, Z_AXIS.min, &v3);
-	else
-	    map3d_xyz(other_end, place, base_z, &v3);
-	v4.x = v3.x - tic_unitx * scale * t->h_tic;
-	v4.y = v3.y - tic_unity * scale * t->h_tic;
-	v4.z = v3.z - tic_unitz * scale * t->h_tic;
-	v4.real_z = v3.real_z;
-	draw3d_line(&v3, &v4, &border_lp);
+	if (scale != 0) {
+	    if (yz_projection)
+		map3d_xyz(other_end, place, Z_AXIS.min, &v3);
+	    else
+		map3d_xyz(other_end, place, base_z, &v3);
+	    v4.x = v3.x - tic_unitx * scale * t->h_tic;
+	    v4.y = v3.y - tic_unity * scale * t->h_tic;
+	    v4.z = v3.z - tic_unitz * scale * t->h_tic;
+	    v4.real_z = v3.real_z;
+	    draw3d_line(&v3, &v4, &border_lp);
+	}
     }
 
     /* Draw tic label */
@@ -3481,18 +3519,20 @@ ztick_callback(
     }
 
     if (Z_AXIS.ticmode & TICS_MIRROR) {
-	if (azimuth != 0) {
-	    v2.x = v3.x + (v1.x - v3.x) * len / xyscaler;
-	    v2.y = v3.y + (v1.y - v3.y) * len / xyscaler;
-	    v2.z = v3.z + (v1.z - v3.z) * len / xyscaler;
-	    draw3d_line(&v3, &v2, &border_lp);
-	} else {
-	    map3d_xyz(right_x, right_y, place, &v1);
-	    v2.x = v1.x - len / (double)xscaler;
-	    v2.y = v1.y;
-	    v2.z = v1.z;
-	    v2.real_z = v1.real_z;
-	    draw3d_line(&v1, &v2, &border_lp);
+	if (len != 0) {
+	    if (azimuth != 0) {
+		v2.x = v3.x + (v1.x - v3.x) * len / xyscaler;
+		v2.y = v3.y + (v1.y - v3.y) * len / xyscaler;
+		v2.z = v3.z + (v1.z - v3.z) * len / xyscaler;
+		draw3d_line(&v3, &v2, &border_lp);
+	    } else {
+		map3d_xyz(right_x, right_y, place, &v1);
+		v2.x = v1.x - len / (double)xscaler;
+		v2.y = v1.y;
+		v2.z = v1.z;
+		v2.real_z = v1.real_z;
+		draw3d_line(&v1, &v2, &border_lp);
+	    }
 	}
     }
 }
@@ -3791,8 +3831,29 @@ key_sample_fill(int xl, int yl, struct surface_points *this_plot)
 	return;
     }
 
-    /* solid-fill rectangle in current color */
-    (term->fillbox)(style,x,y,w,h);
+    /* Plot style 'pm3d fc linestyle N' wants key sample with top/bottom color */
+    if (this_plot->plot_style == PM3DSURFACE
+    &&  fs->border_color.type == TC_LINESTYLE
+    &&  fs->border_color.lt != fs->border_color.lt+1) {
+	gpiPoint tri[3];
+	struct lp_style_type lp;
+	/* top color */
+	lp_use_properties(&lp, fs->border_color.lt);
+	apply_pm3dcolor(&lp.pm3d_color);
+	tri[0].style = style;
+	tri[0].x = x;   tri[0].y = y;
+	tri[1].x = x+w; tri[1].y = y+h;
+	tri[2].x = x; tri[2].y = y+h;
+	(term->filled_polygon)(3,tri);
+	/* bottom color */
+	lp_use_properties(&lp, fs->border_color.lt+1);
+	apply_pm3dcolor(&lp.pm3d_color);
+	tri[2].x = x+w; tri[2].y = y;
+	(term->filled_polygon)(3,tri);
+    } else {
+	/* solid-fill rectangle in current color */
+	(term->fillbox)(style,x,y,w,h);
+    }
 
     /* Some plot styles never want a border in the key sample */
     if (this_plot->plot_style == ZERRORFILL || this_plot->plot_style == FILLEDCURVES)
@@ -3810,6 +3871,8 @@ key_sample_fill(int xl, int yl, struct surface_points *this_plot)
     else if ((this_plot->plot_style & PLOT_STYLE_HAS_PM3DBORDER)) {
 	if (pm3d.border.l_type != LT_NODRAW && pm3d.border.l_type != LT_DEFAULT)
 	    term_apply_lp_properties(&pm3d.border);
+	else if (this_plot->plot_style == PM3DSURFACE)
+	    return;
     } else {
 
     /* Should not happen */
@@ -4176,7 +4239,7 @@ plot3d_boxes(struct surface_points *plot)
 
 	    /* Copy variable color value into plot header for pm3d_add_quadrangle */
 	    if (plot->pm3d_color_from_column)
-		plot->lp_properties.pm3d_color.lt =  points[i].CRD_COLOR;
+		plot->lp_properties.pm3d_color.lt =  (unsigned) points[i].CRD_COLOR;
 
 	    /* Construct and store single pm3d rectangle (front of box) */
 	    /* Z	corner1	corner2	*/
@@ -4293,14 +4356,21 @@ plot3d_polygons(struct surface_points *plot)
 	if (nv < 3)
 	    continue;
 
-	/* Coloring piggybacks on options for isosurface */
-	if (plot->pm3d_color_from_column && !isnan(points[0].CRD_COLOR))
+	/* Coloring taken from fillstyle (which confusingly is in plot->lp_properties) */
+	if (plot->pm3d_color_from_column && !isnan(points[0].CRD_COLOR)) {
 	    quad[0].c = points[0].CRD_COLOR;
-	else if (plot->fill_properties.border_color.type == TC_DEFAULT) {
+	} else if (plot->lp_properties.pm3d_color.type == TC_Z
+	     ||  plot->lp_properties.pm3d_color.type == TC_DEFAULT) {
 	    double z = pm3d_assign_triangle_z(points[0].z, points[1].z, points[2].z);
 	    quad[0].c = rgb_from_gray(cb2gray(z));
-	} else
-	    quad[0].c = plot->fill_properties.border_color.lt;
+	} else if (plot->lp_properties.pm3d_color.type == TC_CB) {
+	    quad[0].c = rgb_from_gray(cb2gray(plot->lp_properties.pm3d_color.value));
+	} else if (plot->lp_properties.pm3d_color.type == TC_LT
+		&& plot->lp_properties.pm3d_color.lt == LT_BACKGROUND) {
+	    quad[0].c = LT_BACKGROUND;
+	} else {
+	    quad[0].c = (unsigned int) plot->lp_properties.pm3d_color.lt;
+	}
 	quad[1].c = style;
 	pm3d_add_polygon( plot, quad, nv );
     }
@@ -4352,6 +4422,7 @@ plot3d_contourfill(struct surface_points *plot)
      */
     zslice *slice = gp_alloc( MAX_ZSLICES * sizeof(zslice), "contourfill" );
     zslice_array = slice;
+    free(plot->zclip);
     plot->zclip = slice;
 
     /*
@@ -4402,7 +4473,7 @@ plot3d_contourfill(struct surface_points *plot)
 	    break;
 
 	case CFILL_LIST:
-	    int_error(NO_CARET, "list of contour slices not supported yet");
+	    memcpy( slice, contourfill.slices, MAX_ZSLICES * sizeof(zslice));
 	    break;
     }
 
@@ -4438,7 +4509,7 @@ zslice_callback(
     if (!inrange(place,zmin,zmax))
 	return;
 
-    if (ticlevel != contourfill.tic_level)	/* Currently always 0 */
+    if (ticlevel != 0)
 	return;
     if (current_slice >= MAX_ZSLICES)
 	return;

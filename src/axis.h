@@ -213,11 +213,11 @@ typedef struct axis {
 
 /* log axis control */
     TBOOLEAN log;		/* log axis stuff: flag "islog?" */
+    int8_t forced_log_link;	/* if "set link" to logscale x/y: x1/y1: -1  x2/y2: 1 */
     double base;		/* logarithm base value */
     double log_base;		/* ln(base), for easier computations */
 
-/* linked axis information (used only by x2, y2)
- * If axes are linked, the primary axis info will be cloned into the
+/* If axes are linked, the primary axis info will be cloned into the
  * secondary axis only up to this point in the structure.
  */
     struct axis *linked_to_primary;	/* Set only in a secondary axis */
@@ -272,7 +272,8 @@ typedef struct axis {
 	0, 0,   		/* terminal lower and upper coords */	    \
 	0.,        		/* terminal scale */			    \
 	0,        		/* zero axis position */		    \
-	FALSE, 10.0, 0.0,	/* log, base, log(base) */		    \
+	FALSE, 0,		/* log, forced_log_link */		    \
+	10.0, 0.0,		/* base, log(base) */			    \
 	NULL, NULL,		/* linked_to_primary, linked_to_secondary */\
 	NULL,      		/* link function */                         \
 	NO_TICS,		/* tic output positions (border, mirror) */ \
@@ -304,6 +305,22 @@ typedef struct axis_defaults {
     int ticmode;		/* tics on border/axis? mirrored? */
 } AXIS_DEFAULTS;
 
+/* Subset of axis properties saved for multiplot or off-line mousing */
+/* Each panel of a multiplot needs one of these */
+typedef struct axis_mapping {
+    double min;
+    double max;
+    int term_lower;
+    int term_upper;
+    TBOOLEAN log;
+    TBOOLEAN nonlinear;		/* TRUE if set link or set nonlinear */
+    TBOOLEAN active;		/* TRUE if TICS_ON() (report coords) */
+    TBOOLEAN in_use;		/* TRUE if this mapping has been updated */
+    TBOOLEAN inverted;		/* special case y coords in splot_map */
+    TBOOLEAN link_primary;	/* primary axis in a linked pair */
+} axis_mapping;
+
+
 /* global variables in axis.c */
 
 extern AXIS axis_array[AXIS_ARRAY_SIZE];
@@ -325,6 +342,7 @@ extern const struct ticdef default_axis_ticdef;
 /* default format for tic mark labels */
 #define DEF_FORMAT "% h"
 #define DEF_FORMAT_LATEX "$%h$"
+#define is_def_format(s) (!strcmp(s,"% h") || !strcmp(s,"% H"))
 
 /* default parse timedata string */
 #define TIMEFMT "%d/%m/%y,%H:%M"
@@ -480,7 +498,7 @@ TBOOLEAN bad_axis_range(struct axis *axis);
 
 void save_writeback_all_axes(void);
 int  parse_range(AXIS_INDEX axis);
-void parse_skip_range(void);
+TBOOLEAN parse_skip_range(void);
 void check_axis_reversed(AXIS_INDEX axis);
 double parse_one_range_limit( double default_value );
 

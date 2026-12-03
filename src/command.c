@@ -62,6 +62,7 @@
 
 #include "alloc.h"
 #include "datablock.h"
+#include "external.h"
 #include "eval.h"
 #include "fit.h"
 #include "datafile.h"
@@ -84,7 +85,6 @@
 #include "term_api.h"
 #include "util.h"
 #include "voxelgrid.h"
-#include "external.h"
 
 #ifdef USE_MOUSE
 # include "mouse.h"
@@ -138,6 +138,7 @@ typedef enum ifstate {IF_INITIAL=1, IF_TRUE, IF_FALSE} ifstate;
 /* static prototypes */
 static void command(void);
 static TBOOLEAN is_array_assignment(void);
+static TBOOLEAN is_datablock_assignment(void);
 static int changedir(char *path);
 static char* fgets_ipc(char* dest, int len);
 static char* gp_get_string(char *, size_t, const char *);
@@ -154,6 +155,7 @@ static void load_or_call_command( TBOOLEAN call );
 static int expand_1level_macros(void);
 
 static void check_for_multiplot_save(TBOOLEAN *interlock);
+static int get_command_length(int start_token);
 
 struct lexical_unit *token;
 int token_table_size;
@@ -620,7 +622,7 @@ void
 do_string_and_free(char *cmdline)
 {
 #ifdef USE_MOUSE
-    if (display_ipc_commands())
+    if (display_ipc_commands() && !multiplot_playback)
 	fprintf(stderr, "%s\n", cmdline);
 #endif
 
@@ -729,6 +731,11 @@ define()
 	if (END_OF_COMMAND)
 	    int_error(c_token, "function definition expected");
 	udf = add_udf(start_token);
+#ifdef HAVE_EXTERNAL_FUNCTIONS
+	/* check for redefinition of a function imported as a plugin */
+	if (udf->at && (udf->at->actions[0].index == CALLE))
+	    external_free(udf->at);
+#endif
 	/* catch the weird case of a function that calls a function block that
 	 * redefines the calling function
 	 */ 
@@ -819,13 +826,15 @@ undefine_command()
     }
 }
 
-
+/*
+ * Support for multiplot replay
+ */
 static void
 command()
 {
-    /* Support for multiplot replay */
     /* The basic goal is to save the commands used to create a multiplot.
-     * - Simple commands can be saved one command at a time after execution.
+     * - Commands not in a multiplot are executed without saving.
+     * - Simple commands are saved one command at a time after execution.
      * - Complex commands (if/else/while/do for) are read in until the final }
      *   is encounted and then saved as a single line by step_through_line().
      *   In this case the flag suppress_multiplot_save has been set so that the
@@ -833,18 +842,16 @@ command()
      * - load/call commands are treated analogously to if/while/do, except that
      *   save is suppressed by the test (lf_head->depth < in_multiplot).
      */
-    char *one_command = NULL;
-    if (!suppress_multiplot_save)
-    if (!multiplot_playback && !evaluate_inside_functionblock) {
-	    char *command_start = &gp_input_line[token[c_token].start_index];
-	    size_t len = strlen(command_start);
-	    for (int semicolon = c_token; semicolon <= num_tokens; semicolon++) {
-		if (equals(semicolon, ";")) {
-		    len = &gp_input_line[token[semicolon].start_index] - command_start;
-		    break;
-		}
-	    }
-	    one_command = strndup(command_start, len);
+    TBOOLEAN save_command = FALSE;
+    int command_token = c_token;
+    int command_length = 0;
+
+    if (in_multiplot || (equals(c_token, "set") && almost_equals(c_token+1, "multi$plot"))) {
+	if (!multiplot_playback && !suppress_multiplot_save
+	&&  !evaluate_inside_functionblock) {
+	    save_command = TRUE;
+	    command_length = get_command_length(c_token);
+	}
     }
 
     for (int i = 0; i < MAX_NUM_VAR; i++)
@@ -854,17 +861,23 @@ command()
 	define();
     else if (is_array_assignment())
 	;
+    else if (equals(c_token,"$") && is_datablock_assignment())
+	;
     else
 	(*lookup_ftable(&command_ftbl[0],c_token))();
 
     /* Support for multiplot replay */
     if (in_multiplot && !multiplot_playback && !suppress_multiplot_save
     &&  !evaluate_inside_functionblock) {
-	/* NB: should we also allow (lf_head->name == NULL)? */
-	if (!lf_head || lf_head->depth < in_multiplot)
-	    append_multiplot_line(one_command); 
+	if (!lf_head || lf_head->depth < in_multiplot) {
+	    if (save_command) {
+		char *command_start = &gp_input_line[token[command_token].start_index];
+		char *one_command = strndup(command_start, command_length);
+		append_multiplot_line(one_command);
+		free(one_command);
+	    }
+	}
     }
-    free(one_command);
 
     return;
 }
@@ -1149,6 +1162,43 @@ is_array_assignment()
     return TRUE;
 }
 
+/*
+ * Check for command line beginning with
+ *    $DATABLOCK[<expr>] = <string-expression>
+ * This routine is modeled on command.c:define()
+ */
+TBOOLEAN
+is_datablock_assignment()
+{
+    struct data_array *datablock;
+    char *newstring;
+    int index;
+
+    if (!equals(c_token, "$") || !isletter(c_token+1) || !equals(c_token+2,"["))
+	return FALSE;
+
+    datablock = get_datablock(parse_datablock_name());
+
+    /* Evaluate index (line numbers run from 1 to nlines) */
+    c_token++;
+    index = int_expression();
+    if (index <= 0 || index > datablock->header.size)
+	int_error(c_token, "index out of range");
+    if (!equals(c_token, "]") || !equals(c_token+1, "="))
+	int_error(c_token, "Expecting $Datablock[<expr>] = <string expr>");
+    index--;
+
+    /* Evaluate right side of assignment */
+    c_token += 2;
+    newstring = try_to_get_string();
+    if (!newstring)
+	int_error(c_token, "Expecting $Datablock[<expr>] = <string expr>");
+
+    free(datablock->data[index]);
+    datablock->data[index] = newstring;
+
+    return TRUE;
+}
 
 
 #ifdef USE_MOUSE
@@ -1207,6 +1257,14 @@ bind_command()
     bind_process(lhs, rhs, allwindows);
 
 }
+#else  /* USE_MOUSE */
+void
+bind_command()
+{
+    /* ignore bind command if there is no mouse support */
+    while (!END_OF_COMMAND) c_token++;
+}
+
 #endif /* USE_MOUSE */
 
 /*
@@ -1275,12 +1333,13 @@ clear_command()
 
     term_start_plot();
 
-    if (in_multiplot && term->fillbox) {
-	int xx1 = xoffset * term->xmax;
-	int yy1 = yoffset * term->ymax;
-	unsigned int width = xsize * term->xmax;
-	unsigned int height = ysize * term->ymax;
-	(*term->fillbox) (0, xx1, yy1, width, height);
+    if (in_multiplot) {
+	int p = multiplot_current_panel();
+	if (term->fillbox)
+	    (*term->fillbox)(FS_EMPTY, panel_bounds[p].xleft, panel_bounds[p].ybot,
+		    panel_bounds[p].xright - panel_bounds[p].xleft,
+		    panel_bounds[p].ytop - panel_bounds[p].ybot);
+	panel_flags[p] = 0;
     }
     term_end_plot();
 
@@ -1727,15 +1786,18 @@ link_command()
 	else
 	    int_error(c_token,"not a valid nonlinear axis");
 	primary_axis = get_shadow_axis(secondary_axis);
-	/* Trap attempt to set an already-linked axis to nonlinear */
-	/* This catches the sequence "set link y; set nonlinear y2" */
-	if (secondary_axis->linked_to_primary && secondary_axis->linked_to_primary->index > 0)
-	    int_error(NO_CARET,"must unlink axis before setting it to nonlinear");
-	if (secondary_axis->linked_to_secondary && secondary_axis->linked_to_secondary->index > 0)
-	    int_error(NO_CARET,"must unlink axis before setting it to nonlinear");
+	if (!equals(command_token-1, "unset")) {
+	    /* Trap attempt to set an already-linked axis to nonlinear */
+	    /* This catches the sequence "set link y; set nonlinear y2" */
+	    if (secondary_axis->linked_to_primary && secondary_axis->linked_to_primary->index > 0)
+		int_error(NO_CARET,"must unlink axis before setting it to nonlinear");
+	    if (secondary_axis->linked_to_secondary && secondary_axis->linked_to_secondary->index > 0)
+		int_error(NO_CARET,"must unlink axis before setting it to nonlinear");
+	}
 	/* Clear previous log status */
 	secondary_axis->log = FALSE;
 	secondary_axis->ticdef.logscaling = FALSE;
+	secondary_axis->ticdef.force_linear_tics = FALSE;
 
     /*
      * "set link" applies to either x|x2 or y|y2
@@ -1752,9 +1814,25 @@ link_command()
 	} else {
 	    int_error(c_token,"expecting x2 or y2");
 	}
-	/* This catches the sequence "set nonlinear x; set link x2" */
-	if (primary_axis->linked_to_primary)
-	    int_error(NO_CARET, "You must clear nonlinear x or y before linking it");
+
+	if (equals(command_token-1, "unset")) {
+	    /* Cleanup will be done below */
+	}
+	/* This catches the sequence "set {log|nonlinear} x; set link x2" */
+	else if (primary_axis->linked_to_primary) {
+	    if (primary_axis->log) {
+		memcpy(secondary_axis, primary_axis, AXIS_CLONE_SIZE);
+		memcpy(&(secondary_axis->ticdef), &(primary_axis->ticdef), sizeof(t_ticdef));
+		secondary_axis->forced_log_link = 1;
+		primary_axis->forced_log_link = -1;
+		secondary_axis->linked_to_primary = NULL;
+		c_token++;
+		return;
+	    } else {
+		/* This catches the sequence "set nonlinear x; set link x2" */
+		int_error(NO_CARET, "You must clear nonlinear x or y before linking it");
+	    }
+	}
 	/* This catches the sequence "set nonlinear x2; set link x2" */
 	if (secondary_axis->linked_to_primary && secondary_axis->linked_to_primary->index <= 0)
 	    int_error(NO_CARET, "You must clear nonlinear x2 or y2 before linking it");
@@ -1764,6 +1842,8 @@ link_command()
     /* "unset link {x|y}" command */
     if (equals(command_token-1,"unset")) {
 	primary_axis->linked_to_secondary = NULL;
+	secondary_axis->forced_log_link = 0;
+	primary_axis->forced_log_link = 0;
 	if (secondary_axis->linked_to_primary == NULL)
 	    /* It wasn't linked anyhow */
 	    return;
@@ -1776,14 +1856,8 @@ link_command()
     }
 
     /* Initialize the action tables for the mapping function[s] */
-    if (!primary_axis->link_udf) {
-	primary_axis->link_udf = gp_alloc(sizeof(udft_entry),"link_at");
-	memset(primary_axis->link_udf, 0, sizeof(udft_entry));
-    }
-    if (!secondary_axis->link_udf) {
-	secondary_axis->link_udf = gp_alloc(sizeof(udft_entry),"link_at");
-	memset(secondary_axis->link_udf, 0, sizeof(udft_entry));
-    }
+    init_axis_links(primary_axis);
+    init_axis_links(secondary_axis);
 
     if (equals(c_token,"via")) {
 	parse_link_via(secondary_axis->link_udf);
@@ -1952,27 +2026,35 @@ local_command()
     struct udvt_entry *udv = NULL;
 
     c_token++;
+
+    /* The "local" attribute does nothing if encountered at the top level */
+    if (!lf_head || lf_head->depth == 0) {
+	if (equals(c_token,"array"))
+	    array_command();
+	else
+	    define();
+	return;
+    }
+
     if (equals(c_token,"array"))
 	array_token = c_token++;
 
-    /* Has no effect if encountered at the top level */
-    if (lf_head && lf_head->depth > 0) {
-	/* Define a new variable with this name
-	 * and locality equal to the current depth
-	 */
-	udv = add_udv_local(c_token, NULL, lf_head->depth);
+    /* Define a new variable with this name
+     * and locality equal to the current depth
+     */
+    udv = add_udv_local(c_token, NULL, lf_head->depth);
 
-	/* flag that at least some local variables will go out of scope on lf_pop */
-	lf_head->local_variables = TRUE;
-    }
+    /* flag that at least some local variables will go out of scope on lf_pop */
+    lf_head->local_variables = TRUE;
 
-    /* Create new local variable with this name */
     if (array_token) {
+	/* Create a new local array with this name */
 	c_token = array_token;
 	local_array_command(lf_head->depth);
 	if (udv && udv->udv_value.type == ARRAY)
 	    udv->udv_value.v.value_array[0].type = LOCAL_ARRAY;
     } else {
+	/* Create new local variable with this name */
 	define();
     }
 }
@@ -2220,18 +2302,19 @@ plot_command()
     add_udv_by_name("MOUSE_SHIFT")->udv_value.type = NOTDEFINED;
     add_udv_by_name("MOUSE_ALT")->udv_value.type = NOTDEFINED;
     add_udv_by_name("MOUSE_CTRL")->udv_value.type = NOTDEFINED;
-    if (multiplot_playback) {
-	/* This will only get applied to a multiplot panel with active mousing */
-	apply_saved_zoom();
-    }
 #endif
     if (evaluate_inside_functionblock && inside_plot_command)
 	int_error(NO_CARET, "plot command not available in this context");
+    /* Clear "hidden" flag for any plots that may have been toggled off */
+    /* Dec 2025: modify_plots() has a side effect of repainting the current display,
+     *           at least for wxt, which can cause flicker during remultiplot.
+     */
+    if (term->modify_plots) {
+	if (!multiplot_playback || reset_since_last_plot)
+	    term->modify_plots(MODPLOTS_SET_VISIBLE, -1);
+    }
     inside_plot_command = TRUE;
     plotrequest();
-    /* Clear "hidden" flag for any plots that may have been toggled off */
-    if (term->modify_plots)
-	term->modify_plots(MODPLOTS_SET_VISIBLE, -1);
     inside_plot_command = FALSE;
     SET_CURSOR_ARROW;
 }
@@ -2305,7 +2388,7 @@ print_set_output(char *name, TBOOLEAN datablock, TBOOLEAN append_p)
 	    free_value(&print_out_var->udv_value);
 	    gpfree_vgrid(print_out_var);
 	    print_out_var->udv_value.type = DATABLOCK;
-	    print_out_var->udv_value.v.data_array = NULL;
+	    print_out_var->udv_value.v.blockdata = new_data_array();
 	}
     }
 
@@ -2380,11 +2463,11 @@ print_command()
 		    line++;
 		}
 		fprintf(print_out, ")\n");
-		line = block->udv_value.v.functionblock.data_array;
+		line = block->udv_value.v.functionblock.blockdata->data;
 	    } else
 #endif	/* USE_FUNCTIONBLOCKS */
 	    if (block->udv_value.type == DATABLOCK)
-		line = block->udv_value.v.data_array;
+		line = block->udv_value.v.blockdata->data;
 	    else
 		int_error(c_token, "%s is not printable", datablock_name);
 
@@ -2578,6 +2661,7 @@ void
 remultiplot_command()
 {
     c_token++;
+    do_string("load $GPVAL_PRE_MULTIPLOT");
     replay_multiplot();
 }
 
@@ -2618,7 +2702,7 @@ replot_command()
     if (last_plot_was_multiplot && !in_multiplot) {
 	struct udvt_entry *datablock = get_udv_by_name("$GPVAL_LAST_MULTIPLOT");
 	if (!datablock || datablock->udv_value.type != DATABLOCK
-	||  datablock->udv_value.v.data_array == NULL) {
+	||  datablock->udv_value.v.blockdata == NULL) {
 	    last_plot_was_multiplot = FALSE;
 	    replotrequest();
 	} else {
@@ -2638,7 +2722,7 @@ reread_command()
 #ifdef BACKWARD_COMPATIBILITY
     FILE *fp;
     c_token++;
-    if (evaluate_inside_functionblock || multiplot || multiplot_playback)
+    if (evaluate_inside_functionblock || in_multiplot || multiplot_playback)
 	int_error(NO_CARET, "reread command not possible here");
     fp = lf_top();
     if (fp != (FILE *) NULL)
@@ -2905,7 +2989,7 @@ $PALETTE u 1:2 t 'red' w l lt 1 lc rgb 'red',\
     datablock = add_udv_by_name("$PALETTE");
     free_value(&datablock->udv_value);
     datablock->udv_value.type = DATABLOCK;
-    datablock->udv_value.v.data_array = NULL;
+    datablock->udv_value.v.blockdata = new_data_array();
 
     /* Part of the purpose for writing these values into a datablock */
     /* is so that the user can read them back if desired.  But data  */
@@ -3015,7 +3099,10 @@ toggle_command()
 	}
 	free(plottitle);
 	if (!foundit) {
-	    int_warn(NO_CARET,"Did not find a plot with that title");
+	    if (last_plot_was_multiplot)
+		int_warn(NO_CARET,"Multiplot components can be toggled by number but not by name");
+	    else
+		int_warn(NO_CARET,"Did not find a plot with that title");
 	    return;
 	}
 
@@ -3065,6 +3152,9 @@ import_command()
 
     udf = dummy_func = add_udf(start_token+1);
     udf->dummy_num = dummy_num;
+    /* check for redefinition of a function imported as a plugin */
+    if (udf->at && (udf->at->actions[0].index == CALLE))
+	external_free(udf->at);
     free_at(udf->at);	/* In case there was a previous function by this name */
 
     udf->at = external_at(udf->udf_name);
@@ -3149,65 +3239,43 @@ changedir(char *path)
 #endif /* MSDOS etc. */
 }
 
-/* used by replot_command() */
+/* helper routine for replotrequest */
+static int
+get_command_length(int start_token)
+{
+    char *command_start = &gp_input_line[token[start_token].start_index];
+    size_t len = strlen(command_start);
+    for (int semicolon = start_token; semicolon <= num_tokens; semicolon++) {
+       if (equals(semicolon, ";")) {
+           len = &gp_input_line[token[semicolon].start_index] - command_start;
+           break;
+       }
+    }
+    return (int)len;
+}
+
 void
 replotrequest()
 {
-    /* do not store directly into the replot_line string until the
-     * new plot line has been successfully plotted. This way,
-     * if user makes a typo in a replot line, they do not have
-     * to start from scratch. The replot_line will be committed
-     * after do_plot has returned, whence we know all is well
-     */
-    if (END_OF_COMMAND) {
-	char *rest_args = &gp_input_line[token[c_token].start_index];
-	size_t replot_len = strlen(replot_line);
-	size_t rest_len = strlen(rest_args);
+    /* On entry c_token is just past the "replot" */
+    size_t replot_len = strlen(replot_line);
+    size_t rest_len = (END_OF_COMMAND) ? 0 : get_command_length(c_token);
+    char *expanded_command = malloc( replot_len + rest_len + 3);
 
-	/* preserve commands following 'replot ;' */
-	/* move rest of input line to the start
-	 * necessary because of realloc() in extend_input_line() */
-	memmove(gp_input_line,rest_args,rest_len+1);
-	/* reallocs if necessary */
-	while (gp_input_line_len < replot_len+rest_len+1)
-	    extend_input_line();
-	/* move old rest args off begin of input line to
-	 * make space for replot_line */
-	memmove(gp_input_line+replot_len,gp_input_line,rest_len+1);
-	/* copy previous plot command to start of input line */
-	memcpy(gp_input_line, replot_line, replot_len);
-    } else {
-	char *replot_args = NULL;	/* else m_capture will free it */
-	int last_token = num_tokens - 1;
-
-	/* length = length of old part + length of new part + ", " + \0 */
-	size_t newlen = strlen(replot_line) + token[last_token].start_index
-		      + token[last_token].length - token[c_token].start_index + 3;
-
-	m_capture(&replot_args, c_token, last_token);	/* might be empty */
-	while (gp_input_line_len < newlen)
-	    extend_input_line();
-	strcpy(gp_input_line, replot_line);
-	strcat(gp_input_line, ", ");
-	strcat(gp_input_line, replot_args);
-	free(replot_args);
+    strcpy(expanded_command, replot_line);
+    if (rest_len > 0) {
+	strcat(expanded_command, ", ");
+	strncat(expanded_command, &gp_input_line[token[c_token].start_index], rest_len);
     }
-    plot_token = 0;		/* whole line to be saved as replot line */
-    SET_REFRESH_OK(E_REFRESH_NOT_OK, 0);		/* start of replot will destroy existing data */
 
+    /* start of replot will destroy existing data */
+    SET_REFRESH_OK(E_REFRESH_NOT_OK, 0);
     screen_ok = FALSE;
-    num_tokens = scanner(&gp_input_line, &gp_input_line_len);
-    c_token = 1;	/* Skip the "plot" token */
 
-    if (almost_equals(0,"test")) {
-	c_token = 0;
-	test_command();
-    } else if (almost_equals(0,"s$plot"))
-	plot3drequest();
-    else
-	plotrequest();
+    do_string_and_free(expanded_command);
+    while (!END_OF_COMMAND)
+	c_token++;
 }
-
 
 /* Support for input, shell, and help for various systems */
 
@@ -3437,6 +3505,7 @@ help_command()
     TBOOLEAN more_help;
     TBOOLEAN only;		/* TRUE if only printing subtopics */
     TBOOLEAN subtopics;		/* 0 if no subtopics for this topic */
+    TBOOLEAN overview = FALSE;
     int start;			/* starting token of help string */
     char *help_ptr;		/* name of help file */
 # if defined(SHELFIND)
@@ -3514,14 +3583,34 @@ help_command()
 	only = FALSE;
     }
 
+   /* A bare "help" command is reinterpreted as "help overview" so that
+    * it dumps general information and a suggestion to type "help ?".
+    * However the "subtopics" for overview are really topics in their
+    * own right, so we need to promote them to be the leading keyword.
+    * NB: This is back-ported from 6.1 but the 6.0 docs don't really
+    *     have an overview section.
+    */
+    if (len == 0) {
+	strcpy(helpbuf, "overview");
+	len = strlen(helpbuf);
+	overview = TRUE;
+    }
+    if ((len > 8) && !strncmp(helpbuf, "overview", 8) && helpbuf[9] != '?') {
+	memmove(helpbuf, &helpbuf[9], strlen(helpbuf)-8);
+	len = base = strlen(helpbuf);
+    }
+
     switch (help(helpbuf, help_ptr, &subtopics)) {
     case H_FOUND:{
 	    /* already printed the help info */
 	    /* subtopics now is true if there were any subtopics */
 	    screen_ok = FALSE;
-
 	    do {
 		if (subtopics && !only) {
+		    if (overview) {
+			strcpy(helpbuf,"overview");
+			len = 8;
+		    }
 		    /* prompt for subtopic with current help string */
 		    if (len > 0) {
 			strcpy (prompt, "Subtopic of ");
@@ -3546,7 +3635,15 @@ help_command()
 	    break;
 	}
     case H_NOTFOUND:
-	printf("Sorry, no help for '%s'\n", helpbuf);
+	/* This is here only so that it does something useful if run with
+	 * an old copy of the help file.
+	 */
+	if (overview) {
+	    printf("For general information on gnuplot type \"help introduction\"\n");
+	    printf("For information on new features in Gnuplot 6 type \"help new\"\n");
+	    printf("For a list of help topics type \"help ?\"\n");
+	} else
+	    printf("Sorry, no help for '%s'\n", helpbuf);
 	break;
     case H_ERROR:
 	perror(help_ptr);

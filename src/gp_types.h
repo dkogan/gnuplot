@@ -108,7 +108,7 @@ typedef enum PLOT_STYLE {
     YERRORLINES  = 18*PLOT_STYLE_BITS + (PLOT_STYLE_HAS_LINE | PLOT_STYLE_HAS_POINT | PLOT_STYLE_HAS_ERRORBAR),
     XYERRORLINES = 19*PLOT_STYLE_BITS + (PLOT_STYLE_HAS_LINE | PLOT_STYLE_HAS_POINT | PLOT_STYLE_HAS_ERRORBAR),
     FILLEDCURVES = 21*PLOT_STYLE_BITS + PLOT_STYLE_HAS_LINE + PLOT_STYLE_HAS_FILL,
-    PM3DSURFACE  = 22*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL,
+    PM3DSURFACE  = 22*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL + PLOT_STYLE_HAS_PM3DBORDER,
     LABELPOINTS  = 23*PLOT_STYLE_BITS + 0,
     HISTOGRAMS   = 24*PLOT_STYLE_BITS + PLOT_STYLE_HAS_FILL,
     IMAGE        = 25*PLOT_STYLE_BITS + 0,
@@ -167,8 +167,18 @@ struct cmplx {
 	double real, imag;
 };
 
+struct array_header {
+	intgr_t size;			/* This array is indexed from 1 to size */
+	struct udvt_entry *parent;	/* User variable that holds this array */
+};
+
+typedef struct data_array {
+	struct array_header header;
+	char **data;
+} data_array;
+
 struct fblock {
-	char **data_array;
+	struct data_array *blockdata;
 	char **parnames;
 };
 
@@ -178,7 +188,7 @@ typedef struct value {
 	intgr_t int_val;
 	struct cmplx cmplx_val;
 	char *string_val;
-	char **data_array;
+	struct data_array *blockdata;
 	struct fblock functionblock;
 	struct value *value_array;
 	struct vgrid *vgrid;

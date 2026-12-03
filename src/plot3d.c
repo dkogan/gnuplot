@@ -312,6 +312,7 @@ plot3drequest()
     AXIS_INDEX axis, u_axis, v_axis;
 
     is_3d_plot = TRUE;
+    reset_since_last_plot = FALSE;
 
     if (parametric && strcmp(set_dummy_var[0], "t") == 0) {
 	strcpy(set_dummy_var[0], "u");
@@ -1172,7 +1173,11 @@ get_3ddata(struct surface_points *this_plot)
 		    color = z;
 		else
 		    color = v[varcol];
-		color_from_column(TRUE);
+		if (this_plot->lp_properties.pm3d_color.type == TC_RGB
+		&&  this_plot->lp_properties.pm3d_color.value >= 0.0)
+		    color_from_column(FALSE);
+		else
+		    color_from_column(TRUE);
 
 	    } else if (this_plot->plot_style == VECTOR) {
 		/* We already enforced that j >= 6 */
@@ -1689,6 +1694,7 @@ eval_3dplots()
 	    TBOOLEAN set_labelstyle = FALSE;
 	    TBOOLEAN set_fillstyle = FALSE;
 	    TBOOLEAN set_fillcolor = FALSE;
+	    TBOOLEAN set_lc =FALSE;
 	    t_colorspec fillcolor = DEFAULT_COLORSPEC;
 	    TBOOLEAN set_smooth = FALSE;
 
@@ -2110,6 +2116,7 @@ eval_3dplots()
 		if (this_plot->plot_style != LABELPOINTS) {
 		    int stored_token = c_token;
 		    struct lp_style_type lp = DEFAULT_LP_STYLE_TYPE;
+		    t_colorspec starting_lc;
 		    int new_lt = 0;
 
 		    lp.l_type = line_num;
@@ -2121,12 +2128,15 @@ eval_3dplots()
 			lp_use_properties(&lp, line_num+1);
 		    else
 			load_linetype(&lp, line_num+1);
+		    starting_lc = lp.pm3d_color;
 
  		    new_lt = lp_parse(&lp, LP_ADHOC,
 			     this_plot->plot_style & PLOT_STYLE_HAS_POINT);
 
 		    checked_once = TRUE;
 		    if (stored_token != c_token) {
+			if (memcmp(&starting_lc, &lp.pm3d_color, sizeof(t_colorspec)))
+			    set_lc = TRUE;
 			if (set_lpstyle) {
 			    duplication=TRUE;
 			    break;
@@ -2177,37 +2187,41 @@ eval_3dplots()
 		}
 
 		/* Some plots have a fill style as well */
-		if ((this_plot->plot_style & PLOT_STYLE_HAS_FILL) && !set_fillstyle){
-		    int stored_token = c_token;
+		if (!set_fillstyle) {
+		    if ((this_plot->plot_style & PLOT_STYLE_HAS_FILL)
+		    ||  (pm3d.implicit == PM3D_IMPLICIT)) {
+			int stored_token = c_token;
 
-		    if (this_plot->plot_style == CONTOURFILL) {
-			this_plot->fill_properties.fillstyle = FS_SOLID;
-			this_plot->fill_properties.filldensity = 100;
-			if (!set_lpstyle) {
-			    /* TC_DEFAULT indicates "retrace", TC_LT would give "noborder" */
-			    this_plot->fill_properties.border_color.type = TC_DEFAULT;
-			    this_plot->fill_properties.border_color.lt = LT_NODRAW;
-			}
-		    } else {
-			this_plot->fill_properties.fillstyle = default_fillstyle.fillstyle;
-			this_plot->fill_properties.filldensity = default_fillstyle.filldensity;
-			this_plot->fill_properties.fillpattern = 1;
-			if (this_plot->fill_properties.fillstyle == FS_EMPTY)
+			if (this_plot->plot_style == CONTOURFILL) {
 			    this_plot->fill_properties.fillstyle = FS_SOLID;
+			    this_plot->fill_properties.filldensity = 100;
+			    if (!set_lpstyle) {
+				/* TC_DEFAULT indicates "retrace", TC_LT would give "noborder" */
+				this_plot->fill_properties.border_color.type = TC_DEFAULT;
+				this_plot->fill_properties.border_color.lt = LT_NODRAW;
+			    }
+			} else {
+			    this_plot->fill_properties.fillstyle = default_fillstyle.fillstyle;
+			    this_plot->fill_properties.filldensity = default_fillstyle.filldensity;
+			    this_plot->fill_properties.fillpattern = 1;
+			    if (this_plot->fill_properties.fillstyle == FS_EMPTY)
+				this_plot->fill_properties.fillstyle = FS_SOLID;
+			}
+			if (equals(c_token,"fs") || almost_equals(c_token,"fill$style")) {
+			    parse_fillstyle(&this_plot->fill_properties);
+			    set_fillstyle = TRUE;
+			}
+			if ((this_plot->plot_style == PM3DSURFACE)
+			||  (pm3d.implicit == PM3D_IMPLICIT))
+			    this_plot->fill_properties.border_color.type = TC_DEFAULT;
+			if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
+			    parse_colorspec(&fillcolor, TC_VARIABLE);
+			    set_fillstyle = TRUE;
+			    set_fillcolor = TRUE;
+			}
+			if (stored_token != c_token)
+			    continue;
 		    }
-		    if (equals(c_token,"fs") || almost_equals(c_token,"fill$style")) {
-			parse_fillstyle(&this_plot->fill_properties);
-			set_fillstyle = TRUE;
-		    }
-		    if (this_plot->plot_style == PM3DSURFACE)
-			this_plot->fill_properties.border_color.type = TC_DEFAULT;
-		    if (equals(c_token,"fc") || almost_equals(c_token,"fillc$olor")) {
-			parse_colorspec(&fillcolor, TC_RGB);
-			set_fillstyle = TRUE;
-			set_fillcolor = TRUE;
-		    }
-		    if (stored_token != c_token)
-			continue;
 		}
 
 #ifdef USE_WATCHPOINTS
@@ -2321,18 +2335,33 @@ eval_3dplots()
 	     * FIXME: make other plot styles work like BOXES.
 	     *        ZERRORFILL and CONTOURFILL are weird.
 	     */
-	    if ((this_plot->plot_style & PLOT_STYLE_HAS_FILL) && set_fillcolor) {
-		if (this_plot->plot_style == ZERRORFILL
-		||  this_plot->plot_style == FILLEDCURVES
-		||  this_plot->plot_style == CONTOURFILL) { 
-		    this_plot->fill_properties.border_color = this_plot->lp_properties.pm3d_color;
-		    this_plot->lp_properties.pm3d_color = fillcolor;
-		} else if (this_plot->plot_style == BOXES) {
-		    this_plot->lp_properties.pm3d_color = fillcolor;
-		} else if (this_plot->plot_style == CIRCLES) {
-		    this_plot->lp_properties.pm3d_color = fillcolor;
+	    if ((this_plot->plot_style & PLOT_STYLE_HAS_FILL)
+	    ||  (pm3d.implicit == PM3D_IMPLICIT)) {
+		if (set_fillcolor) {
+		    if (this_plot->plot_style == ZERRORFILL
+		    ||  this_plot->plot_style == FILLEDCURVES
+		    ||  this_plot->plot_style == CONTOURFILL) {
+			this_plot->fill_properties.border_color = this_plot->lp_properties.pm3d_color;
+			this_plot->lp_properties.pm3d_color = fillcolor;
+		    } else if (this_plot->plot_style == BOXES) {
+			this_plot->lp_properties.pm3d_color = fillcolor;
+		    } else if (this_plot->plot_style == POLYGONS) {
+			if (set_lc && !set_fillstyle)
+			    this_plot->fill_properties.border_color
+				= this_plot->lp_properties.pm3d_color;
+			this_plot->lp_properties.pm3d_color = fillcolor;
+		    } else if (this_plot->plot_style == CIRCLES) {
+			this_plot->lp_properties.pm3d_color = fillcolor;
+		    } else if (this_plot->plot_style == ISOSURFACE) {
+			this_plot->lp_properties.pm3d_color = fillcolor;
+		    } else {
+			this_plot->fill_properties.border_color = fillcolor;
+		    }
 		} else {
-		    this_plot->fill_properties.border_color = fillcolor;
+		    /* fillcolor should still be the default (TC_DEFAULT) */
+		    if (this_plot->plot_style == LINES
+		    ||  this_plot->plot_style == PM3DSURFACE)
+			this_plot->fill_properties.border_color = fillcolor;
 		}
 	    }
 
@@ -2940,6 +2969,9 @@ eval_3dplots()
 	    ||  this_plot->plot_style == IMAGE
 	    ||  this_plot->plot_style == RGBIMAGE
 	    ||  this_plot->plot_style == RGBA_IMAGE)
+		continue;
+	    if ((this_plot->plot_style == POLYGONS)
+	    ||  (this_plot->plot_style == FILLEDCURVES))
 		continue;
 	    if (this_plot->plot_type == NODATA)
 		continue;

@@ -39,6 +39,7 @@
  *	René Haber - added epscairo terminal
  *	Bastian Maerkisch - cairolatex terminal
  *	Henri Menke - add png option for graphics output
+ *	Sethur (Sethur2@gmx.net), Apr 2026 - add cairoterm_path()
  */
 
 #ifdef TERM_REGISTER
@@ -71,6 +72,8 @@ TERM_PUBLIC void cairotrm_set_color(t_colorspec *colorspec);
 TERM_PUBLIC void cairotrm_filled_polygon(int n, gpiPoint * corners);
 TERM_PUBLIC void cairotrm_boxed_text(unsigned int x, unsigned int y, int option);
 TERM_PUBLIC void cairotrm_dashtype(int type, t_dashtype *custom_dash_pattern);
+TERM_PUBLIC void cairotrm_layer(t_termlayer layer);
+TERM_PUBLIC void cairotrm_path(int p);
 
 #ifdef HAVE_WEBP
 TERM_PUBLIC void WEBP_options(int);	/* We call it from cairotrm_options */
@@ -272,9 +275,18 @@ TERM_PUBLIC void cairotrm_options()
 	char tmp_term_options[MAX_LINE_LEN+1] = "";
 
 	/* Initialize terminal-dependent values */
-	if ((strcmp(term->name, "pngcairo") == 0) || (strcmp(term->name, "kittycairo") == 0)) {
+	if ((strcmp(term->name, "pngcairo") == 0)) {
 	    cairo_params = &cairopng_params;
 	    cairo_params_default = &cairopng_params_default;
+	} else if ((strcmp(term->name, "kittycairo") == 0)) {
+	    int xpixels, ypixels;
+	    cairo_params = &cairopng_params;
+	    cairo_params_default = &cairopng_params_default;
+	    term_get_termsize( &xpixels, &ypixels );
+	    if (xpixels > 0 && ypixels > 0) {
+		cairo_params->width = xpixels;
+		cairo_params->height = ypixels * 0.75;
+	    }
 	} else if (strcmp(term->name, "epscairo") == 0) {
 	    cairo_params = &cairoeps_params;
 	    cairo_params_default = &cairoeps_params_default;
@@ -721,6 +733,34 @@ TERM_PUBLIC void cairotrm_options()
 	if (strcmp(term->name, "webp") == 0)
 	    WEBP_options(1);
 #endif
+
+}
+
+/* Reproducible builds: cairo stamps the current time into the /CreationDate
+ * entry of the PDF files it writes.  If SOURCE_DATE_EPOCH is set, override it
+ * so that repeated runs produce identical output.
+ * cairo offers no equivalent for the PostScript surface, so the %%CreationDate
+ * comment written by epscairo (and by cairolatex eps) cannot be fixed here.
+ * https://reproducible-builds.org/specs/source-date-epoch/
+ */
+static void
+cairotrm_set_creation_date(cairo_surface_t *surface)
+{
+#if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1,16,0)
+	time_t now;
+	struct tm *tm;
+	char iso8601[sizeof("YYYY-MM-DDThh:mm:ssZ")];
+
+	if (!gp_source_date_epoch(&now))
+		return;
+	if ((tm = gmtime(&now)) == NULL)
+		return;
+	if (strftime(iso8601, sizeof(iso8601), "%Y-%m-%dT%H:%M:%SZ", tm) == 0)
+		return;
+	cairo_pdf_surface_set_metadata(surface, CAIRO_PDF_METADATA_CREATE_DATE, iso8601);
+#else
+	(void) surface;		/* suppress "unused parameter" warning */
+#endif
 }
 
 /* "Called once, when the device is first selected."
@@ -786,6 +826,7 @@ void cairotrm_init()
 		#if (CAIRO_VERSION_MAJOR < 2) && (CAIRO_VERSION_MINOR >= 10)
 		    cairo_pdf_surface_restrict_to_version(surface, CAIRO_PDF_VERSION_1_5);
 		#endif
+		cairotrm_set_creation_date(surface);
 
 	} else if (!strcmp(term->name,"pngcairo") || !strcmp(term->name, "kittycairo")) {
 		surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32,
@@ -848,6 +889,7 @@ void cairotrm_init()
 			#if (CAIRO_VERSION_MAJOR < 2) && (CAIRO_VERSION_MINOR >= 10)
 			    cairo_pdf_surface_restrict_to_version(surface, CAIRO_PDF_VERSION_1_5);
 			#endif
+			cairotrm_set_creation_date(surface);
 			break;
 		case CAIROLATEX_PNG:
 			EPSLATEX_reopen_output("png");
@@ -1107,20 +1149,24 @@ void cairotrm_text()
 		}
 #ifdef HAVE_KITTY_TERM
         } else if (strcmp(term->name, "kittycairo") == 0) {
-          base64s *b64;
-          cairo_surface_t *surface = cairo_get_target(plot.cr);
-          /* TODO: crop */
+	    base64s *b64;
+	    cairo_surface_t *surface = cairo_get_target(plot.cr);
+	    /* TODO: crop */
 	  /* Draw starting at top left of screen */
-	  if (cairo_params->anchor)
+	    if (cairo_params->anchor) {
+		fprintf(gpoutfile,  "\033[0J");
 		fprintf(gpoutfile,  "\033[H");
-          kitty_init(KITTY_FORMAT_PNG);
-          b64 = gp_alloc(sizeof(base64s), "base64s");
-          init_base64_state_data(b64, kitty_writechar, NULL);
-          cairo_surface_write_to_png_stream(surface, cairo_write_base64_callback, b64);
-          piecemeal_write_base64_data_finish(b64);
-          free(b64);
-          kitty_flush(FALSE);
-          fputc('\n', gpoutfile);
+	    }
+	    kitty_init(KITTY_FORMAT_PNG);
+	    b64 = gp_alloc(sizeof(base64s), "base64s");
+	    init_base64_state_data(b64, kitty_writechar, NULL);
+	    cairo_surface_write_to_png_stream(surface, cairo_write_base64_callback, b64);
+	    piecemeal_write_base64_data_finish(b64);
+	    free(b64);
+	    kitty_flush(FALSE);
+	    if (cairo_params->anchor)
+		fprintf(gpoutfile,  "\033[0J");
+	    fputc('\n', gpoutfile);
 #endif
         }
 
@@ -1443,6 +1489,37 @@ void cairotrm_dashtype(int type, t_dashtype *custom_dash_pattern)
 	gp_cairo_set_dashtype(&plot, type, custom_dash_pattern);
 }
 
+/*
+ * Used only by the kitty terminal
+ */
+void cairotrm_layer(t_termlayer layer)
+{
+	/* This causes the current foreground of the plot area to be
+	 * cleared at the start of the next plot.
+	 * Good for animation on a transparent background.
+	 * But multiplots _want_ the superposition; that's their whole point.
+	 */
+	if (layer == TERM_LAYER_END_TEXT) {
+	    if (strncmp(term->name, "kitty",5))
+		return;
+	    if (cairo_params->transparent && !in_multiplot)
+		term_force_init = TRUE;
+	}
+}
+
+void cairotrm_path(int p)
+{
+	switch (p) {
+	case 0: /* newpath: stroke any existing open path */
+		gp_cairo_stroke(&plot);
+		break;
+	case 1: /* closepath: mark path for closing, then stroke */
+		plot.close_path = TRUE;
+		gp_cairo_stroke(&plot);
+		break;
+	}
+}
+
 #endif /* TERM_BODY */
 
 #ifdef TERM_TABLE
@@ -1556,7 +1633,7 @@ TERM_TABLE_START (pngcairo_driver)
     , cairotrm_make_palette, 0 /* cairotrm_previous_palette */, cairotrm_set_color, cairotrm_filled_polygon
     , cairotrm_image
     , cairotrm_enhanced_open, cairotrm_enhanced_flush, cairotrm_enhanced_writec
-    , 0, 0, 1.0
+    , 0, cairotrm_path, 1.0
     , NULL /* hypertext */
     , cairotrm_boxed_text
     , NULL /* modify_plots */
@@ -1585,7 +1662,8 @@ TERM_TABLE_START (kittycairo_driver)
     cairotrm_make_palette, 0 /* cairotrm_previous_palette */, cairotrm_set_color, cairotrm_filled_polygon
     , cairotrm_image
     , cairotrm_enhanced_open, cairotrm_enhanced_flush, cairotrm_enhanced_writec
-    , 0, 0, 1.0
+    , cairotrm_layer
+    , cairotrm_path, 1.0
     , NULL /* hypertext */
     , cairotrm_boxed_text
     , NULL /* modify_plots */

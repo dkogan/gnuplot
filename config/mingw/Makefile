@@ -18,8 +18,9 @@
 #	 make install
 #
 # This makefile was tested with 
-#   MSYS, MinGW32 and Microsoft HTML Help 1.4 SDK.
-#   MSYS2, MinGW-w64
+#   MSYS, MinGW32
+#   MSYS2/MINGW64, MSYS2/CLANG64, MinGW-w64
+#   Microsoft HTML Help 1.4 SDK and the Free Pascal Help Compiler
 
 
 #
@@ -46,12 +47,12 @@ RELEASE=1
 
 # Set-up your compiler environment
 #
-# Define if you are using MSYS2/MinGW64 instead of MSYS/MinGW
-MINGW64=1
+# Define if you are using MSYS2/MINGW64 instead of MSYS/MinGW
+#MINGW64=1
 # Define if you want a 32bit version (even using a 64bit compiler)
 #M32=1
-# Define if you use clang instead of gcc, requires MINGW64
-#CLANG=1
+# Define if you use clang instead of gcc, requires MSYS2/CLANG64
+CLANG64=1
 # Use the colorgcc frontend explicitly
 #COLORGCC=1
 # Specify the path to the compiler unless it is already in PATH
@@ -82,11 +83,11 @@ UNICODE=1
 # fontconfig or iconv; then, uncomment GDAUTOCONFIGLIBS so that all of the
 # libraries needed for linking will be taken by running 'gdlib-config'.
 # Uncomment BGD if you want to use the binary DLL version of libgd.
-#NEWGD=1
-#JPEG=1
-#FREETYPE=1
+NEWGD=1
+JPEG=1
+FREETYPE=1
 #GDAUTOCONFIGLIBS=1
-#GDPKGCONFIG=1
+GDPKGCONFIG=1
 #BGD=1
 
 # PDF device driver
@@ -113,25 +114,31 @@ MOUSE=1
 # Cairo/Pango terminals
 # Uncomment the following lines to select the pngcairo and pdfcairo
 # terminals
-#CAIROTERMS=1
-#CAIROLIBS=1
+CAIROTERMS=1
+CAIROLIBS=1
 
 # wxt interactive terminal
 # Requires wxWidgets, Cairo, Pango, and their respective dependencies.
 # Uncomment the following lines to compile it.
-#WXT=1
-#CAIROLIBS=1
+WXT=1
+CAIROLIBS=1
 
 # Include webp terminal 
 # Requires webp lib and cairo libraries.
-#WEBP=1
+WEBP=1
 
 # Build qt terminal?
-#QT=1
+QT=1
+# Uncomment to build with Qt6 instead of Qt5
+QT6=1
 # specify QT installation directory
 #QT_DIR = /c/Qt/5.2.1/mingw48_32
 ifndef MINGW64
+ifndef CLANG64
 QT_DIR = /d/Source/Qt-5.2.1-mingw/5.2.1/mingw48_32
+else
+QT_DIR = /clang64
+endif
 else
 ifdef M32
 QT_DIR = /mingw32
@@ -139,9 +146,16 @@ else
 QT_DIR = /mingw64
 endif
 endif
+ifdef QT6
+QT_INCLUDE = $(QT_DIR)/include/qt6
+QT_BIN = $(QT_DIR)/share/qt6/bin
+else
+QT_INCLUDE = $(QT_DIR)/include
+QT_BIN = $(QT_DIR)/bin
+endif
 
 # Uncomment the following line to select the lua/tikz terminal
-#LUA=lua
+LUA=lua
 
 # Uncomment the following line to select the caca terminal
 # Requires libcaca version 0.99.beta15 or newer. A post-beta18
@@ -164,17 +178,8 @@ OPENSPECFUN=1
 # (not recommended)
 #GNUREADLINE=1
 
-# Uncomment if you want to use watchpoints
-#WATCHPOINTS=1
-
-# Uncomment if you want to use polar grid
-#POLAR_GRID=1
-
-# Uncomment if you want to use functionblocks
-#FUNCTIONBLOCKS=1
-
 # Uncomment if you want a stable sort for pm3d and hidden3d surfaces
-#STABLE_SORT=1
+STABLE_SORT=1
 
 # Uncomment if you want to use Direct2D 1.1 (Windows 8 and Windows 7 Platform Update)
 DIRECT2D11=1
@@ -215,11 +220,15 @@ DESTDIR = "$(PROGRAMFILES)/gnuplot"
 # Do you want some special optimization / flags?
 #CFLAGS +=
 CWFLAGS += -Wno-unused-function
-ifdef CLANG
+ifdef CLANG64
 CFLAGS += -fcolor-diagnostics -fansi-escape-codes
 CWFLAGS += -Wno-incompatible-ms-struct -Wno-ignored-attributes
 CWFLAGS += -Wno-infinite-recursion
+ifdef QT6
+CXXFLAGS += -std=c++17
+else
 CXXFLAGS += -std=c++11
+endif
 endif
 ifdef MINGW64
 # This does not seem to work even if GCC_COLORS is set.
@@ -227,12 +236,16 @@ ifdef MINGW64
 endif
 
 # To compile the .chm file you need the Microsoft HTML Help 1.4 SDK
-# It can be obtained here:
+# It used to be available here (broken link):
 # http://go.microsoft.com/fwlink/?LinkId=154968
 # We need to explicitly set the correct path here since we also need
 # adjust the include and library paths.
 HHWPATH = $(PROGRAMFILES32)/HTML\ Help\ Workshop/
 HHC = $(HHWPATH)hhc
+
+# Alternatively, you can install the free and open source Pascal compiler
+#HHC = C:/FPC/3.2.2/bin/i386-win32/chmcmd.exe
+#CHMEXTRA = -DFPC
 
 # Choose which resource compiler you want to use (GNU windres or MS rc):
 GNU_RC = 1
@@ -250,7 +263,8 @@ GNUSORT = /bin/sort
 # because the setup file of gnuplot installer is now encoded utf-8 with BOM.
 ISCC = $(PROGRAMFILES32)/Inno\ Setup\ 6/iscc
 
-#DLLS = 1
+# Include non-system DLLs in distribution
+DLLS = 1
 
 # Directory that might contain extra files to be shipped with the installer.
 # This should include dependencies like DLLs, but also fontconfig configuration files.
@@ -261,6 +275,9 @@ else
 #EXTRADIST = /d/gnuplot/dist64
 endif
 else
+ifdef CLANG64
+#EXTRADIST = /d/gnuplot/dist64
+endif
 #EXTRADIST = /d/gnuplot/dist
 endif
 
@@ -286,13 +303,15 @@ else
 CFLAGS += -m64
 endif
 else
+ifndef CLANG64
 # MINGW32 always produces 32bit executables
 ifndef M32
 M32=1
 endif
 endif
+endif
 
-ifndef CLANG
+ifndef CLANG64
 ifdef COLORGCC
 CC=$(CCPATH)color-gcc
 CXX=$(CCPATH)color-g++
@@ -305,7 +324,7 @@ CC = gcc
 CXX = g++
 endif
 endif
-else # CLANG
+else # CLANG64
 CC = $(CCPATH)clang
 CXX = $(CCPATH)clang++
 endif
@@ -314,6 +333,7 @@ LDX = $(CXX)
 
 RM = rm -f
 CP = cp -p
+MV = mv -f
 
 ifdef DEBUG
   CFLAGS += -g -Wall -pipe
@@ -366,7 +386,6 @@ endif
 HELPFILE = wgnuplot.chm
 HELPFILEJA = wgnuplot-ja.chm
 CFLAGS += -I$(HHWPATH)include
-BUILDHELPFILE = $(D)windows/$(HELPFILE)
 
 ifdef NEWGD
   GD=1
@@ -473,10 +492,17 @@ ifdef WXT
 endif
 
 ifdef QT
+ifdef QT6
+	QT_LIBS = -lQt6Core -lQt6Gui -lQt6Network -lQt6Svg -lQt6Widgets -lQt6PrintSupport -lQt6Core5Compat
+else
 	QT_LIBS = -lQt5Core -lQt5Gui -lQt5Network -lQt5Svg -lQt5Widgets -lQt5PrintSupport -lqtmain
-	QT_CXXFLAGS =  -I$(QT_DIR)/include -I$(QT_DIR)/include/Qt -I$(QT_DIR)/include/QtCore -I$(QT_DIR)/include/QtGui
-	QT_CXXFLAGS += -I$(QT_DIR)/include/QtWidgets -I$(QT_DIR)/include/QtNetwork
-	QT_CXXFLAGS += -I$(QT_DIR)/include/QtSvg -DQTGNUPLOT_DATA_DIR=\"$(GNUPLOT_QT_DIR)\"
+endif
+	QT_CXXFLAGS =  -I$(QT_INCLUDE) -I$(QT_INCLUDE)/Qt -I$(QT_INCLUDE)/QtCore -I$(QT_INCLUDE)/QtGui
+	QT_CXXFLAGS += -I$(QT_INCLUDE)/QtWidgets -I$(QT_INCLUDE)/QtNetwork -I$(QT_INCLUDE)/QtSvg
+ifdef QT6
+	QT_CXXFLAGS += -I$(QT_INCLUDE)/QTCore5Compat
+endif
+	QT_CXXFLAGS += -DQTGNUPLOT_DATA_DIR=\"$(GNUPLOT_QT_DIR)\"
 	QT_LDFLAGS = -L$(QT_DIR)/lib
 
 	CFLAGS += -DQTTERM -DQT_NO_OPENGL
@@ -492,10 +518,14 @@ ifdef QT
 		moc_QtGnuplotWidget.o moc_QtGnuplotScene.o \
 		moc_QtGnuplotEvent.o qrc_QtGnuplotResource.o
 
-	MOC = $(QT_DIR)/bin/moc
-	UIC = $(QT_DIR)/bin/uic
-	RCC = $(QT_DIR)/bin/rcc
-	LRELEASE = $(QT_DIR)/bin/lrelease
+	MOC = $(QT_BIN)/moc
+	UIC = $(QT_BIN)/uic
+	RCC = $(QT_BIN)/rcc
+ifdef QT6
+	LRELEASE = lrelease-qt6
+else
+	LRELEASE = lrelease
+endif
 	QT_FILES_TARGETS  = qrc_QtGnuplotResource.cpp ui_QtGnuplotSettings.h moc_QtGnuplotWindow.cpp moc_QtGnuplotApplication.cpp 
 	QT_FILES_TARGETS += moc_QtGnuplotWidget.cpp moc_QtGnuplotScene.cpp moc_QtGnuplotEvent.cpp
 	QT_TRANSLATION = qtgnuplot_fr.qm qtgnuplot_ja.qm
@@ -575,7 +605,7 @@ endif
 ifdef DIRECT2D11
 	CFLAGS += -DHAVE_D2D11
 	TERMLIBS += -ld3d11 -ldxguid -lwindowscodecs -lprntvpt
-	EXTRALIBS += prntvpt.lib
+	# EXTRALIBS += prntvpt.lib
 endif
 
 ifdef GNU_RC
@@ -612,7 +642,11 @@ FULLVERSION := $(MAINVERSION) patchlevel $(PATCHLEVEL)
 
 TARGETS_PLAIN = $(VERSIONING) config.h wgnuplot.exe wgnuplot.mnu $(QT_TARGET)
 ifndef MINGW64
+ifdef CLANG64
+	EXTRA_CPPFLAGS_PLAIN += -DPIPES
+else
 	EXTRA_CPPFLAGS_PLAIN += -DUSE_FAKEPIPES
+endif
 else
 	EXTRA_CPPFLAGS_PLAIN += -DPIPES
 endif
@@ -691,7 +725,7 @@ ifdef MINGW64
 LDFLAGS2 += -L.
 endif
 ifndef M32
-	EXTRALIBS += htmlhelp.lib
+	# EXTRALIBS += htmlhelp.lib
 endif
 
 # pull in dependency info for existing object files
@@ -827,25 +861,35 @@ demo_plugin.dll: $(M)plugin/demo_plugin.c
 	$(CC) $(CFLAGS) -I$(M)plugin -shared -o $@ $<
 
 # convert gnuplot.doc to windows/wgnuplot.html
-$(BUILDHELPFILE): doc2html.exe $(D)gnuplot.doc $(D)windows/wgnuplot.hhp $(D)windows/wgnuplot.hhk \
+$(HELPFILE): doc2html.exe $(D)gnuplot.doc $(D)windows/wgnuplot.hhp $(D)windows/wgnuplot.hhk \
                   $(D)windows/wgnuplot.stp $(D)plotstyles.gnu $(CORETERM) $(TARGET)
-	./doc2html $(D)gnuplot.doc $(D)windows/
+	-mkdir chm
+	-$(CP) -r $(D)windows/wgnuplot.* chm/
+	./doc2html $(D)gnuplot.doc chm/
 	-./$(TARGET) -d -e "winhelp=1; cd '$(D)'" plotstyles.gnu
-	-$(HHC) $(D)windows/wgnuplot.hhp
-
-$(HELPFILE): $(BUILDHELPFILE)
-	$(CP) $^ $@
+	-$(MV) $(D)windows/figure_*.png chm/
+	-$(CP) $(D)html/*.png chm/
+	-$(HHC) chm/wgnuplot.hhp
+	-$(CP) chm/wgnuplot.chm wgnuplot.chm
 
 htmlhelp.def: /c/Windows/System32/hhctrl.ocx
 ifndef MINGW64
+ifndef CLANG64
 	pexports $^ > $@
+else
+	gendef - $^ > $@
+endif
 else
 	gendef - $^ > $@
 endif
 
 prntvpt.def: /c/Windows/System32/prntvpt.dll
 ifndef MINGW64
+ifndef CLANG64
 	pexports $^ > $@
+else
+	gendef - $^ > $@
+endif
 else
 	gendef - $^ > $@
 endif
@@ -881,27 +925,29 @@ wgnuplot-ja.chm: $(JASRC) doc2html-ja.exe \
 	# Change character encoding from EUC-JP to SHIFT-JIS
 	-iconv -c -s -f EUC-JP -t SHIFT-JIS $(JADW)wgnuplot.html > $(JADW)wgnuplot-ja.html
 	-iconv -c -s -f EUC-JP -t SHIFT-JIS $(JADW)wgnuplot.hhc > $(JADW)wgnuplot-ja.hhc
-	cp $(JADW)wgnuplot-ja.html $(JADW)wgnuplot.html
-	cp $(JADW)wgnuplot-ja.hhc $(JADW)wgnuplot.hhc
+	$(MV) $(JADW)wgnuplot-ja.html $(JADW)wgnuplot.html
+	$(MV) $(JADW)wgnuplot-ja.hhc $(JADW)wgnuplot.hhc
 	# Adjust Encoding and Language information
-	sed -i -e "s/charset=utf-8/charset=shift-jis/" $(JADW)wgnuplot.html
-	sed -i -e "s/charset=utf-8/charset=shift-jis/" $(JADW)wgnuplot.hhc
 	sed -i -e "s/Language=0x409 Englisch (USA)/Language=0x411 Japanisch (Japan)/" $(JADW)/wgnuplot.hhp
+	sed -i -e "s/Compiled file=wgnuplot.chm/Compiled file=wgnuplot-ja.chm/" $(JADW)/wgnuplot.hhp
 	# Build help file
 	-./$(TARGET) -d -e "winhelp=1; cd '$(JAD)'" plotstyles.gnu
+	-$(CP) $(D)html/*.png $(JADW)
 	-$(HHC) $(JADW)wgnuplot.hhp
-	cp $(JADW)wgnuplot.chm $(HELPFILEJA)
+	-$(CP) $(JADW)wgnuplot-ja.chm $(HELPFILEJA)
 
 doc2html.exe: $(CORETERM) $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c version.o $(LUA_HELP)
 	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI \
 	    -DVERSION_MAJOR='"$(MAINVERSION)"' -DPATCHLEVEL='"$(PATCHLEVEL)"' \
 	    $(CFLAGS_DOCS) -I. -I$(D:/=) -I$(T:/=) \
+	    $(CHMEXTRA) \
 	    $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c
 
 doc2html-ja.exe: $(JASRC) $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c version.o $(LUA_HELP)
 	$(LD) $(LDFLAGS) -o $@ -DWINDOWS_NO_GUI \
 	    -DVERSION_MAJOR='"$(MAINVERSION)"' -DPATCHLEVEL='"$(PATCHLEVEL)"' \
 	    -DJAPANESE_DOC $(CFLAGS_DOCS) -I. -I$(JAD) -I$(JA)/term \
+	    $(CHMEXTRA) \
 	    $(D)windows/doc2html.c $(D)termdoc.c $(D)xref.c
 
 doc2ms.exe: $(D)doc2ms.c $(D)termdoc.c $(D)xref.c version.o $(LUA_HELP)
@@ -1089,6 +1135,7 @@ clean:
 	-$(RM) doc2html.exe
 	-$(RM) timestamp.h *.tmp *.par
 	-$(RM) -rf ./dist/ ./gnuplot/
+	-$(RM) -rf chm
 	-$(RM) -rf $(JA)
 	-$(RM) allterm-ja.h gnuplot-figures-ja.tex
 	-$(RM) doc2html-ja.exe doc2tex-ja.exe
@@ -1170,15 +1217,17 @@ endif
 #	-cp -p $(TOP)/win/README-testing-ja.txt $(DESTDIR)/
 	-unix2dos $(DESTDIR)/*.txt $(DESTDIR)/README
 	-unix2dos $(DESTDIR)/Copyright $(DESTDIR)/NEWS $(DESTDIR)/BUGS $(DESTDIR)/RELEASE_NOTES
-# demo and contrib (exclude demo/plugin and demo/html)
+# demo and contrib (exclude demo/html)
 	-mkdir -p $(DESTDIR)/demo
 	-cp -p $(M)* $(DESTDIR)/demo/
 	-mkdir -p $(DESTDIR)/demo/games
-	-cp -p $(M)/games/* $(DESTDIR)/demo/games/
+	-cp -p $(M)games/* $(DESTDIR)/demo/games/
+	-mkdir -p $(DESTDIR)/demo/plugin
+	-cp -p $(M)plugin/* $(DESTDIR)/demo/plugin/
+	-cp -p demo_plugin.dll $(DESTDIR)/demo/plugin/
 # docs
 	mkdir -p $(DESTDIR)/docs
 	-cp -p gnuplot.pdf $(DESTDIR)/docs/
-	cp -p FAQ.pdf $(DESTDIR)/docs/FAQ.pdf
 	mkdir -p $(DESTDIR)/docs/psdoc
 	cp -p $(D)psdoc/ps_file.doc $(DESTDIR)/docs/psdoc/ps_file_doc.txt
 	cp -p $(D)psdoc/ps_guide.ps $(DESTDIR)/docs/psdoc/
@@ -1196,23 +1245,35 @@ ifdef MINGW64
 ifndef M32
 ifdef QT
 	ldd gnuplot.exe gnuplot_qt.exe | cut -d " " -f 3 | grep "^/mingw64/bin" | sort | uniq | xargs -t -i cp {} $(DESTDIR)/bin
-	-mkdir $(DESTDIR)/bin/platforms
-	cp /mingw64/share/qt5/plugins/platforms/qminimal.dll $(DESTDIR)/bin/platforms
-	cp /mingw64/share/qt5/plugins/platforms/qwindows.dll $(DESTDIR)/bin/platforms
 else
 	ldd gnuplot.exe | cut -d " " -f 3 | grep "^/mingw64/bin" | sort | uniq | xargs -t -i cp {} $(DESTDIR)/bin
 endif # QT
 else # !M32
 ifdef QT
 	ldd gnuplot.exe gnuplot_qt.exe | cut -d " " -f 3 | grep "^/mingw32/bin" | sort | uniq | xargs -t -i cp {} $(DESTDIR)/bin
-	-mkdir $(DESTDIR)/bin/platforms
-	cp /mingw32/share/qt5/plugins/platforms/qminimal.dll $(DESTDIR)/bin/platforms
-	cp /mingw32/share/qt5/plugins/platforms/qwindows.dll $(DESTDIR)/bin/platforms
 else
 	ldd gnuplot.exe | cut -d " " -f 3 | grep "^/mingw32/bin" | sort | uniq | xargs -t -i cp {} $(DESTDIR)/bin
 endif # QT
 endif # M32
 endif # MINGW64
+ifdef CLANG64
+ifdef QT
+	ldd gnuplot.exe gnuplot_qt.exe | cut -d " " -f 3 | grep "^/clang64/bin" | sort | uniq | xargs -t -i cp {} $(DESTDIR)/bin
+else
+	ldd gnuplot.exe | cut -d " " -f 3 | grep "^/clang64/bin" | sort | uniq | xargs -t -i cp {} $(DESTDIR)/bin
+endif # QT
+endif
+ifdef QT
+	-mkdir $(DESTDIR)/bin/platforms
+ifdef QT6
+	cp $(QT_DIR)/share/qt6/plugins/platforms/qminimal.dll $(DESTDIR)/bin/platforms
+	cp $(QT_DIR)/share/qt6/plugins/platforms/qwindows.dll $(DESTDIR)/bin/platforms
+else
+	cp $(QT_DIR)/share/qt5/plugins/platforms/qminimal.dll $(DESTDIR)/bin/platforms
+	cp $(QT_DIR)/share/qt5/plugins/platforms/qwindows.dll $(DESTDIR)/bin/platforms
+endif
+endif
+
 endif # DLLS
 
 installer:
@@ -1231,8 +1292,8 @@ installer:
 ifndef M32
 	sed -i \
 	    -e "s/@INSTALLER@/gp$(SHORTVERSION)-win64-setup/" \
-	    -e 's/^\(ArchitecturesAllowed\)=/\1=x64/g' \
-	    -e 's/^\(ArchitecturesInstallIn64BitMode\)=/\1=x64/g' \
+	    -e 's/^\(ArchitecturesAllowed\)=/\1=x64compatible/g' \
+	    -e 's/^\(ArchitecturesInstallIn64BitMode\)=/\1=x64compatible/g' \
 	    ./dist/gnuplot.iss
 else
 	sed -i \
@@ -1274,19 +1335,19 @@ endif
 	$(MAKE) DESTDIR=./gnuplot install
 ifndef M32
 ifdef RELEASE
-	7za u -mx9 gp$(SHORTVERSION)-win64-mingw.7z gnuplot
+	7z u -mx9 gp$(SHORTVERSION)-win64-mingw.7z gnuplot
 else
-	7za u -mx9 gp$(SHORTVERSION)-`date +%Y%m%d`-win64-mingw.7z gnuplot
+	7z u -mx9 gp$(SHORTVERSION)-`date +%Y%m%d`-win64-mingw.7z gnuplot
 endif
 else
 ifdef RELEASE
-	7za u -mx9 gp$(SHORTVERSION)-win32-mingw.7z gnuplot
+	7z u -mx9 gp$(SHORTVERSION)-win32-mingw.7z gnuplot
 else
-	7za u -mx9 gp$(SHORTVERSION)-`date +%Y%m%d`-win32-mingw.7z gnuplot
+	7z u -mx9 gp$(SHORTVERSION)-`date +%Y%m%d`-win32-mingw.7z gnuplot
 endif
 endif
 
 # rebuild makefile.all
-maint: 
+maint:
 	-$(RM) $(S)/makefile.all $(S)/makefile.awc
 	$(MAKE) -C $(S) srcdir=. top_srcdir=.. -f Makefile.maint makefile.all makefile.awc

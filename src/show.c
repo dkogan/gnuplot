@@ -43,6 +43,7 @@
 #include "contour.h"
 #include "datablock.h"
 #include "datafile.h"
+#include "encoding.h"
 #include "eval.h"
 #include "filters.h"
 #include "fit.h"
@@ -163,6 +164,7 @@ static void show_fontpath(void);
 static void show_zero(void);
 static void show_datafile(void);
 static void show_table(void);
+static void show_imaginary_i(void);
 static void show_micro(void);
 static void show_minus_sign(void);
 static void show_mouse(void);
@@ -170,7 +172,7 @@ static void show_plot(void);
 static void show_variables(void);
 
 static void show_linestyle(int tag);
-static void show_linetype(struct linestyle_def *listhead, int tag);
+static void show_linetype(struct linestyle_def *listhead);
 static void show_arrowstyle(int tag);
 static void show_arrow(int tag);
 
@@ -323,16 +325,13 @@ show_command()
 	show_linestyle(tag);
 	break;
     case S_LINETYPE:
-	CHECK_TAG_GT_ZERO;
-	show_linetype(first_perm_linestyle, tag);
+	show_linetype(first_perm_linestyle);
 	break;
     case S_MONOCHROME:
 	fprintf(stderr,"monochrome mode is %s\n", monochrome ? "active" : "not active");
-	if (equals(c_token,"lt") || almost_equals(c_token,"linet$ype")) {
+	if (equals(c_token,"lt") || almost_equals(c_token,"linet$ype"))
 	    c_token++;
-	    CHECK_TAG_GT_ZERO;
-	}
-	show_linetype(first_mono_linestyle, tag);
+	show_linetype(first_mono_linestyle);
 	break;
     case S_DASHTYPE:
 	CHECK_TAG_GT_ZERO;
@@ -346,6 +345,9 @@ show_command()
 	break;
     case S_KEY:
 	show_key();
+	break;
+    case S_I_SYMBOL:
+	show_imaginary_i();
 	break;
     case S_LOGSCALE:
 	show_logscale();
@@ -978,7 +980,9 @@ show_version(FILE *fp)
 #endif
 
 	    const char *have_cexint =
-#ifdef HAVE_CEXINT
+#if defined(HAVE_ZEXINT)
+		"+ZEXINT  ";
+#elif defined(HAVE_CEXINT)
 		"+CEXINT  ";
 #else
 		"";
@@ -2615,6 +2619,14 @@ show_decimalsign()
     fprintf(stderr, "\tdegree sign for output is %s \n", degree_sign);
 }
 
+static void
+show_imaginary_i()
+{
+    SHOW_ALL_NL;
+    fprintf(stderr, "\timaginary component of gprintf format %%Ci indicated by %s\n",
+	imaginary_user ? imaginary_user : "i or for latex terminals \\imath");
+}
+
 /* process 'show micro' command */
 static void
 show_micro()
@@ -2622,6 +2634,7 @@ show_micro()
     SHOW_ALL_NL;
 
     fprintf(stderr, "\tmicro character for output is %s \n",
+	(use_micro && micro_user) ? micro_user :
     	(use_micro && micro) ? micro : "u");
 }
 
@@ -3389,17 +3402,26 @@ show_linestyle(int tag)
 
 /* Show linetype number <tag> (0 means show all) */
 static void
-show_linetype(struct linestyle_def *listhead, int tag)
+show_linetype(struct linestyle_def *listhead)
 {
     struct linestyle_def *this_linestyle;
     TBOOLEAN showed = FALSE;
     int recycle_count = 0;
+    int tag = 0;	/* default to show all defined linetypes */
+
+    if (!END_OF_COMMAND)
+	tag = int_expression();
+    if (tag <= 0) {
+	tag = 0;
+	fprintf(stderr, "\n\tlinetype  0   default zeroaxis (terminal-specific, dotted if possible)");
+    }
+    (void) putc('\n',stderr);
 
     for (this_linestyle = listhead; this_linestyle != NULL;
 	 this_linestyle = this_linestyle->next) {
 	if (tag == 0 || tag == this_linestyle->tag) {
 	    showed = TRUE;
-	    fprintf(stderr, "\tlinetype %d, ", this_linestyle->tag);
+	    fprintf(stderr, "\tlinetype %2d, ", this_linestyle->tag);
 	    save_linetype(stderr, &(this_linestyle->lp_properties), TRUE);
 	    fputc('\n', stderr);
 	}
@@ -3412,9 +3434,12 @@ show_linetype(struct linestyle_def *listhead, int tag)
     else if (listhead == first_mono_linestyle)
 	recycle_count = mono_recycle_count;
 
-    if (tag == 0 && recycle_count > 0)
-	fprintf(stderr, "\tLinetypes repeat every %d unless explicitly defined\n",
-		recycle_count);
+    if (tag == 0 && recycle_count > 0) {
+	fprintf(stderr,
+		"\tlinetypes > %d cyclically repeat the line properties, but not point properties,\n"
+		"\t              of linetypes 1-%d unless explicitly set otherwise\n",
+		recycle_count, recycle_count);
+    }
 }
 
 
