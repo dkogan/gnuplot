@@ -44,7 +44,7 @@ endif
 override_dh_auto_configure:
 	mkdir -p $(BUILDDIR_NOX)
 	cd $(BUILDDIR_NOX); CONFIG_SHELL=/bin/sh ./../../configure $(conf_opts) --with-qt=no --without-x --disable-wxwidgets
-ifeq (,$(filter $(DEB_BUILD_PROFILES),nox-only))
+ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	mkdir -p $(BUILDDIR_X11)
 	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no
 	mkdir -p $(BUILDDIR_QT)
@@ -53,15 +53,15 @@ endif
 
 override_dh_auto_build-arch:
 	dh_auto_build -a -- -C $(BUILDDIR_NOX)/src
-ifeq (,$(filter $(DEB_BUILD_PROFILES),nox-only))
+ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	dh_auto_build -a -- -C $(BUILDDIR_X11) pkglibexecdir='$$(libexecdir)'
 	dh_auto_build -a -- -C $(BUILDDIR_QT) pkglibexecdir='$$(libexecdir)'
 endif
 
 # Currently the docs are built in the -x11 configuration. Moving them to the
 # -nox configuration causes some problems that I don't want to debug right now.
-# So I don't build gnuplot-doc in the nox-only profile at all
-ifeq (,$(filter $(DEB_BUILD_PROFILES),nox-only))
+# So I don't build gnuplot-doc in the pkg.gnuplot.nox-only profile at all
+ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 # the upstream build isn't set up properly: 'make -n' and 'make pdf' say stuff like
 #
 #   No rule to make target '../src/bf_test', needed by 'binary1'
@@ -92,7 +92,7 @@ override_dh_compress-indep:
 else
 
 override_dh_auto_build-indep:
-	@echo "ERROR! The 'nox-only' profile is meant for arch-any builds ONLY. Currently this profile would"
+	@echo "ERROR! The 'pkg.gnuplot.nox-only' profile is meant for arch-any builds ONLY. Currently this profile would"
 	@echo "try to install some non-existing qt files into the gnuplot-data package, which would cause"
 	@echo "dh_install to fail. See https://bugs.debian.org/1067582"
 	false
@@ -105,7 +105,7 @@ override_dh_auto_install:
 	mv $(CURDIR)/debian/tmp/NOX/usr/bin/gnuplot $(CURDIR)/debian/tmp/NOX/usr/bin/gnuplot-nox
 	mv $(CURDIR)/debian/tmp/NOX/usr/share/man/man1/gnuplot.1 $(CURDIR)/debian/tmp/NOX/usr/share/man/man1/gnuplot-nox.1
 	mv $(CURDIR)/debian/tmp/NOX/usr/share/gnuplot/gnuplot.gih $(CURDIR)/debian/tmp/NOX/usr/share/gnuplot/gnuplot-nox.gih
-ifeq (,$(filter $(DEB_BUILD_PROFILES),nox-only))
+ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	$(MAKE) -C $(BUILDDIR_X11) install DESTDIR=$(CURDIR)/debian/tmp/X11/ \
 		pkglibexecdir='$$(libexecdir)'
 	mv $(CURDIR)/debian/tmp/X11/usr/bin/gnuplot $(CURDIR)/debian/tmp/X11/usr/bin/gnuplot-x11
@@ -125,7 +125,7 @@ endif
 execute_after_dh_installman:
 	rm -rf $(CURDIR)/debian/tmp/NOX/usr/local
 	rm -rf $(CURDIR)/debian/tmp/NOX/usr/share
-ifeq (,$(filter $(DEB_BUILD_PROFILES),nox-only))
+ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	rm -rf $(CURDIR)/debian/tmp/X11/usr/local
 	rm -rf $(CURDIR)/debian/tmp/X11/usr/share
 	rm -rf $(CURDIR)/debian/tmp/QT/usr/share/man
@@ -140,7 +140,7 @@ execute_after_dh_installman-arch:
 
 execute_after_dh_auto_clean:
 	rm -rf $(BUILDDIR_NOX)
-ifeq (,$(filter $(DEB_BUILD_PROFILES),nox-only))
+ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	rm -rf $(BUILDDIR_X11)
 	rm -rf $(BUILDDIR_QT)
 endif

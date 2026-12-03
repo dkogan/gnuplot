@@ -12,28 +12,28 @@ Build-Depends: autoconf,
                liblua5.1-0-dev,
                libpango1.0-dev,
                libpng-dev,
-               qtbase5-dev <!nox-only>,
-               qtbase5-dev-tools <!nox-only>,
-               qttools5-dev-tools <!nox-only>,
-               libqt5svg5-dev <!nox-only>,
-               libx11-dev <!nox-only>,
-               libxt-dev <!nox-only>,
+               qtbase5-dev <!pkg.gnuplot.nox-only>,
+               qtbase5-dev-tools <!pkg.gnuplot.nox-only>,
+               qttools5-dev-tools <!pkg.gnuplot.nox-only>,
+               libqt5svg5-dev <!pkg.gnuplot.nox-only>,
+               libx11-dev <!pkg.gnuplot.nox-only>,
+               libxt-dev <!pkg.gnuplot.nox-only>,
                pkgconf,
-               libwxgtk3.2-dev <!nox-only>,
+               libwxgtk3.2-dev <!pkg.gnuplot.nox-only>,
                zlib1g-dev
-Build-Depends-Indep: latex2html <!nox-only>,
-                     texinfo <!nox-only>,
-                     texlive-fonts-recommended <!nox-only>,
-                     texlive-font-utils <!nox-only>,
-                     texlive-latex-base <!nox-only>,
-                     texlive-latex-extra <!nox-only>,
-                     texlive-latex-recommended <!nox-only>,
-                     texlive-science <!nox-only>,
-                     texlive-xetex <!nox-only>,
-                     texlive-fonts-extra <!nox-only>,
-                     fonts-freefont-ttf <!nox-only>,
-                     fonts-freefont-otf <!nox-only>,
-                     emacs-nox <!nox-only> | emacs <!nox-only>
+Build-Depends-Indep: latex2html <!pkg.gnuplot.nox-only>,
+                     texinfo <!pkg.gnuplot.nox-only>,
+                     texlive-fonts-recommended <!pkg.gnuplot.nox-only>,
+                     texlive-font-utils <!pkg.gnuplot.nox-only>,
+                     texlive-latex-base <!pkg.gnuplot.nox-only>,
+                     texlive-latex-extra <!pkg.gnuplot.nox-only>,
+                     texlive-latex-recommended <!pkg.gnuplot.nox-only>,
+                     texlive-science <!pkg.gnuplot.nox-only>,
+                     texlive-xetex <!pkg.gnuplot.nox-only>,
+                     texlive-fonts-extra <!pkg.gnuplot.nox-only>,
+                     fonts-freefont-ttf <!pkg.gnuplot.nox-only>,
+                     fonts-freefont-otf <!pkg.gnuplot.nox-only>,
+                     emacs-nox <!pkg.gnuplot.nox-only> | emacs <!pkg.gnuplot.nox-only>
 Standards-Version: 4.7.4
 Vcs-Browser: https://salsa.debian.org/science-team/gnuplot
 Vcs-Git: https://salsa.debian.org/science-team/gnuplot.git
@@ -58,7 +58,7 @@ Description: Command-line driven interactive plotting program.
 
 Package: gnuplot-doc
 Architecture: all
-Build-Profiles: <!nox-only>
+Build-Profiles: <!pkg.gnuplot.nox-only>
 Multi-Arch: foreign
 Section: doc
 Depends: ${misc:Depends}
@@ -100,7 +100,7 @@ Description: Command-line driven interactive plotting program. No-X package
 
 Package: gnuplot-qt
 Architecture: any
-Build-Profiles: <!nox-only>
+Build-Profiles: <!pkg.gnuplot.nox-only>
 Depends: gnuplot-data (= ${source:Version}),
          ${misc:Depends},
          ${shlibs:Depends}
@@ -129,7 +129,7 @@ Description: Command-line driven interactive plotting program. QT-package
 
 Package: gnuplot-x11
 Architecture: any
-Build-Profiles: <!nox-only>
+Build-Profiles: <!pkg.gnuplot.nox-only>
 Depends: gnuplot-data (= ${source:Version}),
          ${misc:Depends},
          ${shlibs:Depends}

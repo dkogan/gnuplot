@@ -9,6 +9,8 @@ gnuplot (6.0.6+dfsg1-1) unstable; urgency=medium
   * d/.gitlab-ci.yml: enable license reconciliation.
   * Add 60_no-remote-demo-images-in-html-docs.patch: do not embed remote
     images in the HTML docs (fixes lintian privacy-breach-generic).
+  * Rename build profile nox-only to pkg.gnuplot.nox-only (fixes lintian
+    invalid-profile-name-* errors).
 
  -- Anton Gladky <gladk@debian.org>  Thu, 03 Dec 2026 06:30:03 +0100
 
