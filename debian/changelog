@@ -1,6 +1,12 @@
 gnuplot (6.0.6+dfsg1-1) unstable; urgency=medium
 
   * New upstream version 6.0.6+dfsg1.
+  * Drop 13_honour_SOURCE_DATE_EPOCH.patch, applied upstream. Refresh
+    patches.
+  * d/watch: ignore -testing pre-release tarballs.
+  * d/copyright: update, drop stale Files-Excluded patterns. Add
+    d/lrc.config.
+  * d/.gitlab-ci.yml: enable license reconciliation.
 
  -- Anton Gladky <gladk@debian.org>  Thu, 03 Dec 2026 06:30:03 +0100
 
