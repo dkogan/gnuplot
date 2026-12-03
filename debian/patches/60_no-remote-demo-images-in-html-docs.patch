@@ -1,0 +1,22 @@
+Description: Do not embed remote demo images in the HTML documentation
+ doc2web inserted <img> tags that load demo figures from www.gnuplot.info
+ whenever a page of the HTML manual is opened. Replace them with a plain
+ text link to the online demo, so that no remote resources are fetched.
+Author: Anton Gladky <gladk@debian.org>
+Forwarded: not-needed
+Last-Update: 2026-12-03
+Index: gnuplot/docs/doc2web.c
+===================================================================
+--- gnuplot.orig/docs/doc2web.c
++++ gnuplot/docs/doc2web.c
+@@ -476,8 +476,8 @@ process_line(char *line, FILE *b, FILE *
+ 		para = FALSE;
+ 	    }
+ 	    fprintf(b, "<a href=\"http://www.gnuplot.info/demo_6.0/%s.html\">\n", demo);
+-            fprintf(b, "<img class=\"demo\" src=\"http://www.gnuplot.info/demo_6.0/%s.%d.png\" ", demo, figure);
+-            fprintf(b, "alt=\"%s demo\" \\>\n", demo);
++	    /* Debian: do not embed remote images (privacy breach) */
++	    fprintf(b, "[online demo: %s]\n", demo);
+ 	    fprintf(b, "</a>\n");
+             break;
+ 	}
