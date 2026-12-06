@@ -1,3 +1,4 @@
+00-upstream_fix-for-input-of-very-long-command-lines.patch
 04_fix_libexecdir.diff
 07_doc.patch
 08_disable_demo_plugin.patch

@@ -1,3 +1,10 @@
+gnuplot (6.0.6+dfsg1-1.1) unstable; urgency=medium
+
+  * Non-maintainer upload.
+  * Import 00-upstream_fix-for-input-of-very-long-command-lines.patch.
+
+ -- Jerome Benoit <calculus@rezozer.net>  Sun, 06 Dec 2026 20:07:19 +0000
+
 gnuplot (6.0.6+dfsg1-1) unstable; urgency=medium
 
   * New upstream version 6.0.6+dfsg1.
