@@ -1,34 +1,26 @@
-Description: removes picins latex include
+Description: Use wrapfig instead of picins for the figures in the PDF manual
+ picins is not available in Debian (non-free licence). Inset the figures
+ with wrapfig, as upstream already does for the tikz variant of the
+ manual, instead of dropping them.
 Author: Anton Gladky <gladk@debian.org>
-Last-Update: 2015-06-16
-
-Index: mod0/docs/Makefile.am
+Bug-Debian: https://bugs.debian.org/905102
+Forwarded: not-needed
+Last-Update: 2026-12-10
+Index: gnuplot/docs/Makefile.am
 ===================================================================
---- mod0.orig/docs/Makefile.am
-+++ mod0/docs/Makefile.am
-@@ -154,7 +154,6 @@ pdf_figures: $(GNUPLOT_EXE) $(srcdir)/pl
+--- gnuplot.orig/docs/Makefile.am
++++ gnuplot/docs/Makefile.am
+@@ -154,9 +154,11 @@ pdf_figures: $(GNUPLOT_EXE) $(srcdir)/pl
  	$(AM_V_at)GNUPLOT_LIB=$(top_srcdir)/demo $(GNUPLOT_EXE) $(srcdir)/plotstyles.gnu
  	rm -f gpinsetfigure.tex
  	printf '%s\n' '\usepackage{graphicx}' \
 -		'\usepackage{picins}' \
++		'\usepackage{wrapfig}' \
  		'\newcommand{\gpinsetfigure}[1]{' \
- 		'  \parpic[r][rt]{\includegraphics[width=3in,keepaspectratio]{#1}}' \
+-		'  \parpic[r][rt]{\includegraphics[width=3in,keepaspectratio]{#1}}' \
++		'    \begin{wrapfigure}[10]{r}{3.0in}' \
++		'    \vspace{-20pt} \includegraphics[width=3in,keepaspectratio]{#1} \vspace{-20pt}' \
++		'    \end{wrapfigure}' \
  		'}' > gpinsetfigure.tex
-Index: mod0/docs/doc2tex.c
-===================================================================
---- mod0.orig/docs/doc2tex.c
-+++ mod0/docs/doc2tex.c
-@@ -182,12 +182,7 @@ process_line( char *line, FILE *b)
- 	    break;
- 
-     case 'F':			/* embedded figure */
--	    if (figures) {
--		line[strlen(line)-1]=NUL;
--		(void) fputs("\\gpinsetfigure{",b);
--		fputs(line+1, b);
--		(void) fputs("}\n",b);
--	    }
-+
- 	    break;
- 
-     case 'D':			/* link to demo figure */
+ 	$(AM_V_GEN)touch $@
+ 	$(AM_V_at)touch figurestyle

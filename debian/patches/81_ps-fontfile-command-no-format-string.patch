@@ -1,0 +1,97 @@
+Description: Do not use GNUPLOT_TTFTOPFA/GNUPLOT_PFBTOPFA as format strings
+ PS_load_fontfile() passed the value of these environment variables to
+ sprintf() as the format string, so any conversion other than "%s"
+ (e.g. "%n" or several "%s") led to undefined behaviour, and a long
+ font file name could overflow the 256 byte command buffer. Expand the
+ template by hand ("%s" is the file name, "%%" a literal "%") and check
+ the length.
+Author: Anton Gladky <gladk@debian.org>
+Bug-Debian: https://bugs.debian.org/985248
+Forwarded: no
+Last-Update: 2026-12-10
+Index: gnuplot/term/post.trm
+===================================================================
+--- gnuplot.orig/term/post.trm
++++ gnuplot/term/post.trm
+@@ -1372,6 +1372,39 @@ static int psglyphs = 0;
+ 
+ #endif
+ 
++#if defined(PIPES)
++/* Build the font conversion command from a user supplied template.
++ * The template is not used as a printf format: "%s" is replaced by the
++ * font file name, "%%" by "%", everything else is copied verbatim.
++ */
++static void
++PS_fontfile_command(char *cmd, size_t size, const char *template, const char *filename)
++{
++    size_t len = 0;
++    const char *p;
++
++    for (p = template; *p; p++) {
++	const char *add = p;
++	size_t addlen = 1;
++
++	if (p[0] == '%' && p[1] == 's') {
++	    add = filename;
++	    addlen = strlen(filename);
++	    p++;
++	} else if (p[0] == '%' && p[1] == '%') {
++	    p++;
++	}
++	if (len + addlen >= size) {
++	    cmd[0] = '\0';
++	    int_error(NO_CARET, "font conversion command is too long");
++	}
++	memcpy(cmd + len, add, addlen);
++	len += addlen;
++    }
++    cmd[len] = '\0';
++}
++#endif
++
+ TERM_PUBLIC void
+ PS_load_fontfile(struct ps_fontfile_def *current_ps_fontfile, TBOOLEAN doload)
+ {
+@@ -1421,7 +1454,8 @@ PS_load_fontfile(struct ps_fontfile_def
+ 	    /* Pipe is given */
+ 	    restrict_popen();
+ 	    ispipe = TRUE;
+-	    strcpy(cmd,current_ps_fontfile->fontfile_name + 1);
++	    PS_fontfile_command(cmd, sizeof(cmd), "%s",
++				current_ps_fontfile->fontfile_name + 1);
+ 	    ffont = popen(cmd, "r");
+ 	    if (!ffont)
+ 		int_error(NO_CARET, "Could not execute pipe '%s'",
+@@ -1434,11 +1468,10 @@ PS_load_fontfile(struct ps_fontfile_def
+ 	    restrict_popen();
+ 	    ispipe = TRUE;
+ 	    envcmd = getenv("GNUPLOT_TTFTOPFA");
+-	    if (envcmd != NULL)
+-		sprintf(cmd,envcmd,current_ps_fontfile->fontfile_fullname);
+-	    else
+-		sprintf(cmd,"ttf2pt1 -a -e -W 0 %s -",
+-			current_ps_fontfile->fontfile_fullname);
++	    if (envcmd == NULL)
++		envcmd = "ttf2pt1 -a -e -W 0 %s -";
++	    PS_fontfile_command(cmd, sizeof(cmd), envcmd,
++				current_ps_fontfile->fontfile_fullname);
+ 	    if (strlen(cmd) == 0)
+ 		int_error(NO_CARET,
+ 			  "No command for automatic font conversion ttf->pfa defined");
+@@ -1457,11 +1490,10 @@ PS_load_fontfile(struct ps_fontfile_def
+ 	    restrict_popen();
+ 	    ispipe = TRUE;
+ 	    envcmd = getenv("GNUPLOT_PFBTOPFA");
+-	    if (envcmd != NULL)
+-		sprintf(cmd,envcmd,current_ps_fontfile->fontfile_fullname);
+-	    else
+-		sprintf(cmd,"pfbtops %s",
+-			current_ps_fontfile->fontfile_fullname);
++	    if (envcmd == NULL)
++		envcmd = "pfbtops %s";
++	    PS_fontfile_command(cmd, sizeof(cmd), envcmd,
++				current_ps_fontfile->fontfile_fullname);
+ 	    if (strlen(cmd) == 0)
+ 		int_error(NO_CARET,
+ 			  "No command for automatic font conversion pfb->pfa defined");

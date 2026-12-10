@@ -10,3 +10,6 @@
 40_fix-doc2tex-oob-read.patch
 50_no-webp_figures-in-documentation.patch
 60_no-remote-demo-images-in-html-docs.patch
+80_x11-command-line-options.patch
+81_ps-fontfile-command-no-format-string.patch
+82_doc-set-title-boxed.patch

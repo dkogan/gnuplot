@@ -1,0 +1,30 @@
+Description: Accept X11 command line options whatever the initial terminal is
+ Since 6.0 the X11 options (-rv, -geometry, -bg, ...) were only parsed if
+ the initial terminal was x11. In Debian the default terminal is qt or
+ wxt, so "gnuplot -rv" failed with "unrecognized option -rv", although the
+ options are documented in gnuplot(1). X11_args() only records the options
+ for the gnuplot_x11 driver, so it is safe to call it unconditionally, as
+ gnuplot 5.4 did.
+Author: Anton Gladky <gladk@debian.org>
+Bug-Debian: https://bugs.debian.org/1099827
+Forwarded: no
+Last-Update: 2026-12-10
+Index: gnuplot/src/plot.c
+===================================================================
+--- gnuplot.orig/src/plot.c
++++ gnuplot/src/plot.c
+@@ -480,8 +480,12 @@ main(int argc_orig, char **argv)
+ 	gp_atexit(term_reset);
+ 
+ #ifdef X11
+-	/* the X11 terminal removes tokens that it recognizes from argv. */
+-	if (term && !strcmp(term->name, "x11")) {
++	/* the X11 terminal removes tokens that it recognizes from argv.
++	 * Do this even if x11 is not the initial terminal, so that the
++	 * documented X11 command line options (-rv, -geometry, ...) are
++	 * accepted and passed on when "set term x11" is used later.
++	 */
++	{
+ 	    int n = X11_args(argc, argv);
+ 	    argv += n;
+ 	    argc -= n;

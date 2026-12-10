@@ -1,0 +1,29 @@
+Description: Document the "boxed" option of "set title"
+ "set title" accepts the "boxed" and "bs <boxstyle>" label options, but
+ they were not listed in its syntax.
+Author: Anton Gladky <gladk@debian.org>
+Bug-Debian: https://bugs.debian.org/914705
+Forwarded: no
+Last-Update: 2026-12-10
+Index: gnuplot/docs/gnuplot.doc
+===================================================================
+--- gnuplot.orig/docs/gnuplot.doc
++++ gnuplot/docs/gnuplot.doc
+@@ -17156,6 +17156,7 @@ Ffigure_polar_grid
+  Syntax:
+        set title {"<title-text>"} {offset <offset>} {font "<font>{,<size>}"}
+                  {{textcolor | tc} {<colorspec> | default}} {{no}enhanced}
++                 {boxed {bs <boxstyle>}}
+        show title
+ 
+  If <offset> is specified by either x,y or x,y,z the title is moved by the
+@@ -17176,6 +17177,9 @@ Ffigure_polar_grid
+  `noenhanced` requests that the title not be processed by the enhanced text
+  mode parser, even if enhanced text mode is currently active.
+ 
++ `boxed` draws a box around the title, using textbox style <boxstyle> if
++ given. See `set style textbox`.
++
+  `set title` with no parameters clears the title.
+ 
+  See `syntax` for details about the processing of backslash sequences and

@@ -1,3 +1,10 @@
+Description: Do not build the webp figures for the HTML documentation
+ Skip the animated webp figures (webp_figures.gnu) when building the HTML
+ documentation; the static SVG figures are still built and used.
+Author: Anton Gladky <gladk@debian.org>
+Forwarded: not-needed
+Last-Update: 2026-12-10
+
 Index: mod0/docs/Makefile.am
 ===================================================================
 --- mod0.orig/docs/Makefile.am
