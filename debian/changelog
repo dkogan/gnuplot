@@ -1,3 +1,38 @@
+gnuplot (6.0.6+dfsg1-2) unstable; urgency=medium
+
+  * Acknowledge NMU 6.0.6+dfsg1-1.1. Thanks, Jerome Benoit.
+  * Build gnuplot-qt with Qt6. Thanks to Faidon Liambotis for the patch.
+    (Closes: #1128014)
+    - Select the Qt version explicitly, so the build does not pick up tools
+      of another installed Qt version (Closes: #1101945), and fail if
+      configure does not find Qt6.
+    - Build-depend on qt6-l10n-tools (lrelease) instead of
+      qt6-tools-dev-tools.
+  * Rework 10_removepicins.patch: inset the figures of the PDF manual with
+    wrapfig instead of dropping them (picins is not in Debian).
+    (Closes: #905102)
+  * Add 80_x11-command-line-options.patch: accept the documented X11 command
+    line options (-rv, -geometry, ...) also when x11 is not the initial
+    terminal, as in gnuplot 5.4. (Closes: #1099827)
+  * Add 81_ps-fontfile-command-no-format-string.patch: do not use
+    GNUPLOT_TTFTOPFA and GNUPLOT_PFBTOPFA as printf format strings and do not
+    overflow the command buffer. (Closes: #985248)
+  * Add 82_doc-set-title-boxed.patch: document "set title ... boxed".
+    (Closes: #914705)
+  * Ship a desktop file in gnuplot-nox, gnuplot-x11 and gnuplot-qt, and the
+    gnuplot icon in gnuplot-data. (Closes: #761470)
+  * Link aglfn.txt to the aglfn package again: the link still pointed into
+    the 5.2 directory, so the embedded copy was used.
+  * Build-depend on libwebp-dev explicitly: configure enables the webp
+    terminal when it is found (it was pulled in by libgd-dev).
+  * Override lintian national-encoding for the Latin-1 epslatex.dem demo.
+  * Add autopkgtest qt-terminal: smoke test of the Qt6 qt terminal.
+  * Add a description to 50_no-webp_figures-in-documentation.patch.
+  * Apply cme fix dpkg: bump debhelper compat to 14, reformat
+    debian/control.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 10 Dec 2026 13:56:44 +0100
+
 gnuplot (6.0.6+dfsg1-1.1) unstable; urgency=medium
 
   * Non-maintainer upload.
