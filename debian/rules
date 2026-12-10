@@ -99,9 +99,6 @@ execute_after_dh_install-indep:
 override_dh_installinfo:
 	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
 
-override_installchangelogs:
-	dh_installchangelogs -pgnuplot-doc ChangeLog
-
 override_dh_compress-indep:
 	dh_compress -i -Xexamples -Xtutorial -Xhtmldocs -X.dvi -X.pdf -X.ps
 

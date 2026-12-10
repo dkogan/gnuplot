@@ -106,6 +106,34 @@ License: gnuplot and Xfig
 Comment: The Xfig notice covers the FIG format description quoted in a
  comment block of this file.
 
+Files: term/fig_defs.h
+Copyright: 1985 Supoj Sutanthavibul
+           1994 Brian V. Smith
+           1991 Paul King
+License: Xfig-X-Consortium
+Comment: Definitions taken from Xfig and modified for gnuplot 3.6.
+
+Files: term/sixel.c
+Copyright: 2014 kmiya@culti
+License: sixel-kmiya
+
+Files: src/stdfn.c
+       src/stdfn.h
+Copyright: 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
+           1997, 2003 Kevlin Henney
+License: gnuplot and Kevlin-Henney
+Comment: The Kevlin Henney code implements POSIX directory functions for
+ Win32; it is inside #ifdef _WIN32 and is not built on Debian.
+
+Files: docs/gnuplot-ja.doc
+Copyright: 1986-1993, 1998-2001, 2004 Thomas Williams, Colin Kelley et al.
+           Hiroharu Tamaru
+           MASUTANI Yasuhiro
+           Shigeharu Takeno et al.
+License: gnuplot
+Comment: Japanese translation of docs/gnuplot.doc. It is not installed
+ in any binary package.
+
 Files: term/impcodes.h
 Copyright: 1985 Regents of the University of California
 License: UCB-notice
@@ -360,3 +388,49 @@ License: Xfig
  the Software, and to permit persons who receive copies from any such
  party to do so, with the only requirement being that this copyright
  notice remain intact.
+
+License: Xfig-X-Consortium
+ The X Consortium, and any party obtaining a copy of these files from
+ the X Consortium, directly or indirectly, is granted, free of charge, a
+ full and unrestricted irrevocable, world-wide, paid up, royalty-free,
+ nonexclusive right and license to deal in this software and
+ documentation files (the "Software"), including without limitation the
+ rights to use, copy, modify, merge, publish, distribute, sublicense,
+ and/or sell copies of the Software, and to permit persons who receive
+ copies from any such party to do so, with the only requirement being
+ that this copyright notice remain intact.  This license includes without
+ limitation a license to do the foregoing actions under any patents of
+ the party supplying this software to the X Consortium.
+
+License: sixel-kmiya
+ このプログラム及びソースコードの使用について個人・商用を問わず
+ ご自由に使用していただいで結構です。
+ .
+ また、配布・転載・紹介もご連絡の必要もありません。
+ .
+ ソースの改変による配布も自由ですが、どのバージョンの改変かを
+ 明記されることを希望します。
+ .
+ バージョン情報が無い場合は、配布物の年月日を明記されることを
+ 希望します。
+ .
+ Translation:
+ .
+ Anyone is free to use this program for any purpose,
+ commercial or non-commercial, without any restriction.
+ .
+ Anyone is free to distribute, copy, publish, or
+ advertise this software, without any contact.
+ .
+ Anyone is free to distribute modifications of the
+ source code, but I prefer that the version it is based
+ on is clearly stated.  If there is no specific version
+ number please give the full date of the original.
+
+License: Kevlin-Henney
+ Permission to use, copy, modify, and distribute this software and its
+ documentation for any purpose is hereby granted without fee, provided
+ that this copyright and permissions notice appear in all copies and
+ derivatives.
+ .
+ This software is supplied "as is" without express or implied warranty.

@@ -30,8 +30,13 @@ gnuplot (6.0.6+dfsg1-2) unstable; urgency=medium
   * Add a description to 50_no-webp_figures-in-documentation.patch.
   * Apply cme fix dpkg: bump debhelper compat to 14, reformat
     debian/control.
+  * debian/copyright: add stanzas for term/sixel.c (kmiya's licence),
+    term/fig_defs.h (Xfig X Consortium notice), src/stdfn.{c,h} (Kevlin
+    Henney) and docs/gnuplot-ja.doc (Japanese translators).
+  * Remove the dead override_installchangelogs target from debian/rules.
+  * Convert debian/watch to version 5.
 
- -- Anton Gladky <gladk@debian.org>  Thu, 10 Dec 2026 13:56:44 +0100
+ -- Anton Gladky <gladk@debian.org>  Thu, 10 Dec 2026 16:01:12 +0100
 
 gnuplot (6.0.6+dfsg1-1.1) unstable; urgency=medium
 
