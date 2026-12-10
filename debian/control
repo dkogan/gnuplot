@@ -27,11 +27,9 @@ Build-Depends:
  qt6-svg-dev <!pkg.gnuplot.nox-only>,
  zlib1g-dev,
 Build-Depends-Indep:
- emacs-nox <!pkg.gnuplot.nox-only> | emacs <!pkg.gnuplot.nox-only>,
  fonts-freefont-otf <!pkg.gnuplot.nox-only>,
  fonts-freefont-ttf <!pkg.gnuplot.nox-only>,
  latex2html <!pkg.gnuplot.nox-only>,
- texinfo <!pkg.gnuplot.nox-only>,
  texlive-font-utils <!pkg.gnuplot.nox-only>,
  texlive-fonts-extra <!pkg.gnuplot.nox-only>,
  texlive-fonts-recommended <!pkg.gnuplot.nox-only>,

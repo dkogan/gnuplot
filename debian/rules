@@ -79,8 +79,7 @@ ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 override_dh_auto_build-indep:
 	$(MAKE) -C $(BUILDDIR_X11)/docs      && \
 	$(MAKE) -C $(BUILDDIR_X11)/docs pdf  && \
-	$(MAKE) -C $(BUILDDIR_X11)/docs html && \
-	$(MAKE) -C $(BUILDDIR_X11)/docs info
+	$(MAKE) -C $(BUILDDIR_X11)/docs html
 
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/internals.pl
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/labels.pl
@@ -95,9 +94,6 @@ execute_after_dh_install-indep:
 	for d in debian/gnuplot-data/usr/share/gnuplot/gnuplot/*/PostScript; do \
 		ln -sf ../../../../aglfn/aglfn.txt $$d/aglfn.txt; \
 	done
-
-override_dh_installinfo:
-	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
 
 override_dh_compress-indep:
 	dh_compress -i -Xexamples -Xtutorial -Xhtmldocs -X.dvi -X.pdf -X.ps

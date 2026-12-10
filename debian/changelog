@@ -1,4 +1,4 @@
-gnuplot (6.0.6+dfsg1-2) unstable; urgency=medium
+gnuplot (6.0.6+dfsg2-1) unstable; urgency=medium
 
   * Acknowledge NMU 6.0.6+dfsg1-1.1. Thanks, Jerome Benoit.
   * Build gnuplot-qt with Qt6. Thanks to Faidon Liambotis for the patch.
@@ -8,6 +8,12 @@ gnuplot (6.0.6+dfsg1-2) unstable; urgency=medium
       configure does not find Qt6.
     - Build-depend on qt6-l10n-tools (lrelease) instead of
       qt6-tools-dev-tools.
+  * Repack as +dfsg2: exclude docs/doc2texi.el, whose licence allows only
+    distribution, not modification. It is the only converter to texinfo, so
+    gnuplot-doc no longer ships the info manual; the PDF and HTML manuals
+    and "help" inside gnuplot remain. This also removes the info manual with
+    the missing list of terminals. (Closes: #989028)
+    - Drop the emacs and texinfo build dependencies.
   * Rework 10_removepicins.patch: inset the figures of the PDF manual with
     wrapfig instead of dropping them (picins is not in Debian).
     (Closes: #905102)
@@ -36,7 +42,7 @@ gnuplot (6.0.6+dfsg1-2) unstable; urgency=medium
   * Remove the dead override_installchangelogs target from debian/rules.
   * Convert debian/watch to version 5.
 
- -- Anton Gladky <gladk@debian.org>  Thu, 10 Dec 2026 16:01:12 +0100
+ -- Anton Gladky <gladk@debian.org>  Thu, 10 Dec 2026 18:43:41 +0100
 
 gnuplot (6.0.6+dfsg1-1.1) unstable; urgency=medium
 

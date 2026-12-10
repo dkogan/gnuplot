@@ -3,4 +3,4 @@ Version: 5
 Source: https://sf.net/gnuplot/
 Matching-Pattern: gnuplot-(\d[\d.]*)\.(?:zip|tgz|tbz|txz|(?:tar\.(?:gz|bz2|xz)))
 Dversion-Mangle: s/\+dfsg\d*$//
-Repacksuffix: +dfsg1
+Repacksuffix: +dfsg2

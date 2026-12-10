@@ -9,6 +9,7 @@ Files-Excluded:
   win
   src/os2
   src/beos
+  docs/doc2texi.el
 
 Files: *
 Copyright: 1986-1993, 1998, 2004 Thomas Williams, Colin Kelley
@@ -177,13 +178,6 @@ License: Adobe-Glyph
  those concerning merchantability or fitness for a particular purpose or
  non-infringement of any third party rights regarding the Adobe
  materials.
-
-Files: docs/doc2texi.el
-Copyright: 1999 Bruce Ravel
-License: permissive-doc2texi
- Permission is granted to distribute copies of this lisp script
- provided the copyright notice and this permission are preserved in
- all copies.
 
 Files: configure
 Copyright: 1992-1996, 1998-2017, 2020-2023 Free Software Foundation, Inc.
