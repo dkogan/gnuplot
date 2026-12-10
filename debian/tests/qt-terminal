@@ -1,0 +1,21 @@
+#!/bin/sh
+# Smoke test for the qt terminal (Qt6), without a display
+set -e
+
+WORKDIR=$(mktemp -d)
+trap "rm -rf $WORKDIR" 0 INT QUIT ABRT PIPE TERM
+cd $WORKDIR
+
+export QT_QPA_PLATFORM=offscreen
+unset DISPLAY WAYLAND_DISPLAY
+
+ldd /usr/lib/gnuplot/gnuplot_qt | grep -q 'libQt6Core' || {
+	echo "gnuplot_qt is not linked with Qt6"; exit 1; }
+
+timeout 60 gnuplot-qt -e 'set term qt; plot sin(x); pause 0.5; set term qt size 800,600; replot; pause 0.5; print "terminal: ".GPVAL_TERM' > out 2>&1
+cat out
+grep -q '^terminal: qt$' out
+if grep -q 'Could not start\|Segmentation\|Aborted' out; then
+	exit 1
+fi
+echo "run: OK"

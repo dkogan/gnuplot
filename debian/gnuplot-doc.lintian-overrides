@@ -1,0 +1,3 @@
+# The demo shows the iso_8859_1 encoding ("set encoding iso_8859_1"),
+# so the file is Latin-1 on purpose.
+gnuplot-doc: national-encoding [usr/share/doc/gnuplot/examples/epslatex.dem]

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=gnuplot
+GenericName=Plotting program
+Comment=Command-line driven interactive data and function plotting
+Exec=gnuplot
+TryExec=gnuplot
+Icon=gnuplot
+Terminal=true
+Categories=Science;Math;DataVisualization;
+Keywords=plot;graph;chart;function;data;

@@ -1,2 +1,6 @@
 Tests: testgnuplot
 Depends: gnuplot-nox
+
+Tests: qt-terminal
+Depends: gnuplot-qt
+Restrictions: allow-stderr

@@ -46,7 +46,19 @@ ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no
 	mkdir -p $(BUILDDIR_QT)
 	cd $(BUILDDIR_QT); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts)  --enable-qt --with-qt=qt6
+	# configure silently falls back to Qt5 or no Qt at all: make sure Qt6 was found
+	grep -q -- '-lQt6Core' $(BUILDDIR_QT)/src/Makefile || { echo "Qt6 not found by configure" >&2; exit 1; }
 endif
+
+# desktop file for each variant, pointing to its own binary
+execute_after_dh_install-arch:
+	for v in nox x11 qt; do \
+		if [ -d debian/gnuplot-$$v ]; then \
+			install -d debian/gnuplot-$$v/usr/share/applications; \
+			sed 's/^\(Try\)\?Exec=gnuplot$$/&-'$$v'/' debian/gnuplot.desktop \
+				> debian/gnuplot-$$v/usr/share/applications/gnuplot.desktop; \
+		fi; \
+	done
 
 override_dh_auto_build-arch:
 	dh_auto_build -a -- -C $(BUILDDIR_NOX)/src
@@ -75,6 +87,14 @@ override_dh_auto_build-indep:
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/images.log
 	rm -f $(BUILDDIR_X11)/docs/htmldocs/WARNINGS
 	rm -f $(BUILDDIR_X11)/docs/gpcard.ps
+
+execute_after_dh_install-indep:
+	install -D -m 644 src/wxterminal/bitmaps/xpm/icon64x64.xpm \
+		debian/gnuplot-data/usr/share/pixmaps/gnuplot.xpm
+	# use aglfn.txt from the aglfn package instead of the embedded copy
+	for d in debian/gnuplot-data/usr/share/gnuplot/gnuplot/*/PostScript; do \
+		ln -sf ../../../../aglfn/aglfn.txt $$d/aglfn.txt; \
+	done
 
 override_dh_installinfo:
 	dh_installinfo -pgnuplot-doc $(BUILDDIR_X11)/docs/gnuplot.info
@@ -141,4 +161,3 @@ ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	rm -rf $(BUILDDIR_X11)
 	rm -rf $(BUILDDIR_QT)
 endif
-
