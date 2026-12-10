@@ -1,6 +1,5 @@
 gnuplot (6.0.6+dfsg2-1) unstable; urgency=medium
 
-  * Acknowledge NMU 6.0.6+dfsg1-1.1. Thanks, Jerome Benoit.
   * Build gnuplot-qt with Qt6. Thanks to Faidon Liambotis for the patch.
     (Closes: #1128014)
     - Select the Qt version explicitly, so the build does not pick up tools
