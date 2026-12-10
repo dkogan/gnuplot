@@ -8,9 +8,6 @@ export DEB_BUILD_MAINT_OPTIONS := hardening=+all
 # Tell compiler where should find lua headers
 export DEB_CFLAGS_MAINT_APPEND = -I/usr/include/lua5.1
 
-# Force the use of qt5
-export QT_SELECT=qt5
-
 # Qt insists on using -fPIC
 export DEB_CXXFLAGS_MAINT_APPEND = -fPIC
 
@@ -48,7 +45,7 @@ ifeq (,$(filter $(DEB_BUILD_PROFILES),pkg.gnuplot.nox-only))
 	mkdir -p $(BUILDDIR_X11)
 	cd $(BUILDDIR_X11); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts) --with-qt=no
 	mkdir -p $(BUILDDIR_QT)
-	cd $(BUILDDIR_QT); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts)  --enable-qt
+	cd $(BUILDDIR_QT); CONFIG_SHELL=/bin/sh ../../configure $(conf_opts)  --enable-qt --with-qt=qt6
 endif
 
 override_dh_auto_build-arch:
