@@ -1,41 +1,18 @@
 gnuplot (6.0.6+dfsg2-1) unstable; urgency=medium
 
-  * Build gnuplot-qt with Qt6. Thanks to Faidon Liambotis for the patch.
-    (Closes: #1128014)
-    - Select the Qt version explicitly, so the build does not pick up tools
-      of another installed Qt version (Closes: #1101945), and fail if
-      configure does not find Qt6.
-    - Build-depend on qt6-l10n-tools (lrelease) instead of
-      qt6-tools-dev-tools.
-  * Repack as +dfsg2 without docs/doc2texi.el (non-free: no permission to
-    modify) and drop the info manual. (Closes: #989028)
-  * Rework 10_removepicins.patch: inset the figures of the PDF manual with
-    wrapfig instead of dropping them (picins is not in Debian).
-    (Closes: #905102)
-  * Add 80_x11-command-line-options.patch: accept the documented X11 command
-    line options (-rv, -geometry, ...) also when x11 is not the initial
-    terminal, as in gnuplot 5.4. (Closes: #1099827)
-  * Add 81_ps-fontfile-command-no-format-string.patch: do not use
-    GNUPLOT_TTFTOPFA and GNUPLOT_PFBTOPFA as printf format strings and do not
-    overflow the command buffer. (Closes: #985248)
-  * Add 82_doc-set-title-boxed.patch: document "set title ... boxed".
-    (Closes: #914705)
-  * Ship a desktop file in gnuplot-nox, gnuplot-x11 and gnuplot-qt, and the
-    gnuplot icon in gnuplot-data. (Closes: #761470)
-  * Link aglfn.txt to the aglfn package again: the link still pointed into
-    the 5.2 directory, so the embedded copy was used.
-  * Build-depend on libwebp-dev explicitly: configure enables the webp
-    terminal when it is found (it was pulled in by libgd-dev).
-  * Override lintian national-encoding for the Latin-1 epslatex.dem demo.
-  * Add autopkgtest qt-terminal: smoke test of the Qt6 qt terminal.
-  * Add a description to 50_no-webp_figures-in-documentation.patch.
-  * Apply cme fix dpkg: bump debhelper compat to 14, reformat
-    debian/control.
-  * debian/copyright: add stanzas for term/sixel.c (kmiya's licence),
-    term/fig_defs.h (Xfig X Consortium notice), src/stdfn.{c,h} (Kevlin
-    Henney) and docs/gnuplot-ja.doc (Japanese translators).
-  * Remove the dead override_installchangelogs target from debian/rules.
-  * Convert debian/watch to version 5.
+  * Build gnuplot-qt with Qt6. Thanks to Faidon Liambotis.
+    (Closes: #1128014, #1101945)
+  * Repack as +dfsg2 without non-free docs/doc2texi.el, drop the info
+    manual. (Closes: #989028)
+  * Keep the PDF manual figures, use wrapfig. (Closes: #905102)
+  * Accept X11 command line options with any terminal. (Closes: #1099827)
+  * Do not use GNUPLOT_TTFTOPFA/PFBTOPFA as format strings. (Closes: #985248)
+  * Document "set title ... boxed". (Closes: #914705)
+  * Add desktop files. (Closes: #761470)
+  * Link aglfn.txt to the aglfn package.
+  * Build-depend on libwebp-dev.
+  * Add autopkgtest for the qt terminal.
+  * Update debian/copyright, debian/watch (v5), compat 14.
 
  -- Anton Gladky <gladk@debian.org>  Thu, 10 Dec 2026 18:43:41 +0100
 
