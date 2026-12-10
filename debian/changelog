@@ -8,12 +8,8 @@ gnuplot (6.0.6+dfsg2-1) unstable; urgency=medium
       configure does not find Qt6.
     - Build-depend on qt6-l10n-tools (lrelease) instead of
       qt6-tools-dev-tools.
-  * Repack as +dfsg2: exclude docs/doc2texi.el, whose licence allows only
-    distribution, not modification. It is the only converter to texinfo, so
-    gnuplot-doc no longer ships the info manual; the PDF and HTML manuals
-    and "help" inside gnuplot remain. This also removes the info manual with
-    the missing list of terminals. (Closes: #989028)
-    - Drop the emacs and texinfo build dependencies.
+  * Repack as +dfsg2 without docs/doc2texi.el (non-free: no permission to
+    modify) and drop the info manual. (Closes: #989028)
   * Rework 10_removepicins.patch: inset the figures of the PDF manual with
     wrapfig instead of dropping them (picins is not in Debian).
     (Closes: #905102)
