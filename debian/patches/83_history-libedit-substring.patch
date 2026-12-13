@@ -1,0 +1,38 @@
+Description: Do not drop history lines that occur inside earlier entries
+ With libedit, a new command line was compared with the history using
+ history_search(), which looks for the line as a substring of any earlier
+ entry and returns its offset. A line such as "plot x" was therefore never
+ stored once "a=5;plot x" was in the history, while exact duplicates were
+ stored. Compare with the last entry instead, so that only adjacent
+ duplicates are suppressed, as the comment says.
+Author: Anton Gladky <gladk@debian.org>
+Bug-Debian: https://bugs.debian.org/681646
+Forwarded: no
+Last-Update: 2026-12-13
+Index: gnuplot/src/command.c
+===================================================================
+--- gnuplot.orig/src/command.c
++++ gnuplot/src/command.c
+@@ -3775,13 +3775,17 @@ rlgets(char *s, size_t n, const char *pr
+ 	    }
+ #  elif defined(HAVE_LIBEDITLINE)
+ 	    if (!is_history_command(line)) {
+-		/* deleting history entries does not work, so suppress adjacent duplicates only */
+-		int found = 0;
++		/* deleting history entries does not work, so suppress adjacent duplicates only.
++		 * history_search() matches substrings of earlier entries, so it
++		 * must not be used here: compare with the last entry instead. */
++		int duplicate = 0;
+ 		using_history();
+ 
+-		if (!history_full)
+-		    found = history_search(line, -1);
+-		if (found <= 0)
++		if (!history_full && history_length > 0) {
++		    HIST_ENTRY *last = history_get(history_base + history_length - 1);
++		    duplicate = (last && last->line && !strcmp(last->line, line));
++		}
++		if (!duplicate)
+ 		    add_history(line);
+ 	    }
+ #  endif

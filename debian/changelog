@@ -1,3 +1,9 @@
+gnuplot (6.0.6+dfsg2-2) UNRELEASED; urgency=medium
+
+  * Fix commands missing from the history. (Closes: #681646)
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 13 Dec 2026 20:51:05 +0100
+
 gnuplot (6.0.6+dfsg2-1) unstable; urgency=medium
 
   * Build gnuplot-qt with Qt6. Thanks to Faidon Liambotis.

@@ -13,3 +13,4 @@
 80_x11-command-line-options.patch
 81_ps-fontfile-command-no-format-string.patch
 82_doc-set-title-boxed.patch
+83_history-libedit-substring.patch
