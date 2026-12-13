@@ -21,3 +21,4 @@
 save-restore-terminal-settings.patch
 0001-mocked-keyboard-events-through-an-x11-ClientMessage.patch
 0001-persistent-ruler.patch
+x11-extra-resizing-thing.patch
