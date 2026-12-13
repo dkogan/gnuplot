@@ -1,11 +1,8 @@
-diff --git a/src/plot.c b/src/plot.c
-index d64fc4350..8edc518f7 100644
---- a/src/plot.c
-+++ b/src/plot.c
-@@ -50,12 +50,15 @@
- #include "encoding.h"
- #include "save.h"
- #include "xdg.h"
+Index: gnuplot/src/plot.c
+===================================================================
+--- gnuplot.orig/src/plot.c
++++ gnuplot/src/plot.c
+@@ -53,6 +53,9 @@
  
  #include <signal.h>
  #include <setjmp.h>
@@ -15,13 +12,7 @@ index d64fc4350..8edc518f7 100644
  
  #ifdef OS2
  # define INCL_REXXSAA
- # include <os2.h>
- #endif /* OS2 */
- 
-@@ -135,12 +138,29 @@ static JMP_BUF command_line_env;
- static void load_rcfile(int where);
- static RETSIGTYPE inter(int anint);
- static void init_memory(void);
+@@ -139,6 +142,23 @@ static void init_memory(void);
  
  static int exit_status = EXIT_SUCCESS;
  
@@ -45,13 +36,7 @@ index d64fc4350..8edc518f7 100644
  /* Flag for asynchronous handling of Ctrl-C. Used by fit.c and Windows */
  TBOOLEAN ctrlc_flag = FALSE;
  /* Flag for (asynchronous) term signal on Windows. */
- TBOOLEAN terminate_flag = FALSE;
- 
- #ifdef OS2
-@@ -227,12 +247,17 @@ main(int argc_orig, char **argv)
-      * Why do we not have to do the same for argv?   I don't know.
-      * But the test cases that broke with generic argc seem fine with generic argv.
-      */
+@@ -231,6 +251,11 @@ main(int argc_orig, char **argv)
      static volatile int argc;
      argc = argc_orig;
  
@@ -63,13 +48,7 @@ index d64fc4350..8edc518f7 100644
  /* make sure that we really have revoked root access, this might happen if
     gnuplot is compiled without vga support but is installed suid by mistake */
  #ifdef __linux__
-     if (setuid(getuid()) != 0) {
- 	fprintf(stderr,"gnuplot: refusing to run at elevated privilege\n");
- 	exit(EXIT_FAILURE);
-@@ -471,12 +496,18 @@ main(int argc_orig, char **argv)
- 	push_terminal(0);	/* remember the initial terminal */
- 
- 	/* atexit processing is done in reverse order. We want
+@@ -477,6 +502,12 @@ main(int argc_orig, char **argv)
  	 * the generic terminal shutdown in term_reset to be executed before
  	 * any terminal specific cleanup requested by individual terminals.
  	 */
@@ -82,6 +61,3 @@ index d64fc4350..8edc518f7 100644
  	gp_atexit(term_reset);
  
  #ifdef X11
- 	/* the X11 terminal removes tokens that it recognizes from argv. */
- 	if (term && !strcmp(term->name, "x11")) {
- 	    int n = X11_args(argc, argv);
