@@ -1,0 +1,49 @@
+Index: gnuplot/src/plot.c
+===================================================================
+--- gnuplot.orig/src/plot.c
++++ gnuplot/src/plot.c
+@@ -53,6 +53,9 @@
+ 
+ #include <signal.h>
+ #include <setjmp.h>
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++# include <termios.h>
++#endif
+ 
+ #ifdef OS2
+ # define INCL_REXXSAA
+@@ -139,6 +142,21 @@ static void init_memory(void);
+ 
+ static int exit_status = EXIT_SUCCESS;
+ 
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++/* libedit's tty_init() unconditionally sets ECHO on the terminal, clobbering
++ * the settings of the parent process. We save the terminal state before libedit
++ * touches it and restore on exit.
++ *
++ * restore_terminal_on_exit is registered ONLY if startup_termio is valid
++ */
++static struct termios startup_termio;
++static void
++restore_terminal_on_exit(void)
++{
++    tcsetattr(fileno(stdin), TCSADRAIN, &startup_termio);
++}
++#endif
++
+ /* Flag for asynchronous handling of Ctrl-C. Used by fit.c and Windows */
+ TBOOLEAN ctrlc_flag = FALSE;
+ /* Flag for (asynchronous) term signal on Windows. */
+@@ -231,6 +249,12 @@ main(int argc_orig, char **argv)
+     static volatile int argc;
+     argc = argc_orig;
+ 
++#if defined(HAVE_LIBEDITLINE) && !defined(_WIN32)
++    /* Save terminal state before libedit's el_init/tty_init clobbers it */
++    if(tcgetattr(fileno(stdin), &startup_termio) == 0)
++	gp_atexit(restore_terminal_on_exit);
++#endif
++
+ /* make sure that we really have revoked root access, this might happen if
+    gnuplot is compiled without vga support but is installed suid by mistake */
+ #ifdef __linux__
