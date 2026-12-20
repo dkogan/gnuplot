@@ -1,0 +1,14 @@
+Description: https://sourceforge.net/p/gnuplot/bugs/1627/
+diff --git a/src/mouse.c b/src/mouse.c
+index b129c3e7a..1d9b28383 100644
+--- a/src/mouse.c
++++ b/src/mouse.c
+@@ -3038,8 +3038,6 @@ do_event(struct gp_event_t *ge)
+ 	/* FIXME: more terminals should use this! */
+ 	if (replot_line == NULL || replot_line[0] == '\0')
+ 	    break;
+-	if (!strncmp(replot_line,"test",4))
+-	    break;
+ 	if (in_multiplot)
+ 	    break;
+ 	do_string_replot("");

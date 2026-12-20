@@ -1,0 +1,30 @@
+From fc0a8d31554545a10fc47e63c9b32ab6d87d05c9 Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dkogan@debian.org>
+Date: Sat, 19 Dec 2026 20:53:38 -0800
+Subject: [PATCH 2/2] gd image overlay
+
+---
+ term/gd.trm | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/term/gd.trm b/term/gd.trm
+index 4e44fd0c3..5421fb8d0 100644
+--- a/term/gd.trm
++++ b/term/gd.trm
+@@ -2368,6 +2368,13 @@ PNG_image (unsigned int M, unsigned int N, coordval * image, gpiPoint * corner,
+     mout = abs( (int)corner[1].x - (int)corner[0].x );
+     nout = abs( (int)corner[1].y - (int)corner[0].y );
+ 
++    /* Terminal coordinates are pixel centres [0:max-1], so an image that fills
++     * the canvas covers one more pixel than the corner coordinates span. */
++    if (mout == term->xmax - 1)
++	mout++;
++    if (nout == png_state.height)
++	nout++;
++
+     if (color_mode == IC_RGBA) {
+ 	/* RGB + Alpha channel
+ 	 * Resize explicitly in a loop rather than calling a library
+-- 
+2.55.0
+

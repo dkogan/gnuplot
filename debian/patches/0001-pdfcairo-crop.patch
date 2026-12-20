@@ -1,0 +1,152 @@
+From c472e7effb6263d11e9803ed49b925b425b96468 Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dkogan@debian.org>
+Date: Sat, 19 Dec 2026 21:37:24 -0800
+Subject: [PATCH] pdfcairo crop
+
+---
+ term/cairo.trm | 74 ++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 71 insertions(+), 3 deletions(-)
+
+diff --git a/term/cairo.trm b/term/cairo.trm
+index f58220857..22aab721a 100644
+--- a/term/cairo.trm
++++ b/term/cairo.trm
+@@ -435,12 +435,14 @@ TERM_PUBLIC void cairotrm_options()
+ 		case CAIROTRM_CROP:
+ 			c_token++;
+ 			if ((cairo_params->terminal == CAIROTERM_PNG) ||
++			    (cairo_params->terminal == CAIROTERM_PDF) ||
+ 			    (cairo_params->terminal == CAIROTERM_EPS))
+ 			    cairo_params->crop = TRUE;
+ 			break;
+ 		case CAIROTRM_NOCROP:
+ 			c_token++;
+ 			if ((cairo_params->terminal == CAIROTERM_PNG) ||
++			    (cairo_params->terminal == CAIROTERM_PDF) ||
+ 			    (cairo_params->terminal == CAIROTERM_EPS))
+ 			    cairo_params->crop = FALSE;
+ 			break;
+@@ -763,6 +765,46 @@ cairotrm_set_creation_date(cairo_surface_t *surface)
+ #endif
+ }
+ 
++/* pdfcairo "crop": each page is drawn into a recording surface so that its
++ * ink extents can be found, and is then replayed onto the real pdf surface,
++ * whose page size is set to the bounding box of the drawing.
++ * This is equivalent to running the output through "pdfcrop" (margin 0).
++ * pdf_real_cr holds the cairo context of the real pdf surface while
++ * plot.cr points to the recording context. */
++static cairo_t *pdf_real_cr = NULL;
++#define PDF_CROP_ACTIVE (!strcmp(term->name, "pdfcairo") && cairo_params->crop)
++
++static void
++cairopdf_crop_replay(void)
++{
++	cairo_surface_t *rec = cairo_get_target(plot.cr);
++	double x, y, w, h;
++
++	cairo_recording_surface_ink_extents(rec, &x, &y, &w, &h);
++	if (w <= 0 || h <= 0) {
++		/* nothing drawn: keep the full page */
++		x = y = 0;
++		w = plot.device_xmax;
++		h = plot.device_ymax;
++	}
++	cairo_pdf_surface_set_size(cairo_get_target(pdf_real_cr), w, h);
++	cairo_save(pdf_real_cr);
++	if (!cairo_params->transparent) {
++		cairo_set_source_rgb(pdf_real_cr, plot.background.r,
++				plot.background.g, plot.background.b);
++		cairo_paint(pdf_real_cr);
++	}
++	cairo_translate(pdf_real_cr, -x, -y);
++	cairo_set_source_surface(pdf_real_cr, rec, 0, 0);
++	cairo_paint(pdf_real_cr);
++	cairo_restore(pdf_real_cr);
++	cairo_show_page(pdf_real_cr);
++
++	cairo_destroy(plot.cr);
++	plot.cr = pdf_real_cr;
++	pdf_real_cr = NULL;
++}
++
+ /* "Called once, when the device is first selected."
+  * Is the 'main' function of the terminal. */
+ void cairotrm_init()
+@@ -782,6 +824,10 @@ void cairotrm_init()
+ 	    os_error(c_token, "cairolatex terminal cannot write to standard output");
+ 
+ 	/* We no longer rely on this having been done in cairotrm_reset() */
++	if (pdf_real_cr) {
++	    cairo_destroy(pdf_real_cr);
++	    pdf_real_cr = NULL;
++	}
+ 	if (plot.cr)
+ 	    cairo_destroy(plot.cr);
+ 
+@@ -955,12 +1001,23 @@ void cairotrm_init()
+  * Should clear the terminal. */
+ void cairotrm_graphics()
+ {
++	/* pdf crop: draw this page into a recording surface */
++	if (PDF_CROP_ACTIVE && !pdf_real_cr) {
++		cairo_rectangle_t extents = {0, 0, plot.device_xmax, plot.device_ymax};
++		cairo_surface_t *rec = cairo_recording_surface_create(
++				CAIRO_CONTENT_COLOR_ALPHA, &extents);
++		pdf_real_cr = plot.cr;
++		plot.cr = cairo_create(rec);
++		cairo_surface_destroy(rec);
++	}
++
+ 	/* Initialize background */
+ 	plot.background.r = cairo_params->background.r;
+ 	plot.background.g = cairo_params->background.g;
+ 	plot.background.b = cairo_params->background.b;
+ 	gp_cairo_set_background(cairo_params->background);
+-	if (ISCAIROLATEX || cairo_params->transparent)
++	/* with pdf crop the background is painted only on the cropped page */
++	if (ISCAIROLATEX || cairo_params->transparent || PDF_CROP_ACTIVE)
+ 		gp_cairo_clear_background(&plot);
+ 	else
+ 		gp_cairo_solid_background(&plot);
+@@ -1136,7 +1193,10 @@ void cairotrm_text()
+ 
+ 	/* finish the page - cairo_destroy still has to be called for the whole documentation
+ 	 * to be written */
+-	cairo_show_page(plot.cr);
++	if (pdf_real_cr)
++		cairopdf_crop_replay();
++	else
++		cairo_show_page(plot.cr);
+ 	if (strcmp(term->name, "pngcairo") == 0 ||
+ 		(strcmp(term->name, "cairolatex") == 0 &&
+ 		cairo_params->output == CAIROLATEX_PNG)) {
+@@ -1178,6 +1238,10 @@ void cairotrm_text()
+ /* sent when gnuplot exits and when the terminal or the output change.*/
+ void cairotrm_reset()
+ {
++	if (pdf_real_cr) {
++		cairo_destroy(pdf_real_cr);
++		pdf_real_cr = NULL;
++	}
+ 	if (plot.cr)
+ 		cairo_destroy(plot.cr);
+ 	plot.cr = NULL;
+@@ -1906,9 +1970,13 @@ START_HELP(pdfcairo)
+ "                      {{no}enhanced} {mono|color}",
+ "                      {font <font>} {fontscale <scale>}",
+ "                      {linewidth <lw>} {rounded|butt|square} {dashlength <dl>}",
+-"                      {background <rgbcolor>}",
++"                      {{no}crop} {background <rgbcolor>}",
+ "                      {size <XX>{unit},<YY>{unit}}",
+ "",
++" The `crop` option trims the page of each plot to the bounding box of what was",
++" drawn, with no margin. This is the same effect as post-processing the output",
++" with the `pdfcrop` tool. The default is `nocrop`.",
++"",
+ " This terminal processes labels and other text using enhanced formatting",
+ " by default.  See `enhanced`.",
+ "",
+-- 
+2.55.0
+

@@ -1,0 +1,68 @@
+From 6b9dd33cbb31aa710b9320270404ae65513f3383 Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dkogan@debian.org>
+Date: Sat, 19 Dec 2026 19:06:13 -0800
+Subject: [PATCH 1/2] cairo image overlay
+
+---
+ term/cairo.trm | 37 +++++++++++++++++++++++++++++++++----
+ 1 file changed, 33 insertions(+), 4 deletions(-)
+
+diff --git a/term/cairo.trm b/term/cairo.trm
+index d5b256df1..f58220857 100644
+--- a/term/cairo.trm
++++ b/term/cairo.trm
+@@ -1435,6 +1435,26 @@ void cairotrm_filled_polygon(int n, gpiPoint *corners)
+ 	free(corners_copy);
+ }
+ 
++/* Terminal coordinates [0:max] map to device pixels [0.5:width-0.5], so an
++ * image that fills the canvas on one axis stops half a device pixel short of
++ * each edge.  v[] holds the four corner coordinates on this axis.  If the
++ * image extent v[0],v[1] runs exactly from edge to edge, move every
++ * coordinate that sits on an edge half a pixel outward. */
++static void
++cairotrm_pad_axis(int v[4], int max)
++{
++	int last = max - 1, half = term->tscale / 2;
++
++	if (abs(GPMIN(v[0], v[1])) > 1 || abs(GPMAX(v[0], v[1]) - last) > 1)
++		return;
++	for (int k = 0; k < 4; k++) {
++		if (v[k] <= 1)
++			v[k] = -half;
++		else if (v[k] >= last - 1)
++			v[k] = max + half;
++	}
++}
++
+ void cairotrm_image(unsigned int M, unsigned int N, coordval * image, gpiPoint * corner, t_imagecolor color_mode)
+ {
+ 	/* This routine is to plot a pixel-based image on the display device.
+@@ -1468,11 +1488,20 @@ void cairotrm_image(unsigned int M, unsigned int N, coordval * image, gpiPoint *
+ 	/* we will draw an image, scale and resize it */
+ 
+ 	unsigned int *image255 = gp_cairo_helper_coordval_to_chars(image, M, N, color_mode);
++
++	int cx[4], cy[4];
++
++	for (int k = 0; k < 4; k++) {
++		cx[k] = corner[k].x;
++		cy[k] = corner[k].y;
++	}
++	cairotrm_pad_axis(cx, term->xmax);
++	cairotrm_pad_axis(cy, term->ymax);
+ 	gp_cairo_draw_image(&plot, image255,
+-			corner[0].x, term->ymax - corner[0].y,
+-			corner[1].x, term->ymax - corner[1].y,
+-			corner[2].x, term->ymax - corner[2].y,
+-			corner[3].x, term->ymax - corner[3].y,
++			cx[0], term->ymax - cy[0],
++			cx[1], term->ymax - cy[1],
++			cx[2], term->ymax - cy[2],
++			cx[3], term->ymax - cy[3],
+ 			M, N);
+ 	free(image255);
+ }
+-- 
+2.55.0
+
