@@ -1,0 +1,61 @@
+From 304073a111459aeb59d627f5e6df03b9d065e093 Mon Sep 17 00:00:00 2001
+From: Ethan A Merritt <merritt@u.washington.edu>
+Date: Wed, 23 Dec 2026 21:56:01 -0800
+Subject: [PATCH 3/6] history command:  output to a file should be one time
+ only, not persistent
+
+The "history" command normally prints to stdout, but allows for specification
+of an output file instead.  This was originally intended to be a single-use
+exception but way back (version 4!) this was changed, perhaps unintentionally,
+by making the optional name a static variable so that it was used for
+subsequent history commands also.   This meant that
+(a) there was no easy way to issue a subsequent command with output to stdout,
+and (b) it would overwrite the file each time, losing the original content.
+
+This commit restores the original documented behavior.
+    history 20 "h.sav"       # write 20 lines of history to h.sav
+    ... do stuff ...
+    history                  # show full history on terminal
+                             # do not overwrite h.sav
+
+This is a change (arguably a bug fix) from prior gnuplot versions.
+---
+ src/command.c | 8 +++-----
+ 1 file changed, 3 insertions(+), 5 deletions(-)
+
+diff --git a/src/command.c b/src/command.c
+index 3dd43089d..1212f2c20 100644
+--- a/src/command.c
++++ b/src/command.c
+@@ -1443,9 +1443,8 @@ history_command()
+ 
+     } else {
+ 	int n = 0;		   /* print only <last> entries */
+-	char *tmp;
+ 	TBOOLEAN append = FALSE;   /* rewrite output file or append it */
+-	static char *name = NULL;  /* name of the output file; NULL for stdout */
++	char *name = NULL;  /* name of the output file; NULL for stdout */
+ 
+ 	TBOOLEAN quiet = history_quiet;
+ 	if (!END_OF_COMMAND && almost_equals(c_token,"q$uiet")) {
+@@ -1457,15 +1456,14 @@ history_command()
+ 	if (!END_OF_COMMAND && isanumber(c_token)) {
+ 	    n = int_expression();
+ 	}
+-	if ((tmp = try_to_get_string())) {
+-	    free(name);
+-	    name = tmp;
++	if ((name = try_to_get_string())) {
+ 	    if (!END_OF_COMMAND && almost_equals(c_token, "ap$pend")) {
+ 		append = TRUE;
+ 		c_token++;
+ 	    }
+ 	}
+ 	write_history_n(n, (quiet ? "" : name), (append ? "a" : "w"));
++	free(name);
+     }
+ 
+ #else
+-- 
+2.55.0
+

@@ -1,0 +1,44 @@
+From 513e622583ca6b94069e405b53a7c85f78bcfdcb Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dima@secretsauce.net>
+Date: Sun, 22 Nov 2026 10:37:26 -0800
+Subject: [PATCH 2/6] Fix gnuplot command corruption when using the x11
+ terminal
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+When the x11 outboard driver exits, check_for_mouse_events() calls
+waitforinput(TERM_ONLY_CHECK_MOUSING). With ipc_back_fd < 0, that flag wasn't
+handled, so the code fell through to getchar(), silently consuming one byte of
+stdin on every call. When input comes from a pipe (as with scripted usage), this
+eats the first character of the next command — turning "set grid" into "et
+grid", "print" into "rint" and so on.
+
+We now check this flag, and the commands are processed correctly
+---
+ term/x11.trm | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/term/x11.trm b/term/x11.trm
+index a20f5be8b..c50d63a79 100644
+--- a/term/x11.trm
++++ b/term/x11.trm
+@@ -913,9 +913,12 @@ X11_waitforinput(int options)
+             int_error(NO_CARET,"Mousing not active");
+         }
+ 
+-        if (options & TERM_WAIT_FOR_FONTPROPS) {
+-            /* Similar. No back-channel, so we'll never get the "done" event.
+-             * Here I just silently return.
++        if (options & (TERM_WAIT_FOR_FONTPROPS | TERM_ONLY_CHECK_MOUSING)) {
++            /* No back-channel, so there are no mouse events to check
++             * and no font properties response to wait for.
++             * Without TERM_ONLY_CHECK_MOUSING here, check_for_mouse_events()
++             * falls through to getchar() and swallows a byte of stdin,
++             * corrupting the next command read from a pipe.
+ 	     */
+             return 0;
+         }
+-- 
+2.55.0
+

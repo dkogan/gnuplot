@@ -1,0 +1,64 @@
+From 50f6e10b1551be27b00c8f35daa64320a53c520e Mon Sep 17 00:00:00 2001
+From: Ethan A Merritt <merritt@u.washington.edu>
+Date: Wed, 23 Dec 2026 21:37:10 -0800
+Subject: [PATCH 2/6] history command: ignore "history" commands in
+ non-interactive sessions
+
+History is tracked only in interactive sessions.  Issuing a "history"
+command in a non-interactive session is non-productive at best and
+may have unwanted side effects. The exact behavior depends on what
+readline option has been configured.
+  --with-readline=builtin
+  --with-readline=gnu
+	$ gnuplot -e "history ?foo"
+	  history ?foo
+	  ERROR (history_find_all): could not rewind history
+	  history ?foo
+	           ^
+	  line 0: not in history
+  --with-readline=bsd
+	$ gnuplot -e "history ?foo"
+	  history ?foo
+	Segmentation fault (core dumped)
+
+With this commit, history commands are ignored in non-interactive sessions.
+This prevents the error message or segfault.
+---
+ docs/gnuplot.doc | 2 ++
+ src/command.c    | 7 +++++++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/docs/gnuplot.doc b/docs/gnuplot.doc
+index e0420dcad..ad66bcb2d 100644
+--- a/docs/gnuplot.doc
++++ b/docs/gnuplot.doc
+@@ -8551,6 +8551,8 @@ Ffigure_zerror
+  The `history` command prints or saves previous commands in the history list,
+  or reexecutes a previous entry in the list.  To modify the behavior of this
+  command or the location of the saved history file, see `set history`.
++ History is tracked only in interactive sessions; when gnuplot is run from
++ a script or with input from a script, history commands are ignored.
+ 
+  Input lines with `history` as their first command are not stored in the
+  command history.
+diff --git a/src/command.c b/src/command.c
+index ed53cc847..3dd43089d 100644
+--- a/src/command.c
++++ b/src/command.c
+@@ -1390,6 +1390,13 @@ exit_command()
+ void
+ history_command()
+ {
++    if (!interactive) {
++	/* Silently ignore the rest of the line */
++	while (!END_OF_COMMAND)
++	    c_token++;
++	return;
++    }
++
+ #ifdef USE_READLINE
+     c_token++;
+ 
+-- 
+2.55.0
+

@@ -1,0 +1,160 @@
+From a302b3af3db126c2762f24ea3b6312353722c5f1 Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dima@secretsauce.net>
+Date: Sun, 22 Nov 2026 14:12:13 -0800
+Subject: [PATCH 6/6] Added "set terminal x11 nokeys"
+
+This suppresses gnuplot from receiving keyboard input. This is useful when
+running in an embedded window (set terminal x11 window) without another
+application. The application can then process the keyboard input, and pass keys
+to gnuplot via "test key" as needed
+
+Written primarily by Claude
+---
+ src/gplt_x11.c | 25 +++++++++++++++++++------
+ term/x11.trm   | 21 ++++++++++++++++++---
+ 2 files changed, 37 insertions(+), 9 deletions(-)
+
+diff --git a/src/gplt_x11.c b/src/gplt_x11.c
+index 0ae93e59e..038200aec 100644
+--- a/src/gplt_x11.c
++++ b/src/gplt_x11.c
+@@ -241,6 +241,7 @@ typedef struct plot_struct {
+     Window window;
+ #ifdef EXTERNAL_X11_WINDOW
+     Window external_container;
++    TBOOLEAN nokeys;
+ #endif
+     Pixmap pixmap;
+     unsigned int posn_flags;
+@@ -1330,17 +1331,20 @@ record()
+ 	case X11_GR_SET_WINDOW_ID:	/* X11 window ID */
+ 	    {
+ 		unsigned long ultmp;
+-		if (strcspn(buf+1," \n") && sscanf(buf+1, "%lx", &ultmp)) {
++		int nokeys_flag = 0;
++		if (strcspn(buf+1," \n") && sscanf(buf+1, "%lx %d", &ultmp, &nokeys_flag)) {
+ 		    Window window_id = (Window) ultmp;
+ 		    plot_struct *tmpplot = Find_Plot_In_Linked_List_By_Window(window_id);
+ 		    if (tmpplot) {
+ 			current_plot = tmpplot;
+ 			most_recent_plot_number = tmpplot->plot_number;
++			tmpplot->nokeys = nokeys_flag;
+ 		    }
+ 		    else {
+ 			current_plot = Add_Plot_To_Linked_List(-1); /* Use invalid plot number. */
+ 			if (current_plot) {
+ 			    current_plot->external_container = window_id;
++			    current_plot->nokeys = nokeys_flag;
+ 			    prepare_plot(current_plot);
+ 			}
+ 		    }
+@@ -6236,11 +6240,20 @@ pr_window(plot_struct *plot)
+     /* Set up the events to process */
+     XSelectInput(dpy, plot->window, event_mask);
+ #ifdef EXTERNAL_X11_WINDOW
+-    /* Two clients of an X window cannot share ButtonPress events at the same time.
+-     * The outside application may still have ButtonPress selected, and that is the
+-     * reason for using the external window as a container. */
+-    if (plot->external_container != None)
+-	XSelectInput(dpy, plot->external_container, event_mask & (~(ButtonPressMask|ButtonReleaseMask)));
++    /* Two clients of an X window cannot share ButtonPress events at the same
++     * time.  The outside application may still have ButtonPress selected, and
++     * that is the reason for using the external window as a container.
++     * With "nokeys", also strip key events from both windows so the parent
++     * application can receive and handle them via its own X connection. */
++    if (plot->external_container != None) {
++	long container_mask = event_mask & ~(ButtonPressMask|ButtonReleaseMask);
++	if (plot->nokeys) {
++	    long nokey_bits = KeyPressMask|KeyReleaseMask;
++	    XSelectInput(dpy, plot->window, event_mask & ~nokey_bits);
++	    container_mask &= ~nokey_bits;
++	}
++	XSelectInput(dpy, plot->external_container, container_mask);
++    }
+ #endif
+     XSync(dpy, 0);
+ 
+diff --git a/term/x11.trm b/term/x11.trm
+index c50d63a79..e5ed0ff8c 100644
+--- a/term/x11.trm
++++ b/term/x11.trm
+@@ -232,6 +232,9 @@ static int do_raise = UNSET;
+ static int replot_on_resize = UNSET;
+ static int dashedlines = UNSET;
+ static int ctrlq = UNSET;
++#ifdef EXTERNAL_X11_WINDOW
++static TBOOLEAN x11_nokeys = FALSE;
++#endif
+ static int set_size = UNSET;
+ static int set_position = UNSET;
+ 
+@@ -398,6 +401,7 @@ enum X11_id {
+     X11_BACKGROUND,
+ #ifdef EXTERNAL_X11_WINDOW
+     X11_WINDOW,
++    X11_NOKEYS,
+ #endif
+     X11_OTHER
+ };
+@@ -427,6 +431,7 @@ static struct gen_table X11_opts[] = {
+     {"backg$round", X11_BACKGROUND},
+ #ifdef EXTERNAL_X11_WINDOW
+     {"w$indow", X11_WINDOW},
++    {"noke$ys", X11_NOKEYS},
+ #endif
+     {NULL, X11_OTHER}
+ };
+@@ -629,6 +634,10 @@ X11_options()
+ 	    set_window = TRUE;
+ 	    break;
+ 	}
++	case X11_NOKEYS:
++	    c_token++;
++	    x11_nokeys = TRUE;
++	    break;
+ #endif
+ 	case X11_OTHER:
+ 	default:
+@@ -679,7 +688,7 @@ X11_options()
+ 	    fflush(X11_ipc);
+ #ifdef EXTERNAL_X11_WINDOW
+ 	} else if (set_window) {
+-	    fprintf(X11_ipc, "%c%lx\n", X11_GR_SET_WINDOW_ID, existing_X11_window_id);
++	    fprintf(X11_ipc, "%c%lx %d\n", X11_GR_SET_WINDOW_ID, existing_X11_window_id, x11_nokeys);
+ 	    fflush(X11_ipc);
+ #endif
+ 	}
+@@ -687,7 +696,8 @@ X11_options()
+ 
+ #ifdef EXTERNAL_X11_WINDOW
+     if (set_window) {
+-	sprintf(term_options, "XID 0x%lX", existing_X11_window_id);
++	sprintf(term_options, "XID 0x%lX%s", existing_X11_window_id,
++		x11_nokeys ? " nokeys" : "");
+     } else
+ #endif
+     if (set_number && new_term_number >= 0) {
+@@ -2206,7 +2216,7 @@ START_HELP(x11)
+ "?X11",
+ "",
+ " Syntax:",
+-"    set terminal x11 {<n> | window \"<string>\"}",
++"    set terminal x11 {<n> | window \"<string>\" {{no}keys}}",
+ "                     {title \"<string>\"}",
+ "                     {{no}enhanced} {font <fontspec>}",
+ "                     {linewidth LW}",
+@@ -2231,6 +2241,11 @@ START_HELP(x11)
+ "",
+ "    set term x11 window \"220001e\"",
+ "",
++" The `nokeys` option (only with `window`) prevents gnuplot from selecting",
++" keyboard events on the embedded window.  This allows the parent application",
++" to receive and handle keyboard input, forwarding selected keys to gnuplot",
++" via `test keypress` as needed.",
++"",
+ " The x11 terminal supports enhanced text mode (see `enhanced`), subject",
+ " to the available fonts. In order for font size commands embedded in text",
+ " to have any effect, the default x11 font must be scalable. Thus the first",
+-- 
+2.55.0
+
