@@ -19,11 +19,14 @@
 0003-x11-terminal-better-error-checking-when-using-an-ext.patch
 0004-Don-t-beep-if-stderr-is-not-a-terminal.patch
 0006-Added-set-terminal-x11-nokeys.patch
-save-restore-terminal-settings.patch
+0001-When-using-libeditline-we-call-el_init-WHEN-FIRST-US.patch
+0002-history-command-ignore-history-commands-in-non-inter.patch
+0003-history-command-output-to-a-file-should-be-one-time-.patch
+0004-history-command-rewrite-routines-supporting-use-of-l.patch
+0005-cleanup-libedit-on-exit.patch
+0006-x11-incorrect-geometry-after-resizing-external-x11-w.patch
 0001-mocked-keyboard-events-through-an-x11-ClientMessage.patch
 0001-persistent-ruler.patch
-x11-external-window-resize-considers-status-bar.patch
-0001-When-using-libeditline-we-call-el_init-WHEN-FIRST-US.patch
 test-resize.patch
 0001-cairo-image-overlay.patch
 0002-gd-image-overlay.patch
