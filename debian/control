@@ -16,7 +16,7 @@ Build-Depends:
  libpango1.0-dev,
  libpng-dev,
  libwebp-dev,
- libwxgtk3.2-dev <!pkg.gnuplot.nox-only>,
+ libwxgtk3.4-dev <!pkg.gnuplot.nox-only>,
  libx11-dev <!pkg.gnuplot.nox-only>,
  libxt-dev <!pkg.gnuplot.nox-only>,
  pkgconf,

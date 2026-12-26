@@ -1,3 +1,9 @@
+gnuplot (6.0.6+dfsg2-3~1xfixes3) unstable; urgency=medium
+
+  * wx-3.4
+
+ -- Dima Kogan <dkogan@debian.org>  Sat, 26 Dec 2026 14:07:57 -0800
+
 gnuplot (6.0.6+dfsg2-2) unstable; urgency=medium
 
   * Fix commands missing from the history. (Closes: #681646)
