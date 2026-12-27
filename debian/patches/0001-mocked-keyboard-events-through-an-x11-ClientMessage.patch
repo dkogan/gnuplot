@@ -1,0 +1,65 @@
+From bf5adc0ab2c7e59a03fd9fc57052faa50ba7e242 Mon Sep 17 00:00:00 2001
+From: Dima Kogan <dima@secretsauce.net>
+Date: Mon, 7 Dec 2026 23:20:22 -0800
+Subject: [PATCH] mocked keyboard events through an x11 ClientMessage
+
+---
+ src/gplt_x11.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/src/gplt_x11.c b/src/gplt_x11.c
+index 1b9ff0e8d..036cb038b 100644
+--- a/src/gplt_x11.c
++++ b/src/gplt_x11.c
+@@ -651,6 +651,9 @@ static FILE *X11_ipc;
+ 
+ static Atom WM_PROTOCOLS, WM_DELETE_WINDOW;
+ 
++#ifdef EXTERNAL_X11_WINDOW
++static Atom GNUPLOT_KEYPRESS; /* ClientMessage atom for key forwarding from parent app */
++#endif
+ static XPoint Diamond[5], Triangle[4];
+ static XSegment Plus[2], Cross[2], Star[4];
+ 
+@@ -4807,6 +4810,28 @@ process_event(XEvent *event)
+ 	    Remove_Plot_From_Linked_List(event->xclient.window);
+ 	    /* EAM FIXME - may have to generate GE_reset event here also */
+ 	}
++#if defined(EXTERNAL_X11_WINDOW) && defined(USE_MOUSE)
++	else if (event->xclient.message_type == GNUPLOT_KEYPRESS &&
++	         event->xclient.format == 32) {
++	    plot = Find_Plot_In_Linked_List_By_Window(event->xclient.window);
++	    if (plot && plot == current_plot) {
++	        KeySym keysym = (KeySym)event->xclient.data.l[0];
++	        int pixel_x   = (int)event->xclient.data.l[1];
++	        int pixel_y   = (int)event->xclient.data.l[2];
++	        int gp_key;
++	        switch (keysym) {
++	        case XK_Left:  gp_key = GP_Left;  break;
++	        case XK_Up:    gp_key = GP_Up;    break;
++	        case XK_Right: gp_key = GP_Right; break;
++	        case XK_Down:  gp_key = GP_Down;  break;
++	        default:       gp_key = (int)keysym; break;
++	        }
++	        gp_exec_event(GE_keypress,
++	            (int)RevX(pixel_x), (int)RevY(pixel_y),
++	            gp_key, 0, plot->plot_number);
++	    }
++	}
++#endif
+ 	break;
+ 
+ #ifdef USE_MOUSE
+@@ -5153,6 +5178,9 @@ gnuplot: X11 aborted.\n", ldisplay);
+ 
+     WM_PROTOCOLS = XInternAtom(dpy, "WM_PROTOCOLS", False);
+     WM_DELETE_WINDOW = XInternAtom(dpy, "WM_DELETE_WINDOW", False);
++#ifdef EXTERNAL_X11_WINDOW
++    GNUPLOT_KEYPRESS = XInternAtom(dpy, "GNUPLOT_KEYPRESS", False);
++#endif
+ 
+ 
+ /*---get application defaults--(subset of Xt processing)------------------*/
+-- 
+2.55.0
+
