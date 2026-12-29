@@ -1,30 +1,97 @@
-From fc0a8d31554545a10fc47e63c9b32ab6d87d05c9 Mon Sep 17 00:00:00 2001
 From: Dima Kogan <dkogan@debian.org>
-Date: Sat, 19 Dec 2026 20:53:38 -0800
-Subject: [PATCH 2/2] gd image overlay
+Subject: [PATCH] gd image overlay
 
+libgd terminals (png, jpeg, gif): an image that fills the plot is drawn one
+pixel too small, and one row or column too far over.
+
+* axis_map_toint() truncated toward zero, so a coordinate just outside the
+  canvas (-0.99) became 0 instead of -1.  This shortened an image that
+  extends past the top or left edge by a pixel.
+* Terminal coordinates are pixel centres [0:max-1].  When the clip box is the
+  whole canvas, stretch the destination rectangle so that it covers max
+  pixels, as the cairo terminals do.
 ---
- term/gd.trm | 7 +++++++
- 1 file changed, 7 insertions(+)
-
+diff --git a/src/axis.h b/src/axis.h
+index 5cd2e78..a54dbe0 100644
+--- a/src/axis.h
++++ b/src/axis.h
+@@ -413,7 +413,9 @@ extern struct axis THETA_AXIS;
+ /* Same thing except that "axis" is a pointer, not an index */
+ #define axis_map_double(axis, variable)         \
+     ((axis)->term_lower + ((variable) - (axis)->min) * (axis)->term_scale)
+-#define axis_map_toint(x) (int)( (x) + 0.5 )
++/* Round to nearest.  A plain (int) cast truncates toward zero, which would
++ * turn -0.9 into 0 rather than -1 */
++#define axis_map_toint(x) (int)floor( (x) + 0.5 )
+ #define axis_map(axis, variable) axis_map_toint( axis_map_double(axis, variable) )
+ 
+ #define axis_mapback(axis, pos) \
 diff --git a/term/gd.trm b/term/gd.trm
-index 4e44fd0c3..5421fb8d0 100644
+index 4e44fd0..1d9ac95 100644
 --- a/term/gd.trm
 +++ b/term/gd.trm
-@@ -2368,6 +2368,13 @@ PNG_image (unsigned int M, unsigned int N, coordval * image, gpiPoint * corner,
-     mout = abs( (int)corner[1].x - (int)corner[0].x );
-     nout = abs( (int)corner[1].y - (int)corner[0].y );
+@@ -2336,10 +2336,20 @@ ENHGD_boxed_text(unsigned int x, unsigned int y, int option)
  
-+    /* Terminal coordinates are pixel centres [0:max-1], so an image that fills
-+     * the canvas covers one more pixel than the corner coordinates span. */
-+    if (mout == term->xmax - 1)
-+	mout++;
-+    if (nout == png_state.height)
-+	nout++;
+ #undef gdfont
+ 
++/* Terminal coordinates 0..max-1 are pixel centres, so a plot that fills the
++ * canvas covers max pixels rather than max-1.  Stretch such an axis so that
++ * 0..max-1 spans the whole canvas. */
++static int
++png_fill_canvas(int v, int max)
++{
++    return lround((double)v * max / (max - 1));
++}
 +
+ TERM_PUBLIC void
+ PNG_image (unsigned int M, unsigned int N, coordval * image, gpiPoint * corner, t_imagecolor color_mode)
+ {
+     int m, n, mout, nout;
++    int left, right, top, bottom;
+     int x1,y1,x2,y2;
+     int xclip1, xclip2, yclip1, yclip2;
+     int pixel;
+@@ -2364,9 +2374,20 @@ PNG_image (unsigned int M, unsigned int N, coordval * image, gpiPoint * corner,
+     gdImageGetClip(png_state.image, &x1, &y1, &x2, &y2);
+     gdImageSetClip(png_state.image, xclip1, yclip1, xclip2, yclip2);
+ 
+-    /* Initialize image area with current contents of plot. */
+-    mout = abs( (int)corner[1].x - (int)corner[0].x );
+-    nout = abs( (int)corner[1].y - (int)corner[0].y );
++    /* Destination rectangle.  If the clip box covers the whole canvas along an
++     * axis, correct both corners on that axis. */
++    left   = corner[0].x;	right  = corner[1].x;
++    top    = Y(corner[0].y);	bottom = Y(corner[1].y);
++    if (xclip1 <= 0 && xclip2 >= term->xmax - 1) {
++	left  = png_fill_canvas(left,  term->xmax);
++	right = png_fill_canvas(right, term->xmax);
++    }
++    if (yclip1 <= 0 && yclip2 >= term->ymax - 1) {
++	top    = png_fill_canvas(top,    term->ymax);
++	bottom = png_fill_canvas(bottom, term->ymax);
++    }
++    mout = abs(right - left);
++    nout = abs(bottom - top);
+ 
      if (color_mode == IC_RGBA) {
  	/* RGB + Alpha channel
- 	 * Resize explicitly in a loop rather than calling a library
+@@ -2390,7 +2411,7 @@ PNG_image (unsigned int M, unsigned int N, coordval * image, gpiPoint * corner,
+ 	    rgb255_from_rgb1( rgb1, &rgb255 );
+ 	    pixel = gdImageColorResolveAlpha( png_state.image,
+ 		(int)rgb255.r, (int)rgb255.g, (int)rgb255.b, alpha);
+-	    gdImageSetPixel( png_state.image, m + corner[0].x, n + Y(corner[0].y), pixel );
++	    gdImageSetPixel( png_state.image, m + left, n + top, pixel );
+ 	}
+ 	}
+ 
+@@ -2432,7 +2453,7 @@ PNG_image (unsigned int M, unsigned int N, coordval * image, gpiPoint * corner,
+     /* Copy and resize onto requested region of plot */
+     if (color_mode != IC_RGBA)
+ 	gdImageCopyResized(png_state.image, im,
+-		(corner[0].x), Y(corner[0].y),	/* Destination X, Y */
++		left, top,			/* Destination X, Y */
+ 		0, 0, 				/* Source X, Y */
+ 		mout, nout,			/* Destination Width, Height */
+ 		M, N				/* Source Width, Height */
 -- 
 2.55.0
-
